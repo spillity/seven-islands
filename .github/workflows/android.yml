@@ -1,0 +1,73 @@
+name: Android APK
+
+# Builds the arm64 benchmark APK for Firebase Test Lab and sideloading.
+# Manual and nightly only: it downloads the ~1GB export templates.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "30 20 * * *"   # 02:00 IST
+
+env:
+  GODOT_VERSION: "4.8"
+
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache Godot and export templates
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            .godot-bin
+            ~/.local/share/godot/export_templates
+          key: godot-${{ env.GODOT_VERSION }}-android
+
+      - name: Download Godot and templates
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable"
+          mkdir -p .godot-bin && cd .godot-bin
+          curl -sSL -o g.zip "$base/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip" && unzip -q g.zip && rm g.zip
+          curl -sSL -o t.tpz "$base/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          unzip -q t.tpz && rm t.tpz
+          mkdir -p ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable
+          mv templates/* ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable/
+
+      - name: Debug keystore and editor settings
+        run: |
+          keytool -genkeypair -v -keystore "$RUNNER_TEMP/debug.keystore" -storepass android \
+            -alias androiddebugkey -keypass android -keyalg RSA -validity 10000 \
+            -dname "CN=Android Debug,O=Android,C=US"
+          mkdir -p ~/.config/godot
+          cat > ~/.config/godot/editor_settings-${GODOT_VERSION}.tres <<EOT
+          [gd_resource type="EditorSettings" format=3]
+          [resource]
+          export/android/android_sdk_path = "$ANDROID_HOME"
+          export/android/java_sdk_path = "$JAVA_HOME_17_X64"
+          EOT
+
+      - name: Import, bake, export
+        env:
+          GODOT_ANDROID_KEYSTORE_DEBUG_PATH: ${{ runner.temp }}/debug.keystore
+          GODOT_ANDROID_KEYSTORE_DEBUG_USER: androiddebugkey
+          GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
+        run: |
+          G=.godot-bin/Godot_v${GODOT_VERSION}-stable_linux.x86_64
+          timeout 300 $G --headless --path . --import || true
+          $G --headless --path . -s res://tools/bake_blocks.gd
+          mkdir -p build
+          $G --headless --path . --export-debug "Android" build/seven-islands-bench-arm64.apk
+          ls -la build
+          size=$(stat -c %s build/seven-islands-bench-arm64.apk)
+          echo "APK size: $((size / 1048576)) MB (mark: 60 MB)" | tee -a "$GITHUB_STEP_SUMMARY"
+          test "$size" -le $((60 * 1048576))
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: seven-islands-bench-apk-${{ github.sha }}
+          path: build/*.apk
+          retention-days: 14

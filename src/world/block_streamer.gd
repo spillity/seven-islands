@@ -172,6 +172,7 @@ func _begin_fill(b: Vector2i, node: Node3D, t0: int) -> void:
 	for c in node.get_children():
 		parts.append(c)
 	for c in parts:
+		_clear_owner(c, node)
 		node.remove_child(c)
 	node.position = CityLayout.block_origin(b)
 	loaded[b] = node
@@ -181,6 +182,14 @@ func _begin_fill(b: Vector2i, node: Node3D, t0: int) -> void:
 	max_resident = maxi(max_resident, loaded.size() + pending.size())
 	if far_nodes.has(b):
 		far_nodes[b].visible = false
+
+
+## Detached pieces must not keep the block as owner (Godot warns otherwise).
+static func _clear_owner(n: Node, block: Node) -> void:
+	if n.owner == block:
+		n.owner = null
+	for c in n.get_children():
+		_clear_owner(c, block)
 
 
 func _fill_step(budget: int) -> void:

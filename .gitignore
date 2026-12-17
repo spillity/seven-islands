@@ -1,0 +1,7 @@
+.godot/
+/build/
+/bench_out/
+/world/blocks/
+*.tmp
+export_credentials.cfg
+.env

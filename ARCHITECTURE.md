@@ -1,0 +1,87 @@
+# Seven Islands architecture (benchmark stage)
+
+Owner of core architecture: the lead (one owner). Isolated features can be
+built in parallel, but changes to the autoloads, `CityLayout`, `PlayerInput`
+or the block format go through the lead.
+
+## Targets this code is built against
+
+4GB Android (Helio G85 / Snapdragon 680), stable 30fps, under 200MB store
+download, under 1.5GB installed. Low preset: Compatibility renderer, 3D at
+0.7 scale, one sun with 40m shadows in 2 splits, 1024px shadow map, no
+SSAO/SSR/SDFGI/volumetric fog, depth fog 120-250m, physics at 30 ticks (Jolt)
+with physics interpolation, `max_fps = 30`.
+
+## Autoloads
+
+| Name | File | Job |
+| --- | --- | --- |
+| `Config` | `src/core/game_config.gd` | Preset, command-line options, fallback steps |
+| `InputSetup` | `src/input/input_setup.gd` | Input map in code; keyboard and mouse into `PlayerInput` |
+| `BenchRecorder` | `src/bench/bench_recorder.gd` | Per-frame and per-second logs, summary, screenshots |
+| `BlockStreamer` | `src/world/block_streamer.gd` | Near ring 3x3 (threaded loads, a few nodes per frame), far ring 16 merged meshes, memory cap 12 |
+
+## World
+
+- `CityLayout` is the one source of truth for the street grid: roads every
+  100m, 14m carriageway (2 lanes each way), 4m footpaths, lanes keep left,
+  signal phases, footpath loops around each 100m lot. Traffic, NPCs, crowd,
+  the generator and the bot all use it, so they always agree.
+- `BlockGenerator.generate(block, seed)` builds one 200m block: ground
+  (1 draw call), 4 building shells (cast shadows), 4 detail meshes (hidden
+  past 75m), props (hidden past 110m), box colliders per building, and an
+  occluder. About 11 draw calls and 45k triangles a block. Everything is
+  vertex coloured with one shared material (`WorldMaterials`).
+- `tools/bake_blocks.gd` saves every block as a compressed `.scn` plus a far
+  mesh `.res` into `world/blocks/` (not committed; CI and exports bake it).
+  The real game will replace generated blocks with Blender-authored ones in
+  the same format: one scene per block, same node names.
+
+## Actors and vehicles
+
+- `PlayerInput` is the only way intent reaches the player, taxi and camera.
+  Keyboard (`InputSetup`), touch (`TouchControls`) and the bench `Bot` all
+  write into it, so the bot exercises the same code a player does.
+- `Humanoid`: 20-bone `Skeleton3D`, skinned greybox mesh, AnimationTree with a
+  1D blend of idle/walk/run. Bone names match a Rigify export so Blender
+  characters can drop in.
+- `Npc` (CharacterBody3D, wander / idle / flee) and `NpcManager` (keeps 20
+  within 60m, recycles, never frees). `Crowd`: one MultiMesh, 150 walkers,
+  limbs swung in `crowd.gdshader`.
+- `TrafficManager`: kinematic `AnimatableBody3D` vehicles on lanes, car-ahead
+  gap keeping, red-light stops, Bezier turns at junctions, recycling within
+  170m of the player.
+- `Taxi`: RigidBody3D with four raycast wheels (spring-damper, lateral grip,
+  rear drive, brake-then-reverse). Tuned for 30Hz physics. Chosen over
+  `VehicleBody3D` because the slice spec wants full control of the feel.
+- `ShoulderCamera`: SpringArm3D rig; foot 2.2m back/0.6m right/1.6m up,
+  car 5m, and the raised chase fallback.
+
+## Bench
+
+`Bot` scenarios match the Firebase Test Lab game-loop numbers: 1 walk
+(180s, 6 block edges), 2 drive (180s, about 12 edges), 3 soak (15 min of
+drive, park, walk, board), 4 headroom (drive with the cap off).
+`ci/check_results.py` checks `summary.json` against the pass marks; desktop
+CI enforces only the device-independent ones (draw calls, triangles,
+streaming), phones enforce all of them.
+
+## Decisions taken while building (vetoable)
+
+- Smart NPCs follow footpath loops from `CityLayout` instead of a baked
+  NavigationMesh: cheaper on phones and deterministic for the bot. A navmesh
+  comes back if missions need free pathing through lanes.
+- Blocks hold 60-70 buildings rather than 30-40: closer to Colaba density and
+  still inside the per-block budget.
+- Crowd animation is a vertex-shader limb swing rather than a baked
+  animation texture: one draw call either way, far less code.
+- Baked blocks are about 22MB for 49 blocks. Fine for the benchmark APK; the
+  real city will need texture atlases and shared modules to stay small.
+
+## Next steps
+
+1. Android export in CI (export templates from GitHub releases, debug keystore
+   generated in the job).
+2. Test Lab game-loop plugin: `TEST_LOOP` intent filter, scenario number and
+   log file into `DeviceInfo`, thermal headroom from `PowerManager`.
+3. First phone runs on the free Spark quota, then fallbacks if needed.

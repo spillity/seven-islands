@@ -1,0 +1,64 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+env:
+  GODOT_VERSION: "4.8"
+  GODOT: ${{ github.workspace }}/.godot-bin/Godot_v4.8-stable_linux.x86_64
+
+jobs:
+  test-and-bench:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache Godot
+        id: cache-godot
+        uses: actions/cache@v4
+        with:
+          path: .godot-bin
+          key: godot-${{ env.GODOT_VERSION }}-linux
+
+      - name: Download Godot
+        if: steps.cache-godot.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p .godot-bin && cd .godot-bin
+          curl -sSL -o g.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q g.zip && rm g.zip
+
+      - name: Install software GL
+        run: sudo apt-get update -q && sudo apt-get install -yq xvfb mesa-utils libgl1-mesa-dri
+
+      - name: Import project
+        run: timeout 300 $GODOT --headless --path . --import || true
+
+      - name: Bake greybox blocks
+        run: $GODOT --headless --path . -s res://tools/bake_blocks.gd
+
+      - name: Unit tests (GUT)
+        run: $GODOT --headless --path . -s addons/gut/gut_cmdln.gd -gexit -gjunit_xml_file=bench_out/gut.xml
+
+      - name: Bot routes on desktop (budget check)
+        run: |
+          mkdir -p bench_out
+          for s in 1 2; do
+            xvfb-run -a -s "-screen 0 1280x720x24" timeout 900 $GODOT --path . \
+              --rendering-driver opengl3 --resolution 1280x720 --fixed-fps 30 -- \
+              --scenario=$s --bench-out=$PWD/bench_out/route$s
+          done
+
+      - name: Check pass marks
+        run: python3 ci/check_results.py bench_out/route1 bench_out/route2
+
+      - name: Upload results and screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bench-desktop-${{ github.sha }}
+          path: bench_out/
+          retention-days: 30

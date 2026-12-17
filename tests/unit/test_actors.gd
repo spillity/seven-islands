@@ -1,0 +1,39 @@
+extends GutTest
+## Humanoid rig, NPC states and the crowd.
+
+func test_humanoid_has_20_bone_skeleton_and_blends():
+	var h := Humanoid.create(3)
+	add_child_autofree(h)
+	assert_eq(h.skeleton.get_bone_count(), 20)
+	h.set_speed(4.5)
+	await wait_frames(3)
+	var bp: float = h.anim_tree.get("parameters/blend_position")
+	assert_gt(bp, 0.5)
+
+
+func test_npc_flees_from_a_fast_car():
+	var n := Npc.new()
+	n.setup(1, 9)
+	add_child_autofree(n)
+	n.place_on_lot(Vector2(300, 300), 0.1)
+	n.threaten(n.global_position + Vector3(0, 0, -6), Vector3(0, 0, 12))
+	assert_eq(n.state, Npc.State.FLEE)
+
+
+func test_npc_manager_keeps_npcs_near_player():
+	var m := NpcManager.new()
+	add_child_autofree(m)
+	m.setup(8, 4, Vector3(500, 0, 500))
+	for i in 10:
+		m.update_npcs(1.0 / 30.0, Vector3(500 + i * 20, 0, 500), [])
+	for n in m.npcs:
+		assert_lt(n.global_position.distance_to(Vector3(680, 0, 500)), NpcManager.RADIUS + 15.0)
+
+
+func test_crowd_is_one_multimesh():
+	var c := Crowd.new()
+	add_child_autofree(c)
+	c.setup(150, 1, Vector3(500, 0, 500))
+	c.update_crowd(0.1, Vector3(500, 0, 500))
+	assert_eq(c.multimesh.instance_count, 150)
+	assert_eq(c.multimesh.mesh.get_surface_count(), 1)

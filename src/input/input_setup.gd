@@ -1,0 +1,46 @@
+extends Node
+## Registers the input map in code (keeps project.godot readable) and turns
+## keyboard and mouse into a PlayerInput each frame (autoload "InputSetup").
+
+const ACTIONS := {
+	"move_forward": [KEY_W, KEY_UP],
+	"move_back": [KEY_S, KEY_DOWN],
+	"move_left": [KEY_A, KEY_LEFT],
+	"move_right": [KEY_D, KEY_RIGHT],
+	"sprint": [KEY_SHIFT],
+	"interact": [KEY_F, KEY_E],
+	"horn": [KEY_H],
+	"brake": [KEY_SPACE],
+}
+
+var desktop := PlayerInput.new()
+var _mouse_look := Vector2.ZERO
+
+
+func _ready() -> void:
+	for action in ACTIONS:
+		if not InputMap.has_action(action):
+			InputMap.add_action(action)
+		for key in ACTIONS[action]:
+			var ev := InputEventKey.new()
+			ev.physical_keycode = key
+			InputMap.action_add_event(action, ev)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		_mouse_look += event.relative * 0.004
+
+
+## Fills `out` from keyboard and mouse. Touch UI adds on top of this.
+func read_desktop(out: PlayerInput) -> void:
+	var v := Input.get_vector("move_left", "move_right", "move_back", "move_forward")
+	out.move = v
+	out.sprint = Input.is_action_pressed("sprint")
+	out.interact = Input.is_action_just_pressed("interact")
+	out.horn = Input.is_action_pressed("horn")
+	out.throttle = maxf(0.0, v.y)
+	out.brake = maxf(maxf(0.0, -v.y), 1.0 if Input.is_action_pressed("brake") else 0.0)
+	out.steer = v.x
+	out.look = _mouse_look
+	_mouse_look = Vector2.ZERO

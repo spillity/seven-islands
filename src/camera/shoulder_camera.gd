@@ -1,0 +1,94 @@
+class_name ShoulderCamera
+extends Node3D
+## Behind-the-shoulder camera on a SpringArm3D. On foot: 2.2m back, 0.6m
+## right, 1.6m up, 60 degree FOV. In the taxi it pulls back to 5m and
+## swings behind the car. "raised" mode is the chase-camera fallback from the
+## design plan's risk table.
+
+const FOOT := {"length": 2.2, "height": 1.6, "side": 0.6, "pitch": -0.12}
+const CAR := {"length": 5.0, "height": 1.9, "side": 0.0, "pitch": -0.16}
+const RAISED := {"length": 4.5, "height": 3.4, "side": 0.0, "pitch": -0.38}
+
+var target: Node3D
+var in_car := false
+var mode := "shoulder"
+var yaw := 0.0
+var pitch := -0.12
+var camera: Camera3D
+var arm: SpringArm3D
+var _pivot: Node3D
+var _len := 2.2
+var _height := 1.6
+var _side := 0.6
+var _manual_t := 0.0
+
+
+func _ready() -> void:
+	name = "CameraRig"
+	top_level = true
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	_pivot = Node3D.new()
+	_pivot.name = "Pivot"
+	add_child(_pivot)
+	arm = SpringArm3D.new()
+	arm.name = "SpringArm3D"
+	arm.collision_mask = 1
+	arm.margin = 0.25
+	var sphere := SphereShape3D.new()
+	sphere.radius = 0.2
+	arm.shape = sphere
+	_pivot.add_child(arm)
+	camera = Camera3D.new()
+	camera.name = "Camera3D"
+	camera.fov = 60.0
+	camera.near = 0.15
+	camera.far = 250.0
+	camera.current = true
+	arm.add_child(camera)
+
+
+func setup(far: float) -> void:
+	camera.far = far
+
+
+## look: radians this frame from touch drag, mouse or bot.
+func update_camera(delta: float, look: Vector2) -> void:
+	if target == null:
+		return
+	var p := _profile()
+	_len = lerpf(_len, p.length, 1.0 - exp(-4.0 * delta))
+	_height = lerpf(_height, p.height, 1.0 - exp(-4.0 * delta))
+	_side = lerpf(_side, p.side, 1.0 - exp(-4.0 * delta))
+	if look.length_squared() > 0.0:
+		_manual_t = 1.5
+	yaw -= look.x
+	pitch = clampf(pitch - look.y, -1.0, 0.35)
+	_manual_t -= delta
+	if in_car and _manual_t <= 0.0:
+		# swing behind the car when the player is not steering the camera
+		var f := -target.get_global_transform_interpolated().basis.z
+		var car_yaw := atan2(-f.x, -f.z)
+		yaw = lerp_angle(yaw, car_yaw, 1.0 - exp(-2.5 * delta))
+		pitch = lerpf(pitch, p.pitch, 1.0 - exp(-2.0 * delta))
+	if mode == "raised" and _manual_t <= 0.0:
+		pitch = lerpf(pitch, p.pitch, 1.0 - exp(-2.0 * delta))
+	var follow := target.get_global_transform_interpolated().origin + Vector3(0, _height, 0)
+	global_position = global_position.lerp(follow, 1.0 - exp(-12.0 * delta)) if global_position.distance_to(follow) < 8.0 else follow
+	_pivot.basis = Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch)
+	arm.position = Vector3(_side, 0, 0)
+	arm.spring_length = _len
+
+
+func _profile() -> Dictionary:
+	if mode == "raised":
+		return RAISED
+	return CAR if in_car else FOOT
+
+
+func snap() -> void:
+	if target:
+		var p := _profile()
+		_len = p.length
+		_height = p.height
+		_side = p.side
+		global_position = target.global_position + Vector3(0, _height, 0)

@@ -1,0 +1,47 @@
+; Seven Islands - Godot 4.8 project
+config_version=5
+
+[application]
+config/name="Seven Islands"
+config/description="Open-source Mumbai open-world story game. Greybox benchmark build."
+run/main_scene="res://scenes/bench_world.tscn"
+config/features=PackedStringArray("4.8", "GL Compatibility")
+run/max_fps=30
+config/icon="res://icon.svg"
+
+[autoload]
+Config="*res://src/core/game_config.gd"
+InputSetup="*res://src/input/input_setup.gd"
+BenchRecorder="*res://src/bench/bench_recorder.gd"
+BlockStreamer="*res://src/world/block_streamer.gd"
+
+[display]
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/handheld/orientation=4
+window/vsync/vsync_mode=1
+
+[input_devices]
+pointing/emulate_touch_from_mouse=true
+pointing/emulate_mouse_from_touch=false
+
+[physics]
+3d/physics_engine="Jolt Physics"
+common/physics_ticks_per_second=30
+common/max_physics_steps_per_frame=4
+common/physics_interpolation=true
+
+[rendering]
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+textures/vram_compression/import_etc2_astc=true
+scaling_3d/scale=0.7
+lights_and_shadows/directional_shadow/size=1024
+lights_and_shadows/directional_shadow/size.mobile=1024
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality=0
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality.mobile=0
+anti_aliasing/quality/msaa_3d=0
+occlusion_culling/use_occlusion_culling=true
+environment/defaults/default_clear_color=Color(0.85, 0.6, 0.45, 1)

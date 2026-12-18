@@ -1,0 +1,33 @@
+[gd_resource type="Resource" script_class="VehicleProfile" format=3]
+
+[ext_resource type="Script" path="res://src/vehicles/vehicle_profile.gd" id="1_veska"]
+
+[sub_resource type="Curve" id="Curve_85u2q"]
+_data = [Vector2(0, 1), 0.0, -0.6, 1, 1, Vector2(1, 0.4), -0.6, 0.0, 1, 1]
+point_count = 2
+
+[resource]
+script = ExtResource("1_veska")
+kind = "scooter"
+label = "Hawa scooter"
+mesh = "scooter_body"
+mass = 190.0
+top_speed = 16.7
+accel = 5.2
+brake = 9.0
+reverse = 2.5
+drag = 0.08
+max_steer = 34.0
+min_steer = 9.0
+grip_cap = 6.0
+wheel_r = 0.23
+rest = 0.32
+box = Vector3(0.7, 1, 1.8)
+seat = Vector3(0, 0.55, 0.15)
+two_wheeler = true
+axles = Array[Vector3]([Vector3(0.22, -0.62, 1), Vector3(0.22, 0.62, 0)])
+torque = SubResource("Curve_85u2q")
+lean_max = 28.65
+horn = "horn_scooter"
+camera = "bike"
+passengers = 1

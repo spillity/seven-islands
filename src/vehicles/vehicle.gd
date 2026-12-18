@@ -1,44 +1,13 @@
 class_name Vehicle
 extends RigidBody3D
-## One arcade driving controller for every drivable vehicle (scooter,
-## motorbike, taxi, hatchback, tempo). RigidBody3D with four raycast wheels:
+## One arcade driving controller for every drivable vehicle. Each vehicle's
+## numbers come from its VehicleProfile (data/vehicles/<kind>.tres): mass,
+## speeds, torque curve, gears, steering, wheel layout (axles), lean, body
+## roll and three-wheeler tip-over. RigidBody3D with raycast wheels:
 ## spring-damper suspension, lateral grip, rear drive, brake-then-reverse.
-## Forces scale with mass so one set of ratios tunes every vehicle. Two
-## wheelers lock roll and pitch and lean the body visually instead, which
-## keeps them stable at 30 physics ticks. Front faces -Z.
-
-const SPECS := {
-	"scooter": {
-		"label": "Scooter", "mass": 190.0, "top_speed": 16.7, "accel": 5.2, "brake": 9.0,
-		"max_steer": 34.0, "min_steer": 9.0, "half_track": 0.22, "half_base": 0.62, "wheel_r": 0.23,
-		"rest": 0.32, "box": Vector3(0.7, 1.0, 1.8), "two_wheeler": true, "mesh": "scooter_body",
-		"seat": Vector3(0, 0.55, 0.15), "reverse": 2.5, "drag": 0.08,
-	},
-	"motorbike": {
-		"label": "Motorbike", "mass": 230.0, "top_speed": 25.0, "accel": 6.0, "brake": 9.5,
-		"max_steer": 30.0, "min_steer": 6.0, "half_track": 0.22, "half_base": 0.7, "wheel_r": 0.3,
-		"rest": 0.34, "box": Vector3(0.7, 1.1, 2.0), "two_wheeler": true, "mesh": "motorbike_body",
-		"seat": Vector3(0, 0.62, 0.1), "reverse": 2.5, "drag": 0.06,
-	},
-	"taxi": {
-		"label": "Taxi", "mass": 1150.0, "top_speed": 22.2, "accel": 4.52, "brake": 7.83,
-		"max_steer": 32.0, "min_steer": 7.0, "half_track": 0.72, "half_base": 1.3, "wheel_r": 0.32,
-		"rest": 0.45, "box": Vector3(1.6, 0.9, 4.1), "two_wheeler": false, "mesh": "taxi_body",
-		"seat": Vector3(0.35, 0.5, 0.0), "reverse": 5.0, "drag": 0.45,
-	},
-	"hatch": {
-		"label": "Hatchback", "mass": 950.0, "top_speed": 25.0, "accel": 5.0, "brake": 8.5,
-		"max_steer": 33.0, "min_steer": 7.0, "half_track": 0.68, "half_base": 1.15, "wheel_r": 0.3,
-		"rest": 0.42, "box": Vector3(1.6, 0.9, 3.7), "two_wheeler": false, "mesh": "hatch_body",
-		"seat": Vector3(0.35, 0.5, 0.0), "reverse": 5.0, "drag": 0.4,
-	},
-	"tempo": {
-		"label": "Delivery tempo", "mass": 1700.0, "top_speed": 16.7, "accel": 3.0, "brake": 6.5,
-		"max_steer": 30.0, "min_steer": 9.0, "half_track": 0.8, "half_base": 1.5, "wheel_r": 0.36,
-		"rest": 0.5, "box": Vector3(1.8, 1.6, 4.6), "two_wheeler": false, "mesh": "tempo_body",
-		"seat": Vector3(0.4, 0.8, -1.2), "reverse": 4.0, "drag": 0.6,
-	},
-}
+## Forces scale with mass so one set of ratios tunes every vehicle. Two and
+## three wheelers lock roll and pitch and show lean and roll visually,
+## which keeps them stable at 30 physics ticks. Front faces -Z.
 
 const SPRING_PER_KG := 27.8
 const DAMPER_PER_KG := 2.78
@@ -50,14 +19,21 @@ const FRICTION := 1.05
 const A_LAT := 7.0
 const A_LAT_TWO := 6.0
 const GRIP_ASSIST := 3.0
-const STEER_IN := 2.4         ## rad/s toward the wanted angle
 const STEER_OUT := 4.5        ## rad/s back to centre
 const PARK_AFTER := 0.6       ## seconds still before an empty vehicle parks
+const TIP_HOLD := 0.5         ## seconds past tip_over before a three-wheeler goes over
+const RIGHT_AFTER := 2.5      ## seconds on its side before it is set upright again
+const G := 9.8
 
 signal crashed(strength: float, other: Node)
+signal tipped
 
 var kind := "taxi"
-var spec: Dictionary
+var profile: VehicleProfile
+var spec: Dictionary             ## the profile's numbers, plus half_base
+var gear := 1
+var wheel_lifted := false        ## three-wheelers: an inner wheel is off the road
+var tipped_over := false
 var input := PlayerInput.new()
 var occupied := false
 var steer_angle := 0.0
@@ -71,6 +47,15 @@ var _grounded := 0
 var _still_t := 0.0
 var _prev_v := Vector3.ZERO
 var _crash_cool := 0.0
+var _shell: Node3D               ## the body mesh; rolls and dives on its springs
+var _driven := 2
+var _shift_t := 0.0
+var _tip_t := 0.0
+var _down_t := 0.0
+var _roll := 0.0
+var _dive := 0.0
+var _prev_fwd := 0.0
+var _tip_axis := Vector3.ZERO
 
 
 static func create(vehicle_kind: String) -> Vehicle:
@@ -80,16 +65,17 @@ static func create(vehicle_kind: String) -> Vehicle:
 
 
 func _ready() -> void:
-	spec = SPECS[kind]
+	profile = VehicleProfile.for_kind(kind)
+	spec = _spec_of(profile)
 	if name == "" or name.begins_with("@"):
 		name = kind.capitalize()
-	mass = spec.mass
+	mass = profile.mass
 	collision_layer = 8
 	collision_mask = 1 | 2 | 4 | 32
 	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
 	center_of_mass = Vector3(0, 0.35, 0.1)
 	angular_damp_mode = RigidBody3D.DAMP_MODE_REPLACE
-	angular_damp = 1.5 if not spec.two_wheeler else 3.0
+	angular_damp = 1.5 if not profile.two_wheeler else 3.0
 	linear_damp_mode = RigidBody3D.DAMP_MODE_REPLACE
 	linear_damp = 0.0
 	can_sleep = false
@@ -97,31 +83,63 @@ func _ready() -> void:
 	contact_monitor = true
 	max_contacts_reported = 4
 	freeze_mode = RigidBody3D.FREEZE_MODE_STATIC
-	if spec.two_wheeler:
-		axis_lock_angular_x = true
-		axis_lock_angular_z = true
-	var ht: float = spec.half_track
-	var hb: float = spec.half_base
-	var my: float = spec.rest
-	_wheels = [
-		[Vector3(-ht, my, -hb), true], [Vector3(ht, my, -hb), true],
-		[Vector3(-ht, my, hb), false], [Vector3(ht, my, hb), false],
-	]
+	_lock_roll(profile.two_wheeler or profile.is_three_wheeler())
+	var my := profile.rest
+	_wheels = []
+	for a in profile.axles:
+		var steered := a.z > 0.5
+		if a.x < 0.01:
+			_wheels.append([Vector3(0, my, a.y), steered])
+		else:
+			_wheels.append([Vector3(-a.x, my, a.y), steered])
+			_wheels.append([Vector3(a.x, my, a.y), steered])
+	_driven = 0
+	for w in _wheels:
+		_driven += 0 if w[1] else 1
+	_driven = maxi(_driven, 1)
+	_compress.resize(_wheels.size())
+	_compress.fill(0.0)
 	var cs := CollisionShape3D.new()
 	var box := BoxShape3D.new()
-	var bs: Vector3 = spec.box
+	var bs := profile.box
 	box.size = bs
 	cs.shape = box
-	cs.position = Vector3(0, bs.y * 0.5 + 0.4 * (spec.rest / 0.45), 0)
+	cs.position = Vector3(0, bs.y * 0.5 + 0.4 * (profile.rest / 0.45), 0)
 	add_child(cs)
 	body_node = Node3D.new()
 	body_node.name = "BodyPivot"
 	add_child(body_node)
+	_shell = Node3D.new()
+	_shell.name = "Shell"
+	body_node.add_child(_shell)
 	var body := MeshInstance3D.new()
 	body.name = "Body"
 	body.mesh = _body_mesh()
-	body_node.add_child(body)
+	if profile.mesh_has_wheels:
+		# that mesh sits on the ground; the body origin rides wheel_r minus the
+		# static sag above it
+		body.position.y = -(profile.wheel_r - G / (_wheels.size() * SPRING_PER_KG))
+	_shell.add_child(body)
 	_build_wheels()
+
+
+static func _spec_of(p: VehicleProfile) -> Dictionary:
+	var zmin := INF
+	var zmax := -INF
+	for a in p.axles:
+		zmin = minf(zmin, a.y)
+		zmax = maxf(zmax, a.y)
+	return {
+		"label": p.label, "mass": p.mass, "top_speed": p.top_speed, "accel": p.accel, "brake": p.brake,
+		"max_steer": p.max_steer, "min_steer": p.min_steer, "wheel_r": p.wheel_r, "rest": p.rest,
+		"box": p.box, "two_wheeler": p.two_wheeler, "mesh": p.mesh, "seat": p.seat,
+		"reverse": p.reverse, "drag": p.drag, "half_base": maxf((zmax - zmin) * 0.5, 0.3),
+	}
+
+
+func _lock_roll(on: bool) -> void:
+	axis_lock_angular_x = on
+	axis_lock_angular_z = on
 
 
 func _body_mesh() -> Mesh:
@@ -147,7 +165,7 @@ func _build_wheels() -> void:
 		mi.mesh = wheel_mesh
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		# two wheelers draw one wheel per axle, on the centre line
-		mi.visible = not spec.two_wheeler or i % 2 == 0
+		mi.visible = not profile.mesh_has_wheels and (not spec.two_wheeler or i % 2 == 0)
 		body_node.add_child(mi)
 		_wheel_nodes.append(mi)
 
@@ -162,6 +180,10 @@ func speed() -> float:
 
 func is_two_wheeler() -> bool:
 	return spec.two_wheeler
+
+
+func is_three_wheeler() -> bool:
+	return profile.is_three_wheeler()
 
 
 ## Where the driver sits, in world space.
@@ -183,6 +205,9 @@ func _physics_process(delta: float) -> void:
 	if freeze:
 		return
 	_crash_check(delta)
+	if tipped_over:
+		_while_tipped(delta)
+		return
 	if not occupied:
 		_still_t = _still_t + delta if linear_velocity.length() < 0.3 else 0.0
 		if _still_t > PARK_AFTER and _grounded >= 2:
@@ -204,17 +229,18 @@ func _physics_process(delta: float) -> void:
 	var speed_t := clampf(absf(v_fwd) / top, 0.0, 1.0)
 	var max_angle := lerpf(deg_to_rad(spec.max_steer), deg_to_rad(spec.min_steer), speed_t)
 	# cap: wheelbase * a_lat / v^2 is the angle that holds a_lat at this speed
-	var a_lat: float = A_LAT_TWO if spec.two_wheeler else A_LAT
+	var a_lat := profile.grip_cap
 	var v2 := maxf(v_fwd * v_fwd, 1.0)
 	max_angle = minf(max_angle, atan(2.0 * float(spec.half_base) * a_lat / v2))
 	var want := -steer_in * max_angle
-	var rate := STEER_OUT if absf(want) < absf(steer_angle) or signf(want) != signf(steer_angle) else STEER_IN
+	var rate := STEER_OUT if absf(want) < absf(steer_angle) or signf(want) != signf(steer_angle) else profile.steer_rate
 	steer_angle = move_toward(steer_angle, want, rate * delta)
 	var spring := SPRING_PER_KG * m
 	var damper := DAMPER_PER_KG * m
 	var grip := GRIP_PER_KG * m
 	var rest: float = spec.rest
 	var wr: float = spec.wheel_r
+	var thrust := throttle * engine / _driven * profile.torque_at(speed_t) * _gearbox(delta, speed_t, throttle)
 
 	var space := get_world_3d().direct_space_state
 	_grounded = 0
@@ -247,10 +273,10 @@ func _physics_process(delta: float) -> void:
 		var f_long := 0.0
 		if not is_front:
 			if throttle > 0.0 and v_fwd < top:
-				f_long += throttle * engine * 0.5 * (1.0 - 0.6 * speed_t)
+				f_long += thrust
 			if brake > 0.0 and v_fwd < 0.5 and throttle <= 0.0 and occupied:
 				if v_fwd > -spec.reverse:
-					f_long -= brake * engine * 0.35 * 0.5
+					f_long -= brake * engine * 0.35 / _driven
 		if not occupied:
 			# handbrake on: stop whichever way it was rolling, forwards or back
 			f_long -= clampf(long_v * m * 2.0, -brake_f * 0.25, brake_f * 0.25)
@@ -270,12 +296,86 @@ func _physics_process(delta: float) -> void:
 		var want_yaw := v_fwd * tan(steer_angle) / (2.0 * float(spec.half_base))
 		var yaw_err := want_yaw - angular_velocity.dot(up)
 		apply_torque(up * yaw_err * m * float(spec.half_base) * float(spec.half_base) * 4.0)
+	var corner := v_fwd * angular_velocity.dot(up)     # sideways accel, + turning left
 	if spec.two_wheeler:
 		# visual lean into turns: lean ~ v * yaw rate
-		var target_lean := clampf(-angular_velocity.y * v_fwd * 0.06, -0.5, 0.5)
-		lean = lerpf(lean, target_lean, 1.0 - exp(-8.0 * delta))
+		var lim := deg_to_rad(profile.lean_max)
+		var target_lean := clampf(-corner * 0.06, -lim, lim)
+		lean = lerpf(lean, target_lean, 1.0 - exp(-profile.lean_rate * delta))
 		body_node.basis = Basis(Vector3.FORWARD, lean)
+	else:
+		_body_roll(delta, corner, v_fwd)
+		if profile.is_three_wheeler():
+			_tip_check(delta, corner, v_fwd)
 	_update_wheels(delta, v_fwd)
+
+
+## Thrust multiplier from the gearbox: a short dip on each upshift.
+func _gearbox(delta: float, speed_t: float, throttle: float) -> float:
+	if profile.gears <= 0:
+		return 1.0
+	var g := clampi(int(speed_t * profile.gears) + 1, 1, profile.gears)
+	if g > gear and throttle > 0.0:
+		_shift_t = profile.shift_dip
+	gear = g
+	_shift_t = maxf(0.0, _shift_t - delta)
+	return 0.35 if _shift_t > 0.0 else 1.0
+
+
+## Body roll out of turns and dive under braking, on the shell only so the
+## wheels stay on the road.
+func _body_roll(delta: float, corner: float, v_fwd: float) -> void:
+	var a_long := (v_fwd - _prev_fwd) / maxf(delta, 0.001)
+	_prev_fwd = v_fwd
+	var lift := 0.0
+	if wheel_lifted:
+		lift = deg_to_rad(6.0) * signf(corner)
+	var k := 1.0 - exp(-6.0 * delta)
+	_roll = lerpf(_roll, deg_to_rad(profile.roll_per_g * clampf(corner / G, -1.0, 1.0)) + lift, k)
+	_dive = lerpf(_dive, deg_to_rad(profile.dive_per_g * clampf(a_long / G, -1.0, 1.0)), k)
+	_shell.basis = Basis(Vector3.FORWARD, _roll) * Basis(Vector3.RIGHT, _dive)
+
+
+## Three-wheelers: corner too hard above tip_speed and the inner rear wheel
+## lifts; keep it past tip_over and the vehicle goes over on its side.
+func _tip_check(delta: float, corner: float, v_fwd: float) -> void:
+	var a := absf(corner)
+	var fast := absf(v_fwd) > profile.tip_speed
+	wheel_lifted = fast and a > profile.tip_lift
+	_tip_t = _tip_t + delta if fast and a > profile.tip_over else 0.0
+	if _tip_t < TIP_HOLD:
+		return
+	tipped_over = true
+	wheel_lifted = false
+	_down_t = 0.0
+	_lock_roll(false)
+	# it falls to the outside of the turn
+	_tip_axis = -global_transform.basis.z * signf(corner)
+	tipped.emit()
+
+
+## On its side: roll over to ~75 degrees, scrape to a stop, then after a
+## moment it is set back on its wheels (the driver rocks it upright).
+func _while_tipped(delta: float) -> void:
+	_down_t += delta
+	var roll := global_transform.basis.y.angle_to(Vector3.UP)
+	angular_velocity = _tip_axis * 3.5 if roll < 1.3 else Vector3.ZERO
+	var flat := Vector3(linear_velocity.x, 0, linear_velocity.z)
+	linear_velocity -= flat * minf(1.0, 2.5 * delta)
+	if _down_t > RIGHT_AFTER and flat.length() < 2.0:
+		_set_upright()
+
+
+func _set_upright() -> void:
+	var f := -global_transform.basis.z
+	f.y = 0.0
+	if f.length() < 0.1:
+		f = global_transform.basis.y
+		f.y = 0.0
+	place(global_position + Vector3(0, 0.3, 0), f.normalized())
+	tipped_over = false
+	_tip_t = 0.0
+	_lock_roll(true)
 
 
 ## A sudden loss of speed against something solid is a crash. Emits once per

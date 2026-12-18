@@ -30,6 +30,7 @@ const PARKED := [
 	["taxi", "sea_flat", 0.0, 0.0],
 	["hatch", "grant_road", 0.0, 0.0],
 	["tempo", "zipzap_hub", 15.0, 0.0],
+	["auto", "tapri", 14.0, 0.0],
 ]
 
 const GIVER_LOOKS := {
@@ -119,6 +120,7 @@ func _ready() -> void:
 		var lane: Array = Places.lane_near(Places.pos(spec[1]) + Vector3(spec[2], 0, spec[3]))
 		v.place(lane[0] + Vector3(0, 0.3, 0), lane[1])
 		v.crashed.connect(_on_vehicle_crashed.bind(v))
+		v.tipped.connect(_on_vehicle_tipped.bind(v))
 		vehicles.append(v)
 	var sc := _vehicle_of("scooter")
 	if state.vehicle_pos != Vector3.ZERO and sc:
@@ -494,6 +496,13 @@ func _on_vehicle_crashed(strength: float, other: Node, v: Vehicle) -> void:
 		hud.toast("Ouch. Back on the bike.", 2.5)
 	elif strength > 4.0:
 		hud.toast(SHOUTS[randi() % SHOUTS.size()], 2.0)
+
+
+func _on_vehicle_tipped(v: Vehicle) -> void:
+	if player.in_vehicle != v:
+		return
+	cam.bump(6.0)
+	hud.toast("अरे बाप रे! Rikku is on its side. Hold on...", 2.5)
 
 
 ## A saved or rescue position is usable: on land, in an open district, not

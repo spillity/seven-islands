@@ -37,8 +37,9 @@ func test_taxi_reaches_city_speed_and_respects_top_speed():
 	t.input.throttle = 1.0
 	await wait_physics_frames(30 * 20)
 	var kmh := t.speed() * 3.6
-	assert_gt(kmh, 70.0, "reaches 70 km/h in 20 s (got %.1f)" % kmh)
-	assert_lt(kmh, 85.0, "top speed about 80 km/h (got %.1f)" % kmh)
+	var top := Taxi.TOP_SPEED * 3.6
+	assert_gt(kmh, top * 0.88, "reaches city speed in 20 s (got %.1f of %.0f)" % [kmh, top])
+	assert_lt(kmh, top * 1.06, "respects top speed (got %.1f)" % kmh)
 
 
 func test_taxi_brakes_to_a_stop():
@@ -99,7 +100,7 @@ func _make(kind: String) -> Vehicle:
 
 
 func test_every_vehicle_settles_and_drives():
-	for kind in Vehicle.SPECS:
+	for kind in VehicleProfile.kinds():
 		var v := _make(kind)
 		await wait_physics_frames(45)
 		assert_true(v.is_grounded(), "%s on its wheels" % kind)
@@ -179,3 +180,65 @@ func test_hitting_a_wall_reports_a_crash():
 	assert_gt(hits.size(), 0, "crash reported")
 	if hits.size() > 0:
 		assert_gt(hits[0], 4.0)
+
+
+func test_profiles_load_with_the_plan_names():
+	var names := {}
+	for k in VehicleProfile.kinds():
+		names[k] = VehicleProfile.for_kind(k).label
+	assert_eq(names.get("auto"), "Rikku auto")
+	assert_eq(names.get("taxi"), "Pankhudi Deluxe taxi")
+	assert_true(VehicleProfile.for_kind("auto").is_three_wheeler(), "the auto has three wheels")
+	assert_false(VehicleProfile.for_kind("taxi").is_three_wheeler())
+
+
+func test_auto_cruises_a_gentle_bend_on_all_three_wheels():
+	var v := _make("auto")
+	await wait_physics_frames(30)
+	assert_true(v.is_grounded(), "three wheels down")
+	v.input.throttle = 1.0
+	await wait_physics_frames(30 * 6)
+	v.input.steer = 0.25
+	var lifted := false
+	for i in 30 * 3:
+		await wait_physics_frames(1)
+		lifted = lifted or v.wheel_lifted
+	assert_false(lifted, "a gentle bend keeps every wheel down")
+	assert_false(v.tipped_over)
+
+
+func test_auto_lifts_a_wheel_then_tips_over_at_full_lock():
+	var v := _make("auto")
+	var tips := []
+	v.tipped.connect(func(): tips.append(1))
+	await wait_physics_frames(30)
+	v.input.throttle = 1.0
+	await wait_physics_frames(30 * 8)
+	assert_gt(v.speed(), v.profile.tip_speed, "fast enough to tip")
+	v.input.steer = -1.0
+	var lifted := false
+	for i in 30 * 3:
+		await wait_physics_frames(1)
+		lifted = lifted or v.wheel_lifted
+		if v.tipped_over:
+			break
+	assert_true(lifted, "the inner wheel lifts first")
+	assert_eq(tips.size(), 1, "then it goes over")
+	v.input.throttle = 0.0
+	v.input.steer = 0.0
+	await wait_physics_frames(30 * 1)
+	assert_lt(v.global_transform.basis.y.y, 0.8, "on its side")
+	await wait_physics_frames(30 * 4)
+	assert_false(v.tipped_over, "set back on its wheels")
+	assert_gt(v.global_transform.basis.y.y, 0.97, "upright again")
+
+
+func test_taxi_body_rolls_out_of_a_turn():
+	var t := _make_taxi()
+	await wait_physics_frames(20)
+	t.input.throttle = 1.0
+	await wait_physics_frames(30 * 5)
+	t.input.steer = -1.0
+	await wait_physics_frames(30 * 2)
+	assert_gt(t._roll, 0.01, "shell rolls to the outside of a left turn")
+	assert_gt(t.global_transform.basis.y.y, 0.97, "chassis stays flat")

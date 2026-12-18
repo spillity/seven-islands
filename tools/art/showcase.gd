@@ -68,6 +68,15 @@ func _init() -> void:
 		_look(Vector3(3.5, 1.3, 3.0), Vector3(0.5, 1.0, 0)),
 	]
 	_people = people
+	# pose line-up: Adi riding, driving, sitting, waving, talking
+	var poses := ["ride", "drive", "sit", "wave", "talk"]
+	for i in poses.size():
+		var a := Humanoid.create_adi() if i % 2 == 0 else Humanoid.create(0, Humanoid.friend_outfit())
+		root.add_child(a)
+		a.position = Vector3(-14.0 + i * 1.3, 0.45 if poses[i] in ["ride", "drive", "sit"] else 0.0, 3.0)
+		a.rotation.y = PI * 0.8
+		a.set_state(poses[i])
+	_cams.append(_look(Vector3(-11.4, 1.3, 7.5), Vector3(-11.4, 0.9, 3.0)))
 
 
 func _look(from: Vector3, to: Vector3) -> Transform3D:

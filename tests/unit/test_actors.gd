@@ -7,8 +7,10 @@ func test_humanoid_has_20_bone_skeleton_and_blends():
 	assert_eq(h.skeleton.get_bone_count(), 20)
 	h.set_speed(4.5)
 	await wait_frames(3)
-	var bp: float = h.anim_tree.get("parameters/blend_position")
+	var bp: float = h.anim_tree.get("parameters/loco/blend_position")
 	assert_gt(bp, 0.5)
+	h.set_state("ride")
+	assert_eq(h.get_state(), "ride")
 
 
 func test_npc_flees_from_a_fast_car():

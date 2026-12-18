@@ -42,6 +42,8 @@ var gear := 1
 var wheel_lifted := false        ## three-wheelers: an inner wheel is off the road
 var tipped_over := false
 var lights: PoliceLights         ## siren vehicles only
+var audio: VehicleAudio
+var siren := false               ## siren and lights on (siren vehicles)
 var input := PlayerInput.new()
 var occupied := false
 var steer_angle := 0.0
@@ -137,6 +139,27 @@ func _ready() -> void:
 		lights = PoliceLights.make(roof - float(RIDE_HEIGHT.get(kind, profile.wheel_r - sag)), -0.2)
 		_shell.add_child(lights)
 	_build_wheels()
+	audio = VehicleAudio.new()
+	audio.setup(profile.horn, profile.siren)
+	add_child(audio)
+	if lights:
+		lights.on = false
+
+
+func honk() -> void:
+	audio.honk()
+
+
+## Siren vehicles: the horn button switches the siren and lights instead.
+func toggle_siren() -> void:
+	set_siren(not siren)
+
+
+func set_siren(on: bool) -> void:
+	siren = on and profile.siren
+	audio.set_siren(siren)
+	if lights:
+		lights.on = siren
 
 
 static func _spec_of(p: VehicleProfile) -> Dictionary:

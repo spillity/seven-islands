@@ -85,3 +85,20 @@ func test_traffic_car_can_be_taken():
 	add_child_autofree(v)
 	v.place(info.xform.origin, -info.xform.basis.z)
 	assert_almost_eq(v.global_position.distance_to(at), 0.1, 0.2, "stand-in where the car was")
+
+
+func test_traffic_pulls_over_for_a_siren_behind():
+	var rt := RoadTraffic.new()
+	add_child_autofree(rt)
+	rt.setup(6, 0, 0, 9, Places.pos("tapri"))
+	await wait_physics_frames(3)
+	var c: RoadTraffic.Car = rt.cars[0]
+	for i in 30 * 2:
+		var f := -c.body.global_transform.basis.z
+		rt.sirens = [{"pos": c.body.global_position - f * 15.0, "fwd": f}]
+		await wait_physics_frames(1)
+	assert_gt(c.pull, 0.5, "edged over to the kerb")
+	assert_lte(c.speed, 2.6, "crawling")
+	rt.sirens = []
+	await wait_physics_frames(30 * 2)
+	assert_lt(c.pull, 0.1, "back in lane once it has passed")

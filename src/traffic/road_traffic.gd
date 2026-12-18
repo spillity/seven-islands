@@ -37,6 +37,7 @@ class Car:
 	var hit_t := 0.0              ## seconds left stopped after a knock
 	var shove := Vector3.ZERO     ## sideways knock still to apply
 	var variant := 0
+	var pull := 0.0               ## 0..1 edged over to the kerb for a siren
 
 
 var cars: Array[Car] = []
@@ -46,6 +47,7 @@ var obstacles: Array = []         ## [{pos, vel, radius}] the player and parked 
 var month := 12
 var allow_autos := true
 var honked := 0                   ## horn events, for the HUD / audio
+var sirens: Array = []            ## [{pos, fwd}] police with the siren on; traffic ahead pulls over
 var _rng := RandomNumberGenerator.new()
 var _map: MapData
 var _by_body := {}
@@ -169,7 +171,19 @@ func _clear_at(p: Vector3, self_car: Car, r: float) -> bool:
 func _apply(c: Car, p: Vector3, f: Vector3) -> void:
 	if f.length_squared() < 0.0001:
 		f = Vector3.FORWARD
-	c.body.global_transform = Transform3D(Basis.looking_at(f.normalized(), Vector3.UP), p + c.shove)
+	var fn := f.normalized()
+	var left := Vector3(fn.z, 0, -fn.x)
+	c.body.global_transform = Transform3D(Basis.looking_at(fn, Vector3.UP), p + c.shove + left * c.pull * 1.3)
+
+
+## A siren close behind, coming this way: edge left and crawl.
+func _siren_behind(c: Car, pos: Vector3, fwd: Vector3) -> bool:
+	for sr in sirens:
+		var rel: Vector3 = pos - sr.pos
+		var d := rel.length()
+		if d < 45.0 and d > 1.0 and rel.dot(sr.fwd) > 0.0 and fwd.dot(sr.fwd) > 0.3 and absf(rel.cross(fwd).y) < 6.0:
+			return true
+	return false
 
 
 func _physics_process(delta: float) -> void:
@@ -237,6 +251,10 @@ func _drive(c: Car, delta: float) -> void:
 	var target := c.max_speed
 	var pos := c.body.global_position
 	var fwd := -c.body.global_transform.basis.z
+	var yielding := not sirens.is_empty() and _siren_behind(c, pos, fwd)
+	c.pull = move_toward(c.pull, 1.0 if yielding else 0.0, delta * 0.8)
+	if yielding:
+		target = minf(target, 2.5)
 	var gap := _gap_ahead(c, pos, fwd)
 	if gap < INF:
 		target = minf(target, maxf(0.0, (gap - 2.5) * 0.9))

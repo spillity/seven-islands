@@ -88,9 +88,12 @@ var heat := Heat.new()
 var police: PoliceChase
 var _dialog_cb := Callable()       ## non-mission dialogue (borrow, caught) answers here
 var meter: MeterDown
+var deliveries: TempoDeliveries
 var ride: HailedRide               ## Adi in the back of a hailed auto or taxi
 var _meter_obj := false            ## the HUD objective belongs to Meter Down
 var _hail_rng := RandomNumberGenerator.new()
+var _horn_was := false
+var _horn_times: Array[float] = []
 
 
 func _ready() -> void:
@@ -165,6 +168,13 @@ func _ready() -> void:
 	add_child(meter)
 	meter.toast_fn = func(t: String, sec: float) -> void: hud.toast(t, sec)
 	meter.paid.connect(_on_fare_paid)
+	deliveries = TempoDeliveries.new()
+	deliveries.month = state.month()
+	add_child(deliveries)
+	deliveries.toast_fn = func(t: String, sec: float) -> void: hud.toast(t, sec)
+	deliveries.delivered.connect(func(pay: int, kept: int) -> void:
+		state.money += pay
+		hud.toast("Delivered %d of %d crates: ₹%d" % [kept, TempoDeliveries.CRATES, pay], 3.0))
 	heat.changed.connect(_on_heat_changed)
 	npcs = NpcManager.new()
 	add_child(npcs)
@@ -646,6 +656,9 @@ func _process(delta: float) -> void:
 		driving = player.in_vehicle != null
 	if snap_now and runner.step_type() == "snap":
 		take_photo()
+	if driving and input.horn and not _horn_was:
+		_press_horn(player.in_vehicle)
+	_horn_was = input.horn
 	if driving:
 		player.in_vehicle.input.copy_from(input)
 	else:
@@ -666,6 +679,7 @@ func _process(delta: float) -> void:
 	police.view_dir = traffic.view_dir
 	heat.tick(delta, police.seen)
 	meter.update(delta, player.in_vehicle, not runner.is_running() and heat.level == 0)
+	deliveries.update(delta, player.in_vehicle, not runner.is_running() and heat.level == 0)
 	_meter_hud()
 	if Engine.get_process_frames() % 30 == 0:
 		_tidy_borrowed(focus)
@@ -677,7 +691,7 @@ func _process(delta: float) -> void:
 		runner.tick(delta, focus, player.in_vehicle.kind if driving else "")
 	elif _meter_obj:
 		hud.has_objective = true
-		hud.objective_pos = meter.target if meter.state == MeterDown.State.PICKUP else meter.dest
+		hud.objective_pos = _job_target()
 	elif not hud.has_objective or not runner.is_running():
 		var g := nearest_giver_any(focus)
 		hud.has_objective = not g.is_empty()
@@ -731,6 +745,10 @@ func _physics_process(delta: float) -> void:
 	var vf := -cam.camera.global_transform.basis.z
 	traffic.view_dir = Vector3(vf.x, 0, vf.z).normalized()
 	traffic.obstacles.clear()
+	traffic.sirens = police.siren_list()
+	if player.in_vehicle and player.in_vehicle.siren:
+		var pv := player.in_vehicle
+		traffic.sirens.append({"pos": pv.global_position, "fwd": -pv.global_transform.basis.z})
 	for v in vehicles:
 		if v.global_position.distance_to(focus) < 80.0:
 			traffic.obstacles.append({"pos": v.global_position, "vel": v.linear_velocity, "radius": 1.2})
@@ -889,6 +907,23 @@ func _steal_police_jeep(u: PoliceChase.Unit) -> void:
 	hud.toast("पुलिस की गाड़ी?! अब तो गया तू।", 3.0)
 
 
+## Tap the horn: a honk (its own sound per vehicle), or on the police jeep
+## the siren on/off. Leaning on it makes the street glare back.
+func _press_horn(v: Vehicle) -> void:
+	if v.profile.siren:
+		v.toggle_siren()
+		hud.toast("Siren on. Traffic edges over." if v.siren else "Siren off.", 1.5)
+		return
+	v.honk()
+	var now := Time.get_ticks_msec() / 1000.0
+	_horn_times.append(now)
+	while not _horn_times.is_empty() and now - _horn_times[0] > 4.0:
+		_horn_times.pop_front()
+	if _horn_times.size() >= 6:
+		_horn_times.clear()
+		hud.toast(["क्या बजा रहा है? बंद कर!", "Horn not OK please, bhai.", "कान फट जाएंगे, यार!"][randi() % 3], 2.0)
+
+
 # ------------------------------------------------------------------ rides and fares
 
 func _start_ride(c: RoadTraffic.Car, to: Vector3) -> void:
@@ -956,16 +991,22 @@ func _on_fare_paid(fare: int, tip: int) -> void:
 	hud.toast("Fare ₹%d%s" % [fare, "  + tip ₹%d" % tip if tip > 0 else "  (no tip, bumpy ride)"], 3.0)
 
 
+func _job_target() -> Vector3:
+	if deliveries.active:
+		return deliveries.dest
+	return meter.target if meter.state == MeterDown.State.PICKUP else meter.dest
+
+
 ## Meter Down borrows the objective card and compass while no mission runs.
 func _meter_hud() -> void:
 	hud.meter_text = meter.meter_text()
 	if runner.is_running():
 		_meter_obj = false
 		return
-	if meter.state == MeterDown.State.PICKUP or meter.state == MeterDown.State.RIDE:
+	if meter.state == MeterDown.State.PICKUP or meter.state == MeterDown.State.RIDE or deliveries.active:
 		_meter_obj = true
-		hud.objective_text = meter.objective_text()
-		var to := meter.target if meter.state == MeterDown.State.PICKUP else meter.dest
+		hud.objective_text = deliveries.objective_text() if deliveries.active else meter.objective_text()
+		var to := _job_target()
 		objective_marker.visible = true
 		objective_marker.global_position = Vector3(to.x, CityLayout.KERB_H, to.z)
 	elif _meter_obj:

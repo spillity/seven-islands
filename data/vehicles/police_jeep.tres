@@ -25,6 +25,6 @@ torque = SubResource("Curve_2xxjq")
 gears = 5
 roll_per_g = 3.5
 dive_per_g = 2.0
-horn = "horn_car"
+horn = "horn_air"
 siren = true
 passengers = 3

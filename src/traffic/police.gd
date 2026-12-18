@@ -28,6 +28,7 @@ class Unit:
 	var replan := 0.0
 	var leaving := false
 	var leave_t := 0.0
+	var audio: VehicleAudio
 
 
 var units: Array[Unit] = []
@@ -79,6 +80,7 @@ func _leave(u: Unit) -> void:
 	u.leaving = true
 	u.leave_t = 0.0
 	u.lights.on = false
+	u.audio.set_siren(false)
 
 
 func _spawn() -> Unit:
@@ -105,7 +107,12 @@ func _spawn() -> Unit:
 	var roof := mi.mesh.get_aabb().end.y if mi.mesh != null and mi.mesh.get_surface_count() > 0 else 1.6
 	u.lights = PoliceLights.make(roof, -0.2)
 	u.body.add_child(u.lights)
+	var au := VehicleAudio.new()
+	au.setup("horn_air", true)
+	u.body.add_child(au)
+	u.audio = au
 	add_child(u.body)
+	au.set_siren(true)
 	u.heading = at.dir
 	_put(u, at.pos)
 	u.body.reset_physics_interpolation()
@@ -276,6 +283,15 @@ func take(u: Unit) -> Transform3D:
 	units.erase(u)
 	u.body.queue_free()
 	return xf
+
+
+## Jeeps with the siren on, for traffic to pull over: [{pos, fwd}].
+func siren_list() -> Array:
+	var out := []
+	for u in units:
+		if not u.leaving:
+			out.append({"pos": u.body.global_position, "fwd": u.heading})
+	return out
 
 
 func is_police(body: Node) -> bool:

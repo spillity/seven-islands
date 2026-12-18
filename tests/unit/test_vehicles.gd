@@ -242,3 +242,64 @@ func test_taxi_body_rolls_out_of_a_turn():
 	await wait_physics_frames(30 * 2)
 	assert_gt(t._roll, 0.01, "shell rolls to the outside of a left turn")
 	assert_gt(t.global_transform.basis.y.y, 0.97, "chassis stays flat")
+
+
+func test_every_vehicle_has_its_own_horn_and_the_jeep_a_siren():
+	var seen := {}
+	for k in VehicleProfile.kinds():
+		var p := VehicleProfile.for_kind(k)
+		assert_not_null(VehicleAudio.stream(p.horn), "%s horn %s exists" % [k, p.horn])
+		seen[p.horn] = true
+	assert_gte(seen.size(), 5, "horns differ between vehicles")
+	var s := VehicleAudio.stream("siren")
+	assert_not_null(s)
+	assert_eq(s.loop_mode, AudioStreamWAV.LOOP_FORWARD, "siren loops")
+	var v := _make("police_jeep")
+	await wait_physics_frames(2)
+	v.toggle_siren()
+	assert_true(v.siren and v.lights.on, "horn button switches siren and lights")
+	var car := _make("hatch")
+	car.toggle_siren()
+	assert_false(car.siren, "no siren on a hatchback")
+
+
+func _tempo_run(brake_hard: bool) -> int:
+	var td := TempoDeliveries.new()
+	add_child_autofree(td)
+	var v := _make("tempo")
+	await wait_physics_frames(30)
+	td.month = 12
+	v.global_position = Places.pos("tapri") + Vector3(0, 0.3, 0)   # the drop is picked on the real map
+	td._load(v)
+	v.place(Vector3(0, 0.3, 0), Vector3(0, 0, -1))
+	for c in td.crates:
+		c.queue_free()
+	td.crates.clear()
+	td._load_at(v, Vector3(5000, 0, 5000))
+	assert_true(td.active, "crates loaded")
+	for i in 30:
+		td.update(1.0 / 30.0, v, true)
+		await wait_physics_frames(1)
+	assert_eq(td.kept(), TempoDeliveries.CRATES, "crates sit on the roof at rest")
+	v.input.throttle = 0.7
+	for i in 30 * 5:
+		td.update(1.0 / 30.0, v, true)
+		await wait_physics_frames(1)
+	v.input.throttle = 0.0
+	v.input.brake = 1.0 if brake_hard else 0.25
+	for i in 30 * 5:
+		td.update(1.0 / 30.0, v, true)
+		await wait_physics_frames(1)
+	var k := td.kept()
+	v.queue_free()
+	return k
+
+
+func test_tempo_crates_survive_gentle_driving():
+	var k := await _tempo_run(false)
+	assert_eq(k, TempoDeliveries.CRATES, "gentle stop keeps every crate")
+
+
+func test_tempo_crates_slide_off_under_hard_braking():
+	var k := await _tempo_run(true)
+	assert_lt(k, TempoDeliveries.CRATES, "slamming the brakes loses cargo (kept %d)" % k)

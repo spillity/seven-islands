@@ -329,6 +329,7 @@ def taxi(body_only):
     for x in (-0.8, 0.8):
         rbox("mirror%s" % x, (x, 1.02, -0.6), (0.08, 0.06, 0.04), "chrome", 0.015)
     rbox("meter", (-0.82, 0.96, -0.85), (0.06, 0.12, 0.08), "dark", 0.01)   # flag meter on the wing
+    steering(0.36, 0.98, -0.52)
     if not body_only:
         for z in (-wz, wz):
             for x in (-ht, ht):
@@ -352,6 +353,7 @@ def hatch(body_only):
     rbox("plate_r", (0, 0.68, 1.88), (0.4, 0.1, 0.02), "plate", 0.0)
     for x in (-0.84, 0.84):
         rbox("mirror%s" % x, (x, 1.02, -0.78), (0.1, 0.08, 0.06), "paint", 0.02)
+    steering(0.36, 1.0, -0.62)
     if not body_only:
         for z in (-wz_f, wz_r):
             for x in (-ht, ht):
@@ -407,7 +409,7 @@ def auto(body_only):
     # passenger bench and driver seat
     rbox("bench", (0, 0.92, 0.85), (1.12, 0.14, 0.42), "seat", 0.05)
     rbox("bench_back", (0, 1.2, 1.12), (1.12, 0.42, 0.1), "seat", 0.04)
-    rbox("driver_seat", (0, 0.98, -0.25), (0.56, 0.1, 0.32), "seat", 0.04)
+    rbox("driver_seat", (0, 0.74, -0.25), (0.56, 0.1, 0.32), "seat", 0.04)
     # handlebar and headlamp
     tube("bar", [(-0.34, 1.12, -0.82), (-0.2, 1.16, -0.92), (0.2, 1.16, -0.92), (0.34, 1.12, -0.82)], 0.022, "dark")
     lamp("head", (0, 0.92, -1.42), 0.09, "front")
@@ -497,10 +499,49 @@ def tempo(with_wheels):
     rbox("plate_r", (0, 0.75, 2.17), (0.4, 0.1, 0.02), "plate", 0.0)
     for x in (-0.92, 0.92):
         rbox("mirror%s" % x, (x, 1.55, -1.95), (0.06, 0.16, 0.08), "dark", 0.02)
+    steering(0.42, 1.35, -1.78)
     if with_wheels:
         for z in (-1.5, 1.5):
             for x in (-0.8, 0.8):
                 wheel("w%s%s" % (x, z), (x, 0.36, z), 0.36, 0.22)
+
+
+def steering(x, y, z, tilt=0.45, r=0.17):
+    """Steering wheel ring and column for right-hand drive cabins."""
+    pts = []
+    for i in range(13):
+        a = math.tau * i / 12
+        pts.append((x + r * math.cos(a), y + r * math.sin(a) * math.cos(tilt), z - r * math.sin(a) * math.sin(tilt)))
+    tube("steer_ring", pts, 0.018, "dark")
+    tube("steer_col", [(x, y, z), (x, y - 0.25, z - 0.3)], 0.02, "dark")
+
+
+def police_jeep(with_wheels):
+    """Boxy patrol jeep (generic): high flat bonnet, hard top, bull bar,
+    spare wheel on the tailgate. White with a blue band."""
+    wz, wy, r, ht = 1.3, 0.33, 0.33, 0.72
+    body = profile("body", [(-1.98, 0.42), (-2.0, 0.98), (-1.9, 1.08), (-0.75, 1.1), (1.95, 1.1), (2.0, 0.98),
+                            (2.0, 0.42)], 1.66, "paint", bev=0.07, segs=2)
+    arch_cut(body, [(0, wy, -wz), (0, wy, wz)], r + 0.07, 2.2)
+    profile("band", [(-2.01, 0.72), (2.01, 0.72), (2.01, 0.86), (-2.01, 0.86)], 1.68, "paint2", bev=0.02, segs=1)
+    sedan_cabin("cab", [(-0.75, 1.1), (-0.45, 1.86), (1.9, 1.88), (1.95, 1.1)], 1.6, "paint", "paint", 0.95)
+    rbox("grille", (0, 0.86, -2.02), (1.0, 0.3, 0.04), "dark", 0.03)
+    for x in (-0.6, 0.6):
+        lamp("head%s" % x, (x, 0.88, -2.03), 0.1, "front")
+        rbox("tail%s" % x, (x * 1.2, 0.85, 2.02), (0.12, 0.22, 0.04), "tail", 0.02)
+    tube("bullbar", [(-0.7, 0.45, -2.12), (-0.7, 0.9, -2.14), (0.7, 0.9, -2.14), (0.7, 0.45, -2.12)], 0.03, "dark")
+    rbox("bumper_f", (0, 0.5, -2.06), (1.7, 0.14, 0.12), "dark", 0.04)
+    rbox("bumper_r", (0, 0.5, 2.06), (1.7, 0.14, 0.12), "dark", 0.04)
+    rbox("plate_f", (0, 0.62, -2.14), (0.4, 0.1, 0.02), "plate", 0.0)
+    wheel("spare", (0, 1.2, 2.14), 0.32, 0.2)
+    for x in (-0.9, 0.9):
+        rbox("mirror%s" % x, (x, 1.3, -0.72), (0.08, 0.14, 0.06), "dark", 0.02)
+    rbox("light_base", (0, 1.92, -0.2), (0.9, 0.06, 0.24), "dark", 0.02)   # PoliceLights sits here
+    steering(0.38, 1.15, -0.55)
+    if with_wheels:
+        for z in (-wz, wz):
+            for x in (-ht, ht):
+                wheel("w%s%s" % (x, z), (x, wy, z), r, 0.24)
 
 
 def wheel_unit():
@@ -512,7 +553,8 @@ BUILDS = {
     "taxi": lambda: taxi(False), "taxi_body": lambda: taxi(True),
     "hatch": lambda: hatch(False), "hatch_body": lambda: hatch(True),
     "bus": bus,
-    "auto": lambda: auto(False),
+    "auto": lambda: auto(False), "auto_body": lambda: auto(True),
+    "police_jeep": lambda: police_jeep(True), "police_jeep_body": lambda: police_jeep(False),
     "scooter_body": scooter,
     "motorbike": lambda: motorbike(True), "motorbike_body": lambda: motorbike(False),
     "tempo": lambda: tempo(True), "tempo_body": lambda: tempo(False),

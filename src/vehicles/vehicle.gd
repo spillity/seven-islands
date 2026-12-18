@@ -33,7 +33,8 @@ var variant := 0                 ## colour variant of the body mesh (from traffi
 var borrowed := false            ## taken from traffic (paid for or stolen); freed when left far behind
 var stolen := false
 ## Settled height of the origin above the road per kind (measured headless).
-const RIDE_HEIGHT := {"scooter": 0.14, "motorbike": 0.21, "taxi": 0.23, "hatch": 0.21, "tempo": 0.27}
+const RIDE_HEIGHT := {"scooter": 0.14, "motorbike": 0.21, "taxi": 0.23, "hatch": 0.21, "tempo": 0.27,
+	"auto": 0.13, "police_jeep": 0.24}
 
 var profile: VehicleProfile
 var spec: Dictionary             ## the profile's numbers, plus half_base
@@ -131,7 +132,9 @@ func _ready() -> void:
 	body.position.y = -float(RIDE_HEIGHT.get(kind, profile.wheel_r - sag))
 	_shell.add_child(body)
 	if profile.siren:
-		lights = PoliceLights.make(profile.box.y + 0.62 - float(RIDE_HEIGHT.get(kind, profile.wheel_r - sag)), 0.1)
+		# on the roof of the modelled body (its top), else above the collision box
+		var roof := body.mesh.get_aabb().end.y if body.mesh != null else profile.box.y + 0.62
+		lights = PoliceLights.make(roof - float(RIDE_HEIGHT.get(kind, profile.wheel_r - sag)), -0.2)
 		_shell.add_child(lights)
 	_build_wheels()
 

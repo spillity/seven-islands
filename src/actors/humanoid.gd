@@ -573,7 +573,7 @@ static func _build_library(heads: Array[Vector3], body := "male") -> AnimationLi
 	# motorbike feet on the pegs, hands on the grips
 	lib.add_animation("ride", _anim(2.0, hips, _ride.bind(86.0, -110.0, 80.0, 16.0, -20.0)))
 	lib.add_animation("ride_bike", _anim(2.0, hips, _ride.bind(72.0, -104.0, 78.0, 14.0, -24.0)))
-	lib.add_animation("drive", _anim(2.0, hips, _ride.bind(82.0, -78.0, 38.0, 42.0, -2.0)))
+	lib.add_animation("drive", _anim(2.0, hips, _ride.bind(84.0, -28.0, 62.0, 24.0, -4.0)))
 	lib.add_animation("sit", _anim(4.0, hips, _sit))
 	lib.add_animation("wave", _anim(1.2, hips, _wave))
 	lib.add_animation("talk", _anim(2.4, hips, _talk))

@@ -24,7 +24,7 @@ static var _ground_style := {
 	MapData.G.LAND: ["dust", 3.0, Color(0.74, 0.68, 0.62)], MapData.G.ROAD: ["dust", 3.0, Color(0.74, 0.68, 0.62)],
 	MapData.G.WALK: ["dust", 3.0, Color(0.74, 0.68, 0.62)], MapData.G.SAND: ["sand", 3.0, Color(1, 1, 1)],
 	MapData.G.GRASS: ["grass", 4.0, Color(1, 1, 1)], MapData.G.PITCH: ["grass", 4.0, Color(1.05, 1.0, 0.85)],
-	MapData.G.RAIL: ["ballast", 2.0, Color(1, 1, 1)], MapData.G.PROM: ["paving", 2.0, Color(0.95, 0.92, 0.88)],
+	MapData.G.RAIL: ["ballast", 2.0, Color(1, 1, 1)], MapData.G.PROM: ["dust", 3.0, Color(0.74, 0.68, 0.62)],
 }
 
 
@@ -310,71 +310,97 @@ static func _build_roads(map: MapData, c: Vector2i, o: Vector3, m: MeshBuilder, 
 			var mid := map.edge_point(e, (s0 + s1) * 0.5)
 			if not cell_rect.has_point(Vector2(mid.x, mid.z)):
 				continue
-			# follow the polyline inside the piece at its own vertices
+			# one continuous strip through the piece, mitred at the polyline's
+			# own vertices
 			var ss := _stations(map, e, s0, s1)
+			var cps: Array[Vector3] = []
+			var sides: Array[Vector3] = []
+			for st in ss:
+				var mt := map.edge_miter(e, st)
+				cps.append(Vector3(mt[0].x, 0, mt[0].y) - o)
+				sides.append(Vector3(mt[1].x, 0, mt[1].y))
+			var up := Vector3(0, ROAD_Y, 0)
+			m.tile("asphalt", Vector2(4, 4))
 			for t in ss.size() - 1:
-				var fa := map.edge_frame(e, ss[t])
-				var fb := map.edge_frame(e, ss[t + 1])
-				var pa := Vector3(fa[0].x, 0, fa[0].y) - o
-				var pb := Vector3(fb[0].x, 0, fb[0].y) - o
-				var d: Vector2 = (fb[0] - fa[0])
-				if d.length() < 0.01:
-					continue
-				d = d.normalized()
-				var nrm := Vector3(-d.y, 0, d.x)
-				m.tile("asphalt", Vector2(4, 4))
-				_flat(m, [pa - nrm * half + Vector3(0, ROAD_Y, 0), pb - nrm * half + Vector3(0, ROAD_Y, 0),
-					pb + nrm * half + Vector3(0, ROAD_Y, 0), pa + nrm * half + Vector3(0, ROAD_Y, 0)], Palette.ASPHALT)
-				m.tile()
-				# footpaths, trimmed back from junctions
-				var fs0 := maxf(ss[t], trim_a)
-				var fs1 := minf(ss[t + 1], L - trim_b)
-				if fs1 - fs0 > 0.5:
-					var qa := Vector3(map.edge_frame(e, fs0)[0].x, 0, map.edge_frame(e, fs0)[0].y) - o
-					var qb := Vector3(map.edge_frame(e, fs1)[0].x, 0, map.edge_frame(e, fs1)[0].y) - o
-					for side: float in [-1.0, 1.0]:
-						var inner := nrm * side * half
-						var outer := nrm * side * (half + MapData.FOOT)
-						var probe := (qa + qb) * 0.5 + o + nrm * side * (half + MapData.FOOT * 0.5)
-						if not map.is_land_at(probe):
+				_flat(m, [cps[t] - sides[t] * half + up, cps[t + 1] - sides[t + 1] * half + up,
+					cps[t + 1] + sides[t + 1] * half + up, cps[t] + sides[t] * half + up], Palette.ASPHALT)
+			m.tile()
+			# footpaths, trimmed back from junctions, same mitred stations
+			var fss := PackedFloat32Array()
+			for st in ss:
+				if st >= trim_a and st <= L - trim_b:
+					fss.append(st)
+			if ss[0] < trim_a and ss[ss.size() - 1] > trim_a:
+				fss.insert(0, trim_a)
+			if ss[ss.size() - 1] > L - trim_b and ss[0] < L - trim_b:
+				fss.append(L - trim_b)
+			fss.sort()
+			if fss.size() >= 2 and fss[fss.size() - 1] - fss[0] > 0.5:
+				var fp: Array[Vector3] = []
+				var fsd: Array[Vector3] = []
+				for st in fss:
+					var mt := map.edge_miter(e, st)
+					fp.append(Vector3(mt[0].x, 0, mt[0].y) - o)
+					fsd.append(Vector3(mt[1].x, 0, mt[1].y))
+				var hk := Vector3(0, kh, 0)
+				for side: float in [-1.0, 1.0]:
+					var probe := (fp[0] + fp[fp.size() - 1]) * 0.5 + o + fsd[0] * side * (half + MapData.FOOT * 0.5)
+					if not map.is_land_at(probe):
+						continue
+					# on the sea front the footpath widens into the promenade and
+					# runs right up to the sea wall, following the road's curve
+					var widths := PackedFloat32Array()
+					for t in fp.size():
+						widths.append(_walk_width(map, fp[t] + o, fsd[t].normalized() * side, half, rank))
+					for t in fp.size() - 1:
+						if fss[t + 1] - fss[t] < 0.05:
 							continue
+						var ia := fp[t] + fsd[t] * side * half
+						var ib := fp[t + 1] + fsd[t + 1] * side * half
+						var oa := fp[t] + fsd[t] * side * (half + widths[t])
+						var ob := fp[t + 1] + fsd[t + 1] * side * (half + widths[t + 1])
 						m.tile("paving", Vector2(2, 2))
-						var top := [qa + inner + Vector3(0, kh, 0), qb + inner + Vector3(0, kh, 0), qb + outer + Vector3(0, kh, 0), qa + outer + Vector3(0, kh, 0)]
+						var top := [ia + hk, ib + hk, ob + hk, oa + hk]
 						_flat(m, top, Palette.FOOTPATH)
 						faces.append_array([top[0], top[1], top[2], top[0], top[2], top[3]])
 						m.tile("kerb", Vector2(3, 0.3))
-						var ka := qa + inner
-						var kb := qb + inner
 						if side > 0.0:
-							_wall(m, kb, ka, 0.0, kh, Palette.KERB)
+							_wall(m, ib, ia, 0.0, kh, Palette.KERB)
 						else:
-							_wall(m, ka, kb, 0.0, kh, Palette.KERB)
-						faces.append_array([ka, kb, kb + Vector3(0, kh, 0), ka, kb + Vector3(0, kh, 0), ka + Vector3(0, kh, 0)])
+							_wall(m, ia, ib, 0.0, kh, Palette.KERB)
+						faces.append_array([ia, ib, ib + hk, ia, ib + hk, ia + hk])
 						m.tile()
-						# lamps and trees along the big roads
-						if rank <= 1 and rng.randf() < 0.5:
-							var lp := (qa + qb) * 0.5 + nrm * side * (half + 0.35) + Vector3(0, kh, 0)
-							var q := _quad_of(lp)
-							solids.append([Transform3D(Basis.IDENTITY, lp + Vector3(0, 1.5, 0)), Vector3(0.25, 3.0, 0.25)])
-							props[q].box(lp + Vector3(0, 3.5, 0), Vector3(0.14, 7.0, 0.14), Palette.POLE)
-							props[q].box(lp + Vector3(0, 6.9, 0) - nrm * side * 0.9, Vector3(0.1, 0.1, 0.1) + (nrm * side).abs() * 1.8, Palette.POLE)
-							props[q].box(lp + Vector3(0, 6.8, 0) - nrm * side * 1.7, Vector3(0.5, 0.18, 0.3), Palette.LAMP)
-						elif rank >= 1 and rng.randf() < 0.18:
-							var tp := (qa + qb) * 0.5 + nrm * side * (half + MapData.FOOT - 0.6) + Vector3(0, kh, 0)
-							var q2 := _quad_of(tp)
-							solids.append([Transform3D(Basis.IDENTITY, tp + Vector3(0, 1.5, 0)), Vector3(0.4, 3.0, 0.4)])
-							BlockGenerator._tree(props[q2], cuts[q2], tp, rng.randf_range(0.8, 1.15), rng)
-				# centre dashes on two-way roads, away from junctions
-				if not map.e_oneway[e] and rank <= 2:
-					m.tile()
-					var s := ceilf(ss[t] / 6.0) * 6.0
-					while s + 3.0 <= ss[t + 1]:
-						if s > trim_a + 2.0 and s + 3.0 < L - trim_b - 2.0:
-							var da := map.edge_point(e, s) - o
-							var db := map.edge_point(e, s + 3.0) - o
-							var w := nrm * 0.08
-							_flat(m, [da - w + Vector3(0, DASH_Y, 0), db - w + Vector3(0, DASH_Y, 0), db + w + Vector3(0, DASH_Y, 0), da + w + Vector3(0, DASH_Y, 0)], Palette.MARKING)
-						s += 6.0
+					# lamps and trees along the big roads, one chance per piece side
+					var mid_i := fp.size() / 2
+					var mp := (fp[0] + fp[fp.size() - 1]) * 0.5 if fp.size() == 2 else fp[mid_i]
+					var ms := fsd[0] if fp.size() == 2 else fsd[mid_i]
+					ms = ms.normalized()
+					if rank <= 1 and rng.randf() < 0.5:
+						var lp := mp + ms * side * (half + 0.35) + hk
+						var q := _quad_of(lp)
+						solids.append([Transform3D(Basis.IDENTITY, lp + Vector3(0, 1.5, 0)), Vector3(0.25, 3.0, 0.25)])
+						props[q].box(lp + Vector3(0, 3.5, 0), Vector3(0.14, 7.0, 0.14), Palette.POLE)
+						var arm := -ms * side
+						props[q].beam(lp + Vector3(0, 6.9, 0), lp + Vector3(0, 6.9, 0) + arm * 1.8, 0.1, Palette.POLE)
+						props[q].box(lp + Vector3(0, 6.8, 0) + arm * 1.7, Vector3(0.5, 0.18, 0.5), Palette.LAMP)
+					elif rank >= 1 and rng.randf() < 0.18:
+						var tp := mp + ms * side * (half + MapData.FOOT - 0.6) + hk
+						var q2 := _quad_of(tp)
+						solids.append([Transform3D(Basis.IDENTITY, tp + Vector3(0, 1.5, 0)), Vector3(0.4, 3.0, 0.4)])
+						BlockGenerator._tree(props[q2], cuts[q2], tp, rng.randf_range(0.8, 1.15), rng)
+			# centre dashes on two-way roads, away from junctions
+			if not map.e_oneway[e] and rank <= 2:
+				var sd := ceilf(s0 / 6.0) * 6.0
+				while sd + 3.0 <= s1:
+					if sd > trim_a + 2.0 and sd + 3.0 < L - trim_b - 2.0:
+						var ma := map.edge_miter(e, sd)
+						var mb := map.edge_miter(e, sd + 3.0)
+						var da := Vector3(ma[0].x, DASH_Y, ma[0].y) - o
+						var db := Vector3(mb[0].x, DASH_Y, mb[0].y) - o
+						var wa := Vector3(ma[1].x, 0, ma[1].y).normalized() * 0.08
+						var wb := Vector3(mb[1].x, 0, mb[1].y).normalized() * 0.08
+						_flat(m, [da - wa, db - wb, db + wb, da + wa], Palette.MARKING)
+					sd += 6.0
 	# junction discs at nodes in the cell
 	for e in map.edges_in_rect(cell_rect):
 		for nd: int in [map.e_a[e], map.e_b[e]]:
@@ -388,6 +414,22 @@ static func _build_roads(map: MapData, c: Vector2i, o: Vector3, m: MeshBuilder, 
 			m.tile("asphalt", Vector2(4, 4))
 			_disc(m, Vector3(np.x, ROAD_Y, np.y) - o, map.node_radius(nd) + 0.4, Palette.ASPHALT)
 			m.tile()
+
+
+## Footpath width at a point: FOOT, or out to just short of the sea where a
+## big road runs along the coast (the promenade).
+static func _walk_width(map: MapData, p: Vector3, out: Vector3, half: float, rank: int) -> float:
+	if rank > 1:
+		return MapData.FOOT
+	var d := half + MapData.FOOT
+	while d < half + 34.0:
+		var g := map.ground_at(p.x + out.x * d, p.z + out.z * d)
+		if g == MapData.G.SEA or g == MapData.G.WATER:
+			return clampf(d - half - 0.6, MapData.FOOT, 34.0)
+		if g != MapData.G.PROM and g != MapData.G.WALK and g != MapData.G.ROAD and d > half + MapData.FOOT + 3.0:
+			return MapData.FOOT
+		d += 1.0
+	return MapData.FOOT
 
 
 ## Distances along e from s0 to s1 including the polyline vertices between.

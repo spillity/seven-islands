@@ -299,7 +299,10 @@ def main():
     out_nodes = [[round(c, 2) for c in newpos[old]] for old in used]
     out_edges = []
     for ed in final:
-        pts = dp_simplify(ed["pts"], 0.8)
+        # keep the real curve: light simplification, then round every bend
+        # (Chaikin corner cutting, ends fixed) so a curve is a curve and not
+        # three straight roads stitched together
+        pts = dp_simplify(smooth(dp_simplify(ed["pts"], 0.3), 3), 0.06)
         wdt, lanes, rank = ROAD[ed["cls"]]
         out_edges.append({"a": remap[ed["a"]], "b": remap[ed["b"]], "cls": ed["cls"], "w": wdt,
                           "lanes": lanes, "oneway": ed["oneway"],
@@ -614,6 +617,32 @@ def place_buildings(a, edges, P):
                     out.append([round(fx, 2), round(fz, 2), round(yaw, 4), w, d, floors, STYLES.index(style), rnd.randrange(1 << 30)])
                     break
     return out
+
+
+def smooth(pts, iterations):
+    """Chaikin corner cutting with fixed ends; bends of under 4 degrees and
+    segments shorter than 1 m are left alone."""
+    for _ in range(iterations):
+        if len(pts) < 3:
+            return pts
+        out = [pts[0]]
+        for i in range(1, len(pts) - 1):
+            a, b, c = pts[i - 1], pts[i], pts[i + 1]
+            ab = math.atan2(b[1] - a[1], b[0] - a[0])
+            bc = math.atan2(c[1] - b[1], c[0] - b[0])
+            turn = abs((bc - ab + math.pi) % (2 * math.pi) - math.pi)
+            if turn < math.radians(4):
+                out.append(b)
+                continue
+            # cut a quarter of each neighbouring segment, at most 25 m
+            la, lc = math.dist(a, b), math.dist(b, c)
+            ka = min(0.25 * la, 25.0) / max(la, 1e-6)
+            kc = min(0.25 * lc, 25.0) / max(lc, 1e-6)
+            out.append((b[0] + (a[0] - b[0]) * ka, b[1] + (a[1] - b[1]) * ka))
+            out.append((b[0] + (c[0] - b[0]) * kc, b[1] + (c[1] - b[1]) * kc))
+        out.append(pts[-1])
+        pts = out
+    return pts
 
 
 def plen(pts):

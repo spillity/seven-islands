@@ -365,3 +365,28 @@ func random_walk_edge(p: Vector3, r: float, rng: RandomNumberGenerator, month :=
 			continue
 		return [e, side]
 	return []
+
+
+## Point at s on edge e and the side vector (-dir.y, dir.x) there, mitred at
+## polyline vertices so strips built from consecutive stations share their
+## edges: no wedge gaps on the outside of a bend, no overlap inside.
+## Returns [Vector2 point, Vector2 side (length >= 1 at bends)].
+func edge_miter(e: int, s: float) -> Array:
+	var pts := e_pts[e]
+	var cum := e_cum[e]
+	var n := pts.size()
+	for k in range(1, n - 1):
+		if absf(cum[k] - s) < 0.06:
+			var d0 := (pts[k] - pts[k - 1]).normalized()
+			var d1 := (pts[k + 1] - pts[k]).normalized()
+			var n0 := Vector2(-d0.y, d0.x)
+			var n1 := Vector2(-d1.y, d1.x)
+			var m := (n0 + n1)
+			if m.length() < 0.01:
+				return [pts[k], n1]
+			m = m.normalized()
+			var scale := 1.0 / maxf(m.dot(n1), 0.5)
+			return [pts[k], m * scale]
+	var fr := edge_frame(e, s)
+	var d: Vector2 = fr[1]
+	return [fr[0], Vector2(-d.y, d.x)]

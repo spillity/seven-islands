@@ -251,7 +251,8 @@ func _spawn_givers() -> void:
 		var g: String = m.giver
 		if giver_npcs.has(g) or not GIVER_LOOKS.has(g):
 			continue
-		var h := Humanoid.create(0, GIVER_LOOKS[g])
+		var outfit = Humanoid.giver_outfit(g)
+		var h := Humanoid.create(0, outfit if not outfit.is_empty() else GIVER_LOOKS[g])
 		h.name = "Giver_" + g
 		add_child(h)
 		var pos: Vector3 = m.start

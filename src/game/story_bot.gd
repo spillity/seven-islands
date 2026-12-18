@@ -30,6 +30,7 @@ var _pending_interact := false
 var _snap_i := 0
 var _completed := 0
 var _aim_tries := 0
+var _misses := 0
 var _shot_ride := false
 var _ride_t := 0.0
 var _ride_start := Vector3.ZERO
@@ -190,8 +191,10 @@ func step(input: PlayerInput) -> void:
 						var got: Array = world.take_photo()
 						shot("%s_photo_%s" % [r.mission.id, tg.id])
 						if got.is_empty():
-							_log("photo missed %s (aim %.3f)" % [tg.id, aim])
-							_finish("photo miss")
+							_misses += 1
+							_log("photo missed %s (aim %.3f), try %d, cam %s, dist %.1f, step %s" % [tg.id, aim, _misses, c.global_position, c.global_position.distance_to(tg.pos), r.step_type()])
+							if _misses >= 3:
+								_finish("photo miss")
 						_wait = 0.6
 				return
 		"rhythm":

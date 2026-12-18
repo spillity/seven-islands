@@ -131,7 +131,7 @@ static func creator_1() -> Dictionary:
 			]},
 			{"type": "snap", "text": "Take the three shots for Tanvi's reel", "targets": [
 				{"id": "sea_curve", "name": "The sea curve", "pos": Vector3(240, 2.0, 1700), "range": 140.0},
-				{"id": "chowpatty", "name": "Chowpatty beach", "pos": Vector3(250, 0.5, 1050), "range": 90.0},
+				{"id": "chowpatty", "name": "Chowpatty beach", "pos": Vector3(250, 2.0, 1050), "range": 90.0},
 				{"id": "tapri", "name": "Pandu-kaka's tapri", "pos": Vector3(650, 1.2, 1404), "range": 40.0},
 			]},
 			{"type": "goto", "need": "any", "text": "Bring the shots back to Tanvi", "pos": p(509, 1360), "radius": 5.0},

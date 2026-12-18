@@ -11,6 +11,18 @@ const ENTER_RANGE := 3.5
 const GIVER_RANGE := 3.0
 const AUTOSAVE_EVERY := 60.0
 
+## What the other driver shouts when you hit them (Mumbai street Hindi).
+const SHOUTS := [
+	"अबे! अंधा है क्या?",
+	"ओए! देख के चला ना!",
+	"साला, गाड़ी है या टैंक?",
+	"भाई, ब्रेक किस लिए है?",
+	"अरे बाप रे! पगला गया क्या?",
+	"ए हीरो, लाइसेंस है क्या?",
+	"तेरी तो...! रुक, रुक!",
+	"घर पे बता के आया क्या?",
+]
+
 const PARKED := [
 	# kind, place, metres east, metres south (snapped to the nearest lane)
 	["scooter", "adi_chawl", 0.0, 0.0],
@@ -52,6 +64,9 @@ var new_game := false
 var shots_out := ""
 var _touch_interact := false
 var _touch_snap := false
+var _touch_map := false
+var _map_held := false
+var map_screen: MapScreen
 var _autosave_t := 0.0
 var _failed_reason := ""
 var _zipzap_seed := 1
@@ -139,11 +154,15 @@ func _ready() -> void:
 	add_child(ui)
 	hud = GameHud.new()
 	ui.add_child(hud)
+	map_screen = MapScreen.new()
 	touch = TouchControls.new()
 	ui.add_child(touch)
 	touch.visible = cfg.is_touch()
 	touch.interact_pressed.connect(func(): _touch_interact = true)
 	touch.snap_pressed.connect(func(): _touch_snap = true)
+	touch.map_pressed.connect(func(): _touch_map = true)
+	ui.add_child(map_screen)
+	hud.key_hints = not cfg.is_touch()
 	dialogue = DialogueBox.new()
 	ui.add_child(dialogue)
 	dialogue.finished.connect(_on_dialogue_finished)
@@ -474,7 +493,7 @@ func _on_vehicle_crashed(strength: float, other: Node, v: Vehicle) -> void:
 		player.velocity = Vector3.ZERO
 		hud.toast("Ouch. Back on the bike.", 2.5)
 	elif strength > 4.0:
-		hud.toast(["Arre! Dekh ke!", "Bhai, brakes!", "Oye! Insurance hai?"][randi() % 3], 1.5)
+		hud.toast(SHOUTS[randi() % SHOUTS.size()], 2.0)
 
 
 ## A saved or rescue position is usable: on land, in an open district, not
@@ -554,7 +573,8 @@ func _process(delta: float) -> void:
 	if _quitting:
 		return
 	_gather_input(delta)
-	var busy := dialogue.is_open() or rhythm.visible
+	_update_map_screen(delta)
+	var busy := dialogue.is_open() or rhythm.visible or map_screen.visible
 	if busy:
 		input.move = Vector2.ZERO
 		input.throttle = 0.0
@@ -665,6 +685,34 @@ func _gather_input(_delta: float) -> void:
 		touch.apply(input)
 	input.interact = input.interact or _touch_interact or keep_interact
 	_touch_interact = false
+
+
+## M (or the MAP button) opens the full map; M, Esc or CLOSE shuts it.
+func _update_map_screen(delta: float) -> void:
+	var m_now := Input.is_physical_key_pressed(KEY_M)
+	var toggle := (m_now and not _map_held) or _touch_map
+	_map_held = m_now
+	_touch_map = false
+	if map_screen.visible and Input.is_physical_key_pressed(KEY_ESCAPE):
+		toggle = true
+	if toggle and not dialogue.is_open() and not rhythm.visible:
+		if map_screen.visible:
+			map_screen.close()
+			if not cfg.is_touch() and not autoplay:
+				Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		else:
+			map_screen.player_pos = _focus()
+			map_screen.player_yaw = hud.player_yaw
+			map_screen.objective_pos = hud.objective_pos
+			map_screen.has_objective = hud.has_objective
+			map_screen.objective_text = hud.objective_text
+			map_screen.givers = hud.givers
+			map_screen.month = state.month()
+			map_screen.open()
+			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	if map_screen.visible:
+		map_screen.player_pos = _focus()
+		map_screen.tick(delta)
 
 
 func _toggle_vehicle() -> void:

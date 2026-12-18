@@ -122,3 +122,8 @@ func test_old_grid_save_keeps_progress_but_not_positions():
 	assert_eq(s.vehicle_pos, Vector3.ZERO, "fallen scooter dropped")
 	var again := StoryState.from_dict(s.to_dict())
 	assert_eq(again.money, 270, "new saves round-trip")
+
+
+func test_ui_font_draws_devanagari():
+	var f := UiFonts.main()
+	assert_true(f.has_char("अ".unicode_at(0)), "Devanagari glyphs available")

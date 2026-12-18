@@ -8,6 +8,7 @@ extends Control
 
 signal interact_pressed
 signal snap_pressed
+signal map_pressed
 
 var mode := "foot"          ## "foot" or "car"
 var can_enter := false
@@ -31,7 +32,7 @@ func _ready() -> void:
 	name = "TouchControls"
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_font = ThemeDB.fallback_font
+	_font = UiFonts.main()
 	_layout()
 	get_viewport().size_changed.connect(_layout)
 
@@ -53,6 +54,7 @@ func _layout() -> void:
 		"right": {"rect": r.call(200, bottom - 190, 140, 140), "label": ">", "mode": "car"},
 		"exit": {"rect": r.call(right - 140, 215, 110, 80), "label": "EXIT", "mode": "car"},
 		"horn": {"rect": r.call(right - 270, 215, 110, 80), "label": "HORN", "mode": "car"},
+		"map": {"rect": r.call(right - 140, 305, 110, 70), "label": "MAP", "mode": "always"},
 	}
 	for k in _buttons:
 		_buttons[k]["touch"] = -1
@@ -66,6 +68,8 @@ func _visible_button(k: String) -> bool:
 		return mode == "foot" and can_enter
 	if m == "snap":
 		return snap_mode
+	if m == "always":
+		return true
 	return m == mode
 
 
@@ -82,6 +86,8 @@ func _input(event: InputEvent) -> void:
 						interact_pressed.emit()
 					elif k == "snap":
 						snap_pressed.emit()
+					elif k == "map":
+						map_pressed.emit()
 					queue_redraw()
 					get_viewport().set_input_as_handled()
 					return

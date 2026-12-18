@@ -27,6 +27,7 @@ var camera_yaw := 0.0
 var givers: Array = []             ## [{pos, title}]
 var month := 6
 var debug_text := ""
+var key_hints := false             ## desktop: show "M  Map" under the minimap
 var _toasts: Array = []            ## [{text, t}]
 var _font: Font
 var _flash := 0.0
@@ -36,7 +37,7 @@ func _ready() -> void:
 	name = "GameHud"
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_font = ThemeDB.fallback_font
+	_font = UiFonts.main()
 
 
 func toast(text: String, seconds := 3.0) -> void:
@@ -107,6 +108,8 @@ func _draw() -> void:
 		var a := clampf(t.t * 2.0, 0.0, 1.0)
 		_text(Vector2(vs.x * 0.5, vs.y * 0.3 + i * 34 * u), t.text, int(26 * u), Color(CREAM, a), HORIZONTAL_ALIGNMENT_CENTER, 0)
 	_draw_minimap(Vector2(vs.x - (MAP_R + 14) * u, (MAP_R + 14) * u), u)
+	if key_hints:
+		_text(Vector2(vs.x - (MAP_R + 14) * u, (2 * MAP_R + 44) * u), "M  ·  Map", int(17 * u), CREAM, HORIZONTAL_ALIGNMENT_CENTER, 0)
 	if debug_text != "":
 		_text(Vector2(16 * u, vs.y - 12 * u), debug_text, int(13 * u), Color(CREAM, 0.7))
 

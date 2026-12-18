@@ -42,7 +42,9 @@ extends Resource
 @export var tip_over := 0.0
 @export var tip_speed := 7.0
 @export var horn := "horn_small"
-@export var camera := "car"            ## "car", "bike" or "tall"
+@export var camera := "car"            ## "car", "auto", "bike" or "tall"
+@export var steer_ramp := 2.6          ## how fast a thumb or key press reaches full lock, per second
+@export var lane_assist := false       ## near-centre steering eases toward the road's heading
 @export var siren := false
 @export var passengers := 0            ## seats besides the driver
 

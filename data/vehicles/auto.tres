@@ -35,4 +35,6 @@ dive_per_g = 3.0
 tip_lift = 4.5
 tip_over = 5.4
 horn = "horn_auto"
+camera = "auto"
+steer_ramp = 3.0
 passengers = 3

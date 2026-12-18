@@ -10,10 +10,18 @@ const CAR := {"length": 5.0, "height": 1.9, "side": 0.0, "pitch": -0.16}
 const RAISED := {"length": 4.5, "height": 3.4, "side": 0.0, "pitch": -0.38}
 ## Two-wheelers: lower and closer, like the reel's street-level shots.
 const BIKE := {"length": 3.6, "height": 1.45, "side": 0.0, "pitch": -0.1}
+## Per vehicle (VehicleProfile.camera): the auto sits close and low, the
+## tempo high and far back so you can see over it.
+const AUTO := {"length": 4.2, "height": 1.75, "side": 0.0, "pitch": -0.13}
+const TALL := {"length": 6.6, "height": 2.7, "side": 0.0, "pitch": -0.2}
+const FOV := 56.0
+const FOV_FAST := 63.0           ## widens with speed so it feels fast
 
 var target: Node3D
 var in_car := false
 var on_bike := false
+var vehicle_cam := "car"         ## profile camera of the vehicle being driven
+var speed_t := 0.0               ## 0..1 of the vehicle's top speed
 var shake := 0.0                ## 0..1, decays; set by crashes
 var mode := "shoulder"
 var yaw := 0.0
@@ -60,6 +68,7 @@ func update_camera(delta: float, look: Vector2) -> void:
 	if target == null:
 		return
 	var p := _profile()
+	camera.fov = lerpf(camera.fov, lerpf(FOV, FOV_FAST, clampf(speed_t, 0.0, 1.0)) if in_car else FOV, 1.0 - exp(-3.0 * delta))
 	_len = lerpf(_len, p.length, 1.0 - exp(-4.0 * delta))
 	_height = lerpf(_height, p.height, 1.0 - exp(-4.0 * delta))
 	_side = lerpf(_side, p.side, 1.0 - exp(-4.0 * delta))
@@ -96,7 +105,12 @@ func _profile() -> Dictionary:
 	if mode == "raised":
 		return RAISED
 	if in_car:
-		return BIKE if on_bike else CAR
+		if on_bike or vehicle_cam == "bike":
+			return BIKE
+		match vehicle_cam:
+			"auto": return AUTO
+			"tall": return TALL
+		return CAR
 	return FOOT
 
 

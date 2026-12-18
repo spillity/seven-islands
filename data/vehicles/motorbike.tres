@@ -31,4 +31,5 @@ gears = 4
 lean_max = 28.65
 horn = "horn_bike"
 camera = "bike"
+steer_ramp = 3.5
 passengers = 1

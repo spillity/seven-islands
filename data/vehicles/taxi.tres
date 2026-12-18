@@ -23,4 +23,5 @@ shift_dip = 0.2
 roll_per_g = 4.0
 dive_per_g = 3.0
 horn = "horn_taxi"
+steer_ramp = 2.2
 passengers = 3

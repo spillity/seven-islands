@@ -93,6 +93,7 @@ var ride: HailedRide               ## Adi in the back of a hailed auto or taxi
 var _meter_obj := false            ## the HUD objective belongs to Meter Down
 var _hail_rng := RandomNumberGenerator.new()
 var _horn_was := false
+var _steer := 0.0                  ## ramped steering (digital thumbs and keys)
 var _horn_times: Array[float] = []
 
 
@@ -660,11 +661,15 @@ func _process(delta: float) -> void:
 		_press_horn(player.in_vehicle)
 	_horn_was = input.horn
 	if driving:
+		_shape_steering(player.in_vehicle, delta)
 		player.in_vehicle.input.copy_from(input)
 	else:
 		player.input.copy_from(input)
 	cam.in_car = driving
 	cam.on_bike = driving and player.in_vehicle.is_two_wheeler()
+	if driving:
+		cam.vehicle_cam = player.in_vehicle.profile.camera
+		cam.speed_t = absf(player.in_vehicle.speed()) / player.in_vehicle.profile.top_speed
 	cam.target = player.in_vehicle if driving else player
 	cam.update_camera(delta, input.look)
 	player.camera_yaw = cam.yaw
@@ -905,6 +910,32 @@ func _steal_police_jeep(u: PoliceChase.Unit) -> void:
 	player.enter(v)
 	heat.crime(3)
 	hud.toast("पुलिस की गाड़ी?! अब तो गया तू।", 3.0)
+
+
+## Steering feel per vehicle: a press ramps to full lock at the profile's
+## rate (quicker back to centre), and lane assist eases the wheel toward the
+## road's heading while the thumb is near centre.
+func _shape_steering(v: Vehicle, delta: float) -> void:
+	var want := input.steer
+	var rate := v.profile.steer_ramp * (2.0 if absf(want) < absf(_steer) or signf(want) != signf(_steer) else 1.0)
+	_steer = move_toward(_steer, want, rate * delta)
+	var out := _steer
+	if v.profile.lane_assist and absf(want) < 0.15 and absf(v.speed()) > 4.0:
+		out = clampf(out + _lane_nudge(v), -1.0, 1.0)
+	input.steer = out
+
+
+func _lane_nudge(v: Vehicle) -> float:
+	var r := MapData.get_map().nearest_road(v.global_position, 12.0)
+	if r.is_empty():
+		return 0.0
+	var fwd := -v.global_transform.basis.z
+	fwd.y = 0.0
+	var dir: Vector3 = r.dir if fwd.dot(r.dir) >= 0.0 else -r.dir
+	var ang := fwd.normalized().signed_angle_to(dir, Vector3.UP)
+	if absf(ang) > 0.6:
+		return 0.0                 # turning a corner on purpose
+	return -clampf(ang * 1.5, -0.35, 0.35)
 
 
 ## Tap the horn: a honk (its own sound per vehicle), or on the police jeep

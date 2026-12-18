@@ -29,4 +29,6 @@ roll_per_g = 5.0
 dive_per_g = 2.5
 horn = "horn_truck"
 camera = "tall"
+steer_ramp = 1.8
+lane_assist = true
 passengers = 1

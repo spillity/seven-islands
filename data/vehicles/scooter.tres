@@ -30,4 +30,5 @@ torque = SubResource("Curve_85u2q")
 lean_max = 28.65
 horn = "horn_scooter"
 camera = "bike"
+steer_ramp = 4.0
 passengers = 1

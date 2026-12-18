@@ -44,6 +44,17 @@ const SPRING_PER_KG := 27.8
 const DAMPER_PER_KG := 2.78
 const GRIP_PER_KG := 4.52
 const FRICTION := 1.05
+## Arcade handling: the steering angle is capped so the turn never asks the
+## tyres for more sideways grip than A_LAT, and a grip assist bleeds off
+## sideways slide. Mobile players steer with thumbs; they should never skid.
+const A_LAT := 7.0
+const A_LAT_TWO := 6.0
+const GRIP_ASSIST := 3.0
+const STEER_IN := 2.4         ## rad/s toward the wanted angle
+const STEER_OUT := 4.5        ## rad/s back to centre
+const PARK_AFTER := 0.6       ## seconds still before an empty vehicle parks
+
+signal crashed(strength: float, other: Node)
 
 var kind := "taxi"
 var spec: Dictionary
@@ -57,6 +68,9 @@ var _wheel_nodes: Array[MeshInstance3D] = []
 var _wheel_spin := 0.0
 var _compress := [0.0, 0.0, 0.0, 0.0]
 var _grounded := 0
+var _still_t := 0.0
+var _prev_v := Vector3.ZERO
+var _crash_cool := 0.0
 
 
 static func create(vehicle_kind: String) -> Vehicle:
@@ -80,6 +94,9 @@ func _ready() -> void:
 	linear_damp = 0.0
 	can_sleep = false
 	continuous_cd = true
+	contact_monitor = true
+	max_contacts_reported = 4
+	freeze_mode = RigidBody3D.FREEZE_MODE_STATIC
 	if spec.two_wheeler:
 		axis_lock_angular_x = true
 		axis_lock_angular_z = true
@@ -152,7 +169,27 @@ func seat_transform() -> Transform3D:
 	return global_transform * Transform3D(body_node.basis, spec.seat)
 
 
+## Parks an empty vehicle: a frozen body cannot be shoved off down the road by
+## traffic or roll away. Getting in wakes it.
+func set_occupied(on: bool) -> void:
+	occupied = on
+	_still_t = 0.0
+	if on:
+		freeze = false
+	input.clear()
+
+
 func _physics_process(delta: float) -> void:
+	if freeze:
+		return
+	_crash_check(delta)
+	if not occupied:
+		_still_t = _still_t + delta if linear_velocity.length() < 0.3 else 0.0
+		if _still_t > PARK_AFTER and _grounded >= 2:
+			linear_velocity = Vector3.ZERO
+			angular_velocity = Vector3.ZERO
+			freeze = true
+			return
 	var xf := global_transform
 	var fwd := -xf.basis.z
 	var up := xf.basis.y
@@ -162,11 +199,17 @@ func _physics_process(delta: float) -> void:
 	var engine: float = spec.accel * m
 	var brake_f: float = spec.brake * m
 	var throttle := input.throttle if occupied else 0.0
-	var brake := input.brake if occupied else 0.6
+	var brake := input.brake if occupied else 0.0
 	var steer_in := input.steer if occupied else 0.0
 	var speed_t := clampf(absf(v_fwd) / top, 0.0, 1.0)
 	var max_angle := lerpf(deg_to_rad(spec.max_steer), deg_to_rad(spec.min_steer), speed_t)
-	steer_angle = move_toward(steer_angle, -steer_in * max_angle, 2.2 * delta)
+	# cap: wheelbase * a_lat / v^2 is the angle that holds a_lat at this speed
+	var a_lat: float = A_LAT_TWO if spec.two_wheeler else A_LAT
+	var v2 := maxf(v_fwd * v_fwd, 1.0)
+	max_angle = minf(max_angle, atan(2.0 * float(spec.half_base) * a_lat / v2))
+	var want := -steer_in * max_angle
+	var rate := STEER_OUT if absf(want) < absf(steer_angle) or signf(want) != signf(steer_angle) else STEER_IN
+	steer_angle = move_toward(steer_angle, want, rate * delta)
 	var spring := SPRING_PER_KG * m
 	var damper := DAMPER_PER_KG * m
 	var grip := GRIP_PER_KG * m
@@ -208,21 +251,51 @@ func _physics_process(delta: float) -> void:
 			if brake > 0.0 and v_fwd < 0.5 and throttle <= 0.0 and occupied:
 				if v_fwd > -spec.reverse:
 					f_long -= brake * engine * 0.35 * 0.5
-		if brake > 0.0 and v_fwd > 0.5:
+		if not occupied:
+			# handbrake on: stop whichever way it was rolling, forwards or back
+			f_long -= clampf(long_v * m * 2.0, -brake_f * 0.25, brake_f * 0.25)
+		elif brake > 0.0 and v_fwd > 0.5:
 			f_long -= brake * brake_f * 0.25
-		elif not occupied and absf(long_v) < 0.5:
-			f_long -= long_v * m * 0.7
 		f_long -= long_v * m * 0.007
 		f_long = clampf(f_long, -FRICTION * fz, FRICTION * fz)
 		force += w_fwd * f_long
 		apply_force(force, mount - global_position)
 	apply_central_force(-linear_velocity * linear_velocity.length() * spec.drag)
+	if _grounded >= 2:
+		# grip assist: bleed off sideways slide and pull yaw toward what the
+		# front wheel angle asks for, so the vehicle goes where it points
+		var right := xf.basis.x
+		var slide := linear_velocity.dot(right)
+		apply_central_force(-right * slide * m * GRIP_ASSIST)
+		var want_yaw := v_fwd * tan(steer_angle) / (2.0 * float(spec.half_base))
+		var yaw_err := want_yaw - angular_velocity.dot(up)
+		apply_torque(up * yaw_err * m * float(spec.half_base) * float(spec.half_base) * 4.0)
 	if spec.two_wheeler:
 		# visual lean into turns: lean ~ v * yaw rate
 		var target_lean := clampf(-angular_velocity.y * v_fwd * 0.06, -0.5, 0.5)
 		lean = lerpf(lean, target_lean, 1.0 - exp(-8.0 * delta))
 		body_node.basis = Basis(Vector3.FORWARD, lean)
 	_update_wheels(delta, v_fwd)
+
+
+## A sudden loss of speed against something solid is a crash. Emits once per
+## hit with the speed lost in m/s.
+func _crash_check(delta: float) -> void:
+	_crash_cool = maxf(0.0, _crash_cool - delta)
+	var v := linear_velocity
+	var lost := _prev_v.length() - v.length()
+	var dv := (_prev_v - v).length()
+	_prev_v = v
+	if _crash_cool > 0.0 or dv < 4.0 or lost < 2.5:
+		return
+	var other: Node = null
+	for b in get_colliding_bodies():
+		other = b
+		break
+	if other == null:
+		return
+	_crash_cool = 0.8
+	crashed.emit(dv, other)
 
 
 func _update_wheels(delta: float, v_fwd: float) -> void:

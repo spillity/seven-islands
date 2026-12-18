@@ -19,7 +19,7 @@ func _make_taxi() -> Taxi:
 	var t := Taxi.new()
 	add_child_autofree(t)
 	t.place(Vector3(0, 0.3, 0), Vector3(0, 0, -1))
-	t.occupied = true
+	t.set_occupied(true)
 	return t
 
 
@@ -94,7 +94,7 @@ func _make(kind: String) -> Vehicle:
 	var v := Vehicle.create(kind)
 	add_child_autofree(v)
 	v.place(Vector3(0, 0.3, 0), Vector3(0, 0, -1))
-	v.occupied = true
+	v.set_occupied(true)
 	return v
 
 
@@ -124,3 +124,58 @@ func test_scooter_stays_upright_through_a_hard_turn():
 	assert_gt(v.global_transform.basis.y.y, 0.99, "physics body never rolls")
 	assert_gt(absf(v.lean), 0.05, "body leans into the turn")
 	assert_gt(absf(v.angular_velocity.y), 0.2, "it actually turns")
+
+
+func test_scooter_does_not_skid_in_a_full_lock_turn_at_speed():
+	var v := _make("scooter")
+	await wait_physics_frames(30)
+	v.input.throttle = 1.0
+	await wait_physics_frames(30 * 5)
+	v.input.steer = 1.0
+	var worst := 0.0
+	for i in 30 * 3:
+		await wait_physics_frames(1)
+		var slide := absf(v.linear_velocity.dot(v.global_transform.basis.x))
+		worst = maxf(worst, slide / maxf(v.linear_velocity.length(), 1.0))
+	assert_lt(worst, 0.12, "sideways slide stays under 12%% of speed (got %.2f)" % worst)
+	assert_gt(absf(v.angular_velocity.y), 0.3, "still turns hard")
+
+
+func test_empty_vehicle_parks_and_cannot_roll_away():
+	var v := _make("motorbike")
+	await wait_physics_frames(30)
+	v.input.throttle = 1.0
+	await wait_physics_frames(30)
+	v.input.throttle = 0.0
+	v.input.brake = 1.0
+	await wait_physics_frames(30 * 2)
+	v.set_occupied(false)
+	assert_eq(v.input.throttle, 0.0, "getting off clears the controls")
+	await wait_physics_frames(30 * 2)
+	assert_true(v.freeze, "parked")
+	var p := v.global_position
+	v.apply_central_impulse(Vector3(0, 0, -800))
+	await wait_physics_frames(30)
+	assert_lt(v.global_position.distance_to(p), 0.05, "a parked bike stays put")
+	v.set_occupied(true)
+	assert_false(v.freeze, "getting on wakes it")
+
+
+func test_hitting_a_wall_reports_a_crash():
+	var wall := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(10, 3, 1)
+	cs.shape = box
+	wall.add_child(cs)
+	wall.position = Vector3(0, 1.5, -40)
+	add_child_autofree(wall)
+	var v := _make("hatch")
+	var hits := []
+	v.crashed.connect(func(s, o): hits.append(s))
+	await wait_physics_frames(20)
+	v.input.throttle = 1.0
+	await wait_physics_frames(30 * 6)
+	assert_gt(hits.size(), 0, "crash reported")
+	if hits.size() > 0:
+		assert_gt(hits[0], 4.0)

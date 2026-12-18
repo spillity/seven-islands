@@ -29,7 +29,7 @@ func _respawn(npc: Npc, focus: Vector3, min_r: float) -> void:
 		var ang := _rng.randf() * TAU
 		var r := _rng.randf_range(min_r, RADIUS - 5.0)
 		var p := focus + Vector3(cos(ang), 0, sin(ang)) * r
-		if not CityLayout.in_world(p, -12.0):
+		if not CityLayout.in_world(p, -12.0) or not MapLayout.is_land(MapLayout.lot_kind_at(p)):
 			continue
 		var lot := CityLayout.lot_min_of(p)
 		var u := CityLayout.lot_loop_u(lot, p)

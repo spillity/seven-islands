@@ -94,15 +94,19 @@ func setup(n: int, seed_value: int, start_focus: Vector3) -> void:
 		mm.set_instance_custom_data(i, Color(_rng.randf(), 0.0 if standing else absf(_speed[i]), _rng.randi_range(0, 7) / 8.0 + 0.01, 0))
 		if standing:
 			_speed[i] = 0.0
-	custom_aabb = AABB(Vector3(-2000, -10, -2000), Vector3(4000, 40, 4000))
+	custom_aabb = AABB(Vector3(-100, -10, -100), Vector3(CityLayout.WORLD_X + 200, 40, CityLayout.WORLD_Z + 200))
 
 
 func _place(i: int, anywhere: bool) -> void:
-	var lots_per_axis := int(CityLayout.WORLD / CityLayout.ROAD_SPACING)
 	var fl := CityLayout.lot_min_of(focus)
-	var r := 1 if not anywhere else 1
-	var lx := clampf(fl.x + _rng.randi_range(-r, r) * CityLayout.ROAD_SPACING, 0, (lots_per_axis - 1) * CityLayout.ROAD_SPACING)
-	var lz := clampf(fl.y + _rng.randi_range(-r, r) * CityLayout.ROAD_SPACING, 0, (lots_per_axis - 1) * CityLayout.ROAD_SPACING)
+	var r := 1
+	var lx := fl.x
+	var lz := fl.y
+	for attempt in 8:
+		lx = clampf(fl.x + _rng.randi_range(-r, r) * CityLayout.ROAD_SPACING, 0, (CityLayout.LOTS_X - 1) * CityLayout.ROAD_SPACING)
+		lz = clampf(fl.y + _rng.randi_range(-r, r) * CityLayout.ROAD_SPACING, 0, (CityLayout.LOTS_Z - 1) * CityLayout.ROAD_SPACING)
+		if MapLayout.is_land(MapLayout.lot_kind(Vector2i(int(lx / 100.0), int(lz / 100.0)))):
+			break
 	_lot[i] = Vector2(lx, lz)
 	_u[i] = _rng.randf()
 	var sp := _rng.randf_range(SPEED_MIN, SPEED_MAX)

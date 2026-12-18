@@ -17,7 +17,10 @@ const PIECES_PER_FRAME := 3        ## child nodes attached per frame while a blo
 ## "baked": threaded load of baked .scn files. "generate": build on the main
 ## thread from the seed (slow; editor and fallback). "stub": empty nodes, for tests.
 var source := "baked"
-var blocks := CityLayout.BLOCKS
+var blocks := Vector2i(CityLayout.BLOCKS_X, CityLayout.BLOCKS_Z)
+## Story month: only blocks of districts open by this month stream in.
+## 12 = everything (bench and tests).
+var month := 12
 var world_seed := 71995
 var far_enabled := true
 
@@ -80,7 +83,7 @@ static func far_path(b: Vector2i) -> String:
 
 
 func cell_for(pos: Vector3) -> Vector2i:
-	return Vector2i(clampi(floori(pos.x / CityLayout.BLOCK), 0, blocks - 1), clampi(floori(pos.z / CityLayout.BLOCK), 0, blocks - 1))
+	return Vector2i(clampi(floori(pos.x / CityLayout.BLOCK), 0, blocks.x - 1), clampi(floori(pos.z / CityLayout.BLOCK), 0, blocks.y - 1))
 
 
 ## Call every frame with the player (or camera) position.
@@ -92,19 +95,35 @@ func update_focus(pos: Vector3) -> void:
 	_poll()
 
 
+func _near(cell: Vector2i) -> Array[Vector2i]:
+	return _loadable(BlockCoords.near_set(cell, blocks))
+
+
+func _far(cell: Vector2i) -> Array[Vector2i]:
+	return _loadable(BlockCoords.far_set(cell, blocks))
+
+
+func _loadable(set: Array[Vector2i]) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	for b in set:
+		if MapLayout.block_loadable(b, month):
+			out.append(b)
+	return out
+
+
 func wanted_near() -> Array[Vector2i]:
-	return BlockCoords.near_set(current_cell, blocks)
+	return _near(current_cell)
 
 
 func is_ready_at(cell: Vector2i) -> bool:
-	for b in BlockCoords.near_set(cell, blocks):
+	for b in _near(cell):
 		if not loaded.has(b) or _is_filling(b):
 			return false
 	return true
 
 
 func _retarget() -> void:
-	var want := BlockCoords.near_set(current_cell, blocks)
+	var want := _near(current_cell)
 	for b in loaded.keys():
 		if not want.has(b):
 			_free_block(b)
@@ -195,7 +214,7 @@ static func _clear_owner(n: Node, block: Node) -> void:
 func _fill_step(budget: int) -> void:
 	while budget > 0 and not _filling.is_empty():
 		var f: Dictionary = _filling[0]
-		var node: Node3D = f.node
+		var node = f.node   # untyped: may already be freed when the focus jumped
 		if not is_instance_valid(node) or not loaded.has(f.b) or loaded[f.b] != node:
 			for p in f.parts:
 				if is_instance_valid(p):
@@ -255,14 +274,14 @@ func _free_block(b: Vector2i) -> void:
 		else:
 			node.free()
 	block_freed.emit(b)
-	if far_nodes.has(b) and BlockCoords.far_set(current_cell, blocks).has(b):
+	if far_nodes.has(b) and _far(current_cell).has(b):
 		far_nodes[b].visible = true
 
 
 # ---------------------------------------------------------------- far ring
 
 func _retarget_far() -> void:
-	var want := BlockCoords.far_set(current_cell, blocks)
+	var want := _far(current_cell)
 	for b in far_nodes.keys():
 		if not want.has(b):
 			far_nodes[b].queue_free()
@@ -289,7 +308,7 @@ func _poll_far() -> void:
 		if st == ResourceLoader.THREAD_LOAD_LOADED:
 			var m: Mesh = ResourceLoader.load_threaded_get(far_pending[b])
 			far_pending.erase(b)
-			if BlockCoords.far_set(current_cell, blocks).has(b):
+			if _far(current_cell).has(b):
 				_place_far(b, m)
 		elif st != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 			far_pending.erase(b)

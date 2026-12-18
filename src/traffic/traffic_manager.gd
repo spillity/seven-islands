@@ -48,6 +48,8 @@ var cars: Array[Car] = []
 var sim_time := 0.0
 var focus := Vector3.ZERO
 var obstacles: Array = []        ## [{pos, vel, radius}] from the player, taxi
+var month := 12                 ## story month; only open roads get traffic
+var allow_autos := true          ## autos are banned in South Bombay; the game turns them off
 var _rng := RandomNumberGenerator.new()
 
 
@@ -58,7 +60,7 @@ func setup(n_cars: int, n_buses: int, n_small: int, seed_value: int, start_focus
 	var kinds: Array[String] = []
 	for i in n_cars: kinds.append("car")
 	for i in n_buses: kinds.append("bus")
-	for i in n_small: kinds.append("bike" if i % 2 == 0 else "auto")
+	for i in n_small: kinds.append("bike" if i % 2 == 0 or not allow_autos else "auto")
 	for i in kinds.size():
 		var c := Car.new()
 		c.kind = kinds[i]
@@ -93,7 +95,8 @@ func setup(n_cars: int, n_buses: int, n_small: int, seed_value: int, start_focus
 func _spawn(c: Car, min_r: float) -> void:
 	for attempt in 30:
 		var axis := _rng.randi() % 2
-		var lines := int(CityLayout.WORLD / CityLayout.ROAD_SPACING) + 1
+		var ext := CityLayout.world_extent(axis)
+		var lines := CityLayout.road_count(axis)
 		var fl := clampi(int(roundf((focus.z if axis == 0 else focus.x) / CityLayout.ROAD_SPACING)) + _rng.randi_range(-1, 1), 0, lines - 1)
 		var line := fl * CityLayout.ROAD_SPACING
 		var dir := 1 if _rng.randf() < 0.5 else -1
@@ -101,12 +104,14 @@ func _spawn(c: Car, min_r: float) -> void:
 		if c.kind == "bike":
 			lane = _rng.randi() % 2
 		var center := focus.x if axis == 0 else focus.z
-		var along := clampf(center + _rng.randf_range(-RADIUS, RADIUS), 2.0, CityLayout.WORLD - 2.0)
+		var along := clampf(center + _rng.randf_range(-RADIUS, RADIUS), 2.0, ext - 2.0)
 		# keep clear of junction boxes
 		var j := CityLayout.nearest_road(along)
 		if absf(along - j) < CityLayout.STOP_BACK + 2.0:
 			along = j + signf(along - j + 0.01) * (CityLayout.STOP_BACK + 3.0)
-		along = clampf(along, 12.0, CityLayout.WORLD - 12.0)
+		along = clampf(along, 12.0, ext - 12.0)
+		if not MapLayout.road_open(axis, line, along, month) and attempt < 29:
+			continue
 		var p := CityLayout.lane_point(axis, line, dir, lane, along)
 		var d := p.distance_to(focus)
 		if (d < min_r or d > RADIUS) and attempt < 29:
@@ -194,7 +199,7 @@ func _drive(c: Car, delta: float) -> void:
 		if (c.along - trigger) * c.dir >= 0.0:
 			_start_turn(c)
 			return
-	if c.along < 1.0 or c.along > CityLayout.WORLD - 1.0:
+	if c.along < 1.0 or c.along > CityLayout.world_extent(c.axis) - 1.0 or not MapLayout.road_open(c.axis, c.line, c.along, month):
 		_spawn(c, SPAWN_MIN)
 		return
 	_apply(c, c.pos(), c.fwd())
@@ -206,14 +211,14 @@ func _plan_turn(c: Car) -> void:
 	if next_j == c.plan_junction or absf(next_j - c.along) > 30.0:
 		return
 	c.plan_junction = next_j
-	var can_straight := next_j + c.dir * 50.0 > 0.0 and next_j + c.dir * 50.0 < CityLayout.WORLD
+	var can_straight := MapLayout.road_open(c.axis, c.line, next_j + c.dir * 50.0, month)
 	var choices: Array[int] = []
 	if can_straight:
 		choices.append_array([0, 0, 0])
 	for t in [-1, 1]:
 		var nd := _turn_dir(c, t)
 		var na := c.line + nd * 50.0
-		if na > 0.0 and na < CityLayout.WORLD:
+		if MapLayout.road_open(1 - c.axis, next_j, na, month):
 			choices.append(t)
 	if c.kind == "bus" and can_straight:
 		choices = [0]

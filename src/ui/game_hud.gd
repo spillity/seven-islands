@@ -1,0 +1,227 @@
+class_name GameHud
+extends Control
+## In-game HUD: objective card, money and calendar, run timer, a compass
+## arrow to the objective, context prompt, toasts and a small minimap drawn
+## from MapLayout. Teal is Adi's accent (art bible); text is warm cream,
+## never pure white.
+
+const TEAL := Color(0.1, 0.62, 0.6)
+const CREAM := Color(0.86, 0.79, 0.7)
+const INK := Color(0.07, 0.05, 0.04, 0.72)
+const SEA := Color(0.16, 0.36, 0.42)
+const LAND := Color(0.55, 0.45, 0.33)
+const ROAD := Color(0.24, 0.21, 0.19)
+const MAP_R := 92.0
+const MAP_SCALE := 0.45            ## pixels per metre
+
+var objective_text := ""
+var objective_pos := Vector3.ZERO
+var has_objective := false
+var timer := -1.0
+var money := 0
+var day := 1
+var prompt := ""
+var player_pos := Vector3.ZERO
+var player_yaw := 0.0
+var camera_yaw := 0.0
+var givers: Array = []             ## [{pos, title}]
+var month := 6
+var debug_text := ""
+var _toasts: Array = []            ## [{text, t}]
+var _font: Font
+var _flash := 0.0
+
+
+func _ready() -> void:
+	name = "GameHud"
+	set_anchors_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_font = ThemeDB.fallback_font
+
+
+func toast(text: String, seconds := 3.0) -> void:
+	_toasts.append({"text": text, "t": seconds})
+	queue_redraw()
+
+
+func flash() -> void:
+	_flash = 0.35
+
+
+func _process(delta: float) -> void:
+	for t in _toasts:
+		t.t -= delta
+	_toasts = _toasts.filter(func(t): return t.t > 0.0)
+	_flash = maxf(0.0, _flash - delta)
+	queue_redraw()
+
+
+func _u() -> float:
+	var s := get_viewport_rect().size
+	return minf(s.x / 1280.0, s.y / 720.0)
+
+
+func _text(pos: Vector2, txt: String, size: int, col := CREAM, align := HORIZONTAL_ALIGNMENT_LEFT, width := -1.0) -> void:
+	draw_string_outline(_font, pos, txt, align, width, size, maxi(2, size / 6), Color(0.05, 0.03, 0.02, 0.85))
+	draw_string(_font, pos, txt, align, width, size, col)
+
+
+func _draw() -> void:
+	var u := _u()
+	var vs := get_viewport_rect().size
+	if _flash > 0.0:
+		draw_rect(Rect2(Vector2.ZERO, vs), Color(1, 0.97, 0.9, _flash * 2.0))
+	# objective card
+	if objective_text != "":
+		var w := 520.0 * u
+		var lines := _wrap(objective_text, int(20 * u), w - 28 * u)
+		var h := (22.0 + 26.0 * lines.size()) * u
+		var r := Rect2(Vector2(16, 14) * u, Vector2(w, h))
+		draw_rect(r, INK)
+		draw_rect(Rect2(r.position, Vector2(5 * u, h)), TEAL)
+		for i in lines.size():
+			_text(r.position + Vector2(18 * u, (30 + 26 * i) * u), lines[i], int(20 * u))
+	# money and calendar
+	var cal := "Day %d  ·  %s" % [day, _date_label()]
+	_draw_right(Vector2(vs.x - (2 * MAP_R + 40) * u, 34 * u), "₹ %d" % money, int(26 * u))
+	_draw_right(Vector2(vs.x - (2 * MAP_R + 40) * u, 60 * u), cal, int(17 * u))
+	# timer
+	if timer >= 0.0:
+		var col := CREAM if timer > 15.0 else Color(0.95, 0.45, 0.25)
+		var txt := "%d:%02d" % [int(timer) / 60, int(timer) % 60]
+		_text(Vector2(vs.x * 0.5, 54 * u), txt, int(40 * u), col, HORIZONTAL_ALIGNMENT_CENTER, 0)
+	# compass arrow to the objective
+	if has_objective:
+		_draw_compass(Vector2(vs.x * 0.5, (100.0 if timer >= 0.0 else 48.0) * u), u)
+	# prompt
+	if prompt != "":
+		var fs := int(22 * u)
+		var tw := _font.get_string_size(prompt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		var pr := Rect2(Vector2(vs.x * 0.5 - tw * 0.5 - 18 * u, vs.y - 128 * u), Vector2(tw + 36 * u, 40 * u))
+		draw_rect(pr, INK)
+		draw_rect(Rect2(pr.position + Vector2(0, pr.size.y - 3 * u), Vector2(pr.size.x, 3 * u)), TEAL)
+		_text(pr.position + Vector2(18 * u, 28 * u), prompt, fs)
+	# toasts
+	for i in _toasts.size():
+		var t: Dictionary = _toasts[i]
+		var a := clampf(t.t * 2.0, 0.0, 1.0)
+		_text(Vector2(vs.x * 0.5, vs.y * 0.3 + i * 34 * u), t.text, int(26 * u), Color(CREAM, a), HORIZONTAL_ALIGNMENT_CENTER, 0)
+	_draw_minimap(Vector2(vs.x - (MAP_R + 14) * u, (MAP_R + 14) * u), u)
+	if debug_text != "":
+		_text(Vector2(16 * u, vs.y - 12 * u), debug_text, int(13 * u), Color(CREAM, 0.7))
+
+
+func _draw_right(pos: Vector2, txt: String, size: int) -> void:
+	var tw := _font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	_text(pos - Vector2(tw, 0), txt, size)
+
+
+func _date_label() -> String:
+	var names := ["June", "July", "August", "September"]
+	var mi := clampi(int((day - 1) / 30), 0, 3)
+	return "%d %s" % [(day - 1) % 30 + 1, names[mi]]
+
+
+func _wrap(txt: String, size: int, width: float) -> PackedStringArray:
+	var out := PackedStringArray()
+	var line := ""
+	for word in txt.split(" "):
+		var trial := word if line == "" else line + " " + word
+		if _font.get_string_size(trial, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > width and line != "":
+			out.append(line)
+			line = word
+		else:
+			line = trial
+	if line != "":
+		out.append(line)
+	return out
+
+
+func _draw_compass(c: Vector2, u: float) -> void:
+	var to := objective_pos - player_pos
+	var dist := Vector2(to.x, to.z).length()
+	# angle relative to where the camera looks (camera faces -Z rotated by yaw)
+	var world_ang := atan2(to.x, -to.z)
+	var cam_ang := -camera_yaw
+	var rel := wrapf(world_ang - cam_ang, -PI, PI)
+	var dir := Vector2(sin(rel), -cos(rel))
+	var tip := c + dir * 22 * u
+	var side := Vector2(-dir.y, dir.x)
+	draw_colored_polygon(PackedVector2Array([tip, c - dir * 8 * u + side * 12 * u, c - dir * 2 * u, c - dir * 8 * u - side * 12 * u]), TEAL)
+	_text(c + Vector2(0, 46 * u), "%d m" % int(dist), int(18 * u), CREAM, HORIZONTAL_ALIGNMENT_CENTER, 0)
+
+
+func _draw_minimap(c: Vector2, u: float) -> void:
+	var r := MAP_R * u
+	draw_circle(c, r + 4 * u, Color(0.05, 0.04, 0.03, 0.8))
+	draw_circle(c, r, SEA)
+	var s := MAP_SCALE * u
+	var rot := camera_yaw   # map turns with the camera so "up" is where you look
+	var lot0 := MapLayout.lot_of(player_pos)
+	var to_screen := func(wp: Vector2) -> Vector2:
+		var d := (wp - Vector2(player_pos.x, player_pos.z)) * s
+		return c + d.rotated(rot)
+	for dz in range(-3, 4):
+		for dx in range(-3, 4):
+			var lot := lot0 + Vector2i(dx, dz)
+			var kind := MapLayout.lot_kind(lot)
+			if not MapLayout.is_land(kind) and kind != "beach":
+				continue
+			var open := MapLayout.block_unlocked(Vector2i(lot.x / 2, lot.y / 2), month)
+			var col := LAND if kind != "beach" else Color(0.78, 0.66, 0.45)
+			if kind == "maidan":
+				col = Color(0.45, 0.5, 0.3)
+			if not open:
+				col = col.darkened(0.55)
+			var o := Vector2(lot.x * 100.0 + 8.0, lot.y * 100.0 + 8.0)
+			var pts := PackedVector2Array([to_screen.call(o), to_screen.call(o + Vector2(84, 0)), to_screen.call(o + Vector2(84, 84)), to_screen.call(o + Vector2(0, 84))])
+			var inside := false
+			for pnt in pts:
+				if pnt.distance_to(c) < r * 1.4:
+					inside = true
+			if inside:
+				for poly in Geometry2D.intersect_polygons(pts, _circle_poly(c, r)):
+					if poly.size() >= 3 and absf(_area(poly)) > 2.0:
+						draw_colored_polygon(poly, col)
+	for g in givers:
+		var gp: Vector2 = to_screen.call(Vector2(g.pos.x, g.pos.z))
+		if gp.distance_to(c) < r - 6 * u:
+			draw_circle(gp, 5 * u, Color(0.95, 0.75, 0.3))
+	if has_objective:
+		var op: Vector2 = to_screen.call(Vector2(objective_pos.x, objective_pos.z))
+		if op.distance_to(c) > r - 8 * u:
+			op = c + (op - c).normalized() * (r - 8 * u)
+		draw_circle(op, 7 * u, TEAL)
+		draw_arc(op, 7 * u, 0, TAU, 16, CREAM, 2 * u)
+	# player arrow, pointing where Adi faces relative to the camera
+	var pa := player_yaw - camera_yaw
+	var f := Vector2(-sin(pa), -cos(pa))
+	var sd := Vector2(-f.y, f.x)
+	draw_colored_polygon(PackedVector2Array([c + f * 9 * u, c - f * 6 * u + sd * 6 * u, c - f * 6 * u - sd * 6 * u]), CREAM)
+	draw_arc(c, r, 0, TAU, 48, Color(CREAM, 0.6), 2 * u)
+
+
+## Cheap clip: pull points outside the circle onto its edge.
+func _clip_circle(pts: PackedVector2Array, c: Vector2, r: float) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for pnt in pts:
+		var d := pnt - c
+		out.append(c + d.limit_length(r))
+	return out
+
+
+func _area(pts: PackedVector2Array) -> float:
+	var a := 0.0
+	for i in pts.size():
+		var p1 := pts[i]
+		var p2 := pts[(i + 1) % pts.size()]
+		a += p1.x * p2.y - p2.x * p1.y
+	return a * 0.5
+
+
+func _circle_poly(c: Vector2, r: float) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for i in 32:
+		var a := TAU * i / 32.0
+		out.append(c + Vector2(cos(a), sin(a)) * r)
+	return out

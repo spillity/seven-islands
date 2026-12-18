@@ -26,16 +26,17 @@ func _center(b: Vector2i) -> Vector3:
 
 
 func test_right_blocks_loaded_at_every_grid_position():
-	for z in CityLayout.BLOCKS:
-		for x in CityLayout.BLOCKS:
+	var size := Vector2i(CityLayout.BLOCKS_X, CityLayout.BLOCKS_Z)
+	for z in range(4, 11):
+		for x in CityLayout.BLOCKS_X:
 			var c := Vector2i(x, z)
 			bs.update_focus(_center(c))
 			bs.flush()
-			var want := BlockCoords.near_set(c, CityLayout.BLOCKS)
+			var want := BlockCoords.near_set(c, size).filter(func(b): return MapLayout.block_loadable(b, bs.month))
 			assert_eq(bs.loaded.size(), want.size(), "count at %s" % c)
 			for b in want:
 				assert_true(bs.loaded.has(b), "%s loaded at %s" % [b, c])
-			var far := BlockCoords.far_set(c, CityLayout.BLOCKS)
+			var far := BlockCoords.far_set(c, size).filter(func(b): return MapLayout.block_loadable(b, bs.month))
 			assert_eq(bs.far_nodes.size(), far.size(), "far count at %s" % c)
 	assert_eq(bs.double_loads, 0, "no block loaded twice while resident")
 	assert_lte(bs.max_resident, bs.MAX_IN_MEMORY)

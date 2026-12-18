@@ -1,5 +1,5 @@
 extends SceneTree
-## Bakes every greybox block to res://world/blocks as compressed scenes.
+## Bakes every land block to res://world/blocks as compressed scenes.
 ## Run: godot --headless --path . -s res://tools/bake_blocks.gd [-- --only=2_3]
 
 func _init() -> void:
@@ -10,9 +10,11 @@ func _init() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://world/blocks"))
 	var total := 0
 	var t_all := Time.get_ticks_msec()
-	for z in CityLayout.BLOCKS:
-		for x in CityLayout.BLOCKS:
+	for z in CityLayout.BLOCKS_Z:
+		for x in CityLayout.BLOCKS_X:
 			var b := Vector2i(x, z)
+			if not MapLayout.block_loadable(b, 12):
+				continue
 			if only != "" and BlockCoords.block_id(b) != only:
 				continue
 			var t0 := Time.get_ticks_msec()

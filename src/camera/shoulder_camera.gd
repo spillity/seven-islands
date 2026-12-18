@@ -8,9 +8,13 @@ extends Node3D
 const FOOT := {"length": 2.2, "height": 1.6, "side": 0.6, "pitch": -0.12}
 const CAR := {"length": 5.0, "height": 1.9, "side": 0.0, "pitch": -0.16}
 const RAISED := {"length": 4.5, "height": 3.4, "side": 0.0, "pitch": -0.38}
+## Two-wheelers: lower and closer, like the reel's street-level shots.
+const BIKE := {"length": 3.6, "height": 1.45, "side": 0.0, "pitch": -0.1}
 
 var target: Node3D
 var in_car := false
+var on_bike := false
+var shake := 0.0                ## 0..1, decays; set by crashes
 var mode := "shoulder"
 var yaw := 0.0
 var pitch := -0.12
@@ -40,7 +44,7 @@ func _ready() -> void:
 	_pivot.add_child(arm)
 	camera = Camera3D.new()
 	camera.name = "Camera3D"
-	camera.fov = 60.0
+	camera.fov = 56.0
 	camera.near = 0.15
 	camera.far = 250.0
 	camera.current = true
@@ -77,12 +81,23 @@ func update_camera(delta: float, look: Vector2) -> void:
 	_pivot.basis = Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch)
 	arm.position = Vector3(_side, 0, 0)
 	arm.spring_length = _len
+	shake = maxf(0.0, shake - delta * 1.8)
+	var k := shake * shake * 0.35
+	camera.h_offset = randf_range(-k, k)
+	camera.v_offset = randf_range(-k, k)
+
+
+## A knock: strength in m/s of speed lost.
+func bump(strength: float) -> void:
+	shake = clampf(maxf(shake, strength / 12.0), 0.0, 1.0)
 
 
 func _profile() -> Dictionary:
 	if mode == "raised":
 		return RAISED
-	return CAR if in_car else FOOT
+	if in_car:
+		return BIKE if on_bike else CAR
+	return FOOT
 
 
 func snap() -> void:

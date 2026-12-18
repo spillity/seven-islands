@@ -63,7 +63,7 @@ func _physics_process(delta: float) -> void:
 
 func enter(v: Vehicle) -> void:
 	in_vehicle = v
-	v.occupied = true
+	v.set_occupied(true)
 	visible = v.is_two_wheeler()
 	body.set_speed(0.0)
 	collision_layer = 0
@@ -75,7 +75,7 @@ func exit_vehicle() -> void:
 	if taxi == null:
 		return
 	in_vehicle = null
-	taxi.occupied = false
+	taxi.set_occupied(false)
 	# driver's side is the right in India; riders step off to the left
 	var side := taxi.global_transform.basis.x * (1.6 if not taxi.is_two_wheeler() else -0.9)
 	global_position = taxi.global_position + side + Vector3(0, 0.2, 0)

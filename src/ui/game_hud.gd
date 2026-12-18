@@ -151,41 +151,32 @@ func _draw_compass(c: Vector2, u: float) -> void:
 	_text(c + Vector2(0, 46 * u), "%d m" % int(dist), int(18 * u), CREAM, HORIZONTAL_ALIGNMENT_CENTER, 0)
 
 
+var _mini_tex: Texture2D
+
+
 func _draw_minimap(c: Vector2, u: float) -> void:
 	var r := MAP_R * u
 	draw_circle(c, r + 4 * u, Color(0.05, 0.04, 0.03, 0.8))
 	draw_circle(c, r, ROAD)
 	var s := MAP_SCALE * u
 	var rot := camera_yaw   # map turns with the camera so "up" is where you look
-	var lot0 := MapLayout.lot_of(player_pos)
 	var to_screen := func(wp: Vector2) -> Vector2:
 		var d := (wp - Vector2(player_pos.x, player_pos.z)) * s
 		return c + d.rotated(rot)
-	for dz in range(-3, 4):
-		for dx in range(-3, 4):
-			var lot := lot0 + Vector2i(dx, dz)
-			var kind := MapLayout.lot_kind(lot)
-			var sea := not MapLayout.is_land(kind) and kind != "beach"
-			var open := MapLayout.block_unlocked(Vector2i(lot.x / 2, lot.y / 2), month)
-			var col := LAND if kind != "beach" else Color(0.78, 0.66, 0.45)
-			if kind == "maidan":
-				col = Color(0.45, 0.5, 0.3)
-			if not open:
-				col = col.darkened(0.55)
-			var inset := 0.0 if sea else 8.0
-			if sea:
-				col = SEA
-			var o := Vector2(lot.x * 100.0 + inset, lot.y * 100.0 + inset)
-			var sz := 100.0 - 2.0 * inset
-			var pts := PackedVector2Array([to_screen.call(o), to_screen.call(o + Vector2(sz, 0)), to_screen.call(o + Vector2(sz, sz)), to_screen.call(o + Vector2(0, sz))])
-			var inside := false
-			for pnt in pts:
-				if pnt.distance_to(c) < r * 1.4:
-					inside = true
-			if inside:
-				for poly in Geometry2D.intersect_polygons(pts, _circle_poly(c, r)):
-					if poly.size() >= 3 and absf(_area(poly)) > 2.0:
-						draw_colored_polygon(poly, col)
+	# the real-street map, pre-drawn by tools/osm/build_map.py, turned with
+	# the camera and clipped to the circle
+	if _mini_tex == null:
+		_mini_tex = load("res://data/map/minimap.png")
+	var size := MapData.get_map().size
+	var poly := _circle_poly(c, r)
+	var uvs := PackedVector2Array()
+	for sp in poly:
+		var wp := Vector2(player_pos.x, player_pos.z) + (sp - c).rotated(-rot) / s
+		uvs.append(wp / size)
+	draw_polygon(poly, PackedColorArray([Color.WHITE]), uvs, _mini_tex)
+	var map := MapData.get_map()
+	if not map.district_open(player_pos, month):
+		draw_circle(c, r, Color(0, 0, 0, 0.35))
 	for g in givers:
 		var gp: Vector2 = to_screen.call(Vector2(g.pos.x, g.pos.z))
 		if gp.distance_to(c) < r - 6 * u:

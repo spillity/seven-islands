@@ -12,12 +12,12 @@ const GIVER_RANGE := 3.0
 const AUTOSAVE_EVERY := 60.0
 
 const PARKED := [
-	# kind, axis, line, dir, along
-	["scooter", 1, 500.0, 1, 1330.0],
-	["motorbike", 1, 900.0, -1, 1285.0],
-	["taxi", 1, 300.0, 1, 1420.0],
-	["hatch", 0, 1400.0, 1, 735.0],
-	["tempo", 0, 1200.0, -1, 1090.0],
+	# kind, place, metres east, metres south (snapped to the nearest lane)
+	["scooter", "adi_chawl", 0.0, 0.0],
+	["motorbike", "tanvi", 20.0, 10.0],
+	["taxi", "sea_flat", 0.0, 0.0],
+	["hatch", "grant_road", 0.0, 0.0],
+	["tempo", "zipzap_hub", 15.0, 0.0],
 ]
 
 const GIVER_LOOKS := {
@@ -32,7 +32,7 @@ var cfg: Node
 var state: StoryState
 var player: Player
 var vehicles: Array[Vehicle] = []
-var traffic: TrafficManager
+var traffic: RoadTraffic
 var npcs: NpcManager
 var crowd: Crowd
 var cam: ShoulderCamera
@@ -79,11 +79,12 @@ func _ready() -> void:
 	vp.scaling_3d_scale = cfg.render_scale
 	vp.use_occlusion_culling = cfg.occlusion
 	Lighting.golden_hour(self, cfg)
+	BlockStreamer.use_real_map()
 
 	state = null if new_game else StoryState.load_from()
 	if state == null:
 		state = StoryState.new()
-		state.player_pos = MapLayout.landmark_pos("adi_chawl") + Vector3(0, 0.2, 6)
+		state.player_pos = Places.pos("adi_chawl") + Vector3(0, 0.2, 0)
 
 	var blocks_root := Node3D.new()
 	blocks_root.name = "Blocks"
@@ -97,8 +98,9 @@ func _ready() -> void:
 	for spec in PARKED:
 		var v := Vehicle.create(spec[0])
 		add_child(v)
-		var pnt := CityLayout.lane_point(spec[1], spec[2], spec[3], 1, spec[4])
-		v.place(pnt + Vector3(0, 0.3, 0), CityLayout.axis_dir(spec[1], spec[3]))
+		var lane: Array = Places.lane_near(Places.pos(spec[1]) + Vector3(spec[2], 0, spec[3]))
+		v.place(lane[0] + Vector3(0, 0.3, 0), lane[1])
+		v.crashed.connect(_on_vehicle_crashed.bind(v))
 		vehicles.append(v)
 	var sc := _vehicle_of("scooter")
 	if state.vehicle_pos != Vector3.ZERO and sc:
@@ -108,17 +110,18 @@ func _ready() -> void:
 	add_child(player)
 	player.global_position = state.player_pos
 
-	traffic = TrafficManager.new()
+	traffic = RoadTraffic.new()
 	traffic.month = state.month()
-	traffic.allow_autos = false
+	# real autos stop at Bandra; Aarsh asked for them anyway (playtest, Dec 18 2026)
+	traffic.allow_autos = true
 	add_child(traffic)
 	traffic.setup(cfg.traffic_cars, cfg.traffic_buses, cfg.traffic_small, 99, state.player_pos)
 	npcs = NpcManager.new()
 	add_child(npcs)
-	npcs.setup(cfg.smart_npcs, 1234, state.player_pos)
+	npcs.setup(cfg.smart_npcs, 1234, state.player_pos, true, state.month())
 	crowd = Crowd.new()
 	add_child(crowd)
-	crowd.setup(cfg.crowd_size, 777, state.player_pos)
+	crowd.setup(cfg.crowd_size, 777, state.player_pos, true, state.month())
 
 	cam = ShoulderCamera.new()
 	add_child(cam)
@@ -168,37 +171,57 @@ func _ready() -> void:
 
 # ------------------------------------------------------------------ world
 
-## The far ocean beyond the generated blocks, and the invisible walls that
-## keep Adi inside the open district. Coast, sea wall and beach come from
-## the block generator.
+## One ocean under the whole map (cells draw no water, so nothing z-fights
+## at the coast), and invisible walls: the open districts' north and south
+## borders, with striped barricades where roads cross them, and the map's
+## inland edges where the street data stops.
 func _build_sea_and_edges() -> void:
-	var rect := MapLayout.open_rect(state.month())
-	var z0 := rect.position.y
-	var z1 := rect.end.y
-	var sea_x := 286.0
+	var map := MapData.get_map()
+	var sea := MeshBuilder.new()
+	sea.tile("water", Vector2(6, 6))
+	sea.quad(-3000, -3000, map.size.x + 3000, map.size.y + 3000, BlockGenerator.WATER_Y, Color.WHITE)
 	var water := MeshInstance3D.new()
 	water.name = "Sea"
-	var pm := PlaneMesh.new()
-	pm.size = Vector2(1400, 2400)
-	water.mesh = pm
-	var wm := StandardMaterial3D.new()
-	wm.albedo_color = Color(0.13, 0.27, 0.3)
-	wm.roughness = 0.55
-	wm.metallic_specular = 0.25
-	water.material_override = wm
-	water.position = Vector3(sea_x - 700, -1.15, (z0 + z1) * 0.5)   # far ocean under the generator's water
+	water.mesh = sea.build(WorldMaterials.world())
 	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(water)
-	# invisible walls: sea, beach edge, district borders
-	_wall(Vector3(sea_x + 0.6, 0, (1100 + z1) * 0.5), Vector3(1.0, 6, z1 - 1100))
-	_wall(Vector3(150, 0, 1050), Vector3(1.0, 6, 100))
-	_wall(Vector3(218, 0, 1100.5), Vector3(136, 6, 1.0))
-	_wall(Vector3(800, 0, z0 + CityLayout.ROAD_HALF), Vector3(1600, 6, 1.0))
-	_wall(Vector3(800, 0, z1 - CityLayout.ROAD_HALF), Vector3(1600, 6, 1.0))
-	_wall(Vector3(CityLayout.WORLD_X - CityLayout.ROAD_HALF, 0, (z0 + z1) * 0.5), Vector3(1.0, 6, z1 - z0))
-	# striped barricades on the district borders (monsoon road works)
-	for z in [z0 + CityLayout.ROAD_HALF, z1 - CityLayout.ROAD_HALF]:
-		_box("Barricade", Vector3(943, 0.55, z), Vector3(1314, 1.1, 0.4), Color(0.95, 0.72, 0.1), false)
+	var z0 := INF
+	var z1 := -INF
+	for d in map.districts:
+		if int(d.month) <= state.month():
+			z0 = minf(z0, float(d.z0))
+			z1 = maxf(z1, float(d.z1))
+	var w := map.size.x
+	var edge := 152.0
+	for z in [maxf(z0, edge) + 0.5, minf(z1, map.size.y - edge) - 0.5]:
+		_wall(Vector3(w * 0.5, -2.0, z), Vector3(w, 8, 1.0))
+		_barricades(map, z)
+	_wall(Vector3(map.size.x - edge, -2.0, map.size.y * 0.5), Vector3(1.0, 8, map.size.y))
+	_wall(Vector3(edge, -2.0, map.size.y * 0.5), Vector3(1.0, 8, map.size.y))
+
+
+## Yellow-striped barricades across every road that crosses the line z.
+func _barricades(map: MapData, z: float) -> void:
+	var mb := MeshBuilder.new()
+	for e in map.edges_in_rect(Rect2(0, z - 2.0, map.size.x, 4.0)):
+		var pts: PackedVector2Array = map.e_pts[e]
+		for k in pts.size() - 1:
+			var a := pts[k]
+			var b := pts[k + 1]
+			if (a.y - z) * (b.y - z) > 0.0 or absf(b.y - a.y) < 0.01:
+				continue
+			var t := (z - a.y) / (b.y - a.y)
+			var x := lerpf(a.x, b.x, t)
+			var half: float = map.e_w[e] * 0.5 + MapData.FOOT
+			for i in int(half * 2.0 / 2.0):
+				var cx := x - half + 1.0 + i * 2.0
+				mb.box(Vector3(cx, 0.55, z), Vector3(1.8, 1.1, 0.35), Color(0.95, 0.72, 0.1) if i % 2 == 0 else Color(0.12, 0.12, 0.12))
+	if mb.is_empty():
+		return
+	var mi := MeshInstance3D.new()
+	mi.name = "Barricades"
+	mi.mesh = mb.build(WorldMaterials.world())
+	add_child(mi)
 
 
 func _box(n: String, center: Vector3, size: Vector3, col: Color, solid: bool) -> void:
@@ -251,7 +274,8 @@ func _spawn_givers() -> void:
 		var g: String = m.giver
 		if giver_npcs.has(g) or not GIVER_LOOKS.has(g):
 			continue
-		var h := Humanoid.create(0, GIVER_LOOKS[g])
+		var outfit = Humanoid.giver_outfit(g)
+		var h := Humanoid.create(0, outfit if not outfit.is_empty() else GIVER_LOOKS[g])
 		h.name = "Giver_" + g
 		add_child(h)
 		var pos: Vector3 = m.start
@@ -263,15 +287,12 @@ func _spawn_givers() -> void:
 
 ## Stand the giver on the building side of the footpath, facing the marker.
 func _giver_offset(pos: Vector3) -> Vector3:
-	var fx := fposmod(pos.x, 100.0)
-	var fz := fposmod(pos.z, 100.0)
-	if absf(fx - 9.0) < 0.5:
-		return Vector3(1.6, 0, 0)
-	if absf(fx - 91.0) < 0.5:
-		return Vector3(-1.6, 0, 0)
-	if absf(fz - 9.0) < 0.5:
-		return Vector3(0, 0, 1.6)
-	return Vector3(0, 0, -1.6)
+	var r := MapData.get_map().nearest_road(pos, 40.0)
+	if r.is_empty():
+		return Vector3.ZERO
+	var away: Vector3 = pos - r.pos
+	away.y = 0.0
+	return away.normalized() * 1.2 if away.length() > 0.1 else Vector3.ZERO
 
 
 func _refresh_givers() -> void:
@@ -436,6 +457,40 @@ func _on_mission_failed(m: Dictionary, reason: String) -> void:
 	runner.call("_next")
 
 
+## A hard knock with the player aboard: camera shake, the traffic car is
+## shoved and stops, and a hard enough hit throws a rider off the bike.
+func _on_vehicle_crashed(strength: float, other: Node, v: Vehicle) -> void:
+	if player.in_vehicle != v:
+		return
+	cam.bump(strength)
+	traffic.on_hit(other, v.linear_velocity + (other.global_position - v.global_position) if other is Node3D else Vector3.ZERO, strength)
+	if v.is_two_wheeler() and strength > 7.5:
+		var fwd := -v.global_transform.basis.z
+		player.exit_vehicle()
+		player.global_position = v.global_position - fwd * 1.2 + v.global_transform.basis.x * -1.0 + Vector3(0, 0.3, 0)
+		player.velocity = Vector3.ZERO
+		hud.toast("Ouch. Back on the bike.", 2.5)
+	elif strength > 4.0:
+		hud.toast(["Arre! Dekh ke!", "Bhai, brakes!", "Oye! Insurance hai?"][randi() % 3], 1.5)
+
+
+## Fell off the sea wall or a pier: back onto the nearest street on land.
+func _rescue_from_sea(p: Vector3) -> void:
+	var map := MapData.get_map()
+	var r := map.nearest_road(Vector3(p.x, 0, p.z), 400.0)
+	if r.is_empty():
+		_teleport(state.player_pos)
+		return
+	var lane := map.lane_point(r.e, 1, 0, r.s)
+	_teleport(lane + Vector3(0, 0.4, 0))
+	if player.in_vehicle:
+		var v := player.in_vehicle
+		v.place(lane + Vector3(0, 0.4, 0), r.dir)
+		v.linear_velocity = Vector3.ZERO
+		v.angular_velocity = Vector3.ZERO
+	hud.toast("Fished out of the sea. Again.", 3.0)
+
+
 func _teleport(p: Vector3) -> void:
 	if player.in_vehicle:
 		var v := player.in_vehicle
@@ -489,10 +544,14 @@ func _process(delta: float) -> void:
 	else:
 		player.input.copy_from(input)
 	cam.in_car = driving
+	cam.on_bike = driving and player.in_vehicle.is_two_wheeler()
 	cam.target = player.in_vehicle if driving else player
 	cam.update_camera(delta, input.look)
 	player.camera_yaw = cam.yaw
 	var focus := _focus()
+	if focus.y < -2.0:
+		_rescue_from_sea(focus)
+		focus = _focus()
 	BlockStreamer.update_focus(focus)
 	crowd.update_crowd(delta, focus)
 	if runner.is_running():
@@ -549,6 +608,8 @@ func _physics_process(delta: float) -> void:
 		threats.append({"pos": focus, "vel": Vector3.ZERO, "radius": 15.0})
 	npcs.update_npcs(delta, focus, threats)
 	traffic.focus = focus
+	var vf := -cam.camera.global_transform.basis.z
+	traffic.view_dir = Vector3(vf.x, 0, vf.z).normalized()
 	traffic.obstacles.clear()
 	for v in vehicles:
 		if v.global_position.distance_to(focus) < 80.0:

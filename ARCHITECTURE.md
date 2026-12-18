@@ -113,3 +113,32 @@ unchanged.
   log, and exits non-zero if anything fails. CI runs it.
 - The generator builds the coast, beach, maidans and rail from `MapLayout`;
   the game only adds the far ocean plane and invisible district walls.
+
+
+## Real-street map (Dec 18 2026)
+
+The game now runs on a compressed copy of real South Bombay instead of the
+square grid. The grid city (CityLayout, MapLayout, BlockGenerator,
+TrafficManager) stays for the benchmark scenes only.
+
+- `tools/osm/build_map.py` turns the OpenStreetMap extract in `data/osm/`
+  (ODbL, credit in `data/osm/LICENSE.txt`) into `data/map/`: a road graph at
+  half scale with real road widths, minor streets thinned and close junctions
+  merged; a 2 m ground-class raster (sea, land, sand, grass, rail, promenade,
+  road, footpath); rail lines, stations, place anchors, story district bands
+  by latitude, and ~20k street-front buildings placed along every road side.
+  CI rebuilds it and fails if the committed data drifts.
+- `MapData` loads that data and answers road, lane, footpath and ground
+  queries. `Places` turns anchors into story spots on footpaths, street
+  routes and delivery drops.
+- `CityCell` builds a 200 m cell: ground rectangles by class, coast faces,
+  sea wall and tetrapods on promenades, road ribbons along the real
+  polylines, raised footpaths with painted kerbs, centre dashes, junction
+  discs, lamps and trees, rail track, and buildings from BlockGenerator's
+  building kit. One ocean plane in the game world covers all water.
+- `BlockStreamer.use_real_map()` streams cells from `world/cells` (bake with
+  `tools/bake_blocks.gd -- --cells`).
+- `RoadTraffic` drives the road graph: lanes keep left, junction yield,
+  curved turns, spawns past the fog and out of view, cars knocked by the
+  player stop and get shoved. Crowd and smart NPCs walk the footpaths.
+- Review renders: `tools/map_views.gd`.

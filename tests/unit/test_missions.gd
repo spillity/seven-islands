@@ -14,12 +14,12 @@ func test_every_mission_is_well_formed():
 		assert_false(ids.has(m.id), "unique id %s" % m.id)
 		ids[m.id] = true
 		assert_gt(m.steps.size(), 0, "%s has steps" % m.id)
-		assert_ne(MapLayout.lot_kind_at(m.start), "sea", "%s starts on land" % m.id)
-		assert_true(MapLayout.block_unlocked(CityLayout.block_of(m.start), 6), "%s starts in the June district" % m.id)
+		assert_true(MapData.get_map().is_land_at(m.start), "%s starts on land" % m.id)
+		assert_true(MapData.get_map().district_open(m.start, 6), "%s starts in the June district" % m.id)
 		for s in m.steps:
 			assert_true(s.type in ["talk", "goto", "run", "chase", "snap", "rhythm"], "%s step type %s" % [m.id, s.type])
 			if s.has("pos"):
-				assert_true(MapLayout.position_open(s.pos, 6), "%s target %s is reachable in June" % [m.id, s.pos])
+				assert_true(MapData.get_map().district_open(s.pos, 6) and MapData.get_map().is_land_at(s.pos), "%s target %s is reachable in June" % [m.id, s.pos])
 	var types := {}
 	for m in MissionDefs.all():
 		types[m.type] = true
@@ -155,7 +155,7 @@ func test_zipzap_jobs_are_reachable_and_paid():
 	for seed_value in 25:
 		var m := MissionDefs.zipzap_delivery(seed_value)
 		var s: Dictionary = m.steps[0]
-		assert_true(MapLayout.position_open(s.pos, 6), "drop %d inside June district: %s" % [seed_value, s.pos])
+		assert_true(MapData.get_map().district_open(s.pos, 6) and MapData.get_map().is_land_at(s.pos), "drop %d inside June district: %s" % [seed_value, s.pos])
 		assert_gt(s.time, 20.0)
 		assert_gt(m.reward, 40)
 	assert_eq(MissionDefs.zipzap_delivery(3).steps[0].pos, MissionDefs.zipzap_delivery(3).steps[0].pos, "seeded")

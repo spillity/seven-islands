@@ -40,6 +40,18 @@ jobs:
       - name: Bake greybox blocks
         run: $GODOT --headless --path . -s res://tools/bake_blocks.gd
 
+      - name: Bake real-map cells (June district)
+        run: $GODOT --headless --path . -s res://tools/bake_blocks.gd -- --cells --month=6
+
+      - name: Map data is up to date with the OSM extract
+        run: |
+          pip install --quiet numpy pillow
+          cp data/map/ground.bin /tmp/ground_committed.bin
+          python3 tools/osm/build_map.py
+          git diff --stat --exit-code data/map/map.json
+          # gzip bytes vary with the zlib build, so compare the raster itself
+          python3 -c "import gzip,sys; r=lambda p: gzip.decompress(open(p,'rb').read()[8:]); sys.exit(0 if r('/tmp/ground_committed.bin') == r('data/map/ground.bin') else 1)"
+
       - name: Unit tests (GUT)
         run: $GODOT --headless --path . -s addons/gut/gut_cmdln.gd -gexit -gjunit_xml_file=bench_out/gut.xml
 

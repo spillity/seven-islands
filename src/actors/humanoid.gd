@@ -124,6 +124,11 @@ static func _giver_outfit(giver: String) -> Dictionary:
 	return {}
 
 
+## Height of the hips above the feet at rest: put the origin this far below a seat.
+func seat_height() -> float:
+	return rest_heads(body_type)[1].y
+
+
 static func create_adi() -> Humanoid:
 	return create(0, adi_outfit())
 
@@ -140,7 +145,7 @@ var _blend := 0.0
 var _state := "loco"
 
 ## Poses the animation tree can switch to besides walking.
-const STATES := ["loco", "ride", "sit", "drive", "wave", "talk"]
+const STATES := ["loco", "ride", "sit", "drive", "wave", "talk", "ride_bike"]
 
 
 ## "male" or "female" body for an outfit (the face tile says which).
@@ -478,7 +483,10 @@ static func _build_library(heads: Array[Vector3]) -> AnimationLibrary:
 	lib.add_animation("idle", _anim(4.0, hips, _idle))
 	lib.add_animation("walk", _anim(1.05, hips, _gait.bind(22.0, 50.0, 18.0, 14.0, -3.0, 0.025, 6.0)))
 	lib.add_animation("run", _anim(0.66, hips, _gait.bind(40.0, 95.0, 42.0, 80.0, -12.0, 0.055, 9.0)))
-	lib.add_animation("ride", _anim(2.0, hips, _ride.bind(78.0, -82.0, 52.0, 28.0, -10.0)))
+	# angles solved for the modelled seats: scooter feet on the floorboard,
+	# motorbike feet on the pegs, hands on the grips
+	lib.add_animation("ride", _anim(2.0, hips, _ride.bind(86.0, -110.0, 80.0, 16.0, -20.0)))
+	lib.add_animation("ride_bike", _anim(2.0, hips, _ride.bind(72.0, -104.0, 78.0, 14.0, -24.0)))
 	lib.add_animation("drive", _anim(2.0, hips, _ride.bind(82.0, -78.0, 38.0, 42.0, -2.0)))
 	lib.add_animation("sit", _anim(4.0, hips, _sit))
 	lib.add_animation("wave", _anim(1.2, hips, _wave))

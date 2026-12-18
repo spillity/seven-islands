@@ -12,13 +12,13 @@ const SPECS := {
 		"label": "Scooter", "mass": 190.0, "top_speed": 16.7, "accel": 5.2, "brake": 9.0,
 		"max_steer": 34.0, "min_steer": 9.0, "half_track": 0.22, "half_base": 0.62, "wheel_r": 0.23,
 		"rest": 0.32, "box": Vector3(0.7, 1.0, 1.8), "two_wheeler": true, "mesh": "scooter_body",
-		"seat": Vector3(0, 0.55, 0.15), "reverse": 2.5, "drag": 0.08,
+		"seat": Vector3(0, 0.69, 0.15), "reverse": 2.5, "drag": 0.08,
 	},
 	"motorbike": {
 		"label": "Motorbike", "mass": 230.0, "top_speed": 25.0, "accel": 6.0, "brake": 9.5,
 		"max_steer": 30.0, "min_steer": 6.0, "half_track": 0.22, "half_base": 0.7, "wheel_r": 0.3,
 		"rest": 0.34, "box": Vector3(0.7, 1.1, 2.0), "two_wheeler": true, "mesh": "motorbike_body",
-		"seat": Vector3(0, 0.62, 0.1), "reverse": 2.5, "drag": 0.06,
+		"seat": Vector3(0, 0.66, 0.2), "reverse": 2.5, "drag": 0.06,
 	},
 	"taxi": {
 		"label": "Taxi", "mass": 1150.0, "top_speed": 22.2, "accel": 4.52, "brake": 7.83,
@@ -57,6 +57,9 @@ const PARK_AFTER := 0.6       ## seconds still before an empty vehicle parks
 signal crashed(strength: float, other: Node)
 
 var kind := "taxi"
+## Settled height of the origin above the road per kind (measured headless).
+const RIDE_HEIGHT := {"scooter": 0.14, "motorbike": 0.21, "taxi": 0.23, "hatch": 0.21, "tempo": 0.27}
+
 var spec: Dictionary
 var input := PlayerInput.new()
 var occupied := false
@@ -66,6 +69,8 @@ var body_node: Node3D
 var _wheels: Array = []          ## [mount: Vector3, front: bool]
 var _wheel_nodes: Array[MeshInstance3D] = []
 var _wheel_spin := 0.0
+var _wheel_scale := Vector3.ONE
+var _wheel_axis := Basis.IDENTITY   ## modelled wheels spin about x already
 var _compress := [0.0, 0.0, 0.0, 0.0]
 var _grounded := 0
 var _still_t := 0.0
@@ -120,6 +125,8 @@ func _ready() -> void:
 	var body := MeshInstance3D.new()
 	body.name = "Body"
 	body.mesh = _body_mesh()
+	# modelled bodies sit on y = 0; the rigid body rides this far above the road
+	body.position.y = -float(RIDE_HEIGHT.get(kind, 0.0))
 	body_node.add_child(body)
 	_build_wheels()
 
@@ -133,15 +140,21 @@ func _body_mesh() -> Mesh:
 
 func _build_wheels() -> void:
 	var r: float = spec.wheel_r
-	var wheel_mesh := CylinderMesh.new()
-	wheel_mesh.top_radius = r
-	wheel_mesh.bottom_radius = r
-	wheel_mesh.height = 0.22 if not spec.two_wheeler else 0.12
-	wheel_mesh.radial_segments = 10
-	wheel_mesh.rings = 1
-	var wm := StandardMaterial3D.new()
-	wm.albedo_color = Color(0.07, 0.07, 0.07)
-	wheel_mesh.material = wm
+	var wheel_mesh: Mesh = VehicleMeshes.get_mesh("wheel")
+	var width := 0.22 if not spec.two_wheeler else 0.12
+	_wheel_scale = Vector3(width, r, r)
+	if wheel_mesh == null or wheel_mesh.get_surface_count() == 0:
+		var cyl := CylinderMesh.new()
+		cyl.top_radius = 1.0
+		cyl.bottom_radius = 1.0
+		cyl.height = 1.0
+		cyl.radial_segments = 10
+		cyl.rings = 1
+		var wm := StandardMaterial3D.new()
+		wm.albedo_color = Color(0.07, 0.07, 0.07)
+		cyl.material = wm
+		wheel_mesh = cyl
+		_wheel_axis = Basis(Vector3.FORWARD, PI * 0.5)
 	for i in _wheels.size():
 		var mi := MeshInstance3D.new()
 		mi.mesh = wheel_mesh
@@ -306,7 +319,8 @@ func _update_wheels(delta: float, v_fwd: float) -> void:
 		var is_front: bool = _wheels[i][1]
 		var y: float = mount.y - (spec.rest - _compress[i])
 		var x := mount.x if not spec.two_wheeler else 0.0
-		var b := Basis(Vector3.UP, steer_angle if is_front else 0.0) * Basis(Vector3.RIGHT, -_wheel_spin) * Basis(Vector3.FORWARD, PI * 0.5)
+		var b := Basis(Vector3.UP, steer_angle if is_front else 0.0) * Basis(Vector3.RIGHT, -_wheel_spin) * _wheel_axis
+		b = b.scaled_local(_wheel_scale) if _wheel_axis == Basis.IDENTITY else b.scaled_local(Vector3(_wheel_scale.y, _wheel_scale.x, _wheel_scale.z))
 		_wheel_nodes[i].transform = Transform3D(b, Vector3(x, y, mount.z))
 
 

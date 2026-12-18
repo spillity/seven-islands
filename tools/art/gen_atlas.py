@@ -235,7 +235,7 @@ for _ in range(24):
     x, y = rng.integers(0, T, 2)
     a[y, x] *= 0.84
 place("sand", to_img(a))
-a = flat((128, 150, 82), 22, 3) + noise(T, T, 2, 14)[:, :, None] * np.array([0.6, 1.0, 0.4])
+a = flat((104, 128, 72), 20, 3) + noise(T, T, 2, 14)[:, :, None] * np.array([0.6, 1.0, 0.4])
 for _ in range(10):
     x, y = rng.integers(0, T - 3, 2)
     a[y:y + 3, x:x + 3] = (172, 150, 110)

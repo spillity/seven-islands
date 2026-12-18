@@ -51,9 +51,11 @@ static func generate(b: Vector2i, world_seed: int) -> Node3D:
 	# mesh would only show when the camera is near the block's middle
 	var props: Array[MeshBuilder] = []
 	var cuts: Array[MeshBuilder] = []
+	var prop_signs: Array[MeshBuilder] = []
 	for li in LOTS.size():
 		props.append(MeshBuilder.new())
 		cuts.append(MeshBuilder.new())
+		prop_signs.append(MeshBuilder.new())
 	var solids: Array[AABB] = []   ## extra collision boxes (sea wall, platforms, stalls)
 	_build_ground(ground, ground, b)
 	_build_lot_grounds(ground, props, cuts, b, rng, solids)
@@ -68,24 +70,27 @@ static func generate(b: Vector2i, world_seed: int) -> Node3D:
 		var lot_buildings := _plan_lot(LOTS[li], rng)
 		var shell := MeshBuilder.new()
 		var detail := MeshBuilder.new()
+		var boards := MeshBuilder.new()
 		for bd in lot_buildings:
 			var s := MeshBuilder.new()
 			var d := MeshBuilder.new()
 			var c := MeshBuilder.new()
-			_build_building(bd, s, d, rng, c)
+			var sg := MeshBuilder.new()
+			_build_building(bd, s, d, rng, c, sg)
 			shell.append_transformed(s, bd.xf)
 			detail.append_transformed(d, bd.xf)
+			boards.append_transformed(sg, bd.xf)
 			cuts[li].append_transformed(c, bd.xf)
 		buildings.append_array(lot_buildings)
 		_add_mesh(root, "Shell%d" % li, shell, mat, true, 0.0)
-		_add_mesh(root, "Detail%d" % li, detail, mat, false, DETAIL_RANGE)
-		total_tris += shell.triangle_count() + detail.triangle_count()
+		_add_mesh(root, "Detail%d" % li, detail, mat, false, DETAIL_RANGE, boards, WorldMaterials.signs())
+		total_tris += shell.triangle_count() + detail.triangle_count() + boards.triangle_count()
 		_build_lot_props(props[li], LOTS[li], rng, cuts[li])
 	_build_junction_props(props, b)
-	_build_landmarks(props, cuts, b, solids)
+	_build_landmarks(props, cuts, prop_signs, b, solids)
 	var cut_mat := WorldMaterials.cutout()
 	for li in LOTS.size():
-		_add_mesh(root, "Props%d" % li, props[li], mat, false, PROPS_RANGE)
+		_add_mesh(root, "Props%d" % li, props[li], mat, false, PROPS_RANGE, prop_signs[li], WorldMaterials.signs())
 		_add_mesh(root, "Cutout%d" % li, cuts[li], cut_mat, false, CUT_RANGE)
 		total_tris += props[li].triangle_count() + cuts[li].triangle_count()
 
@@ -156,12 +161,14 @@ static func generate_far_mesh(b: Vector2i, world_seed: int) -> ArrayMesh:
 	return m.build(WorldMaterials.world())
 
 
-static func _add_mesh(root: Node3D, name: String, mb: MeshBuilder, mat: Material, shadows: bool, range_end: float) -> void:
+static func _add_mesh(root: Node3D, name: String, mb: MeshBuilder, mat: Material, shadows: bool, range_end: float, extra: MeshBuilder = null, extra_mat: Material = null) -> void:
 	if mb.is_empty():
 		return
 	var mi := MeshInstance3D.new()
 	mi.name = name
 	mi.mesh = mb.build(mat)
+	if extra != null and not extra.is_empty():
+		extra.build(extra_mat, mi.mesh)   # second surface, same node and range
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if range_end > 0.0:
 		mi.visibility_range_end = range_end
@@ -531,7 +538,7 @@ static func _plan_lot(lot_min: Vector2, rng: RandomNumberGenerator) -> Array[Bui
 ## Walls carry a painted bay tile (mould streaks under each sill) tinted by the
 ## wall colour; windows, shops, signs and laundry are atlas tiles in their own
 ## colours; railings and grille cages go to `cut` (alpha-tested).
-static func _build_building(bd: Building, shell: MeshBuilder, detail: MeshBuilder, rng: RandomNumberGenerator, cut: MeshBuilder) -> void:
+static func _build_building(bd: Building, shell: MeshBuilder, detail: MeshBuilder, rng: RandomNumberGenerator, cut: MeshBuilder, boards: MeshBuilder) -> void:
 	var w := bd.width
 	var d := bd.depth
 	var h := bd.floors * FLOOR_H
@@ -579,8 +586,11 @@ static func _build_building(bd: Building, shell: MeshBuilder, detail: MeshBuilde
 				detail.tile("shutter", Vector2.ONE, Vector2.ZERO, true, true)
 			detail.box(Vector3(cx, 1.3, 0.03), Vector3(bay_w - 0.5, 2.6, 0.08), white if open else Color(0.9, 0.88, 0.85))
 			if bd.style == "shop_house" or rng.randf() < 0.6:
-				detail.tile("sign_%d" % (rng.randi() % 8), Vector2.ONE, Vector2.ZERO, true, true)
-				detail.box(Vector3(cx, 2.95, 0.12), Vector3(bay_w - 0.3, 0.62, 0.12), white)
+				# one board per bay from 64 painted signs, at the sign's own 4:1 shape
+				var sw := bay_w - 0.3
+				var sh := clampf(sw / 4.0, 0.55, 0.95)
+				boards.tile_rect(SignTiles.RECTS[rng.randi() % SignTiles.COUNT], Vector2.ONE, Vector2.ZERO, true, true)
+				boards.box(Vector3(cx, 2.65 + sh * 0.5, 0.12), Vector3(sw, sh, 0.12), white)
 			if open and rng.randf() < 0.45:
 				# tarp awning sloping out over the footpath
 				var tc: Color = Palette.TARP if rng.randf() < 0.6 else Palette.SIGNS[rng.randi() % Palette.SIGNS.size()]
@@ -756,20 +766,21 @@ static func _build_junction_props(props: Array[MeshBuilder], b: Vector2i) -> voi
 
 
 ## Hero props at MapLayout landmarks that fall inside this block.
-static func _build_landmarks(props: Array[MeshBuilder], cuts: Array[MeshBuilder], b: Vector2i, solids: Array[AABB]) -> void:
+static func _build_landmarks(props: Array[MeshBuilder], cuts: Array[MeshBuilder], signs: Array[MeshBuilder], b: Vector2i, solids: Array[AABB]) -> void:
 	var o := CityLayout.block_origin(b)
 	for l in MapLayout.landmarks():
 		var lp: Vector3 = l.pos - o
 		if lp.x < 0.0 or lp.z < 0.0 or lp.x >= B or lp.z >= B:
 			continue
 		if l.id == "tapri":
-			_tapri(props[_li_at(lp.x, lp.z)], cuts[_li_at(lp.x, lp.z)], lp, solids)
+			var li := _li_at(lp.x, lp.z)
+			_tapri(props[li], cuts[li], signs[li], lp, solids)
 
 
 ## Pandu-kaka's tapri: a tin-roofed chai stall on the footpath with a glass
 ## counter, kettle on the stove, a hand-painted board, and a bench at the kerb.
 ## Front faces the nearest road.
-static func _tapri(m: MeshBuilder, cut: MeshBuilder, lp: Vector3, solids: Array[AABB]) -> void:
+static func _tapri(m: MeshBuilder, cut: MeshBuilder, signs: MeshBuilder, lp: Vector3, solids: Array[AABB]) -> void:
 	var zr := roundf(lp.z / 100.0) * 100.0
 	var face := signf(zr - lp.z) if absf(zr - lp.z) > 0.01 else -1.0  # toward the road
 	var bs := Basis.IDENTITY if face > 0.0 else Basis(Vector3.UP, PI)
@@ -789,8 +800,10 @@ static func _tapri(m: MeshBuilder, cut: MeshBuilder, lp: Vector3, solids: Array[
 		s.box(Vector3(px, 1.35, -0.95), Vector3(0.08, 2.7, 0.08), Palette.POLE * 1.3)
 	s.tile("tarp", Vector2(1.2, 1.2))
 	s.box(Vector3(0, 2.7, -0.3), Vector3(2.9, 0.06, 1.9), Color(0.62, 0.62, 0.6), Basis(Vector3.RIGHT, -0.1))
-	s.tile("sign_1", Vector2.ONE, Vector2.ZERO, true, true)
-	s.box(Vector3(0, 2.35, 0.32), Vector3(2.2, 0.5, 0.05), Color.WHITE)
+	var board := MeshBuilder.new()
+	board.tile_rect(SignTiles.RECTS[maxi(SignTiles.NAMES.find("KAKA CHAI"), 0)], Vector2.ONE, Vector2.ZERO, true, true)
+	board.box(Vector3(0, 2.35, 0.32), Vector3(2.2, 0.55, 0.05), Color.WHITE)
+	signs.append_transformed(board, xf)
 	# glasses on the counter
 	s.tile()
 	for k in 5:

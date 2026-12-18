@@ -8,6 +8,7 @@ static var _world: ShaderMaterial
 static var _cutout: ShaderMaterial
 static var _glow: StandardMaterial3D
 static var _actor: ShaderMaterial
+static var _signs: ShaderMaterial
 
 
 static func atlas() -> Texture2D:
@@ -33,6 +34,19 @@ static func cutout() -> ShaderMaterial:
 	if _cutout == null:
 		_cutout = _make("res://src/art/city_cutout.gdshader", "city_cutout")
 	return _cutout
+
+
+## Shop signs: art/sign_atlas.png (see SignTiles), smooth-filtered.
+static func signs() -> ShaderMaterial:
+	if _signs == null:
+		_signs = ShaderMaterial.new()
+		_signs.shader = load("res://src/art/sign.gdshader")
+		_signs.set_shader_parameter("atlas", load("res://art/sign_atlas.png"))
+		_signs.set_shader_parameter("grid", float(SignTiles.GRID))
+		_signs.set_shader_parameter("texel_per_tile", 64.0)
+		_signs.set_shader_parameter("max_lod", 3.0)
+		_signs.resource_name = "shop_signs"
+	return _signs
 
 
 static func actor() -> ShaderMaterial:

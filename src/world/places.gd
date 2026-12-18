@@ -24,6 +24,7 @@ const SPOTS := {
 	"waterfront_palace": ["waterfront_palace", 0.0, 0.0],
 	"colaba_causeway": ["colaba_causeway", 0.0, 0.0],
 	"mills": ["mills", 0.0, 0.0],
+	"thana": ["grant_road", 40.0, 30.0],
 }
 
 static var _cache := {}

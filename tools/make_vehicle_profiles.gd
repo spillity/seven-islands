@@ -63,6 +63,13 @@ func _init() -> void:
 			"axles": [Vector3(0.0, -1.2, 1), Vector3(0.62, 0.75, 0)], "torque": _curve([Vector2(0, 1.0), Vector2(0.5, 0.8), Vector2(1, 0.3)]),
 			"gears": 4, "shift_dip": 0.18, "roll_per_g": 6.0, "dive_per_g": 3.0,
 			"tip_lift": 4.5, "tip_over": 5.4, "tip_speed": 7.0, "horn": "horn_auto", "passengers": 3},
+		# placeholder body until the art thread models the jeep: a white car with a light bar
+		{"kind": "police_jeep", "label": "Police jeep", "mesh": "car", "mesh_has_wheels": true, "mesh_variant": 0,
+			"mass": 1500.0, "top_speed": 26.4, "accel": 4.8, "brake": 8.0, "max_steer": 32.0, "min_steer": 7.0,
+			"wheel_r": 0.33, "rest": 0.45, "box": Vector3(1.7, 1.0, 4.0), "seat": Vector3(0.35, 0.5, 0.0),
+			"reverse": 5.0, "drag": 0.42, "grip_cap": 7.0, "steer_rate": 2.4,
+			"axles": [Vector3(0.72, -1.3, 1), Vector3(0.72, 1.3, 0)], "torque": _curve([Vector2(0, 1.0), Vector2(0.5, 0.85), Vector2(1, 0.4)]),
+			"gears": 5, "shift_dip": 0.15, "roll_per_g": 3.5, "dive_per_g": 2.0, "horn": "horn_car", "siren": true, "passengers": 3},
 	]
 	for d in all:
 		var p := _make(d)

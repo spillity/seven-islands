@@ -27,6 +27,8 @@ var camera_yaw := 0.0
 var givers: Array = []             ## [{pos, title}]
 var month := 6
 var debug_text := ""
+var heat := 0                      ## wanted level 0-3
+var heat_cool := 0.0               ## 0-1, how close the level is to dropping
 var key_hints := false             ## desktop: show "M  Map" under the minimap
 var _toasts: Array = []            ## [{text, t}]
 var _font: Font
@@ -86,6 +88,19 @@ func _draw() -> void:
 	var cal := "Day %d  ·  %s" % [day, _date_label()]
 	_draw_right(Vector2(vs.x - (2 * MAP_R + 40) * u, 34 * u), "₹ %d" % money, int(26 * u))
 	_draw_right(Vector2(vs.x - (2 * MAP_R + 40) * u, 60 * u), cal, int(17 * u))
+	# wanted level: three siren lamps under the calendar
+	if heat > 0:
+		var blink := int(Time.get_ticks_msec() / 250) % 2 == 0
+		for i in 3:
+			var c := Vector2(vs.x - (2 * MAP_R + 40) * u - (2 - i) * 26 * u - 8 * u, 84 * u)
+			var lit := i < heat
+			var col := Color(0.25, 0.22, 0.2, 0.7)
+			if lit:
+				col = Color(0.95, 0.15, 0.1) if (blink != (i % 2 == 0)) else Color(0.2, 0.4, 1.0)
+				if heat_cool > 0.0 and i == heat - 1:
+					col.a = 1.0 - heat_cool * 0.7
+			draw_circle(c, 9 * u, INK)
+			draw_circle(c, 7 * u, col)
 	# timer
 	if timer >= 0.0:
 		var col := CREAM if timer > 15.0 else Color(0.95, 0.45, 0.25)

@@ -36,6 +36,7 @@ class Car:
 	var stuck := 0.0
 	var hit_t := 0.0              ## seconds left stopped after a knock
 	var shove := Vector3.ZERO     ## sideways knock still to apply
+	var variant := 0
 
 
 var cars: Array[Car] = []
@@ -66,6 +67,7 @@ func setup(n_cars: int, n_buses: int, n_small: int, seed_value: int, start_focus
 	for i in kinds.size():
 		var c := Car.new()
 		c.kind = kinds[i]
+		c.variant = i
 		var size := VehicleMeshes.size_of(c.kind)
 		c.length = size.z
 		match c.kind:
@@ -192,6 +194,39 @@ func on_hit(body: Node, push: Vector3, strength: float) -> void:
 	p.y = 0.0
 	c.shove += p.normalized() * clampf(strength * 0.12, 0.2, 1.4) if p.length() > 0.01 else Vector3.ZERO
 	honked += 1
+
+
+## The traffic vehicle (not a bus) nearest `p` within `r`, or null.
+func nearest_car(p: Vector3, r: float) -> Car:
+	var best: Car = null
+	var bd := r
+	for c in cars:
+		if c.kind == "bus" or not c.body.visible:
+			continue
+		var d := c.body.global_position.distance_to(p)
+		if d < bd:
+			bd = d
+			best = c
+	return best
+
+
+## Stops a car where it is for `seconds` (someone is talking to its driver).
+func hold(c: Car, seconds: float) -> void:
+	c.hit_t = maxf(c.hit_t, seconds)
+	c.speed = 0.0
+
+
+func release(c: Car) -> void:
+	c.hit_t = minf(c.hit_t, 0.5)
+
+
+## Takes a car off the road so a drivable Vehicle can stand in its place the
+## same frame. The traffic slot respawns out of sight. Returns what the
+## stand-in needs: {kind, variant, xform, speed}.
+func take(c: Car) -> Dictionary:
+	var out := {"kind": c.kind, "variant": c.variant, "xform": c.body.global_transform, "speed": c.speed}
+	_spawn(c, SPAWN_MIN)
+	return out
 
 
 func _drive(c: Car, delta: float) -> void:

@@ -33,6 +33,18 @@ const PARKED := [
 	["auto", "tapri", 14.0, 0.0],
 ]
 
+## Traffic kind -> the drivable profile that stands in for it.
+const TRAFFIC_DRIVE := {"car": "hatch", "taxi": "taxi", "bike": "motorbike", "auto": "auto"}
+const BORROW_FEE := {"bike": 100, "auto": 150, "taxi": 200, "car": 250}
+const DRIVER := {
+	"bike": ["Biker", "क्या हुआ भाई? जल्दी बोल।"],
+	"auto": ["Rikshawala", "कहाँ जाना है? मीटर से चलेगा, हाँ।"],
+	"taxi": ["Taxiwala", "बोलो साहब, किधर चलना है?"],
+	"car": ["Driver", "क्या है? हटो सामने से!"],
+}
+const VICTIM_SHOUTS := ["अबे चोर! पुलिस! पुलिस!", "मेरी गाड़ी! पकड़ो साले को!", "अरे रुक, हरामखोर!"]
+const MAX_BORROWED := 3
+
 const GIVER_LOOKS := {
 	"Aai": [Color(0.5, 0.34, 0.24), Color(0.62, 0.15, 0.3), Color(0.62, 0.15, 0.3), Color(0.08, 0.06, 0.05), Color(0.1, 0.08, 0.06)],
 	"ZipZap": [Color(0.45, 0.3, 0.22), Color(0.95, 0.45, 0.1), Color(0.15, 0.15, 0.2), Color(0.05, 0.05, 0.05), Color(0.1, 0.08, 0.06)],
@@ -72,6 +84,9 @@ var _autosave_t := 0.0
 var _failed_reason := ""
 var _zipzap_seed := 1
 var _quitting := false
+var heat := Heat.new()
+var police: PoliceChase
+var _dialog_cb := Callable()       ## non-mission dialogue (borrow, caught) answers here
 
 
 func _ready() -> void:
@@ -136,6 +151,12 @@ func _ready() -> void:
 	traffic.allow_autos = true
 	add_child(traffic)
 	traffic.setup(cfg.traffic_cars, cfg.traffic_buses, cfg.traffic_small, 99, state.player_pos)
+	police = PoliceChase.new()
+	police.month = state.month()
+	police.target = state.player_pos
+	add_child(police)
+	police.caught.connect(_on_caught)
+	heat.changed.connect(_on_heat_changed)
 	npcs = NpcManager.new()
 	add_child(npcs)
 	npcs.setup(cfg.smart_npcs, 1234, state.player_pos, true, state.month())
@@ -431,6 +452,11 @@ func _frame_talk(speaker: String) -> void:
 
 
 func _on_dialogue_finished(choice: int) -> void:
+	if _dialog_cb.is_valid():
+		var cb := _dialog_cb
+		_dialog_cb = Callable()
+		cb.call(choice)
+		return
 	runner.talk_done(choice)
 
 
@@ -488,6 +514,9 @@ func _on_vehicle_crashed(strength: float, other: Node, v: Vehicle) -> void:
 		return
 	cam.bump(strength)
 	traffic.on_hit(other, v.linear_velocity + (other.global_position - v.global_position) if other is Node3D else Vector3.ZERO, strength)
+	if police.is_police(other):
+		heat.crime(2)
+		hud.toast("तेरी तो! You rammed the police.", 2.5)
 	if v.is_two_wheeler() and strength > 7.5:
 		var fwd := -v.global_transform.basis.z
 		player.exit_vehicle()
@@ -618,6 +647,12 @@ func _process(delta: float) -> void:
 		_rescue_from_sea(focus)
 		focus = _focus()
 	_recover_vehicles()
+	police.target = focus
+	police.target_speed = absf(player.in_vehicle.speed()) if driving else Vector3(player.velocity.x, 0, player.velocity.z).length()
+	police.view_dir = traffic.view_dir
+	heat.tick(delta, police.seen)
+	if Engine.get_process_frames() % 30 == 0:
+		_tidy_borrowed(focus)
 	BlockStreamer.update_focus(focus)
 	crowd.update_crowd(delta, focus)
 	if runner.is_running():
@@ -732,6 +767,143 @@ func _toggle_vehicle() -> void:
 	var v := nearest_vehicle(player.global_position)
 	if v:
 		player.enter(v)
+		return
+	if heat.level >= 2:
+		var u := police.stealable(player.global_position)
+		if u:
+			_steal_police_jeep(u)
+			return
+	var c := traffic.nearest_car(player.global_position, ENTER_RANGE + 0.5)
+	if c:
+		_talk_to_driver(c)
+
+
+# ------------------------------------------------------------------ other people's vehicles
+
+## Walk up to any car, auto or bike in traffic: its driver stops and you can
+## pay to borrow it, or pull them out and take it (that's a crime).
+func _talk_to_driver(c: RoadTraffic.Car) -> void:
+	traffic.hold(c, 60.0)
+	var who: Array = DRIVER.get(c.kind, DRIVER.car)
+	var fee: int = BORROW_FEE.get(c.kind, 200)
+	var ids: Array[String] = []
+	var choices: Array = []
+	if state.money >= fee:
+		ids.append("pay")
+		choices.append({"text": "Pay ₹%d to borrow it" % fee})
+	ids.append("take")
+	choices.append({"text": "Get out. I'm taking it."})
+	ids.append("leave")
+	choices.append({"text": "Never mind"})
+	dialogue.open({"lines": [[who[0], who[1]]], "choices": choices})
+	_dialog_cb = func(choice: int) -> void:
+		var pick: String = ids[choice] if choice >= 0 and choice < ids.size() else "leave"
+		match pick:
+			"pay":
+				state.money -= fee
+				_swap_into(c, false)
+				hud.toast("ठीक है, पर गाड़ी वापस लाना! (−₹%d)" % fee, 2.5)
+			"take":
+				_swap_into(c, true)
+				heat.crime(1)
+				hud.toast(VICTIM_SHOUTS[randi() % VICTIM_SHOUTS.size()], 2.5)
+			_:
+				traffic.release(c)
+
+
+## The traffic body leaves the road and a drivable Vehicle takes its place
+## in the same frame, already moving at its speed.
+func _swap_into(c: RoadTraffic.Car, stolen: bool) -> void:
+	var info := traffic.take(c)
+	var kind: String = TRAFFIC_DRIVE.get(info.kind, "hatch")
+	var v := _add_borrowed(kind, info.variant, info.xform)
+	v.stolen = stolen
+	player.enter(v)
+
+
+func _add_borrowed(kind: String, mesh_variant: int, xf: Transform3D) -> Vehicle:
+	var old := vehicles.filter(func(x): return x.borrowed and x != player.in_vehicle)
+	if old.size() >= MAX_BORROWED:
+		_drop_vehicle(old[0])
+	var v := Vehicle.create(kind, mesh_variant)
+	v.borrowed = true
+	add_child(v)
+	v.place(xf.origin, -xf.basis.z)
+	v.crashed.connect(_on_vehicle_crashed.bind(v))
+	v.tipped.connect(_on_vehicle_tipped.bind(v))
+	vehicles.append(v)
+	return v
+
+
+func _drop_vehicle(v: Vehicle) -> void:
+	vehicles.erase(v)
+	v.queue_free()
+
+
+## Borrowed vehicles left far behind go back to the city.
+func _tidy_borrowed(focus: Vector3) -> void:
+	for v in vehicles.duplicate():
+		if v.borrowed and v != player.in_vehicle and v.global_position.distance_to(focus) > 220.0:
+			_drop_vehicle(v)
+
+
+func _steal_police_jeep(u: PoliceChase.Unit) -> void:
+	var xf := police.take(u)
+	var v := _add_borrowed("police_jeep", 0, xf)
+	v.stolen = true
+	player.enter(v)
+	heat.crime(3)
+	hud.toast("पुलिस की गाड़ी?! अब तो गया तू।", 3.0)
+
+
+# ------------------------------------------------------------------ wanted level
+
+func _on_heat_changed(level: int) -> void:
+	police.set_level(level)
+	if level == 0:
+		hud.toast("Lost them. Chill.", 2.5)
+
+
+## A jeep pulled up while Adi was stopped: pay chai-paani or spend the night
+## in the thana. Never a game over.
+func _on_caught() -> void:
+	if dialogue.is_open() or heat.level == 0:
+		return
+	var fine := heat.bribe()
+	var ids: Array[String] = []
+	var choices: Array = []
+	if state.money >= fine:
+		ids.append("pay")
+		choices.append({"text": "Pay ₹%d chai-paani" % fine})
+	ids.append("thana")
+	choices.append({"text": "Night in the thana"})
+	var lines := [["Havaldar", "बस! बहुत भाग लिया। गाड़ी साइड में लगा।"],
+		["Havaldar", "₹%d दे, या थाने में रात गुज़ार। बोल?" % fine]]
+	dialogue.open({"lines": lines, "choices": choices})
+	_dialog_cb = func(choice: int) -> void:
+		var pick: String = ids[choice] if choice >= 0 and choice < ids.size() else "thana"
+		if pick == "pay":
+			state.money -= fine
+			heat.clear()
+			hud.toast("Chai-paani paid (−₹%d). Havaldar waves you on." % fine, 3.0)
+		else:
+			_night_in_thana()
+
+
+func _night_in_thana() -> void:
+	var v := player.in_vehicle
+	if v:
+		player.exit_vehicle()
+		if v.borrowed:
+			_drop_vehicle(v)
+	heat.clear()
+	if runner.is_running():
+		runner.abort()
+		_failed_reason = "You spent the night in the thana."
+	state.day += 1
+	_teleport(Places.pos("thana"))
+	hud.toast("Morning. Thana steps, no phone charge, and Aai has heard. Everyone has heard.", 5.0)
+	save_game()
 
 
 func nearest_vehicle(pos: Vector3) -> Vehicle:
@@ -747,6 +919,8 @@ func nearest_vehicle(pos: Vector3) -> Vehicle:
 
 func _update_hud(driving: bool, focus: Vector3) -> void:
 	hud.money = state.money
+	hud.heat = heat.level
+	hud.heat_cool = heat.cooling()
 	hud.day = state.day
 	hud.month = state.month()
 	hud.player_pos = focus
@@ -768,9 +942,18 @@ func _update_hud(driving: bool, focus: Vector3) -> void:
 			prompt = "E  ·  Get off" if absf(player.in_vehicle.speed()) < 3.0 else ""
 		else:
 			var v := nearest_vehicle(player.global_position)
+			var c := traffic.nearest_car(player.global_position, ENTER_RANGE + 0.5) if v == null else null
 			if v:
 				prompt = "E  ·  Ride the " + v.label().to_lower()
 				can = true
+			elif heat.level >= 2 and police.stealable(player.global_position):
+				prompt = "E  ·  Steal the police jeep"
+				can = true
+				label = "STEAL"
+			elif c:
+				prompt = "E  ·  Talk to the driver"
+				can = true
+				label = "TALK"
 		if runner.step_type() == "snap":
 			prompt = "C  ·  Take photo" if prompt == "" else prompt
 	hud.prompt = prompt if not cfg.is_touch() else ""

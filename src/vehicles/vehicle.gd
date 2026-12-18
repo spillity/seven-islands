@@ -29,6 +29,9 @@ signal crashed(strength: float, other: Node)
 signal tipped
 
 var kind := "taxi"
+var variant := 0                 ## colour variant of the body mesh (from traffic)
+var borrowed := false            ## taken from traffic (paid for or stolen); freed when left far behind
+var stolen := false
 ## Settled height of the origin above the road per kind (measured headless).
 const RIDE_HEIGHT := {"scooter": 0.14, "motorbike": 0.21, "taxi": 0.23, "hatch": 0.21, "tempo": 0.27}
 
@@ -37,6 +40,7 @@ var spec: Dictionary             ## the profile's numbers, plus half_base
 var gear := 1
 var wheel_lifted := false        ## three-wheelers: an inner wheel is off the road
 var tipped_over := false
+var lights: PoliceLights         ## siren vehicles only
 var input := PlayerInput.new()
 var occupied := false
 var steer_angle := 0.0
@@ -63,9 +67,10 @@ var _prev_fwd := 0.0
 var _tip_axis := Vector3.ZERO
 
 
-static func create(vehicle_kind: String) -> Vehicle:
+static func create(vehicle_kind: String, mesh_variant := 0) -> Vehicle:
 	var v := Vehicle.new()
 	v.kind = vehicle_kind
+	v.variant = mesh_variant
 	return v
 
 
@@ -125,6 +130,9 @@ func _ready() -> void:
 	var sag := G / (_wheels.size() * SPRING_PER_KG)
 	body.position.y = -float(RIDE_HEIGHT.get(kind, profile.wheel_r - sag))
 	_shell.add_child(body)
+	if profile.siren:
+		lights = PoliceLights.make(profile.box.y + 0.62 - float(RIDE_HEIGHT.get(kind, profile.wheel_r - sag)), 0.1)
+		_shell.add_child(lights)
 	_build_wheels()
 
 
@@ -148,7 +156,7 @@ func _lock_roll(on: bool) -> void:
 
 
 func _body_mesh() -> Mesh:
-	var m: ArrayMesh = VehicleMeshes.get_mesh(spec.mesh)
+	var m: ArrayMesh = VehicleMeshes.get_mesh(spec.mesh, profile.mesh_variant if profile.mesh_variant >= 0 else variant)
 	if m != null and m.get_surface_count() > 0:
 		return m
 	return VehiclePlaceholders.mesh(kind)

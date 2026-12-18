@@ -17,13 +17,13 @@ var cool_t := 0.0                         ## seconds unseen at this level
 
 ## A crime: at least `to_level`, or one more if already wanted.
 func crime(to_level := 1) -> void:
-	_set(clampi(maxi(to_level, level + 1) if level > 0 else to_level, 0, MAX))
+	_set_level(clampi(maxi(to_level, level + 1) if level > 0 else to_level, 0, MAX))
 	cool_t = 0.0
 
 
 func clear() -> void:
 	cool_t = 0.0
-	_set(0)
+	_set_level(0)
 
 
 func bribe() -> int:
@@ -44,10 +44,10 @@ func tick(delta: float, seen: bool) -> void:
 	cool_t += delta
 	if cool_t >= COOL[level]:
 		cool_t = 0.0
-		_set(level - 1)
+		_set_level(level - 1)
 
 
-func _set(l: int) -> void:
+func _set_level(l: int) -> void:
 	if l != level:
 		level = l
 		changed.emit(level)

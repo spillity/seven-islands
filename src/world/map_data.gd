@@ -405,8 +405,9 @@ func node_near(p: Vector3, max_r := 80.0) -> int:
 
 ## Shortest drive from node `from` to node `to` over roads of rank <= 3 in
 ## open districts, keeping to one-way rules. A* on the road graph. Returns
-## the steps as Vector2i(edge, dir); empty if there is no way.
-func route(from: int, to: int, month := 12, max_visits := 6000) -> Array[Vector2i]:
+## the steps as Vector2i(edge, dir); empty if there is no way. `any_way`
+## ignores one-way rules (police on a chase).
+func route(from: int, to: int, month := 12, max_visits := 6000, any_way := false) -> Array[Vector2i]:
 	var out: Array[Vector2i] = []
 	if from < 0 or to < 0 or from == to:
 		return out
@@ -422,7 +423,10 @@ func route(from: int, to: int, month := 12, max_visits := 6000) -> Array[Vector2
 			break
 		visits += 1
 		var gn: float = g[n]
-		for o: Vector2i in node_out[n]:
+		var outs: Array = node_out[n]
+		if any_way:
+			outs = node_edges[n].map(func(x: int) -> Vector2i: return Vector2i(x, 1 if e_a[x] == n else -1))
+		for o: Vector2i in outs:
 			var e := o.x
 			if e_rank[e] > 3:
 				continue
@@ -481,3 +485,27 @@ static func _heap_pop(h: Array) -> Array:
 		h[i] = t
 		i = s
 	return top
+
+
+## Road nodes (on rank <= 3 roads) within `r` of `p`, nearest first.
+func nodes_near(p: Vector3, r: float, limit := 4) -> Array[int]:
+	var q := Vector2(p.x, p.z)
+	var found := {}
+	for e in edges_in_rect(Rect2(q.x - r, q.y - r, r * 2.0, r * 2.0)):
+		if e_rank[e] > 3:
+			continue
+		for n in [e_a[e], e_b[e]]:
+			var d := q.distance_to(node_pos[n])
+			if d < r:
+				found[n] = d
+	var out: Array[int] = []
+	out.assign(found.keys())
+	out.sort_custom(func(a, b): return found[a] < found[b])
+	return out.slice(0, limit)
+
+
+func route_length(steps: Array[Vector2i]) -> float:
+	var L := 0.0
+	for st in steps:
+		L += e_len[st.x]
+	return L

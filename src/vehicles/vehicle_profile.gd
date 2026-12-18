@@ -9,6 +9,7 @@ extends Resource
 @export var label := "Taxi"
 @export var mesh := "taxi_body"
 @export var mesh_has_wheels := false   ## the body mesh draws its own wheels
+@export var mesh_variant := -1         ## fixed colour variant; -1 = whatever the vehicle was given
 @export var mass := 1150.0
 @export var top_speed := 22.2
 @export var accel := 4.5

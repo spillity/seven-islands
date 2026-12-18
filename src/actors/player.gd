@@ -2,7 +2,7 @@ class_name Player
 extends CharacterBody3D
 ## The player on foot: CharacterBody3D with the same rig as the NPCs.
 ## Movement is relative to the camera yaw. Gets on and off any Vehicle:
-## hidden inside cars, seated and visible on two wheelers.
+## seated and visible in every vehicle.
 
 const WALK := 2.2
 const SPRINT := 6.0
@@ -34,11 +34,10 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	if in_vehicle:
-		if in_vehicle.is_two_wheeler():
-			var seat := in_vehicle.seat_transform()
-			global_transform = Transform3D(seat.basis, seat.origin - seat.basis.y * body.seat_height())
-		else:
-			global_position = in_vehicle.global_position
+		# seated and visible in every vehicle: on the saddle, the auto's front
+		# seat or behind the wheel (right-hand drive)
+		var seat := in_vehicle.seat_transform()
+		global_transform = Transform3D(seat.basis, seat.origin - seat.basis.y * body.seat_height())
 		return
 	var m := input.move
 	var basis_yaw := Basis(Vector3.UP, camera_yaw)
@@ -64,10 +63,14 @@ func _physics_process(delta: float) -> void:
 func enter(v: Vehicle) -> void:
 	in_vehicle = v
 	v.set_occupied(true)
-	visible = v.is_two_wheeler()
+	visible = true
 	body.set_speed(0.0)
 	# seated with hands on the bars (two-wheelers) or the wheel (cars)
-	body.set_state(("ride_bike" if v.kind == "motorbike" else "ride") if v.is_two_wheeler() else "drive")
+	var pose := "drive"
+	match v.kind:
+		"motorbike": pose = "ride_bike"
+		"scooter", "auto": pose = "ride"   # the auto has a handlebar too
+	body.set_state(pose)
 	collision_layer = 0
 	collision_mask = 0
 

@@ -84,30 +84,35 @@ func _init() -> void:
 		a.rotation.y = PI * 0.8
 		a.set_state(poses[i])
 	_cams.append(_look(Vector3(-11.4, 1.3, 7.5), Vector3(-11.4, 0.9, 3.0)))
-	# Adi mounted on the drivable two-wheelers, placed the way Player does it
-	var rides := ["scooter", "motorbike"]
+	# Adi in every drivable vehicle, placed the way Player does it
+	var rides := ["scooter", "motorbike", "auto", "taxi", "police_jeep"]
+	var ride_pose := {"scooter": "ride", "motorbike": "ride_bike", "auto": "ride"}
 	for i in rides.size():
-		var spec: Dictionary = Vehicle.SPECS[rides[i]]
-		var rh := float(Vehicle.RIDE_HEIGHT[rides[i]])
+		var prof: VehicleProfile = load("res://data/vehicles/%s.tres" % rides[i])
+		var rh := float(Vehicle.RIDE_HEIGHT.get(rides[i], 0.2))
 		var v := Node3D.new()   # the rigid body's origin, riding above the road
-		v.position = Vector3(-14.0 + i * 2.2, rh, -6.0)
+		v.position = Vector3(-14.0 + [0.0, 2.2, 5.0, 9.5, 14.5][i], rh, -6.0 if i < 2 else 13.0)
 		v.rotation.y = -PI * 0.6
 		root.add_child(v)
 		var shell := MeshInstance3D.new()
-		shell.mesh = VehicleMeshes.get_mesh(spec.mesh)
+		shell.mesh = VehicleMeshes.get_mesh(prof.mesh, 0)
 		shell.position.y = -rh
 		v.add_child(shell)
-		for z: float in [-spec.half_base, spec.half_base]:
-			var wh := MeshInstance3D.new()
-			wh.mesh = VehicleMeshes.get_mesh("wheel")
-			wh.scale = Vector3(0.12, spec.wheel_r, spec.wheel_r)
-			wh.position = Vector3(0, spec.wheel_r - rh, z)
-			v.add_child(wh)
+		if not prof.mesh_has_wheels:
+			for ax in prof.axles:
+				for side: float in ([0.0] if prof.two_wheeler else [-1.0, 1.0]):
+					var wh := MeshInstance3D.new()
+					wh.mesh = VehicleMeshes.get_mesh("wheel")
+					wh.scale = Vector3(0.12 if prof.two_wheeler else 0.22, prof.wheel_r, prof.wheel_r)
+					wh.position = Vector3(ax.x * side, prof.wheel_r - rh, ax.y)
+					v.add_child(wh)
 		var a := Humanoid.create_adi()
 		v.add_child(a)
-		a.position = spec.seat - Vector3(0, a.seat_height(), 0)
-		a.set_state("ride" if i == 0 else "ride_bike")
+		a.position = prof.seat - Vector3(0, a.seat_height(), 0)
+		a.set_state(ride_pose.get(rides[i], "drive"))
 	_cams.append(_look(Vector3(-12.9, 1.4, -2.2), Vector3(-12.9, 0.7, -6.0)))
+	_cams.append(_look(Vector3(-1.5, 2.6, 19.5), Vector3(-2.5, 0.9, 13.0)))   # auto, taxi, jeep with Adi
+	_cams.append(_look(Vector3(-7.0, 1.5, 16.5), Vector3(-9.0, 1.0, 13.0)))   # Adi driving the auto
 	_cams.append(_look(Vector3(-0.8, 1.3, 7.4), Vector3(-0.8, 0.95, 4.4)))   # street people
 
 

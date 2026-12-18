@@ -16,6 +16,7 @@ brake = 7.0
 max_steer = 34.0
 steer_rate = 1.9
 grip_cap = 6.5
+seat = Vector3(0.36, 0.36, 0)
 torque = SubResource("Curve_p8na2")
 gears = 4
 shift_dip = 0.2

@@ -15,7 +15,8 @@ static var _cache := {}
 ## Modelled kinds (tools/art/vehicles/build_vehicles.py) by game kind.
 const MODELLED := {
 	"taxi": "taxi", "taxi_body": "taxi_body", "car": "hatch", "hatch_body": "hatch_body",
-	"bus": "bus", "auto": "auto", "bike": "motorbike", "motorbike_body": "motorbike_body",
+	"bus": "bus", "auto": "auto", "auto_body": "auto_body", "police_jeep": "police_jeep",
+	"police_jeep_body": "police_jeep_body", "bike": "motorbike", "motorbike_body": "motorbike_body",
 	"scooter_body": "scooter_body", "tempo_body": "tempo_body", "wheel": "wheel",
 }
 const MODEL_DIR := "res://art/vehicles/"
@@ -54,6 +55,7 @@ static func _colour(kind: String, mat: String, v: int) -> Color:
 			match kind:
 				"taxi", "taxi_body": return Color(0.10, 0.10, 0.11)
 				"bus": return Color(0.74, 0.13, 0.10)
+				"police_jeep", "police_jeep_body": return Color(0.90, 0.90, 0.88) if v % 2 == 0 else Color(0.14, 0.2, 0.36)
 				"auto": return Color(0.13, 0.42, 0.22)
 				"scooter_body", "motorbike", "motorbike_body": return SCOOTER_COLS[v % SCOOTER_COLS.size()]
 				"tempo_body": return TEMPO_COLS[v % TEMPO_COLS.size()]
@@ -62,6 +64,7 @@ static func _colour(kind: String, mat: String, v: int) -> Color:
 			match kind:
 				"taxi", "taxi_body", "auto": return Color(0.98, 0.76, 0.10)
 				"tempo_body": return Color(0.36, 0.30, 0.22)
+				"police_jeep", "police_jeep_body": return Color(0.16, 0.26, 0.6) if v % 2 == 0 else Color(0.9, 0.9, 0.88)
 				_: return Color(0.85, 0.85, 0.82)
 		"canopy": return Palette.TARP if kind == "tempo_body" else Color(0.07, 0.07, 0.08)
 		"glass": return Color(0.50, 0.60, 0.66)

@@ -92,7 +92,7 @@ func _spawn() -> Unit:
 	u.body.collision_layer = 2
 	u.body.collision_mask = 0
 	u.body.set_meta("police", true)
-	var size := Vector3(1.7, 1.6, 4.0)
+	var size := Vector3(1.7, 1.9, 4.2)
 	var cs := CollisionShape3D.new()
 	var box := BoxShape3D.new()
 	box.size = size
@@ -100,9 +100,10 @@ func _spawn() -> Unit:
 	cs.position.y = size.y * 0.5
 	u.body.add_child(cs)
 	var mi := MeshInstance3D.new()
-	mi.mesh = VehicleMeshes.get_mesh("car", 0)
+	mi.mesh = VehicleMeshes.get_mesh("police_jeep", 0)
 	u.body.add_child(mi)
-	u.lights = PoliceLights.make(1.6, 0.1)
+	var roof := mi.mesh.get_aabb().end.y if mi.mesh != null and mi.mesh.get_surface_count() > 0 else 1.6
+	u.lights = PoliceLights.make(roof, -0.2)
 	u.body.add_child(u.lights)
 	add_child(u.body)
 	u.heading = at.dir

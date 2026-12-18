@@ -87,6 +87,10 @@ var _quitting := false
 var heat := Heat.new()
 var police: PoliceChase
 var _dialog_cb := Callable()       ## non-mission dialogue (borrow, caught) answers here
+var meter: MeterDown
+var ride: HailedRide               ## Adi in the back of a hailed auto or taxi
+var _meter_obj := false            ## the HUD objective belongs to Meter Down
+var _hail_rng := RandomNumberGenerator.new()
 
 
 func _ready() -> void:
@@ -156,6 +160,11 @@ func _ready() -> void:
 	police.target = state.player_pos
 	add_child(police)
 	police.caught.connect(_on_caught)
+	meter = MeterDown.new()
+	meter.month = state.month()
+	add_child(meter)
+	meter.toast_fn = func(t: String, sec: float) -> void: hud.toast(t, sec)
+	meter.paid.connect(_on_fare_paid)
 	heat.changed.connect(_on_heat_changed)
 	npcs = NpcManager.new()
 	add_child(npcs)
@@ -525,6 +534,8 @@ func _on_vehicle_crashed(strength: float, other: Node, v: Vehicle) -> void:
 		hud.toast("Ouch. Back on the bike.", 2.5)
 	elif strength > 4.0:
 		hud.toast(SHOUTS[randi() % SHOUTS.size()], 2.0)
+	if strength > 4.0:
+		meter.on_bump()
 
 
 func _on_vehicle_tipped(v: Vehicle) -> void:
@@ -619,6 +630,9 @@ func _process(delta: float) -> void:
 		input.sprint = false
 		input.brake = 1.0
 		input.interact = false
+	if ride:
+		_ride_tick()
+		return
 	var driving := player.in_vehicle != null
 	var snap_now := (Input.is_physical_key_pressed(KEY_C) and not _snap_held) or _touch_snap
 	_snap_held = Input.is_physical_key_pressed(KEY_C)
@@ -651,6 +665,8 @@ func _process(delta: float) -> void:
 	police.target_speed = absf(player.in_vehicle.speed()) if driving else Vector3(player.velocity.x, 0, player.velocity.z).length()
 	police.view_dir = traffic.view_dir
 	heat.tick(delta, police.seen)
+	meter.update(delta, player.in_vehicle, not runner.is_running() and heat.level == 0)
+	_meter_hud()
 	if Engine.get_process_frames() % 30 == 0:
 		_tidy_borrowed(focus)
 	BlockStreamer.update_focus(focus)
@@ -659,6 +675,9 @@ func _process(delta: float) -> void:
 		if chase:
 			runner.chase_pos = chase.global_position
 		runner.tick(delta, focus, player.in_vehicle.kind if driving else "")
+	elif _meter_obj:
+		hud.has_objective = true
+		hud.objective_pos = meter.target if meter.state == MeterDown.State.PICKUP else meter.dest
 	elif not hud.has_objective or not runner.is_running():
 		var g := nearest_giver_any(focus)
 		hud.has_objective = not g.is_empty()
@@ -791,6 +810,13 @@ func _talk_to_driver(c: RoadTraffic.Car) -> void:
 	if state.money >= fee:
 		ids.append("pay")
 		choices.append({"text": "Pay ₹%d to borrow it" % fee})
+	var hail_to := Vector3.ZERO
+	if (c.kind == "auto" or c.kind == "taxi") and hud.has_objective:
+		hail_to = hud.objective_pos
+		var est := Fares.for_game_m(c.kind, player.global_position.distance_to(hail_to) * 1.3)
+		if state.money >= est:
+			ids.append("hail")
+			choices.append({"text": "Meter down: take me to the marker (about ₹%d)" % est})
 	ids.append("take")
 	choices.append({"text": "Get out. I'm taking it."})
 	ids.append("leave")
@@ -803,6 +829,13 @@ func _talk_to_driver(c: RoadTraffic.Car) -> void:
 				state.money -= fee
 				_swap_into(c, false)
 				hud.toast("ठीक है, पर गाड़ी वापस लाना! (−₹%d)" % fee, 2.5)
+			"hail":
+				var km := Fares.real_km(player.global_position.distance_to(hail_to))
+				if km < 1.2 and _hail_rng.randf() < 0.5:
+					hud.toast("इतना पास? पैदल जाओ भाई!", 2.5)
+					traffic.release(c)
+				else:
+					_start_ride(c, hail_to)
 			"take":
 				_swap_into(c, true)
 				heat.crime(1)
@@ -854,6 +887,91 @@ func _steal_police_jeep(u: PoliceChase.Unit) -> void:
 	player.enter(v)
 	heat.crime(3)
 	hud.toast("पुलिस की गाड़ी?! अब तो गया तू।", 3.0)
+
+
+# ------------------------------------------------------------------ rides and fares
+
+func _start_ride(c: RoadTraffic.Car, to: Vector3) -> void:
+	var info := traffic.take(c)
+	ride = HailedRide.new()
+	ride.traffic = traffic
+	add_child(ride)
+	ride.setup(info.kind, info.variant, info.xform, to, state.month())
+	ride.arrived.connect(_on_ride_arrived)
+	player.visible = false
+	player.collision_layer = 0
+	player.collision_mask = 0
+	player.set_physics_process(false)
+	player.velocity = Vector3.ZERO
+	hud.toast(["चलो, मीटर डाउन।", "बैठो। रास्ता मुझे पता है।"][_hail_rng.randi() % 2], 2.5)
+
+
+## While riding in the back: the camera follows the ride, E skips to the end.
+func _ride_tick() -> void:
+	var delta := get_process_delta_time()
+	var rp := ride.position_now()
+	player.global_position = rp + Vector3(0, 0.3, 0)
+	if input.interact and not dialogue.is_open():
+		ride.skip()
+		input.clear_edges()
+		return
+	cam.in_car = true
+	cam.on_bike = false
+	cam.target = ride.body
+	cam.update_camera(delta, input.look)
+	BlockStreamer.update_focus(rp)
+	crowd.update_crowd(delta, rp)
+	traffic.focus = rp
+	police.target = rp
+	if runner.is_running():
+		runner.tick(delta, rp, "")
+	hud.meter_text = "METER  ₹%d  ·  %.1f km" % [ride.fare(), Fares.real_km(ride.meter_m)]
+	hud.prompt = "E  ·  Skip the ride (₹%d)" % ride.fare(ride.meter_m + ride.remaining()) if not cfg.is_touch() else ""
+	if touch.enter_label != "SKIP" or not touch.can_enter:
+		touch.can_enter = true
+		touch.enter_label = "SKIP"
+		touch.queue_redraw()
+	hud.player_pos = rp
+	input.clear_edges()
+
+
+func _on_ride_arrived(fare: int) -> void:
+	var r := ride
+	ride = null
+	var paid := mini(fare, state.money)
+	state.money -= paid
+	var at := Places._street_point(MapData.get_map(), r.position_now())
+	r.queue_free()
+	player.set_physics_process(true)
+	player.visible = true
+	player.collision_layer = 16
+	player.collision_mask = 1 | 2 | 8 | 32
+	_teleport(at)
+	hud.meter_text = ""
+	hud.toast("Paid the meter: ₹%d%s" % [paid, "" if paid == fare else " (all you had)"], 3.0)
+
+
+func _on_fare_paid(fare: int, tip: int) -> void:
+	state.money += fare + tip
+	hud.toast("Fare ₹%d%s" % [fare, "  + tip ₹%d" % tip if tip > 0 else "  (no tip, bumpy ride)"], 3.0)
+
+
+## Meter Down borrows the objective card and compass while no mission runs.
+func _meter_hud() -> void:
+	hud.meter_text = meter.meter_text()
+	if runner.is_running():
+		_meter_obj = false
+		return
+	if meter.state == MeterDown.State.PICKUP or meter.state == MeterDown.State.RIDE:
+		_meter_obj = true
+		hud.objective_text = meter.objective_text()
+		var to := meter.target if meter.state == MeterDown.State.PICKUP else meter.dest
+		objective_marker.visible = true
+		objective_marker.global_position = Vector3(to.x, CityLayout.KERB_H, to.z)
+	elif _meter_obj:
+		_meter_obj = false
+		hud.objective_text = ""
+		objective_marker.visible = false
 
 
 # ------------------------------------------------------------------ wanted level

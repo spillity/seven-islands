@@ -27,6 +27,7 @@ var camera_yaw := 0.0
 var givers: Array = []             ## [{pos, title}]
 var month := 6
 var debug_text := ""
+var meter_text := ""               ## running fare, while a meter is on
 var heat := 0                      ## wanted level 0-3
 var heat_cool := 0.0               ## 0-1, how close the level is to dropping
 var key_hints := false             ## desktop: show "M  Map" under the minimap
@@ -101,6 +102,14 @@ func _draw() -> void:
 					col.a = 1.0 - heat_cool * 0.7
 			draw_circle(c, 9 * u, INK)
 			draw_circle(c, 7 * u, col)
+	# meter
+	if meter_text != "":
+		var mfs := int(20 * u)
+		var mw := _font.get_string_size(meter_text, HORIZONTAL_ALIGNMENT_LEFT, -1, mfs).x + 30 * u
+		var mr := Rect2(Vector2(vs.x * 0.5 - mw * 0.5, (150.0 if timer >= 0.0 else 96.0) * u), Vector2(mw, 34 * u))
+		draw_rect(mr, INK)
+		draw_rect(Rect2(mr.position, Vector2(mr.size.x, 3 * u)), Color(0.98, 0.78, 0.12))
+		_text(mr.position + Vector2(15 * u, 25 * u), meter_text, mfs, Color(0.98, 0.85, 0.4))
 	# timer
 	if timer >= 0.0:
 		var col := CREAM if timer > 15.0 else Color(0.95, 0.45, 0.25)

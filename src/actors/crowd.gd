@@ -18,49 +18,54 @@ var _rng := RandomNumberGenerator.new()
 
 
 static func build_mesh() -> ArrayMesh:
-	var verts := PackedVector3Array()
-	var normals := PackedVector3Array()
-	var colors := PackedColorArray()
+	# the same lofted body as the full NPCs, minus face texture; limbs swing
+	# rigidly in the vertex shader, so UV carries swing and pivot per vertex
+	var marker := Color(1, 0, 1)
+	var o := Humanoid.outfit(Color(0.56, 0.42, 0.34), marker, Color(0.25, 0.25, 0.3))
+	var st := SurfaceTool.new()
+	st.set_skin_weight_count(SurfaceTool.SKIN_4_WEIGHTS)
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	Humanoid._build_body(BodyBuilder.new(st, o["cols"]), o)
+	st.index()
+	var src := st.commit_to_arrays()
+	var verts: PackedVector3Array = src[Mesh.ARRAY_VERTEX]
+	var bones: PackedInt32Array = src[Mesh.ARRAY_BONES]
+	var weights: PackedFloat32Array = src[Mesh.ARRAY_WEIGHTS]
+	var colors: PackedColorArray = src[Mesh.ARRAY_COLOR]
 	var uvs := PackedVector2Array()
 	var uv2s := PackedVector2Array()     ## x = 1 for parts tinted per instance
-	var indices := PackedInt32Array()
-	var skin := Color(0.5, 0.35, 0.25)
-	var bottom := Color(0.25, 0.25, 0.3)
-	var tint := Color(1, 1, 1, 0.5)   # alpha < 0.75: tinted per instance
-	# [centre, size, colour, swing, pivot]
-	var parts := [
-		[Vector3(0, 1.25, 0), Vector3(0.36, 0.5, 0.2), tint, 0.0, 0.0],
-		[Vector3(0, 0.95, 0), Vector3(0.32, 0.15, 0.19), bottom, 0.0, 0.0],
-		[Vector3(0, 1.65, 0), Vector3(0.19, 0.24, 0.2), skin, 0.0, 0.0],
-		[Vector3(0, 1.775, 0), Vector3(0.2, 0.06, 0.21), Color(0.06, 0.05, 0.05), 0.0, 0.0],
-		[Vector3(0.1, 0.46, 0), Vector3(0.13, 0.9, 0.14), bottom, 1.0, 0.92],
-		[Vector3(-0.1, 0.46, 0), Vector3(0.13, 0.9, 0.14), bottom, -1.0, 0.92],
-		[Vector3(0.23, 1.15, 0), Vector3(0.09, 0.58, 0.09), skin, -0.7, 1.44],
-		[Vector3(-0.23, 1.15, 0), Vector3(0.09, 0.58, 0.09), skin, 0.7, 1.44],
-	]
-	for p in parts:
-		var mb := MeshBuilder.new()
-		mb.box(p[0], p[1], p[2], Basis.IDENTITY, false, true)
-		var base := verts.size()
-		verts.append_array(mb.verts)
-		normals.append_array(mb.normals)
-		for c in mb.colors:
-			var cc: Color = c
-			cc.a = p[2].a
-			colors.append(cc)
-		for i in mb.verts.size():
-			uvs.append(Vector2(p[3], p[4]))
-			uv2s.append(Vector2(1.0 if p[2].a < 0.75 else 0.0, 0.0))
-		for i in mb.indices:
-			indices.append(i + base)
+	uvs.resize(verts.size())
+	uv2s.resize(verts.size())
+	for i in verts.size():
+		var best := 0
+		var bw := -1.0
+		for k in 4:
+			if weights[i * 4 + k] > bw:
+				bw = weights[i * 4 + k]
+				best = bones[i * 4 + k]
+		var sw := Vector2.ZERO
+		if best >= 14 and best <= 16:
+			sw = Vector2(1.0, 0.92)
+		elif best >= 17:
+			sw = Vector2(-1.0, 0.92)
+		elif best >= 7 and best <= 9:
+			sw = Vector2(-0.7, 1.44)
+		elif best >= 11 and best <= 13:
+			sw = Vector2(0.7, 1.44)
+		uvs[i] = sw
+		var c := colors[i]
+		var tinted := c.g < 0.05 and c.r > 0.8 and c.b > 0.8
+		uv2s[i] = Vector2(1.0 if tinted else 0.0, 0.0)
+		if tinted:
+			colors[i] = Color(1, 1, 1)
 	var arr := []
 	arr.resize(Mesh.ARRAY_MAX)
 	arr[Mesh.ARRAY_VERTEX] = verts
-	arr[Mesh.ARRAY_NORMAL] = normals
+	arr[Mesh.ARRAY_NORMAL] = src[Mesh.ARRAY_NORMAL]
 	arr[Mesh.ARRAY_COLOR] = colors
 	arr[Mesh.ARRAY_TEX_UV] = uvs
 	arr[Mesh.ARRAY_TEX_UV2] = uv2s
-	arr[Mesh.ARRAY_INDEX] = indices
+	arr[Mesh.ARRAY_INDEX] = src[Mesh.ARRAY_INDEX]
 	var m := ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	var mat := ShaderMaterial.new()

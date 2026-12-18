@@ -1,9 +1,9 @@
 class_name Humanoid
 extends Node3D
-## Greybox humanoid with a real 20-bone skeleton, a skinned mesh and an
-## AnimationTree blending idle, walk and run. Built in code so the benchmark
-## needs no imported assets; the final characters will come from Blender
-## (Rigify) with the same bone names.
+## Humanoid with a 20-bone skeleton, one smooth-skinned low-poly body built
+## in code (BodyBuilder: lofted limbs, painted face and hair, about 700
+## triangles) and an AnimationTree blending idle, walk and run. Hero models
+## from Blender (Rigify) can replace the body later with the same bone names.
 ##
 ## The model faces -Z (Godot forward). 1.7m tall.
 
@@ -31,50 +31,20 @@ const BONES := [
 	["R_Foot", 18, Vector3(-0.1, 0.08, 0)],
 ]
 
-## bone index, centre, size, slot, atlas tile ("" = plain), options.
+## Bag parts as boxes: bone index, centre, size, slot, atlas tile ("" = plain).
 ## Slots: 0 skin, 1 top, 2 bottom, 3 hair, 4 shoes, 5 bag.
 ## The model faces -Z, so "back" parts sit at +Z.
-const PARTS := [
-	[1, Vector3(0, 0.99, 0), Vector3(0.33, 0.17, 0.2), 2, "bottom"],
-	[2, Vector3(0, 1.13, 0), Vector3(0.31, 0.16, 0.19), 1, "top"],
-	[3, Vector3(0, 1.33, 0), Vector3(0.39, 0.26, 0.22), 1, "top"],
-	[3, Vector3(0, 1.45, -0.02), Vector3(0.2, 0.04, 0.16), 1, "top"],      # collar
-	[4, Vector3(0, 1.52, 0), Vector3(0.09, 0.09, 0.09), 0, "skin"],
-	[5, Vector3(0, 1.665, 0), Vector3(0.18, 0.22, 0.2), 0, "face"],
-	[5, Vector3(0, 1.79, 0.012), Vector3(0.195, 0.06, 0.215), 3, "hair"],
-	[5, Vector3(0, 1.71, 0.095), Vector3(0.19, 0.16, 0.04), 3, "hair"],
-	[7, Vector3(0.225, 1.38, 0), Vector3(0.105, 0.14, 0.115), 1, "top"],   # sleeve
-	[7, Vector3(0.225, 1.24, 0), Vector3(0.08, 0.16, 0.085), 0, "skin"],
-	[8, Vector3(0.225, 1.05, 0), Vector3(0.07, 0.24, 0.075), 0, "skin"],
-	[9, Vector3(0.225, 0.885, -0.005), Vector3(0.065, 0.1, 0.045), 0, "skin"],
-	[11, Vector3(-0.225, 1.38, 0), Vector3(0.105, 0.14, 0.115), 1, "top"],
-	[11, Vector3(-0.225, 1.24, 0), Vector3(0.08, 0.16, 0.085), 0, "skin"],
-	[12, Vector3(-0.225, 1.05, 0), Vector3(0.07, 0.24, 0.075), 0, "skin"],
-	[13, Vector3(-0.225, 0.885, -0.005), Vector3(0.065, 0.1, 0.045), 0, "skin"],
-	[14, Vector3(0.095, 0.71, 0), Vector3(0.135, 0.42, 0.15), 2, "bottom"],
-	[15, Vector3(0.095, 0.3, 0), Vector3(0.115, 0.42, 0.125), 2, "bottom"],
-	[16, Vector3(0.095, 0.045, -0.04), Vector3(0.11, 0.09, 0.25), 4, "shoe"],
-	[17, Vector3(-0.095, 0.71, 0), Vector3(0.135, 0.42, 0.15), 2, "bottom"],
-	[18, Vector3(-0.095, 0.3, 0), Vector3(0.115, 0.42, 0.125), 2, "bottom"],
-	[19, Vector3(-0.095, 0.045, -0.04), Vector3(0.11, 0.09, 0.25), 4, "shoe"],
-]
 const BACKPACK := [
 	[3, Vector3(0, 1.28, 0.17), Vector3(0.3, 0.38, 0.14), 5, "cloth"],
 	[3, Vector3(0, 1.18, 0.25), Vector3(0.24, 0.14, 0.04), 5, "cloth"],
 	[3, Vector3(0.12, 1.36, -0.1), Vector3(0.04, 0.2, 0.03), 5, ""],
 	[3, Vector3(-0.12, 1.36, -0.1), Vector3(0.04, 0.2, 0.03), 5, ""],
 ]
-const KURTA := [
-	[1, Vector3(0, 0.8, 0), Vector3(0.36, 0.36, 0.22), 1, "top"],
-]
-const BRAID := [
-	[5, Vector3(0, 1.46, 0.12), Vector3(0.055, 0.42, 0.05), 3, "hair"],
-]
 const TOTE := [
 	[3, Vector3(-0.27, 1.05, 0.02), Vector3(0.07, 0.34, 0.3), 5, "cloth"],
 ]
 
-const SKINS := [Color(0.66, 0.50, 0.42), Color(0.56, 0.42, 0.35), Color(0.74, 0.58, 0.49), Color(0.48, 0.36, 0.30)]
+const SKINS := [Color(0.71, 0.55, 0.46), Color(0.62, 0.47, 0.39), Color(0.78, 0.62, 0.52), Color(0.54, 0.41, 0.34)]
 ## muted city clothes so the hero's colour always stands out (art bible)
 const TOPS := [Color(0.92, 0.91, 0.87), Color(0.70, 0.74, 0.86), Color(0.62, 0.56, 0.44), Color(0.80, 0.72, 0.52),
 	Color(0.52, 0.62, 0.56), Color(0.74, 0.58, 0.60), Color(0.46, 0.50, 0.58), Color(0.82, 0.62, 0.44)]
@@ -89,6 +59,7 @@ static func outfit(skin: Color, top: Color, bottom: Color, opts := {}) -> Dictio
 		"cols": [skin, top, bottom, Color(0.1, 0.08, 0.08), Color(0.25, 0.18, 0.12), Color(0.12, 0.12, 0.14)],
 		"top_tile": "cloth", "bottom_tile": "cloth", "face": "face_m",
 		"backpack": false, "kurta": false, "braid": false, "tote": false,
+		"hem": 0.6, "sash": false, "scarf": false, "cap": false, "bun": false,
 	}
 	o.merge(opts, true)
 	return o
@@ -109,6 +80,40 @@ static func friend_outfit() -> Dictionary:
 	o["cols"][4] = Color(0.40, 0.26, 0.16)
 	o["cols"][5] = Color(0.88, 0.80, 0.62)
 	return o
+
+
+## Mission givers. Colours: skin, top, bottom, hair, shoes, accent (slot 5).
+static func giver_outfit(giver: String) -> Dictionary:
+	match giver:
+		"Aai":       # Adi's mum: maroon saree with the pallu over the shoulder, hair in a bun
+			var o := outfit(Color(0.62, 0.46, 0.37), Color(0.60, 0.16, 0.26), Color(0.60, 0.16, 0.26),
+				{"face": "face_f", "kurta": true, "hem": 0.1, "sash": true, "bun": true})
+			o["cols"][3] = Color(0.12, 0.10, 0.10)
+			o["cols"][4] = Color(0.35, 0.22, 0.14)
+			return o
+		"Pandu-kaka": # tapri owner: white vest-kurta, grey hair and moustache, checked lungi
+			var o := outfit(Color(0.55, 0.40, 0.31), Color(0.90, 0.88, 0.82), Color(0.36, 0.46, 0.62),
+				{"face": "face_mo", "bottom_tile": "plaid", "kurta": true, "hem": 0.12})
+			o["cols"][3] = Color(0.62, 0.62, 0.60)
+			o["cols"][4] = Color(0.30, 0.22, 0.15)
+			return o
+		"Tanvi":     # creator friend: mustard top, jeans, ponytail, white sneakers
+			var o := outfit(Color(0.68, 0.52, 0.43), Color(0.86, 0.70, 0.24), Color(0.30, 0.36, 0.58),
+				{"face": "face_f", "bottom_tile": "denim", "braid": true, "tote": true})
+			o["cols"][4] = Color(0.95, 0.95, 0.93)
+			o["cols"][5] = Color(0.20, 0.20, 0.24)
+			return o
+		"Bhau":      # dhol pathak lead: white kurta-pyjama, saffron scarf
+			var o := outfit(Color(0.52, 0.38, 0.30), Color(0.95, 0.92, 0.84), Color(0.95, 0.92, 0.84),
+				{"face": "face_mo", "kurta": true, "hem": 0.5, "scarf": true})
+			o["cols"][5] = Color(0.95, 0.52, 0.12)
+			return o
+		"ZipZap":    # delivery rider: orange tee, dark trousers, orange cap, delivery bag
+			var o := outfit(Color(0.60, 0.45, 0.36), Color(0.95, 0.46, 0.12), Color(0.16, 0.16, 0.2),
+				{"cap": true, "backpack": true})
+			o["cols"][5] = Color(0.95, 0.46, 0.12)
+			return o
+	return {}
 
 
 static func create_adi() -> Humanoid:
@@ -211,47 +216,135 @@ static func _build_mesh(spec: Variant) -> ArrayMesh:
 		o["cols"][3] = spec[3]
 		o["cols"][4] = spec[4]
 	var cols: Array = o["cols"]
-	var parts: Array = PARTS.duplicate()
-	if o["kurta"]: parts.append_array(KURTA)
-	if o["braid"]: parts.append_array(BRAID)
-	if o["backpack"]: parts.append_array(BACKPACK)
-	if o["tote"]: parts.append_array(TOTE)
 	var st := SurfaceTool.new()
 	st.set_skin_weight_count(SurfaceTool.SKIN_4_WEIGHTS)
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var flip := Basis(Vector3.UP, PI)   # MeshBuilder paints +Z; the model faces -Z
-	for pi in parts.size():
-		var part: Array = parts[pi]
-		var bone: int = part[0]
-		var slot: int = part[3]
-		var kind: String = part[4]
-		if pi == 0 and o["kurta"]:
-			slot = 1           # the kurta covers the hips
-			kind = "top"
-		var col: Color = cols[slot]
-		var mb := MeshBuilder.new()
-		match kind:
-			"face":
-				mb.tile(o["face"], Vector2.ONE, Vector2.ZERO, true, true, "skin")
-			"top": mb.tile(o["top_tile"], Vector2(0.22, 0.22))
-			"bottom": mb.tile(o["bottom_tile"], Vector2(0.3, 0.3))
-			"hair": mb.tile("hair", Vector2(0.1, 0.1))
-			"skin": mb.tile("skin", Vector2(0.2, 0.2))
-			"shoe": mb.tile("shoe", Vector2.ONE, Vector2.ZERO, true)
-			"cloth": mb.tile("cloth", Vector2(0.2, 0.2))
-		mb.box(part[1], part[2], col, flip, false, false)
-		for i in mb.indices:
-			st.set_color(mb.colors[i])
-			st.set_normal(mb.normals[i])
-			st.set_uv(mb.uvs[i])
-			st.set_uv2(mb.uv2s[i])
-			st.set_bones(PackedInt32Array([bone, 0, 0, 0]))
-			st.set_weights(PackedFloat32Array([1.0, 0.0, 0.0, 0.0]))
-			st.add_vertex(mb.verts[i])
+	_build_body(BodyBuilder.new(st, cols), o)
 	st.index()
 	var mesh := st.commit()
 	mesh.surface_set_material(0, WorldMaterials.actor())
 	return mesh
+
+
+## One continuous smooth-skinned body (see BodyBuilder). Bones:
+## 1 Hips 2 Spine 3 Chest 4 Neck 5 Head, 7-9 left arm, 11-13 right arm,
+## 14-16 left leg, 17-19 right leg.
+static func _build_body(bb: BodyBuilder, o: Dictionary) -> void:
+	var R := BodyBuilder
+	var top_t: Array = [o["top_tile"], 0.22]
+	var bot_t: Array = [o["bottom_tile"], 0.3]
+	var skin_t: Array = ["skin", 0.2]
+	var kurta: bool = o["kurta"]
+	var fem: bool = o["face"] == "face_f"
+	var sh := 0.92 if fem else 1.0       # shoulder width
+	var hp := 1.04 if fem else 1.0       # hip width
+	# legs: ankle to hip, knee weights split so the bend stays smooth
+	for s: float in [1.0, -1.0]:
+		var up := 14 if s > 0 else 17
+		var lo := up + 1
+		var ft := up + 2
+		var x := 0.1 * s
+		bb.loft([
+			R.ring(Vector3(x, 0.1, 0), 0.046, 0.05, {ft: 0.5, lo: 0.5}),
+			R.ring(Vector3(x, 0.3, 0.005), 0.058, 0.064, {lo: 1.0}),
+			R.ring(Vector3(x, 0.5, -0.005), 0.06, 0.062, {lo: 0.5, up: 0.5}),
+			R.ring(Vector3(x * 0.98, 0.72, 0), 0.078, 0.08, {up: 1.0}),
+			R.ring(Vector3(x * 0.9, 0.92, 0), 0.094 * hp, 0.092, {up: 0.6, 1: 0.4}),
+		], [2, 2, 2, 2], [bot_t, bot_t, bot_t, bot_t])
+		# shoe: toe box plus heel, flat sole
+		bb.box(ft, Vector3(x, 0.05, -0.035), Vector3(0.105, 0.1, 0.25), 4, "shoe", 1.0, true)
+	# torso: crotch to neck, belt line at the waist
+	var torso_slots := [2, 2, 1, 1, 1, 1, 0, 0]
+	if kurta:
+		torso_slots = [1, 1, 1, 1, 1, 1, 0, 0]
+	bb.loft([
+		R.ring(Vector3(0, 0.86, 0), 0.15 * hp, 0.1, {1: 1.0}),
+		R.ring(Vector3(0, 0.96, 0), 0.172 * hp, 0.112, {1: 1.0}),
+		R.ring(Vector3(0, 1.05, 0), 0.158, 0.104, {1: 0.4, 2: 0.6}),
+		R.ring(Vector3(0, 1.15, -0.004), 0.162 * sh, 0.11, {2: 0.5, 3: 0.5}),
+		R.ring(Vector3(0, 1.3, -0.008), 0.188 * sh, 0.122, {3: 1.0}),
+		R.ring(Vector3(0, 1.41, 0), 0.198 * sh, 0.112, {3: 1.0}),
+		R.ring(Vector3(0, 1.47, 0.005), 0.12 * sh, 0.085, {3: 0.7, 4: 0.3}),
+		R.ring(Vector3(0, 1.51, 0.008), 0.048, 0.048, {4: 1.0}),
+		R.ring(Vector3(0, 1.58, 0.01), 0.045, 0.045, {4: 0.4, 5: 0.6}),
+	], torso_slots, [bot_t, bot_t, top_t, top_t, top_t, top_t, skin_t, skin_t], true, false)
+	if kurta:
+		# kurta skirt flaring to the hem (knee for a kurta, ankle for a
+		# saree or lungi), on the hips so it swings with them
+		var hem: float = o["hem"]
+		var long := hem < 0.4
+		var rings := [R.ring(Vector3(0, hem, 0), 0.2 if long else 0.215, 0.15 if long else 0.15, {1: 0.6, 14: 0.2, 17: 0.2})]
+		if long:
+			rings.append(R.ring(Vector3(0, 0.45, 0), 0.19, 0.14, {1: 0.7, 14: 0.15, 17: 0.15}))
+		rings.append(R.ring(Vector3(0, 0.8, 0), 0.21 * hp, 0.135, {1: 1.0}))
+		rings.append(R.ring(Vector3(0, 0.98, 0), 0.196 * hp, 0.124, {1: 1.0}))
+		var slot := 2 if long else 1
+		var t: Array = bot_t if long else top_t
+		var sl: Array = []
+		var tl: Array = []
+		for i in rings.size() - 1:
+			sl.append(slot)
+			tl.append(t)
+		bb.loft(rings, sl, tl, true, false)
+	if o["sash"]:
+		# saree pallu: a band from the right hip over the left shoulder
+		bb.box(3, Vector3(0.0, 1.22, -0.005), Vector3(0.1, 0.62, 0.27), 1, top_t[0], 0.22, false, Basis(Vector3.FORWARD, 0.62))
+	if o["scarf"]:
+		bb.loft([
+			R.ring(Vector3(0, 1.45, 0.005), 0.1, 0.085, {3: 1.0}),
+			R.ring(Vector3(0, 1.52, 0.008), 0.065, 0.065, {4: 1.0}),
+		], [5, 5], [["cloth", 0.2], ["cloth", 0.2]])
+		for s: float in [1.0, -1.0]:
+			bb.box(3, Vector3(0.07 * s, 1.3, -0.12), Vector3(0.07, 0.3, 0.02), 5, "cloth", 0.2)
+	# arms: shoulder ball to wrist, short sleeve to mid upper arm
+	for s: float in [1.0, -1.0]:
+		var ua := 7 if s > 0 else 11
+		var la := ua + 1
+		var hd := ua + 2
+		bb.loft([
+			R.ring(Vector3(0.17 * s * sh, 1.44, 0), 0.05, 0.055, {3: 0.5, ua: 0.5}),
+			R.ring(Vector3(0.205 * s * sh, 1.4, 0), 0.06, 0.06, {ua: 1.0}),
+			R.ring(Vector3(0.218 * s * sh, 1.29, 0), 0.056, 0.058, {ua: 1.0}),
+			R.ring(Vector3(0.222 * s * sh, 1.28, 0), 0.043, 0.045, {ua: 1.0}),
+			R.ring(Vector3(0.224 * s * sh, 1.17, 0), 0.038, 0.04, {ua: 0.5, la: 0.5}),
+			R.ring(Vector3(0.224 * s * sh, 1.04, -0.004), 0.036, 0.038, {la: 1.0}),
+			R.ring(Vector3(0.224 * s * sh, 0.94, -0.006), 0.027, 0.03, {la: 0.5, hd: 0.5}),
+		], [1, 1, 1, 0, 0, 0], [top_t, top_t, top_t, skin_t, skin_t, skin_t])
+		bb.box(hd, Vector3(0.224 * s * sh, 0.875, -0.006), Vector3(0.05, 0.11, 0.075), 0, "skin", 0.2)
+	# head, painted face and hair
+	bb.head(Vector3(0, 1.672, -0.008), 0.094, 0.12, 0.104, o["face"])
+	# hair volume: a low cap over the crown so the silhouette is not a ball
+	bb.loft([
+		R.ring(Vector3(0, 1.735, 0.008), 0.099, 0.108, {5: 1.0}),
+		R.ring(Vector3(0, 1.785, 0.01), 0.088, 0.098, {5: 1.0}),
+		R.ring(Vector3(0, 1.81, 0.012), 0.052, 0.062, {5: 1.0}),
+	], [3, 3], [["hair", 0.1], ["hair", 0.1]], false, true)
+	if o["cap"]:
+		bb.loft([
+			R.ring(Vector3(0, 1.73, 0.0), 0.104, 0.114, {5: 1.0}),
+			R.ring(Vector3(0, 1.79, 0.005), 0.09, 0.1, {5: 1.0}),
+			R.ring(Vector3(0, 1.815, 0.008), 0.05, 0.06, {5: 1.0}),
+		], [5, 5], [["cloth", 0.2], ["cloth", 0.2]], false, true)
+		bb.box(5, Vector3(0, 1.735, -0.14), Vector3(0.17, 0.02, 0.09), 5, "cloth", 0.2)   # peak
+	if o["bun"]:
+		bb.loft([
+			R.ring(Vector3(0, 1.66, 0.09), 0.05, 0.035, {5: 1.0}),
+			R.ring(Vector3(0, 1.66, 0.14), 0.045, 0.035, {5: 1.0}),
+		], [3], [["hair", 0.1]], true, true)
+	if o["braid"]:
+		bb.loft([
+			R.ring(Vector3(0, 1.66, 0.1), 0.04, 0.035, {5: 1.0}),
+			R.ring(Vector3(0, 1.48, 0.115), 0.032, 0.028, {4: 0.5, 3: 0.5}),
+			R.ring(Vector3(0, 1.28, 0.125), 0.024, 0.022, {3: 1.0}),
+			R.ring(Vector3(0, 1.22, 0.125), 0.012, 0.012, {3: 1.0}),
+		], [3, 3, 3], [["hair", 0.1], ["hair", 0.1], ["hair", 0.1]], false, true)
+	if o["backpack"]:
+		for part in BACKPACK:
+			bb.box(part[0], part[1], part[2], part[3], part[4], 0.2)
+	if o["tote"]:
+		for part in TOTE:
+			bb.box(part[0], part[1], part[2], part[3], part[4], 0.2)
+		bb.box(3, Vector3(-0.17, 1.3, -0.02), Vector3(0.03, 0.34, 0.03), 5, "", 0.2, false, Basis(Vector3.FORWARD, 0.5))
 
 
 static func _build_library() -> AnimationLibrary:

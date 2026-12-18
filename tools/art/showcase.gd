@@ -7,6 +7,7 @@ var _frame := 0
 var _out := "/tmp/showcase"
 var _cams: Array[Transform3D] = []
 var _cam: Camera3D
+var _people: Array = []
 
 
 class Cfg:
@@ -41,12 +42,14 @@ func _init() -> void:
 	wm.mesh = w.build(WorldMaterials.world())
 	root.add_child(wm)
 	var people: Array = [Humanoid.create_adi(), Humanoid.create(0, Humanoid.friend_outfit())]
-	for v in 6:
+	for giver in ["Aai", "Pandu-kaka", "Tanvi", "Bhau", "ZipZap"]:
+		people.append(Humanoid.create(0, Humanoid.giver_outfit(giver)))
+	for v in 4:
 		people.append(Humanoid.create(v))
 	for i in people.size():
 		var h: Humanoid = people[i]
 		root.add_child(h)
-		h.position = Vector3(-3.5 + i * 1.0, 0, 0)
+		h.position = Vector3(-5.5 + i * 0.85, 0, 0)
 		h.rotation.y = PI   # face the camera (+Z)
 	var kinds := ["taxi", "car", "auto", "tempo_body", "scooter_body", "bike", "bus"]
 	for i in kinds.size():
@@ -59,10 +62,12 @@ func _init() -> void:
 	_cam.fov = 40
 	root.add_child(_cam)
 	_cams = [
-		_look(Vector3(0, 1.4, 6.0), Vector3(0, 1.0, 0)),
-		_look(Vector3(-3.0, 1.6, 2.0), Vector3(-3.0, 1.45, 0)),
+		_look(Vector3(-1.0, 1.2, 7.5), Vector3(-1.0, 1.0, 0)),
+		_look(Vector3(-4.6, 1.6, 2.0), Vector3(-4.6, 1.45, 0)),
 		_look(Vector3(-2, 3.5, 17.0), Vector3(-2, 0.8, 8)),
+		_look(Vector3(3.5, 1.3, 3.0), Vector3(0.5, 1.0, 0)),
 	]
+	_people = people
 
 
 func _look(from: Vector3, to: Vector3) -> Transform3D:
@@ -71,6 +76,9 @@ func _look(from: Vector3, to: Vector3) -> Transform3D:
 
 func _process(_d: float) -> bool:
 	_frame += 1
+	# the last four walk on the spot so the joints can be checked mid-stride
+	for i in range(7, _people.size()):
+		_people[i].set_speed(1.4)
 	var i := (_frame - 10) / 6
 	if _frame >= 10 and (_frame - 10) % 6 == 0 and i < _cams.size():
 		_cam.global_transform = _cams[i]

@@ -36,6 +36,7 @@ static func generate(b: Vector2i, world_seed: int) -> Node3D:
 	var mat := WorldMaterials.world()
 	var ground := MeshBuilder.new()
 	var props := MeshBuilder.new()
+	var cut := MeshBuilder.new()   ## alpha-tested railings and leaves, one draw call
 	_build_ground(ground, props, b)
 	_add_mesh(root, "Ground", ground, mat, false, 0.0)
 
@@ -49,17 +50,20 @@ static func generate(b: Vector2i, world_seed: int) -> Node3D:
 		for bd in lot_buildings:
 			var s := MeshBuilder.new()
 			var d := MeshBuilder.new()
-			_build_building(bd, s, d, rng)
+			var c := MeshBuilder.new()
+			_build_building(bd, s, d, rng, c)
 			shell.append_transformed(s, bd.xf)
 			detail.append_transformed(d, bd.xf)
+			cut.append_transformed(c, bd.xf)
 		buildings.append_array(lot_buildings)
 		_add_mesh(root, "Shell%d" % li, shell, mat, true, 0.0)
 		_add_mesh(root, "Detail%d" % li, detail, mat, false, DETAIL_RANGE)
 		total_tris += shell.triangle_count() + detail.triangle_count()
-		_build_lot_props(props, lots[li], rng)
+		_build_lot_props(props, lots[li], rng, cut)
 	_build_junction_props(props, b)
 	_add_mesh(root, "Props", props, mat, false, PROPS_RANGE)
-	total_tris += props.triangle_count()
+	_add_mesh(root, "Cutout", cut, WorldMaterials.cutout(), false, DETAIL_RANGE)
+	total_tris += props.triangle_count() + cut.triangle_count()
 
 	_add_collision(root, buildings)
 	_add_occluder(root, buildings)
@@ -73,7 +77,9 @@ static func generate_far_mesh(b: Vector2i, world_seed: int) -> ArrayMesh:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = BlockCoords.block_seed(b, world_seed)
 	var m := MeshBuilder.new()
+	m.tile("dust", Vector2(3, 3))
 	m.quad(0, 0, B, B, 0.0, Palette.DUST)
+	m.tile("asphalt", Vector2(4, 4))
 	for line: float in [0.0, 100.0, 200.0]:
 		m.quad(maxf(line - CityLayout.ROAD_HALF, 0), 0, minf(line + CityLayout.ROAD_HALF, B), B, 0.02, Palette.ASPHALT)
 		m.quad(0, maxf(line - CityLayout.ROAD_HALF, 0), B, minf(line + CityLayout.ROAD_HALF, B), 0.02, Palette.ASPHALT)
@@ -82,6 +88,7 @@ static func generate_far_mesh(b: Vector2i, world_seed: int) -> ArrayMesh:
 			var h := bd.floors * FLOOR_H
 			var c := bd.xf * Vector3(0, h * 0.5, -bd.depth * 0.5)
 			var col: Color = Palette.WALLS[rng.randi() % Palette.WALLS.size()]
+			m.tile("wall_%d" % (rng.randi() % 6), Vector2(3.6, FLOOR_H))
 			m.box(c, Vector3(bd.width, h, bd.depth), col, bd.xf.basis)
 	return m.build(WorldMaterials.world())
 
@@ -105,12 +112,15 @@ static func _build_ground(m: MeshBuilder, kerbs: MeshBuilder, _b: Vector2i) -> v
 	var rh := CityLayout.ROAD_HALF
 	var ww := CityLayout.WALK_WIDTH
 	var kh := CityLayout.KERB_H
+	m.tile("dust", Vector2(3, 3))
 	m.quad(0, 0, B, B, -0.01, Palette.DUST)
 	var lines := [0.0, 100.0, 200.0]
+	m.tile("asphalt", Vector2(4, 4))
 	# carriageways (clipped to this block so neighbours meet without overlap)
 	for L: float in lines:
 		m.quad(maxf(L - rh, 0), 0, minf(L + rh, B), B, 0.0, Palette.ASPHALT)
 		m.quad(0, maxf(L - rh, 0), B, minf(L + rh, B), 0.001, Palette.ASPHALT)
+	m.tile()
 	# centre and lane markings, dashed, skipping junctions
 	for L: float in lines:
 		for s in range(0, int(B), 6):
@@ -120,6 +130,7 @@ static func _build_ground(m: MeshBuilder, kerbs: MeshBuilder, _b: Vector2i) -> v
 			if L > 0.0 and L < B:
 				m.quad(L - 0.08, a, L + 0.08, a + 3.0, 0.01, Palette.MARKING)
 				m.quad(a, L - 0.08, a + 3.0, L + 0.08, 0.01, Palette.MARKING)
+	m.tile("paving", Vector2(2, 2))
 	# footpaths: raised strips beside every road, cut at junctions
 	for L: float in lines:
 		for side: float in [-1.0, 1.0]:
@@ -147,6 +158,7 @@ static func _build_ground(m: MeshBuilder, kerbs: MeshBuilder, _b: Vector2i) -> v
 					continue
 				kerbs.box(Vector3(ke, kh * 0.5 + 0.01, a + 1.5), Vector3(0.22, kh + 0.02, 3.0), Palette.KERB)
 				kerbs.box(Vector3(a + 1.5, kh * 0.5 + 0.01, ke), Vector3(3.0, kh + 0.02, 0.22), Palette.KERB)
+	m.tile()
 	# zebra crossings at each junction arm
 	for jx: float in lines:
 		for jz: float in lines:
@@ -226,7 +238,10 @@ static func _plan_lot(lot_min: Vector2, rng: RandomNumberGenerator) -> Array[Bui
 
 
 ## Building in its own frame: front-centre at origin, front faces +Z, body toward -Z.
-static func _build_building(bd: Building, shell: MeshBuilder, detail: MeshBuilder, rng: RandomNumberGenerator) -> void:
+## Walls carry a painted bay tile (mould streaks under each sill) tinted by the
+## wall colour; windows, shops, signs and laundry are atlas tiles in their own
+## colours; railings and grille cages go to `cut` (alpha-tested).
+static func _build_building(bd: Building, shell: MeshBuilder, detail: MeshBuilder, rng: RandomNumberGenerator, cut: MeshBuilder) -> void:
 	var w := bd.width
 	var d := bd.depth
 	var h := bd.floors * FLOOR_H
@@ -234,42 +249,54 @@ static func _build_building(bd: Building, shell: MeshBuilder, detail: MeshBuilde
 	if bd.style == "art_deco":
 		wall = Palette.DECO[rng.randi() % Palette.DECO.size()]
 	wall = wall * rng.randf_range(0.9, 1.05)
-	shell.box(Vector3(0, h * 0.5, -d * 0.5), Vector3(w, h, d), wall, Basis.IDENTITY, true)
-	# parapet and roof clutter
-	shell.box(Vector3(0, h + 0.45, -0.15), Vector3(w, 0.9, 0.3), wall * 0.95)
-	if rng.randf() < 0.8:
-		var tx := rng.randf_range(-w * 0.3, w * 0.3)
-		shell.box(Vector3(tx, h + 1.0, -d * 0.6), Vector3(1.6, 2.0, 1.6), Palette.TANK if rng.randf() < 0.6 else Palette.TARP)
-	if rng.randf() < 0.5:
-		shell.box(Vector3(-w * 0.3, h + 1.3, -d * 0.4), Vector3(2.5, 2.6, 3.0), wall * 0.85)
-
 	var bays := maxi(1, int(w / 3.6))
 	var bay_w := w / bays
-	var stain_bay := rng.randi() % bays
+	var wall_tile := "wall_%d" % (rng.randi() % 6)
+	var win_set := rng.randi() % 4          # each building favours one shutter colour
+	var white := Color(0.96, 0.96, 0.96)
+
+	shell.tile(wall_tile, Vector2(bay_w, FLOOR_H), Vector2(w * 0.5, 0), false, true, "side_%d" % (rng.randi() % 3))
+	shell.box(Vector3(0, h * 0.5, -d * 0.5), Vector3(w, h, d), wall, Basis.IDENTITY, true)
+	# parapet and roof clutter
+	shell.tile("plaster", Vector2(2, 2))
+	shell.box(Vector3(0, h + 0.45, -0.15), Vector3(w, 0.9, 0.3), wall * 0.82)
+	if rng.randf() < 0.8:
+		var tx := rng.randf_range(-w * 0.3, w * 0.3)
+		var tank := rng.randf() < 0.6
+		shell.tile("metal" if tank else "tarp", Vector2(1, 1))
+		shell.box(Vector3(tx, h + 1.0, -d * 0.6), Vector3(1.6, 2.0, 1.6), Palette.TANK * 2.0 if tank else Palette.TARP)
+	if rng.randf() < 0.5:
+		shell.tile("plaster", Vector2(2, 2))
+		shell.box(Vector3(-w * 0.3, h + 1.3, -d * 0.4), Vector3(2.5, 2.6, 3.0), wall * 0.85)
+	shell.tile()
 
 	# ground floor
 	if bd.style == "colonial":
-		# arcade: pillars with a deep verandah look
+		detail.tile("plaster", Vector2(2, 2))
 		for i in bays + 1:
 			var x := -w * 0.5 + i * bay_w
 			detail.box(Vector3(clampf(x, -w * 0.5 + 0.3, w * 0.5 - 0.3), 1.6, 0.3), Vector3(0.6, 3.2, 0.6), wall * 1.05)
 		detail.box(Vector3(0, 3.1, 0.3), Vector3(w, 0.35, 0.7), wall * 1.05)
-		detail.box(Vector3(0, 1.4, -0.02), Vector3(w - 0.6, 2.8, 0.06), Palette.WINDOW)
+		detail.tile("shop_%d" % (rng.randi() % 4), Vector2(3.0, 2.8), Vector2(0, -0.1))
+		detail.box(Vector3(0, 1.4, -0.02), Vector3(w - 0.6, 2.8, 0.06), white, Basis.IDENTITY, false)
 	else:
 		for i in bays:
 			var cx := -w * 0.5 + (i + 0.5) * bay_w
 			var open := rng.randf() < 0.55
-			detail.box(Vector3(cx, 1.3, 0.03), Vector3(bay_w - 0.5, 2.6, 0.08), Palette.WINDOW if open else Palette.SHUTTER)
+			if open:
+				detail.tile("shop_%d" % (rng.randi() % 4), Vector2(1.6, 1.3), Vector2(0, 0.05), false, true)
+			else:
+				detail.tile("shutter", Vector2.ONE, Vector2.ZERO, true, true)
+			detail.box(Vector3(cx, 1.3, 0.03), Vector3(bay_w - 0.5, 2.6, 0.08), white if open else Color(0.9, 0.88, 0.85))
 			if bd.style == "shop_house" or rng.randf() < 0.6:
-				var sc: Color = Palette.SIGNS[rng.randi() % Palette.SIGNS.size()]
-				detail.box(Vector3(cx, 2.95, 0.12), Vector3(bay_w - 0.3, 0.6, 0.12), sc)
-				# "lettering" strip
-				detail.box(Vector3(cx, 2.95, 0.19), Vector3((bay_w - 0.3) * rng.randf_range(0.4, 0.8), 0.22, 0.02), Color(1, 1, 1) if sc.v < 0.8 else Color(0.1, 0.1, 0.1))
+				detail.tile("sign_%d" % (rng.randi() % 8), Vector2.ONE, Vector2.ZERO, true, true)
+				detail.box(Vector3(cx, 2.95, 0.12), Vector3(bay_w - 0.3, 0.62, 0.12), white)
 			if open and rng.randf() < 0.45:
 				# tarp awning sloping out over the footpath
 				var tc: Color = Palette.TARP if rng.randf() < 0.6 else Palette.SIGNS[rng.randi() % Palette.SIGNS.size()]
-				var awn_b := Basis(Vector3.RIGHT, deg_to_rad(18))
-				detail.box(Vector3(cx, 2.55, 0.9), Vector3(bay_w - 0.2, 0.05, 1.8), tc, awn_b)
+				detail.tile("tarp", Vector2(1.2, 1.2))
+				detail.box(Vector3(cx, 2.55, 0.9), Vector3(bay_w - 0.2, 0.05, 1.8), tc * 1.15, Basis(Vector3.RIGHT, deg_to_rad(18)))
+		detail.tile("plaster", Vector2(2, 2))
 		detail.box(Vector3(0, 3.25, 0.05), Vector3(w, 0.15, 0.15), wall * 0.8)
 
 	# upper floors
@@ -277,48 +304,72 @@ static func _build_building(bd: Building, shell: MeshBuilder, detail: MeshBuilde
 		var y := f * FLOOR_H
 		var gallery := bd.style == "chawl"
 		if gallery:
-			# continuous gallery: slab, railing, posts, laundry
-			detail.box(Vector3(0, y + 0.08, 0.6), Vector3(w, 0.16, 1.2), wall * 0.9)
-			detail.box(Vector3(0, y + 0.95, 1.17), Vector3(w, 0.06, 0.06), Palette.GRILLE)
-			detail.box(Vector3(0, y + 0.55, 1.17), Vector3(w, 0.8, 0.03), Palette.GRILLE * 1.2)
-			if rng.randf() < 0.7:
+			# continuous gallery: slab, railing, laundry
+			detail.tile("plaster", Vector2(2, 2))
+			detail.box(Vector3(0, y + 0.08, 0.6), Vector3(w, 0.16, 1.2), wall * 0.85)
+			cut.tile("railing", Vector2(1.0, 0.95), Vector2(0, -0.12))
+			cut.box(Vector3(0, y + 0.6, 1.17), Vector3(w, 0.95, 0.03), Color(0.9, 0.9, 0.9), Basis.IDENTITY, false, false)
+			if rng.randf() < 0.75:
 				var lx := rng.randf_range(-w * 0.4, w * 0.3)
-				for k in rng.randi_range(2, 5):
-					var lc: Color = Palette.LAUNDRY[rng.randi() % Palette.LAUNDRY.size()]
-					detail.box(Vector3(lx + k * 0.7, y + 0.6, 1.2), Vector3(0.55, 0.7, 0.03), lc)
+				for k in rng.randi_range(2, 6):
+					detail.tile("laundry_%d" % (rng.randi() % 6), Vector2.ONE, Vector2.ZERO, true)
+					detail.box(Vector3(lx + k * 0.65, y + 1.75, 1.05), Vector3(0.55, 0.75 + rng.randf() * 0.3, 0.03), white)
+				detail.tile()
+				detail.beam(Vector3(lx - 0.4, y + 2.15, 1.05), Vector3(lx + 4.0, y + 2.15, 1.05), 0.02, Palette.WIRE)
 		if bd.style == "art_deco":
+			detail.tile("plaster", Vector2(2, 2))
 			detail.box(Vector3(0, y + 0.1, 0.25), Vector3(w + 0.2, 0.2, 0.5), wall * 1.06)
 		for i in bays:
 			var cx := -w * 0.5 + (i + 0.5) * bay_w
 			var ww := bay_w * 0.55
-			detail.box(Vector3(cx, y + 1.5, 0.02), Vector3(ww, 1.5, 0.05), Palette.WINDOW)
+			var wk := (win_set + (4 if rng.randf() < 0.25 else 0) + (6 if rng.randf() < 0.2 else 0)) % 10
+			if rng.randf() < 0.15:
+				wk = 8 + rng.randi() % 2
+			detail.tile("win_%d" % wk, Vector2.ONE, Vector2.ZERO, true, true)
+			detail.box(Vector3(cx, y + 1.5, 0.02), Vector3(ww, 1.5, 0.05), white)
 			if not gallery:
 				var r := rng.randf()
 				if r < 0.35:
 					# box grille cage, the most Mumbai window there is
-					detail.box(Vector3(cx, y + 1.5, 0.35), Vector3(ww + 0.3, 1.7, 0.04), Palette.GRILLE)
-					detail.box(Vector3(cx, y + 0.65, 0.2), Vector3(ww + 0.3, 0.06, 0.4), Palette.GRILLE)
+					cut.tile("railing", Vector2(0.5, 0.6))
+					cut.box(Vector3(cx, y + 1.5, 0.36), Vector3(ww + 0.3, 1.7, 0.7), Color(0.85, 0.85, 0.85), Basis.IDENTITY, false, false)
+					detail.tile("plaster", Vector2(1, 1))
+					detail.box(Vector3(cx, y + 0.63, 0.36), Vector3(ww + 0.32, 0.06, 0.72), Palette.GRILLE)
 				elif r < 0.6:
 					# small balcony
-					detail.box(Vector3(cx, y + 0.08, 0.5), Vector3(bay_w - 0.3, 0.14, 1.0), wall * 0.92)
-					detail.box(Vector3(cx, y + 0.55, 0.98), Vector3(bay_w - 0.3, 0.8, 0.04), Palette.GRILLE * 1.1)
-					if rng.randf() < 0.3:
+					detail.tile("plaster", Vector2(2, 2))
+					detail.box(Vector3(cx, y + 0.08, 0.5), Vector3(bay_w - 0.3, 0.14, 1.0), wall * 0.85)
+					cut.tile("railing", Vector2(1.0, 0.85), Vector2(0, -0.1))
+					cut.box(Vector3(cx, y + 0.55, 0.98), Vector3(bay_w - 0.3, 0.85, 0.03), Color(0.9, 0.9, 0.9), Basis.IDENTITY, false, false)
+					if rng.randf() < 0.35:
+						detail.tile()
 						detail.box(Vector3(cx + 0.3, y + 0.4, 0.6), Vector3(0.35, 0.5, 0.35), Color(0.6, 0.3, 0.2))
+						cut.tile("leaves_%d" % (rng.randi() % 2), Vector2.ONE, Vector2.ZERO, true)
+						cut.box(Vector3(cx + 0.3, y + 0.95, 0.6), Vector3(0.7, 0.7, 0.02), Color(1, 1, 1), Basis(Vector3.UP, 0.6), false, false)
+					if rng.randf() < 0.4:
+						detail.tile("laundry_%d" % (rng.randi() % 6), Vector2.ONE, Vector2.ZERO, true)
+						detail.box(Vector3(cx - 0.5, y + 1.0, 0.95), Vector3(0.6, 0.7, 0.03), white)
 				if bd.style == "art_deco" and i == 0:
+					detail.tile("plaster", Vector2(1, 1))
 					detail.box(Vector3(cx, y + 2.6, 0.12), Vector3(ww + 0.4, 0.15, 0.25), wall * 1.1)
-			if rng.randf() < 0.18:
-				detail.box(Vector3(cx + ww * 0.5 + 0.35, y + 0.9, 0.3), Vector3(0.8, 0.55, 0.6), Palette.AC)
-			if i == stain_bay:
-				detail.box(Vector3(cx + ww * 0.5 + 0.15, y + 0.4, 0.03), Vector3(0.4, 1.2, 0.02), Palette.STAIN)
-	# drain pipe
+			if rng.randf() < 0.22:
+				detail.tile("ac", Vector2.ONE, Vector2.ZERO, true, true)
+				detail.box(Vector3(cx + ww * 0.5 + 0.45, y + 0.9, 0.3), Vector3(0.8, 0.55, 0.6), white)
+	# drain pipe and a tangle of cable down the front
+	detail.tile()
 	detail.box(Vector3(w * 0.5 - 0.2, h * 0.5, 0.08), Vector3(0.12, h, 0.12), Palette.GRILLE * 0.8)
+	if rng.randf() < 0.5:
+		var cx2 := rng.randf_range(-w * 0.4, w * 0.4)
+		detail.beam(Vector3(cx2, h, 0.1), Vector3(cx2 + 0.3, 3.4, 0.1), 0.04, Palette.WIRE)
 	if bd.style == "art_deco":
-		# stepped deco crown
+		shell.tile("plaster", Vector2(2, 2))
 		shell.box(Vector3(0, h + 1.2, -0.5), Vector3(w * 0.4, 2.4, 1.0), wall * 1.04)
+		shell.tile()
 
 
-static func _build_lot_props(m: MeshBuilder, lot_min: Vector2, rng: RandomNumberGenerator) -> void:
-	# street lamps along the footpath loop, wires sagging between them, a few trees
+static func _build_lot_props(m: MeshBuilder, lot_min: Vector2, rng: RandomNumberGenerator, cut: MeshBuilder) -> void:
+	# street lamps along the footpath loop, wires sagging between them and
+	# across the street, pixel-leaf trees, stalls and handcarts
 	var n := 12
 	var prev_top := Vector3.ZERO
 	for i in n:
@@ -331,33 +382,69 @@ static func _build_lot_props(m: MeshBuilder, lot_min: Vector2, rng: RandomNumber
 		var base := p + out * 1.6
 		base.y = CityLayout.KERB_H
 		var top := base + Vector3(0, 6.5, 0)
-		m.box(base + Vector3(0, 3.25, 0), Vector3(0.18, 6.5, 0.18), Palette.POLE)
-		m.box(top + out * 0.8, Vector3(0.3, 0.12, 0.3) + out.abs() * 1.4, Palette.POLE)
+		m.tile("metal", Vector2(0.5, 1.0))
+		m.box(base + Vector3(0, 3.25, 0), Vector3(0.18, 6.5, 0.18), Palette.POLE * 1.4)
+		m.box(top + out * 0.8, Vector3(0.3, 0.12, 0.3) + out.abs() * 1.4, Palette.POLE * 1.4)
+		m.tile()
 		m.box(top + out * 1.4 - Vector3(0, 0.12, 0), Vector3(0.4, 0.12, 0.4), Palette.LAMP)
 		if i > 0 and (prev_top - top).length() < 40.0:
-			for k in 3:
+			for k in 4:
 				var off := Vector3(0, -0.3 * k - 0.2, 0)
-				var mid := (prev_top + top) * 0.5 + Vector3(0, -0.9 - 0.2 * k, 0)
-				m.beam(prev_top + off, mid, 0.04, Palette.WIRE)
-				m.beam(mid, top + off, 0.04, Palette.WIRE)
+				var mid := (prev_top + top) * 0.5 + Vector3(0, -0.9 - 0.25 * k, 0)
+				m.beam(prev_top + off, mid, 0.035, Palette.WIRE)
+				m.beam(mid, top + off, 0.035, Palette.WIRE)
+		# wires across the street to the far side (the reference's tangle)
+		if rng.randf() < 0.45:
+			var span := CityLayout.ROAD_HALF * 2.0 + 3.2
+			for k in rng.randi_range(2, 4):
+				var a := top + Vector3(0, -0.25 * k, 0)
+				var bpt := a + out * span + along * rng.randf_range(-5.0, 5.0) + Vector3(0, rng.randf_range(-0.8, 0.8), 0)
+				var mid := (a + bpt) * 0.5 + Vector3(0, -1.0 - rng.randf() * 0.8, 0)
+				m.beam(a, mid, 0.03, Palette.WIRE)
+				m.beam(mid, bpt, 0.03, Palette.WIRE)
 		prev_top = top
 		if rng.randf() < 0.35:
 			var tp := p + out * 1.3 + along * 6.0
 			tp.y = CityLayout.KERB_H
-			m.box(tp + Vector3(0, 1.6, 0), Vector3(0.35, 3.2, 0.35), Palette.TRUNK)
-			var lc: Color = Palette.LEAF[rng.randi() % Palette.LEAF.size()]
-			m.box(tp + Vector3(0, 4.2, 0), Vector3(3.6, 2.2, 3.6), lc)
-			m.box(tp + Vector3(0.4, 5.4, -0.3), Vector3(2.4, 1.4, 2.4), lc * 1.1)
-	# a couple of street stalls / handcarts on the footpath
+			_tree(m, cut, tp, rng.randf_range(0.8, 1.2), rng)
+	# street stalls and handcarts on the footpath
 	for k in 3:
 		var u := rng.randf()
 		var p := CityLayout.lot_loop_point(lot_min, u)
 		p.y = CityLayout.KERB_H
-		var c: Color = Palette.SIGNS[rng.randi() % Palette.SIGNS.size()]
-		m.box(p + Vector3(0, 0.5, 0), Vector3(1.6, 1.0, 1.0), Color(0.45, 0.3, 0.2))
-		m.box(p + Vector3(0, 2.1, 0), Vector3(2.0, 0.08, 1.6), c)
+		var c: Color = Palette.TARP if rng.randf() < 0.6 else Palette.SIGNS[rng.randi() % Palette.SIGNS.size()]
+		m.tile("metal", Vector2(1, 1))
+		m.box(p + Vector3(0, 0.5, 0), Vector3(1.6, 1.0, 1.0), Color(0.75, 0.74, 0.72))
+		m.tile("tarp", Vector2(1.2, 1.2))
+		m.box(p + Vector3(0, 2.15, 0), Vector3(2.2, 0.06, 1.8), c * 1.15, Basis(Vector3.RIGHT, 0.12))
+		m.tile("shop_%d" % (rng.randi() % 4), Vector2.ONE, Vector2.ZERO, true, true)
+		m.box(p + Vector3(0, 1.2, 0), Vector3(1.5, 0.4, 0.8), Color(1, 1, 1))
+		m.tile()
 		for cx: float in [-0.9, 0.9]:
 			m.box(p + Vector3(cx, 1.55, 0.7), Vector3(0.06, 1.1, 0.06), Palette.POLE)
+	m.tile()
+
+
+## Trunk prisms plus clusters of crossed pixel-leaf cards.
+static func _tree(m: MeshBuilder, cut: MeshBuilder, tp: Vector3, size: float, rng: RandomNumberGenerator) -> void:
+	m.tile("bark", Vector2(0.6, 1.0))
+	m.box(tp + Vector3(0, 1.8 * size, 0), Vector3(0.32, 3.6 * size, 0.32) * Vector3(size, 1, size), Color(0.9, 0.85, 0.8))
+	for k in 3:
+		var ang := k * TAU / 3.0 + rng.randf()
+		var dir := Vector3(cos(ang), 0, sin(ang))
+		m.beam(tp + Vector3(0, 3.2 * size, 0), tp + dir * 1.6 * size + Vector3(0, 4.6 * size, 0), 0.14 * size, Color(0.9, 0.85, 0.8))
+	m.tile()
+	var leaves := "leaves_%d" % (rng.randi() % 2)
+	cut.tile(leaves, Vector2.ONE, Vector2.ZERO, true)
+	for c in 14:
+		var pc := tp + Vector3(rng.randf_range(-2.4, 2.4), rng.randf_range(3.8, 6.4), rng.randf_range(-2.4, 2.4)) * size
+		var s := rng.randf_range(1.3, 2.0) * size
+		var yaw := rng.randf() * PI
+		var tint := Color(1, 1, 1) * rng.randf_range(0.85, 1.1)
+		cut.box(pc, Vector3(s, s, 0.02), tint, Basis(Vector3.UP, yaw), false, false)
+		cut.box(pc, Vector3(s, s, 0.02), tint, Basis(Vector3.UP, yaw + PI * 0.5), false, false)
+		cut.box(pc, Vector3(s, 0.02, s), tint, Basis(Vector3.UP, yaw), false, false)
+	cut.tile()
 
 
 static func _build_junction_props(m: MeshBuilder, _b: Vector2i) -> void:

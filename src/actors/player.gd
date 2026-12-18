@@ -26,7 +26,7 @@ func _ready() -> void:
 	cs.position.y = 0.875
 	add_child(cs)
 	# Vicky placeholder colours: white shirt, khaki trousers (driver's uniform)
-	body = Humanoid.create(0, [Color(0.5, 0.34, 0.24), Color(0.95, 0.95, 0.9), Color(0.55, 0.47, 0.32), Color(0.05, 0.05, 0.05), Color(0.2, 0.15, 0.1)])
+	body = Humanoid.create_adi()
 	body.set_shadows(true)
 	add_child(body)
 

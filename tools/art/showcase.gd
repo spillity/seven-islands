@@ -1,0 +1,80 @@
+extends SceneTree
+## Art review renders: people and vehicles lined up under the game's own
+## golden-hour light and grade. Writes PNGs for review.
+##   xvfb-run -a godot --path . --rendering-driver opengl3 --resolution 1280x720 -s res://tools/art/showcase.gd -- --out=/tmp/showcase
+
+var _frame := 0
+var _out := "/tmp/showcase"
+var _cams: Array[Transform3D] = []
+var _cam: Camera3D
+
+
+class Cfg:
+	extends Node
+	var shadow_distance := 40.0
+	var shadow_splits := 2
+	var fog_begin := 120.0
+	var far_plane := 250.0
+
+
+func _init() -> void:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--out="):
+			_out = a.substr(6)
+	DirAccess.make_dir_recursive_absolute(_out)
+	var root := Node3D.new()
+	get_root().add_child.call_deferred(root)
+	var cfg := Cfg.new()
+	root.add_child(cfg)
+	Lighting.golden_hour(root, cfg)
+	var g := MeshBuilder.new()
+	g.tile("paving", Vector2(2, 2))
+	g.quad(-20, -20, 20, 20, 0.0, Palette.FOOTPATH)
+	var gm := MeshInstance3D.new()
+	gm.mesh = g.build(WorldMaterials.world())
+	root.add_child(gm)
+	# a wall behind them
+	var w := MeshBuilder.new()
+	w.tile("wall_1", Vector2(3.6, 3.2), Vector2(9, 0), false, true, "side_0")
+	w.box(Vector3(0, 4.8, -4), Vector3(18, 9.6, 1), Palette.WALLS[0], Basis.IDENTITY, true)
+	var wm := MeshInstance3D.new()
+	wm.mesh = w.build(WorldMaterials.world())
+	root.add_child(wm)
+	var people: Array = [Humanoid.create_adi(), Humanoid.create(0, Humanoid.friend_outfit())]
+	for v in 6:
+		people.append(Humanoid.create(v))
+	for i in people.size():
+		var h: Humanoid = people[i]
+		root.add_child(h)
+		h.position = Vector3(-3.5 + i * 1.0, 0, 0)
+		h.rotation.y = PI   # face the camera (+Z)
+	var kinds := ["taxi", "car", "auto", "tempo_body", "scooter_body", "bike", "bus"]
+	for i in kinds.size():
+		var mi := MeshInstance3D.new()
+		mi.mesh = VehicleMeshes.get_mesh(kinds[i], i)
+		mi.position = Vector3(-9 + i * 3.2, 0, 8) if kinds[i] != "bus" else Vector3(4, 0, 1)
+		mi.rotation.y = 2.5
+		root.add_child(mi)
+	_cam = Camera3D.new()
+	_cam.fov = 40
+	root.add_child(_cam)
+	_cams = [
+		_look(Vector3(0, 1.4, 6.0), Vector3(0, 1.0, 0)),
+		_look(Vector3(-3.0, 1.6, 2.0), Vector3(-3.0, 1.45, 0)),
+		_look(Vector3(-2, 3.5, 17.0), Vector3(-2, 0.8, 8)),
+	]
+
+
+func _look(from: Vector3, to: Vector3) -> Transform3D:
+	return Transform3D(Basis.looking_at(to - from, Vector3.UP), from)
+
+
+func _process(_d: float) -> bool:
+	_frame += 1
+	var i := (_frame - 10) / 6
+	if _frame >= 10 and (_frame - 10) % 6 == 0 and i < _cams.size():
+		_cam.global_transform = _cams[i]
+		_cam.current = true
+	if _frame >= 10 and (_frame - 10) % 6 == 5 and i < _cams.size():
+		get_root().get_texture().get_image().save_png("%s/show_%d.png" % [_out, i])
+	return _frame > 10 + 6 * _cams.size()

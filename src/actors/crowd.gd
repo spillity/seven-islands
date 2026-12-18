@@ -22,6 +22,7 @@ static func build_mesh() -> ArrayMesh:
 	var normals := PackedVector3Array()
 	var colors := PackedColorArray()
 	var uvs := PackedVector2Array()
+	var uv2s := PackedVector2Array()     ## x = 1 for parts tinted per instance
 	var indices := PackedInt32Array()
 	var skin := Color(0.5, 0.35, 0.25)
 	var bottom := Color(0.25, 0.25, 0.3)
@@ -49,6 +50,7 @@ static func build_mesh() -> ArrayMesh:
 			colors.append(cc)
 		for i in mb.verts.size():
 			uvs.append(Vector2(p[3], p[4]))
+			uv2s.append(Vector2(1.0 if p[2].a < 0.75 else 0.0, 0.0))
 		for i in mb.indices:
 			indices.append(i + base)
 	var arr := []
@@ -57,6 +59,7 @@ static func build_mesh() -> ArrayMesh:
 	arr[Mesh.ARRAY_NORMAL] = normals
 	arr[Mesh.ARRAY_COLOR] = colors
 	arr[Mesh.ARRAY_TEX_UV] = uvs
+	arr[Mesh.ARRAY_TEX_UV2] = uv2s
 	arr[Mesh.ARRAY_INDEX] = indices
 	var m := ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)

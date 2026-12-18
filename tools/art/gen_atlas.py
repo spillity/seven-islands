@@ -1,0 +1,374 @@
+#!/usr/bin/env python3
+"""Generates the city texture atlas (art/city_atlas.png) and its tile map
+(src/art/atlas_tiles.gd).
+
+Style rules (see the art bible): 32 px tiles, nearest-filtered in the engine,
+hand-painted look, warm grime. Wall, ground and cloth tiles are near-white
+and greyscale so the generator's vertex colour tints them; windows, signs,
+faces and vehicle parts carry their own colour (drawn with a white vertex
+colour). Deterministic: same seed, same atlas.
+
+Needs Pillow and numpy:  python3 tools/art/gen_atlas.py
+"""
+import os
+import numpy as np
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+T = 32            # tile size in pixels
+N = 16            # tiles per side (512 px atlas)
+rng = np.random.default_rng(1947)
+atlas = Image.new("RGBA", (T * N, T * N), (255, 255, 255, 255))
+tiles = {}        # name -> (x, y, w, h) in tiles
+_cursor = [0, 0, 0]  # x, y, row height
+
+
+def place(name, img, w=1, h=1):
+    """Pack a w x h tile image left to right, top to bottom."""
+    x, y, rh = _cursor
+    if x + w > N:
+        x, y, rh = 0, y + rh, 0
+    atlas.paste(img, (x * T, y * T))
+    tiles[name] = (x, y, w, h)
+    _cursor[:] = [x + w, y, max(rh, h)]
+
+
+def noise(w, h, scale, amp):
+    small = rng.random((max(1, h // scale), max(1, w // scale)))
+    im = Image.fromarray((small * 255).astype(np.uint8)).resize((w, h), Image.BILINEAR)
+    return (np.asarray(im).astype(np.float32) - 128.0) * amp / 128.0
+
+
+def to_img(a, alpha=None):
+    a = np.clip(a, 0, 255).astype(np.uint8)
+    im = Image.fromarray(a, "RGB").convert("RGBA")
+    if alpha is not None:
+        im.putalpha(Image.fromarray(alpha.astype(np.uint8)))
+    return im
+
+
+def flat(rgb, amp=0.0, scale=2, w=T, h=T):
+    a = np.zeros((h, w, 3), np.float32) + np.array(rgb, np.float32)
+    if amp:
+        n = noise(w, h, scale, amp) + noise(w, h, 1, amp * 0.4)
+        a += n[:, :, None]
+    return a
+
+
+# ------------------------------------------------------------------ basics
+place("white", to_img(flat((255, 255, 255))))
+place("black", to_img(flat((18, 16, 15))))
+
+# ------------------------------------------------------------------ walls
+# One tile = one bay wide x one floor high. The window sits in the middle at
+# about v 0.25..0.72 (generator places it there); mould streaks run down from
+# the sill and from the floor slab. Near-white so the wall colour tints it.
+for i in range(6):
+    a = flat((236, 230, 222), 0)
+    a += (noise(T, T, 8, 16) + noise(T, T, 3, 7) + noise(T, T, 1, 4))[:, :, None]
+    stain = np.zeros((T, T), np.float32)
+    cx = 16 + rng.integers(-2, 3)
+    # streak under the sill (sill at y ~ 23 of 32, top of tile = top of floor)
+    if rng.random() < 0.85:
+        w = int(rng.integers(6, 13))
+        x0 = cx - w // 2 + int(rng.integers(-2, 3))
+        L = int(rng.integers(5, 10))
+        for yy in range(23, min(T, 23 + L)):
+            k = 1.0 - (yy - 23) / L
+            stain[yy, x0:x0 + w] = np.maximum(stain[yy, x0:x0 + w], k * rng.uniform(0.25, 0.45))
+    # streaks from the slab at the top of the floor
+    for s in range(int(rng.integers(1, 4))):
+        x0 = int(rng.integers(0, T - 4)); w = int(rng.integers(2, 6)); L = int(rng.integers(6, 22))
+        for yy in range(0, L):
+            stain[yy, x0:x0 + w] = np.maximum(stain[yy, x0:x0 + w], (1 - yy / L) * rng.uniform(0.2, 0.4))
+    # damp patch
+    if i % 2 == 1:
+        px, py = int(rng.integers(0, 24)), int(rng.integers(0, 24))
+        stain[py:py + 8, px:px + 8] = np.maximum(stain[py:py + 8, px:px + 8], 0.18)
+    st = np.asarray(Image.fromarray((stain * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(0.9))).astype(np.float32) / 255
+    st *= 0.8 + 0.4 * rng.random((T, T))
+    mould = np.array([70, 74, 52], np.float32)
+    a = a * (1 - st[:, :, None]) + mould * st[:, :, None]
+    # slab line
+    a[T - 2:T] *= 0.78
+    place("wall_%d" % i, to_img(a))
+
+# side and back walls: plaster with one small painted barred window per bay
+for i in range(3):
+    a = flat((236, 230, 222), 0)
+    a += (noise(T, T, 8, 16) + noise(T, T, 3, 7))[:, :, None]
+    x0 = 11 + int(rng.integers(-3, 4)); y0 = 9
+    a[y0:y0 + 12, x0:x0 + 10] = np.array([46, 40, 40], np.float32)
+    a[y0:y0 + 12, x0:x0 + 10:3] = np.array([20, 18, 18], np.float32)
+    a[y0 + 12:y0 + 13, x0 - 1:x0 + 11] = np.array([200, 190, 176], np.float32)
+    st = np.zeros((T, T), np.float32)
+    for yy in range(y0 + 13, T):
+        st[yy, x0:x0 + 10] = (1 - (yy - y0 - 13) / (T - y0 - 13)) * 0.35
+    for s2 in range(2):
+        xx = int(rng.integers(0, T - 3)); L = int(rng.integers(8, 26))
+        for yy in range(L):
+            st[yy, xx:xx + 3] = np.maximum(st[yy, xx:xx + 3], (1 - yy / L) * 0.3)
+    a = a * (1 - st[:, :, None]) + np.array([70, 74, 52], np.float32) * st[:, :, None]
+    a[T - 2:T] *= 0.8
+    place("side_%d" % i, to_img(a))
+
+# plain plaster for parapets, sides and backs
+a = flat((238, 232, 224), 10, 4)
+place("plaster", to_img(a))
+
+# ------------------------------------------------------------------ windows (own colour)
+def window(kind, seed):
+    r = np.random.default_rng(seed)
+    im = Image.new("RGB", (T, T), (52, 40, 32))
+    d = ImageDraw.Draw(im)
+    d.rectangle([0, 0, T - 1, T - 1], outline=(70, 56, 44))
+    d.rectangle([1, 1, T - 2, T - 2], outline=(96, 78, 60))
+    if kind == "shutter":
+        col = [(70, 102, 78), (66, 98, 122), (128, 76, 46), (150, 120, 70)][seed % 4]
+        d.rectangle([2, 2, 15, 29], fill=col); d.rectangle([16, 2, 29, 29], fill=col)
+        dark = tuple(int(c * 0.62) for c in col)
+        for yy in range(3, 29, 2):
+            d.line([3, yy, 14, yy], fill=dark); d.line([17, yy, 28, yy], fill=dark)
+        d.line([15, 2, 15, 29], fill=(40, 30, 24))
+    elif kind == "half":
+        col = [(70, 102, 78), (128, 76, 46)][seed % 2]
+        d.rectangle([2, 2, 29, 29], fill=(30, 26, 28))
+        d.rectangle([2, 2, 12, 29], fill=col)
+        for yy in range(3, 29, 2):
+            d.line([3, yy, 11, yy], fill=tuple(int(c * 0.62) for c in col))
+        cc = tuple(int(v) for v in r.integers(110, 220, 3))
+        d.rectangle([20, 2, 29, 29], fill=cc)
+    elif kind == "grille":
+        d.rectangle([2, 2, 29, 29], fill=(30, 30, 36))
+        d.rectangle([3, 3, 14, 14], fill=(44, 50, 60))
+        for xx in range(3, 30, 4):
+            d.line([xx, 2, xx, 29], fill=(16, 16, 16))
+        for yy in (10, 20):
+            d.line([2, yy, 29, yy], fill=(16, 16, 16))
+    elif kind == "curtain":
+        d.rectangle([2, 2, 29, 29], fill=(38, 28, 24))
+        cc = tuple(int(v) for v in r.integers(100, 230, 3))
+        d.rectangle([2, 2, 11, 29], fill=cc)
+        d.rectangle([22, 2, 29, 29], fill=tuple(int(v * 0.85) for v in cc))
+        for xx in range(3, 11, 3):
+            d.line([xx, 2, xx, 29], fill=tuple(int(v * 0.75) for v in cc))
+    # sill
+    d.rectangle([0, 29, T - 1, 31], fill=(150, 138, 120))
+    return im.convert("RGBA")
+
+
+for k, kind in enumerate(["shutter", "shutter", "shutter", "shutter", "half", "half", "grille", "grille", "curtain", "curtain"]):
+    place("win_%d" % k, window(kind, k))
+
+# ------------------------------------------------------------------ shop fronts
+im = Image.new("RGB", (T, T), (122, 118, 110)); d = ImageDraw.Draw(im)
+for yy in range(0, T, 2):
+    d.line([0, yy, T, yy], fill=(96, 92, 86))
+d.rectangle([0, 28, T, 31], fill=(70, 66, 60))
+arr = np.asarray(im).astype(np.float32) + noise(T, T, 4, 10)[:, :, None]
+place("shutter", to_img(arr))
+for k in range(4):
+    r = np.random.default_rng(100 + k)
+    im = Image.new("RGB", (T, T), (34, 26, 20)); d = ImageDraw.Draw(im)
+    for shelf in (8, 16, 24):
+        d.line([0, shelf, T, shelf], fill=(90, 66, 44))
+        x = 1
+        while x < T - 3:
+            w = int(r.integers(2, 5)); h = int(r.integers(3, 7))
+            goods = [(170, 140, 96), (196, 170, 120), (150, 60, 44), (120, 120, 90), (210, 190, 150), (90, 110, 130), (200, 120, 50), (230, 220, 200)]
+            d.rectangle([x, shelf - h, x + w - 1, shelf - 1], fill=goods[int(r.integers(0, len(goods)))])
+            x += w + 1
+    d.rectangle([0, 26, T, 31], fill=(150, 140, 126))   # counter
+    place("shop_%d" % k, im.convert("RGBA"))
+
+# ------------------------------------------------------------------ signs (2x1 tiles, own colour)
+SIGNS = [
+    ("SHREE SAI", (176, 40, 30), (250, 232, 180)),
+    ("KAKA CHAI", (222, 170, 40), (60, 30, 20)),
+    ("NEW LAXMI", (40, 70, 140), (240, 240, 240)),
+    ("MEDICAL", (40, 110, 70), (250, 240, 200)),
+    ("JAI HIND", (210, 90, 30), (255, 245, 220)),
+    ("PATEL CO", (110, 30, 90), (250, 220, 120)),
+    ("OM TAILOR", (236, 232, 220), (160, 30, 30)),
+    ("SAI MART", (30, 120, 150), (250, 250, 230)),
+]
+try:
+    font = ImageFont.load_default(size=11)
+except TypeError:
+    font = ImageFont.load_default()
+for k, (text, bg, fg) in enumerate(SIGNS):
+    im = Image.new("RGB", (64, 16), bg); d = ImageDraw.Draw(im)
+    d.rectangle([0, 0, 63, 15], outline=tuple(int(c * 0.55) for c in bg))
+    tw = d.textlength(text, font=font)
+    d.text(((64 - tw) / 2, 1), text, fill=fg, font=font)
+    im = im.resize((64, 32), Image.NEAREST)
+    arr = np.asarray(im).astype(np.float32) + noise(64, 32, 4, 8)[:, :, None]
+    place("sign_%d" % k, to_img(arr), 2, 1)
+
+# ------------------------------------------------------------------ ground (tinted)
+a = flat((228, 226, 224), 14, 4)
+for _ in range(5):
+    x, y = rng.integers(0, T, 2); w, h = rng.integers(2, 5, 2)
+    a[y:y + h, x:x + w] *= 0.86
+place("asphalt", to_img(a))
+im = Image.new("RGB", (T, T), (236, 228, 218)); d = ImageDraw.Draw(im)
+for y in range(0, T, 8):
+    d.line([0, y, T, y], fill=(200, 190, 178))
+    off = 4 if (y // 8) % 2 else 0
+    for x in range(off, T, 8):
+        d.line([x, y, x, y + 7], fill=(200, 190, 178))
+arr = np.asarray(im).astype(np.float32) + noise(T, T, 2, 12)[:, :, None]
+place("paving", to_img(arr))
+a = flat((230, 222, 208), 18, 3)
+place("dust", to_img(a))
+im = Image.new("RGB", (T, T), (222, 178, 40)); d = ImageDraw.Draw(im)
+d.rectangle([16, 0, 31, 31], fill=(28, 26, 24))
+arr = np.asarray(im).astype(np.float32) + noise(T, T, 2, 10)[:, :, None]
+place("kerb", to_img(arr))
+
+# ------------------------------------------------------------------ props and cloth (tinted)
+a = flat((240, 240, 240), 0)
+for x in range(0, T, 6):
+    a[:, x:x + 2] *= 0.82
+a += noise(T, T, 3, 10)[:, :, None]
+place("tarp", to_img(a))
+a = flat((236, 234, 230), 6, 2)
+place("cloth", to_img(a))
+a = flat((240, 240, 240), 0)
+for i in range(0, T, 8):
+    a[:, i:i + 4] *= 0.7
+    a[i:i + 4, :] *= 0.8
+a += noise(T, T, 1, 8)[:, :, None]
+place("plaid", to_img(a))
+a = flat((236, 236, 240), 0) + noise(T, T, 1, 18)[:, :, None]
+a[:, ::3] *= 0.9
+place("denim", to_img(a))
+a = flat((226, 220, 214), 0)
+for x in range(0, T, 3):
+    a[:, x] *= 0.75
+a += noise(T, T, 2, 8)[:, :, None]
+place("metal", to_img(a))
+im = Image.new("RGB", (T, T), (214, 210, 200)); d = ImageDraw.Draw(im)
+d.rectangle([3, 4, 28, 27], fill=(90, 90, 92))
+for y in range(5, 27, 2):
+    d.line([4, y, 27, y], fill=(60, 60, 62))
+place("ac", im.convert("RGBA"))
+a = flat((150, 110, 80), 0)
+for x in range(0, T, 4):
+    a[:, x:x + 1] *= 0.7
+a += noise(T, T, 2, 18)[:, :, None]
+place("bark", to_img(a))
+
+# railing: bars with alpha (cutout material)
+alpha = np.zeros((T, T), np.float32)
+alpha[0:3, :] = 255; alpha[T - 3:, :] = 255
+for x in range(1, T, 4):
+    alpha[:, x:x + 1] = 255
+alpha[14:16, :] = 255
+place("railing", to_img(flat((60, 60, 58), 6, 2), alpha))
+
+# leaves: chunky square pixel clusters (cutout material). 2 variants.
+for k in range(2):
+    r = np.random.default_rng(10 + k)
+    al = np.zeros((T, T), np.float32)
+    col = np.zeros((T, T, 3), np.float32)
+    for y in range(0, T, 2):
+        for x in range(0, T, 2):
+            dd = (((x - 15) ** 2 + (y - 15) ** 2) ** 0.5) / 16
+            if r.random() > dd * 1.05 - 0.35 and r.random() < 0.92:
+                shade = 0.6 + 0.55 * r.random() * (1 - y / T) + 0.1
+                base = np.array([[120, 132, 52], [86, 112, 46]][k], np.float32)
+                col[y:y + 2, x:x + 2] = np.clip(base * shade, 0, 255)
+                al[y:y + 2, x:x + 2] = 255
+    place("leaves_%d" % k, to_img(col, al))
+
+# laundry pieces (own colour, small)
+for k, c in enumerate([(210, 60, 70), (60, 100, 200), (240, 200, 60), (236, 236, 230), (80, 160, 100), (220, 130, 170)]):
+    a = flat(c, 10, 2)
+    if k % 2:
+        a[:, ::6] *= 0.75   # stripes
+    place("laundry_%d" % k, to_img(a))
+
+# ------------------------------------------------------------------ people (own colour)
+SKIN = (240, 232, 226)   # near-white: tinted by each person's skin colour
+
+def face(kind):
+    """Front of the head: painted brows, eyes, nose and a smile."""
+    im = Image.new("RGB", (T, T), SKIN); d = ImageDraw.Draw(im)
+    hair = (24, 20, 20)
+    d.rectangle([0, 0, 31, 6], fill=hair)              # hairline
+    d.rectangle([6, 11, 12, 12], fill=hair); d.rectangle([19, 11, 25, 12], fill=hair)  # brows
+    d.rectangle([7, 14, 11, 16], fill=(240, 236, 228)); d.rectangle([20, 14, 24, 16], fill=(240, 236, 228))
+    d.rectangle([9, 14, 10, 16], fill=(30, 22, 18)); d.rectangle([21, 14, 22, 16], fill=(30, 22, 18))
+    d.rectangle([15, 15, 16, 21], fill=(196, 172, 160))  # nose shadow
+    if kind == "mo":
+        d.rectangle([10, 22, 21, 24], fill=hair)       # moustache
+        d.rectangle([12, 25, 19, 26], fill=(120, 60, 50))
+    elif kind == "f":
+        d.rectangle([11, 24, 20, 26], fill=(150, 60, 60))
+        d.point([(10, 24), (21, 24)], fill=(130, 70, 60))
+        d.rectangle([0, 0, 4, 31], fill=hair); d.rectangle([27, 0, 31, 31], fill=hair)
+    else:
+        d.rectangle([11, 24, 20, 26], fill=(240, 236, 228))   # open smile, teeth
+        d.line([11, 24, 20, 24], fill=(110, 50, 44)); d.line([11, 26, 20, 26], fill=(110, 50, 44))
+    arr = np.asarray(im).astype(np.float32) + noise(T, T, 2, 6)[:, :, None]
+    return to_img(arr)
+
+for k in ["m", "mo", "f"]:
+    place("face_" + k, face(k))
+place("skin", to_img(flat(SKIN, 6, 2)))
+place("hair", to_img(flat((26, 22, 22), 6, 1)))
+place("hair_back", to_img(flat((22, 18, 18), 0) + np.tile(np.arange(T)[None, :, None] % 3 == 0, (T, 1, 3)) * 10))
+a = flat((240, 240, 236), 0)
+a[20:24, :] *= 0.6
+place("shoe", to_img(a))
+
+# ------------------------------------------------------------------ vehicles (own colour)
+im = Image.new("RGB", (T, T), (22, 22, 22)); d = ImageDraw.Draw(im)
+d.ellipse([2, 2, 29, 29], fill=(30, 30, 30)); d.ellipse([9, 9, 22, 22], fill=(150, 150, 146)); d.ellipse([13, 13, 18, 18], fill=(60, 60, 60))
+place("wheel", im.convert("RGBA"))
+a = flat((52, 62, 74), 0)
+for i in range(T):
+    a[i, max(0, i - 10):i] += 26     # sky reflection band
+place("glass", to_img(a))
+im = Image.new("RGB", (T, T), (20, 20, 20)); d = ImageDraw.Draw(im)
+d.rectangle([2, 8, 9, 22], fill=(236, 230, 200)); d.rectangle([22, 8, 29, 22], fill=(236, 230, 200))
+for x in range(12, 21, 2):
+    d.line([x, 10, x, 22], fill=(150, 150, 146))
+d.rectangle([0, 26, 31, 30], fill=(180, 178, 172))
+place("car_front", im.convert("RGBA"))
+im = Image.new("RGB", (T, T), (20, 20, 20)); d = ImageDraw.Draw(im)
+d.rectangle([2, 6, 8, 20], fill=(200, 40, 30)); d.rectangle([23, 6, 29, 20], fill=(200, 40, 30))
+d.rectangle([2, 14, 8, 20], fill=(230, 140, 40)); d.rectangle([23, 14, 29, 20], fill=(230, 140, 40))
+d.rectangle([11, 10, 20, 18], fill=(222, 170, 20))
+d.rectangle([0, 25, 31, 29], fill=(180, 178, 172))
+place("car_rear", im.convert("RGBA"))
+a = flat((236, 236, 236), 6, 2)
+a[24:, :] *= 0.75     # road dirt along the bottom of every panel
+a[28:, :] *= 0.8
+place("panel", to_img(a))
+im = Image.new("RGB", (T * 2, T), (180, 36, 28)); d = ImageDraw.Draw(im)
+for x in range(2, 62, 8):
+    d.rectangle([x, 3, x + 6, 13], fill=(40, 34, 36)); d.rectangle([x, 18, x + 6, 27], fill=(40, 34, 36))
+d.rectangle([0, 15, 63, 16], fill=(232, 204, 150)); d.rectangle([0, 29, 63, 31], fill=(90, 24, 20))
+place("bus_side", im.convert("RGBA"), 2, 1)
+
+# ------------------------------------------------------------------ write
+os.makedirs(os.path.join(ROOT, "art"), exist_ok=True)
+atlas.save(os.path.join(ROOT, "art", "city_atlas.png"))
+lines = [
+    "class_name AtlasTiles",
+    "extends RefCounted",
+    "## Generated by tools/art/gen_atlas.py. Do not edit by hand.",
+    "## Tile rects in tiles (x, y, w, h) on the %d x %d tile city atlas." % (N, N),
+    "",
+    "const GRID := %d" % N,
+    "const TILES := {",
+]
+for k, (x, y, w, h) in tiles.items():
+    lines.append('\t"%s": Vector4i(%d, %d, %d, %d),' % (k, x, y, w, h))
+lines.append("}")
+os.makedirs(os.path.join(ROOT, "src", "art"), exist_ok=True)
+with open(os.path.join(ROOT, "src", "art", "atlas_tiles.gd"), "w") as f:
+    f.write("\n".join(lines) + "\n")
+print("atlas: %d tiles, rows used %d of %d" % (len(tiles), _cursor[1] + _cursor[2], N))

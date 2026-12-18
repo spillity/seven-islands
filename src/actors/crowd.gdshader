@@ -1,6 +1,7 @@
 shader_type spatial;
 // Background crowd: one MultiMesh, limbs swung in the vertex shader.
 // UV.x = swing sign and amount (0 = rigid), UV.y = pivot height.
+// UV2.x = 1 on parts tinted per instance (the shirt).
 // INSTANCE_CUSTOM: r = gait phase, g = speed (0 = standing), b = top tint index / 8.
 render_mode cull_back, diffuse_lambert, specular_disabled;
 
@@ -20,7 +21,7 @@ void vertex() {
 		VERTEX.z = y * s + z * c;
 	}
 	VERTEX.y += abs(sin(TIME * (4.0 + speed * 2.0) + phase)) * 0.03 * speed;
-	if (COLOR.a < 0.75) {
+	if (UV2.x > 0.5) {
 		int ti = int(INSTANCE_CUSTOM.b * 8.0) % 8;
 		COLOR.rgb = tints[ti];
 	}

@@ -89,7 +89,6 @@ func _ready() -> void:
 	blocks_root.name = "Blocks"
 	add_child(blocks_root)
 	BlockStreamer.month = state.month()
-	BlockStreamer.block_loaded.connect(_on_block_loaded)
 	BlockStreamer.attach(blocks_root)
 	BlockStreamer.update_focus(state.player_pos)
 	BlockStreamer.flush()
@@ -169,9 +168,9 @@ func _ready() -> void:
 
 # ------------------------------------------------------------------ world
 
-## Water west of the sea wall, the sea wall, Chowpatty sand, and the walls
-## that keep Adi inside the open district. Placeholder looks; the art thread
-## replaces the visuals, the collision stays.
+## The far ocean beyond the generated blocks, and the invisible walls that
+## keep Adi inside the open district. Coast, sea wall and beach come from
+## the block generator.
 func _build_sea_and_edges() -> void:
 	var rect := MapLayout.open_rect(state.month())
 	var z0 := rect.position.y
@@ -187,11 +186,9 @@ func _build_sea_and_edges() -> void:
 	wm.roughness = 0.55
 	wm.metallic_specular = 0.25
 	water.material_override = wm
-	water.position = Vector3(sea_x - 700, 0.2, (z0 + z1) * 0.5)
+	water.position = Vector3(sea_x - 700, -1.15, (z0 + z1) * 0.5)   # far ocean under the generator's water
 	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(water)
-	_box("SeaWall", Vector3(sea_x - 0.5, 0.45, (z0 + 1100 + z1) * 0.5), Vector3(3.0, 0.9, z1 - z0 - 100), Color(0.62, 0.56, 0.48), true)
-	_box("Sand", Vector3(218, 0.12, 1050), Vector3(136, 0.24, 100), Color(0.86, 0.72, 0.5), true)
 	# invisible walls: sea, beach edge, district borders
 	_wall(Vector3(sea_x + 0.6, 0, (1100 + z1) * 0.5), Vector3(1.0, 6, z1 - 1100))
 	_wall(Vector3(150, 0, 1050), Vector3(1.0, 6, 100))
@@ -238,43 +235,6 @@ func _wall(center: Vector3, size: Vector3) -> void:
 	sb.add_child(cs)
 	sb.position = center + Vector3(0, size.y * 0.5, 0)
 	add_child(sb)
-
-
-## Stopgap until the generator reads MapLayout: hide the generic buildings it
-## puts on sea and beach lots, drop their colliders, and turn the block's
-## occluder off so it can't hide the water.
-func _on_block_loaded(b: Vector2i, _ms: float) -> void:
-	var node: Node3D = BlockStreamer.loaded.get(b)
-	if node == null:
-		return
-	var lots := [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)]
-	var any_sea := false
-	for li in 4:
-		var lot: Vector2i = Vector2i(b.x * 2, b.y * 2) + lots[li]
-		if MapLayout.is_land(MapLayout.lot_kind(lot)):
-			continue
-		any_sea = true
-		for n in ["Shell%d" % li, "Detail%d" % li]:
-			var c := node.get_node_or_null(n)
-			if c:
-				c.visible = false
-	if not any_sea:
-		return
-	# merged per block, so they can't be split by lot: hide them on coast blocks
-	for n in ["Occluder", "Cutout", "Props"]:
-		var c := node.get_node_or_null(n)
-		if c:
-			c.visible = false
-	var col := node.get_node_or_null("Collision")
-	if col:
-		var first := true
-		for cs in col.get_children():
-			if first:
-				first = false
-				continue
-			var wp: Vector3 = CityLayout.block_origin(b) + cs.position
-			if not MapLayout.is_land(MapLayout.lot_kind_at(wp)):
-				cs.disabled = true
 
 
 func _vehicle_of(kind: String) -> Vehicle:
@@ -545,7 +505,6 @@ func _process(delta: float) -> void:
 		if not g.is_empty():
 			hud.objective_pos = g.pos
 	_update_hud(driving, focus)
-	_hide_far_sea()
 	input.clear_edges()
 	_autosave_t += delta
 	if _autosave_t > AUTOSAVE_EVERY and not runner.is_running():
@@ -578,12 +537,6 @@ func take_photo() -> Array[String]:
 	if got.is_empty():
 		hud.toast("Not quite. Frame it closer.", 1.5)
 	return got
-
-
-func _hide_far_sea() -> void:
-	for b in BlockStreamer.far_nodes:
-		if b.x <= 1:
-			BlockStreamer.far_nodes[b].visible = false
 
 
 func _physics_process(delta: float) -> void:

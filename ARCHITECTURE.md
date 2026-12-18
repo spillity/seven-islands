@@ -111,6 +111,5 @@ unchanged.
 - `StoryBot` (`--autoplay`) rides the scooter on real physics, then plays
   every June mission and the ZipZap side job, writes screenshots and a
   log, and exits non-zero if anything fails. CI runs it.
-- Stopgap until the generator reads `MapLayout`: the game hides generated
-  buildings on sea lots and the merged props on coast blocks, and adds a
-  placeholder sea plane, sea wall and Chowpatty sand.
+- The generator builds the coast, beach, maidans and rail from `MapLayout`;
+  the game only adds the far ocean plane and invisible district walls.

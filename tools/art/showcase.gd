@@ -51,6 +51,12 @@ func _init() -> void:
 		root.add_child(h)
 		h.position = Vector3(-5.5 + i * 0.85, 0, 0)
 		h.rotation.y = PI   # face the camera (+Z)
+	# street people: twelve variants, each with its own build, clothes and habit
+	for v in 12:
+		var h := Humanoid.create(v)
+		root.add_child(h)
+		h.position = Vector3(-5.2 + v * 0.8, 0, 4.4)
+		h.rotation.y = PI + (0.4 if v % 3 == 0 else -0.25 if v % 3 == 1 else 0.0)
 	var kinds := ["taxi", "car", "auto", "tempo_body", "scooter_body", "bike", "bus"]
 	for i in kinds.size():
 		var mi := MeshInstance3D.new()
@@ -102,6 +108,7 @@ func _init() -> void:
 		a.position = spec.seat - Vector3(0, a.seat_height(), 0)
 		a.set_state("ride" if i == 0 else "ride_bike")
 	_cams.append(_look(Vector3(-12.9, 1.4, -2.2), Vector3(-12.9, 0.7, -6.0)))
+	_cams.append(_look(Vector3(-0.8, 1.3, 7.4), Vector3(-0.8, 0.95, 4.4)))   # street people
 
 
 func _look(from: Vector3, to: Vector3) -> Transform3D:

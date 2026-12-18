@@ -23,7 +23,7 @@ import numpy as np
 from mathutils import Vector, Matrix, kdtree
 
 # full detail for Adi, his friend and the mission givers; "lite" for street NPCs
-LEVELS = {"": (2200, 220, 400, 140), "_lite": (1000, 120, 220, 32)}
+LEVELS = {"": (2200, 220, 400, 140), "_lite": (900, 110, 200, 32), "_crowd": (300, 50, 70, 12)}
 
 # game bone list: name, parent, (head joint, tail joint or offset)
 BONES = [
@@ -225,9 +225,10 @@ def tris_of(ob):
 def main():
     src, root = sys.argv[1], sys.argv[2]
     os.makedirs(os.path.join(root, "art", "people"), exist_ok=True)
-    for sex in ["male", "female"]:
+    for npz in sorted(f for f in os.listdir(src) if f.endswith(".npz")):
+        body = npz[:-4]
         for suffix, (bt, kt, ht, et) in LEVELS.items():
-            build(os.path.join(src, "%s.npz" % sex), os.path.join(root, "art", "people", "%s%s.json" % (sex, suffix)), bt, kt, ht, et)
+            build(os.path.join(src, npz), os.path.join(root, "art", "people", "%s%s.json" % (body, suffix)), bt, kt, ht, et)
 
 
 if __name__ == "__main__":

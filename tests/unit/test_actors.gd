@@ -37,5 +37,5 @@ func test_crowd_is_one_multimesh():
 	add_child_autofree(c)
 	c.setup(150, 1, Vector3(500, 0, 500))
 	c.update_crowd(0.1, Vector3(500, 0, 500))
-	assert_eq(c.multimesh.instance_count, 150)
+	assert_eq(c.instance_total(), 150)
 	assert_eq(c.multimesh.mesh.get_surface_count(), 1)

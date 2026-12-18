@@ -49,7 +49,7 @@ const SKINS := [Color(0.71, 0.55, 0.46), Color(0.62, 0.47, 0.39), Color(0.78, 0.
 const TOPS := [Color(0.92, 0.91, 0.87), Color(0.70, 0.74, 0.86), Color(0.62, 0.56, 0.44), Color(0.80, 0.72, 0.52),
 	Color(0.52, 0.62, 0.56), Color(0.74, 0.58, 0.60), Color(0.46, 0.50, 0.58), Color(0.82, 0.62, 0.44)]
 const BOTTOMS := [Color(0.24, 0.26, 0.34), Color(0.40, 0.35, 0.29), Color(0.88, 0.86, 0.80), Color(0.18, 0.18, 0.2), Color(0.52, 0.45, 0.36)]
-const VARIANTS := 8
+const VARIANTS := 24
 
 ## Outfit: skin, top, bottom, hair, shoes, bag colours plus style flags.
 ## `top_tile` "plaid" or "cloth", `bottom_tile` "denim" or "cloth", `face` an
@@ -69,7 +69,8 @@ static func outfit(skin: Color, top: Color, bottom: Color, opts := {}) -> Dictio
 ## Adi: teal checked shirt, rolled denim, white sneakers, black backpack.
 static func adi_outfit() -> Dictionary:
 	var o := outfit(Color(0.62, 0.47, 0.39), Color(0.30, 0.62, 0.62), Color(0.42, 0.50, 0.70),
-		{"top_tile": "plaid", "bottom_tile": "denim", "backpack": true, "detail": "full"})
+		{"top_tile": "plaid", "bottom_tile": "denim", "backpack": true, "detail": "full",
+		"hair_volume": 0.022, "watch": true, "idle": "idle"})
 	o["cols"][4] = Color(0.95, 0.95, 0.93)
 	return o
 
@@ -148,9 +149,17 @@ var _state := "loco"
 const STATES := ["loco", "ride", "sit", "drive", "wave", "talk", "ride_bike"]
 
 
-## "male" or "female" body for an outfit (the face tile says which).
+## Body type for an outfit: its "body" key (male, male_thin, male_heavy,
+## male_strong, male_old, female, female_heavy, female_old), else male or
+## female by the face tile.
 static func body_of(o: Dictionary) -> String:
+	if o.get("body", "") != "":
+		return o["body"]
 	return "female" if o.get("face", "") == "face_f" else "male"
+
+
+## Standing habits: each street NPC keeps one, so a crowd reads as people.
+const IDLES := ["idle", "idle_phone", "idle_hips", "idle_cross", "idle_back", "idle_shift"]
 
 
 ## Bone head positions for a body: the modelled body's, or the code body's.
@@ -198,19 +207,20 @@ static func create(variant: int, colors_override: Variant = []) -> Humanoid:
 	h.add_child(ap)
 	var tree := AnimationTree.new()
 	tree.name = "AnimationTree"
-	tree.tree_root = _tree_root()
+	tree.tree_root = _tree_root(IDLES[variant % IDLES.size()] if not custom else str(spec.get("idle", "idle")))
 	tree.anim_player = NodePath("../AnimationPlayer")
 	tree.active = true
 	h.add_child(tree)
 	h.anim_tree = tree
+	tree.set("parameters/state/transition_request", "loco")   # no pose until a state is picked
 	return h
 
 
 ## Locomotion blend (idle, walk, run) plus pose states behind one transition.
-static func _tree_root() -> AnimationNodeBlendTree:
+static func _tree_root(idle := "idle") -> AnimationNodeBlendTree:
 	var bt := AnimationNodeBlendTree.new()
 	var bs := AnimationNodeBlendSpace1D.new()
-	for pair in [["idle", 0.0], ["walk", 1.4], ["run", 4.5]]:
+	for pair in [[idle, 0.0], ["walk", 1.4], ["run", 4.5]]:
 		var an := AnimationNodeAnimation.new()
 		an.animation = pair[0]
 		bs.add_blend_point(an, pair[1], -1, StringName(pair[0]))
@@ -264,7 +274,7 @@ static func _ensure_body(body: String) -> void:
 	for i in BONES.size():
 		skin.add_named_bind(BONES[i][0], Transform3D(Basis.IDENTITY, heads[i]).affine_inverse())
 	_skins[body] = skin
-	_libraries[body] = _build_library(heads)
+	_libraries[body] = _build_library(heads, body)
 
 
 static func _ensure_shared() -> void:
@@ -273,19 +283,63 @@ static func _ensure_shared() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 4242
 	for v in VARIANTS:
-		var female := v % 4 == 3
-		var opts := {
-			"top_tile": "plaid" if rng.randf() < 0.4 else "cloth",
-			"bottom_tile": "denim" if rng.randf() < 0.3 else "cloth",
-			"face": "face_f" if female else ("face_mo" if rng.randf() < 0.45 else "face_m"),
-			"kurta": female or rng.randf() < 0.12, "braid": female, "backpack": not female and rng.randf() < 0.25,
-			"sleeves": "long" if rng.randf() < 0.3 else "short",
-		}
-		var o := outfit(SKINS[rng.randi() % SKINS.size()], TOPS[rng.randi() % TOPS.size()],
-			BOTTOMS[rng.randi() % BOTTOMS.size()], opts)
+		var o := street_outfit(v, rng)
 		_ensure_body(body_of(o))
 		_meshes.append(_build_mesh(o))
 		_mesh_body.append(body_of(o))
+
+
+## One street person: body type, clothes, hair and carried things picked
+## together so they fit (an old uncle in a vest and lungi, a college girl in
+## kurti and jeans with a tote, a porter in a vest...).
+static func street_outfit(v: int, rng: RandomNumberGenerator) -> Dictionary:
+	var types := ["male", "female", "male_thin", "male_heavy", "female", "male_old", "female_heavy",
+		"male_strong", "female_old", "male", "female", "male_thin"]
+	var body: String = types[v % types.size()]
+	var female := body.begins_with("female")
+	var old := body.ends_with("_old")
+	var skin: Color = SKINS[rng.randi() % SKINS.size()]
+	var top: Color = TOPS[rng.randi() % TOPS.size()]
+	var bottom: Color = BOTTOMS[rng.randi() % BOTTOMS.size()]
+	var opts := {"body": body, "face": "face_f" if female else ("face_mo" if old or rng.randf() < 0.4 else "face_m"),
+		"top_tile": "plaid" if rng.randf() < 0.35 else "cloth",
+		"bottom_tile": "denim" if not old and rng.randf() < 0.35 else "cloth",
+		"sleeves": "long" if rng.randf() < 0.35 else "short"}
+	if female:
+		var saree := old or rng.randf() < 0.35
+		opts["kurta"] = true
+		opts["hem"] = 0.1 if saree else rng.randf_range(0.45, 0.62)
+		opts["sash"] = false   # the pallu box reads as a slab at street scale; Aai keeps hers
+		opts["bun"] = old or rng.randf() < 0.4
+		opts["braid"] = not opts["bun"]
+		opts["tote"] = rng.randf() < 0.35
+		if saree:
+			bottom = top
+	else:
+		match body:
+			"male_old":
+				opts["kurta"] = rng.randf() < 0.5
+				opts["hem"] = 0.5
+				opts["bottom_tile"] = "plaid" if rng.randf() < 0.5 else "cloth"
+				opts["cap"] = rng.randf() < 0.3
+				if not opts["cap"] and rng.randf() < 0.35:
+					opts["hair_style"] = "none"   # bald uncle
+			"male_strong":   # porters and labourers: vest, rolled trousers, head cloth
+				opts["sleeves"] = "none"
+				opts["scarf"] = rng.randf() < 0.5
+			"male_heavy":
+				opts["kurta"] = rng.randf() < 0.3
+				opts["hem"] = 0.45
+			_:
+				opts["backpack"] = rng.randf() < 0.35
+				opts["cap"] = rng.randf() < 0.2
+	var o := outfit(skin, top, bottom, opts)
+	if old:
+		o["cols"][3] = Color(0.66, 0.65, 0.62) if rng.randf() < 0.7 else Color(0.2, 0.18, 0.17)
+	elif rng.randf() < 0.2:
+		o["cols"][3] = Color(0.24, 0.15, 0.10)   # henna-brown
+	o["cols"][5] = TOPS[rng.randi() % TOPS.size()].darkened(0.3)
+	return o
 
 
 static func _spec(spec: Variant) -> Dictionary:
@@ -460,16 +514,24 @@ static func _build_extras(bb: BodyBuilder, o: Dictionary, hd: Array[Vector3]) ->
 		for sd: float in [1.0, -1.0]:
 			bb.box(3, chest + Vector3(0.07 * sd, 0.05, -0.12), Vector3(0.07, 0.3, 0.02), 5, "cloth", 0.2)
 	if o["sash"]:
-		bb.box(3, chest + Vector3(0.0, -0.02, -0.005), Vector3(0.1, 0.6, 0.25), 1, o["top_tile"], 0.22, false, Basis(Vector3.FORWARD, 0.62))
+		# pallu: a soft band from the left shoulder across the chest
+		bb.pillow(3, chest + Vector3(0.0, -0.08, -0.11), Vector3(0.13, 0.5, 0.035), 1, o["top_tile"], 0.22, 0.5, Basis(Vector3.FORWARD, 0.62))
 	var lift := chest - Vector3(BONES[3][2])
 	if o["backpack"]:
-		for part in BACKPACK:
+		# soft rucksack: a rounded body, front pocket and two straps
+		bb.pillow(3, BACKPACK[0][1] + lift + Vector3(0, 0, 0.02), Vector3(0.3, 0.4, 0.17), 5, "cloth", 0.2, 0.4)
+		bb.pillow(3, BACKPACK[1][1] + lift + Vector3(0, 0, 0.02), Vector3(0.22, 0.15, 0.07), 5, "cloth", 0.2, 0.5)
+		for part in BACKPACK.slice(2):
 			var c: Vector3 = part[1]
-			bb.box(part[0], c + lift + (Vector3(0, 0, -0.015) if c.z < 0 else Vector3.ZERO), part[2], part[3], part[4], 0.2)
+			bb.box(part[0], c + lift + Vector3(0, 0, -0.015), part[2], part[3], part[4], 0.2)
+	if o.get("watch", false):
+		# black strap watch on the left wrist
+		var wr: Vector3 = hd[9]
+		bb.pillow(8, wr + Vector3(0, 0.045, 0), Vector3(0.062, 0.03, 0.062), 3, "", 0.2, 0.6)
 	if o["tote"]:
 		# cloth bag on the right hip, strap over the right shoulder
 		var hip := hd[1]
-		bb.box(1, hip + Vector3(-0.205, -0.02, 0.02), Vector3(0.05, 0.30, 0.26), 5, "cloth", 0.2)
+		bb.pillow(1, hip + Vector3(-0.215, -0.04, 0.02), Vector3(0.06, 0.32, 0.27), 5, "cloth", 0.2, 0.35)
 		bb.box(3, chest + Vector3(-0.17, -0.02, -0.02), Vector3(0.03, 0.42, 0.03), 5, "", 0.2, false, Basis(Vector3.FORWARD, 0.18))
 
 
@@ -477,11 +539,35 @@ static func _build_extras(bb: BodyBuilder, o: Dictionary, hd: Array[Vector3]) ->
 ## Angle conventions (model faces -Z): +X on a leg or arm swings it forward,
 ## -X on a lower leg bends the knee, +X on a lower arm bends the elbow, -X on
 ## the spine leans forward, +Z on a left (+x) limb lifts it outward.
-static func _build_library(heads: Array[Vector3]) -> AnimationLibrary:
+static func _build_library(heads: Array[Vector3], body := "male") -> AnimationLibrary:
 	var hips: Vector3 = heads[1]
 	var lib := AnimationLibrary.new()
 	lib.add_animation("idle", _anim(4.0, hips, _idle))
-	lib.add_animation("walk", _anim(1.05, hips, _gait.bind(22.0, 50.0, 18.0, 14.0, -3.0, 0.025, 6.0)))
+	lib.add_animation("idle_phone", _anim(5.0, hips, _idle_phone))
+	lib.add_animation("idle_hips", _anim(4.5, hips, _idle_hips))
+	lib.add_animation("idle_cross", _anim(5.0, hips, _idle_cross))
+	lib.add_animation("idle_back", _anim(5.5, hips, _idle_back))
+	lib.add_animation("idle_shift", _anim(6.0, hips, _idle_shift))
+	# each build walks its own way: old people slower and stooped, heavy
+	# people with a wider sway, women with a narrower, quicker step
+	var walk := [22.0, 50.0, 18.0, 14.0, -3.0, 0.025, 6.0]
+	var period := 1.05
+	match body:
+		"male_old", "female_old":
+			walk = [15.0, 34.0, 8.0, 20.0, -14.0, 0.012, 4.0]
+			period = 1.3
+		"male_heavy", "female_heavy":
+			walk = [18.0, 40.0, 14.0, 18.0, 2.0, 0.03, 10.0]
+			period = 1.15
+		"female":
+			walk = [20.0, 46.0, 14.0, 18.0, -2.0, 0.02, 9.0]
+			period = 0.98
+		"male_strong":
+			walk = [24.0, 52.0, 22.0, 12.0, -6.0, 0.03, 5.0]
+		"male_thin":
+			walk = [24.0, 54.0, 20.0, 10.0, -5.0, 0.028, 5.0]
+			period = 1.0
+	lib.add_animation("walk", _anim(period, hips, _gait.bindv(walk)))
 	lib.add_animation("run", _anim(0.66, hips, _gait.bind(40.0, 95.0, 42.0, 80.0, -12.0, 0.055, 9.0)))
 	# angles solved for the modelled seats: scooter feet on the floorboard,
 	# motorbike feet on the pegs, hands on the grips
@@ -540,6 +626,72 @@ static func _idle(ph: float) -> Dictionary:
 		"L_UpperLeg": _q(1.0, 0, -1.6 * s), "R_UpperLeg": _q(-1.0, 0, -1.6 * s),
 		"L_LowerLeg": _q(-2.0 - 2.0 * maxf(0.0, -s)), "R_LowerLeg": _q(-2.0 - 2.0 * maxf(0.0, s)),
 	}
+
+
+## Looking at a phone held in the right hand, thumb scrolling, weight on one leg.
+static func _idle_phone(ph: float) -> Dictionary:
+	var p := _idle(ph)
+	var s := sin(ph * 3.0)
+	p["R_UpperArm"] = _q(28.0, 0, -12.0)
+	p["R_LowerArm"] = _q(95.0, 0, -20.0)
+	p["R_Hand"] = _q(-20.0 + 4.0 * s, 0, 0)
+	p["L_UpperArm"] = _q(6.0, 0, 6.0)
+	p["Neck"] = _q(14.0, 0, 0)
+	p["Head"] = _q(18.0 + 2.0 * sin(ph), 4.0 * sin(ph * 0.5), 0)
+	p["Hips"] = _q(0, 0, 4.0)
+	p["R_UpperLeg"] = _q(-2.0, 0, -3.0)
+	p["L_LowerLeg"] = _q(-10.0)
+	return p
+
+
+## Hands on the hips, looking around.
+static func _idle_hips(ph: float) -> Dictionary:
+	var p := _idle(ph)
+	p["L_UpperArm"] = _q(-12.0, 0, 38.0)
+	p["R_UpperArm"] = _q(-12.0, 0, -38.0)
+	p["L_LowerArm"] = _q(95.0, 0, 0)
+	p["R_LowerArm"] = _q(95.0, 0, 0)
+	p["Head"] = _q(0, 28.0 * sin(ph), 0)
+	p["Chest"] = _q(2.0, 6.0 * sin(ph), 0)
+	return p
+
+
+## Arms folded across the chest, weight shifting.
+static func _idle_cross(ph: float) -> Dictionary:
+	var p := _idle(ph)
+	p["L_UpperArm"] = _q(22.0, 0, 14.0)
+	p["R_UpperArm"] = _q(22.0, 0, -14.0)
+	p["L_LowerArm"] = _q(110.0, 0, 52.0)
+	p["R_LowerArm"] = _q(110.0, 0, -52.0)
+	p["Hips"] = _q(0, 0, 3.5 * sin(ph))
+	p["Head"] = _q(-3.0, 12.0 * sin(ph * 0.5), 3.0 * sin(ph))
+	return p
+
+
+## Hands clasped behind the back (uncles at the sea wall).
+static func _idle_back(ph: float) -> Dictionary:
+	var p := _idle(ph)
+	p["L_UpperArm"] = _q(-22.0, 0, 10.0)
+	p["R_UpperArm"] = _q(-22.0, 0, -10.0)
+	p["L_LowerArm"] = _q(40.0, 0, -40.0)
+	p["R_LowerArm"] = _q(40.0, 0, 40.0)
+	p["Spine"] = _q(-4.0, 0, 0)
+	p["Head"] = _q(-4.0, 18.0 * sin(ph * 0.5), 0)
+	return p
+
+
+## Restless: weight from foot to foot, a hand rubbing the neck now and then.
+static func _idle_shift(ph: float) -> Dictionary:
+	var p := _idle(ph)
+	var s := sin(ph)
+	p["Hips"] = _q(0, 6.0 * s, 5.0 * s)
+	p["L_LowerLeg"] = _q(-4.0 - 10.0 * maxf(0.0, s))
+	p["R_LowerLeg"] = _q(-4.0 - 10.0 * maxf(0.0, -s))
+	var lift := maxf(0.0, sin(ph * 0.5))
+	p["R_UpperArm"] = _q(20.0 * lift, 0, -10.0 - 120.0 * lift)
+	p["R_LowerArm"] = _q(10.0 + 120.0 * lift)
+	p["Head"] = _q(8.0 * lift, -10.0 * s, 0)
+	return p
 
 
 ## Walk and run: leg swing, knee flex in the swing phase, feet rolling,

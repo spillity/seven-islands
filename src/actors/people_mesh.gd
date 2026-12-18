@@ -20,28 +20,32 @@ static func available() -> bool:
 	return FileAccess.file_exists(DIR + "male.json") and FileAccess.file_exists(DIR + "female.json")
 
 
-## `level` "" (full, ~3,000 triangles dressed) or "_lite" (~1,400, street NPCs).
-static func data(sex: String, level := "") -> Dictionary:
-	var key := sex + level
+## `level` "" (full, ~3,000 triangles dressed), "_lite" (~1,300, street
+## NPCs) or "_crowd" (~600, background walkers). Falls back to the plain
+## male or female body when a body type has no file.
+static func data(body: String, level := "") -> Dictionary:
+	var key := body + level
 	if not _data.has(key):
 		var path := DIR + key + ".json"
 		if not FileAccess.file_exists(path):
-			return data(sex)
+			if level != "" and FileAccess.file_exists(DIR + body + ".json"):
+				return data(body)
+			return data("female" if body.begins_with("female") else "male", level) if body.contains("_") else {}
 		var f := FileAccess.open(path, FileAccess.READ)
 		_data[key] = JSON.parse_string(f.get_as_text()) if f else {}
 	return _data[key]
 
 
 ## Bone head positions for this body, in Humanoid.BONES order.
-static func heads(sex: String) -> Array[Vector3]:
+static func heads(body: String) -> Array[Vector3]:
 	var out: Array[Vector3] = []
-	for h in data(sex).heads:
+	for h in data(body).heads:
 		out.append(Vector3(h[0], h[1], h[2]))
 	return out
 
 
 static func build(sex: String, o: Dictionary) -> ArrayMesh:
-	var d := data(sex, "" if o.get("detail", "lite") == "full" else "_lite")
+	var d := data(sex, {"full": "", "crowd": "_crowd"}.get(o.get("detail", "lite"), "_lite"))
 	var hd := heads(sex)
 	var cols: Array = o["cols"]
 	var st := SurfaceTool.new()
@@ -265,11 +269,13 @@ static func _dominant(bw: Dictionary) -> int:
 static func _emit_hair(st: SurfaceTool, part: Dictionary, ctx: Dictionary, sex: String) -> void:
 	var hd: Array = ctx.hd
 	var o: Dictionary = ctx.o
-	var long: bool = sex == "female" and o.get("hair_style", "") != "short"
+	var long: bool = sex.begins_with("female") and o.get("hair_style", "") != "short"
 	var cut: float = hd[4].y + (0.02 if long else 0.1)   # short hair stops at the nape
 	var col: Color = ctx.cols[3]
 	col.a = 1.0
 	var t2 := MeshBuilder.encode_tile("hair")
+	# men show the forehead (side-swept cut); women keep a soft fringe
+	var fringe := 0.04 if long else 0.085
 	var keep_tri := func(tri: Array) -> bool:
 		var c := Vector3.ZERO
 		var any_above := false
@@ -279,7 +285,7 @@ static func _emit_hair(st: SurfaceTool, part: Dictionary, ctx: Dictionary, sex: 
 			if v[1] > cut:
 				any_above = true
 		# no fringe over the face: nothing in front of the head below the brow
-		if c.z < hd[5].z - 0.02 and c.y < float(ctx.eye_y) + 0.04:
+		if c.z < hd[5].z - 0.02 and c.y < float(ctx.eye_y) + fringe:
 			return false
 		return any_above
 	for tri in part.tris:
@@ -289,7 +295,9 @@ static func _emit_hair(st: SurfaceTool, part: Dictionary, ctx: Dictionary, sex: 
 			var v: Array = part.verts[k]
 			var n: Array = part.normals[k]
 			var nn := Vector3(n[0], n[1], n[2])
-			var p := Vector3(v[0], maxf(v[1], cut), v[2]) + nn * 0.004
+			# volume grows towards the crown so a fuller cut reads as hair, not a cap
+			var lift := float(o.get("hair_volume", 0.0)) * clampf((v[1] - float(ctx.eye_y)) / 0.12, 0.0, 1.0)
+			var p := Vector3(v[0], maxf(v[1], cut), v[2]) + nn * (0.004 + lift)
 			st.set_color(col)
 			st.set_normal(nn)
 			st.set_uv(Vector2(p.x + p.z, -p.y) / 0.08)
@@ -297,7 +305,9 @@ static func _emit_hair(st: SurfaceTool, part: Dictionary, ctx: Dictionary, sex: 
 			st.set_bones(PackedInt32Array(part.bones[k]))
 			st.set_weights(PackedFloat32Array(part.weights[k]))
 			st.add_vertex(p)
-	# the cap is open underneath; draw it from both sides
+	# the cap is open underneath; draw it from both sides (not in the far crowd)
+	if o.get("detail", "") == "crowd":
+		return
 	for tri in part.tris:
 		if not keep_tri.call(tri):
 			continue
@@ -321,7 +331,7 @@ static func _emit_skirt(st: SurfaceTool, part: Dictionary, ctx: Dictionary, hem:
 	var col: Color = ctx.cols[slot]
 	col.a = 1.0
 	var t2 := MeshBuilder.encode_tile(o["bottom_tile"] if long else o["top_tile"])
-	for side: float in [1.0, -1.0]:
+	for side: float in ([1.0] if o.get("detail", "") == "crowd" else [1.0, -1.0]):
 		for tri in part.tris:
 			var keep := false
 			for k in tri:

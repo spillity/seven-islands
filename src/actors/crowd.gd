@@ -15,6 +15,12 @@ var _u := PackedFloat32Array()       ## loop parameter 0..1
 var _speed := PackedFloat32Array()   ## m/s, negative = other direction
 var _side := PackedFloat32Array()    ## lateral offset on the footpath
 var _rng := RandomNumberGenerator.new()
+## true: walk the real-street map's footpaths (MapData); false: grid lots (bench)
+var use_map := false
+var month := 12
+var _e := PackedInt32Array()
+var _s := PackedFloat32Array()
+var _ws := PackedFloat32Array()      ## footpath side +-1
 
 
 static func build_mesh() -> ArrayMesh:
@@ -78,7 +84,9 @@ static func build_mesh() -> ArrayMesh:
 	return m
 
 
-func setup(n: int, seed_value: int, start_focus: Vector3) -> void:
+func setup(n: int, seed_value: int, start_focus: Vector3, on_map := false, open_month := 12) -> void:
+	use_map = on_map
+	month = open_month
 	count = n
 	focus = start_focus
 	_rng.seed = seed_value
@@ -93,6 +101,9 @@ func setup(n: int, seed_value: int, start_focus: Vector3) -> void:
 	mm.instance_count = n
 	multimesh = mm
 	_lot.resize(n)
+	_e.resize(n)
+	_s.resize(n)
+	_ws.resize(n)
 	_u.resize(n)
 	_speed.resize(n)
 	_side.resize(n)
@@ -102,10 +113,13 @@ func setup(n: int, seed_value: int, start_focus: Vector3) -> void:
 		mm.set_instance_custom_data(i, Color(_rng.randf(), 0.0 if standing else absf(_speed[i]), _rng.randi_range(0, 7) / 8.0 + 0.01, 0))
 		if standing:
 			_speed[i] = 0.0
-	custom_aabb = AABB(Vector3(-100, -10, -100), Vector3(CityLayout.WORLD_X + 200, 40, CityLayout.WORLD_Z + 200))
+	custom_aabb = AABB(Vector3(-100, -60, -100), Vector3(8000, 120, 8000))
 
 
 func _place(i: int, anywhere: bool) -> void:
+	if use_map:
+		_place_map(i, anywhere)
+		return
 	var fl := CityLayout.lot_min_of(focus)
 	var r := 1
 	var lx := fl.x
@@ -122,8 +136,62 @@ func _place(i: int, anywhere: bool) -> void:
 	_side[i] = _rng.randf_range(-1.4, 1.4)
 
 
+## Footpath spot within RADIUS (anywhere) or out near the edge of it.
+func _place_map(i: int, anywhere: bool) -> void:
+	var map := MapData.get_map()
+	var pick := map.random_walk_edge(focus, RADIUS * (1.0 if anywhere else 0.9), _rng, month)
+	if pick.is_empty():
+		_e[i] = -1
+		return
+	_e[i] = pick[0]
+	_ws[i] = pick[1]
+	_s[i] = _rng.randf() * map.edge_length(pick[0])
+	var sp := _rng.randf_range(SPEED_MIN, SPEED_MAX)
+	_speed[i] = sp if _rng.randf() < 0.5 else -sp
+	_side[i] = _rng.randf_range(-0.9, 0.9)
+
+
+func _update_map(delta: float) -> void:
+	var map := MapData.get_map()
+	var mm := multimesh
+	for i in count:
+		if _e[i] < 0:
+			_place_map(i, true)
+			if _e[i] < 0:
+				mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(0, -50, 0)))
+				continue
+		var e := _e[i]
+		var L := map.edge_length(e)
+		_s[i] += _speed[i] * delta
+		if _s[i] > L or _s[i] < 0.0:
+			var node := map.e_b[e] if _s[i] > L else map.e_a[e]
+			var nx := map.next_walk(node, e, _rng)
+			var side := _ws[i]
+			if not map.walk_side_ok(nx.x, side):
+				side = -side
+			if not map.walk_side_ok(nx.x, side):
+				_place_map(i, false)
+				continue
+			_e[i] = nx.x
+			_ws[i] = side
+			_s[i] = 0.0 if nx.y > 0 else map.edge_length(nx.x)
+			_speed[i] = absf(_speed[i]) * nx.y
+			e = nx.x
+		var p := map.walk_pos(e, _ws[i], _s[i], _side[i])
+		if p.distance_to(focus) > RADIUS * 1.15:
+			_place_map(i, false)
+			continue
+		var f2: Vector2 = map.edge_frame(e, _s[i])[1]
+		var fwd := Vector3(f2.x, 0, f2.y) * (signf(_speed[i]) if _speed[i] != 0.0 else 1.0)
+		var right := fwd.cross(Vector3.UP)
+		mm.set_instance_transform(i, Transform3D(Basis(right, Vector3.UP, -fwd), p))
+
+
 func update_crowd(delta: float, new_focus: Vector3) -> void:
 	focus = new_focus
+	if use_map:
+		_update_map(delta)
+		return
 	var mm := multimesh
 	var loop_len := CityLayout.lot_loop_length()
 	for i in count:

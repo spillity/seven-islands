@@ -11,11 +11,7 @@ const ORDER := ["home_1", "rider_1", "tapri_1", "creator_1", "dhol_1", "zipzap"]
 const HOP_SPEED := 40.0           ## m/s while travelling to an objective
 const TIMEOUT := 420.0
 
-const SNAP_SPOTS := {
-	"sea_curve": Vector3(292, 0.3, 1590),
-	"chowpatty": Vector3(292, 0.3, 1112),
-	"tapri": Vector3(628, 0.3, 1409),
-}
+var _snap_spots := {}
 
 var world: Node
 var out_dir := ""
@@ -119,8 +115,15 @@ func step(input: PlayerInput) -> void:
 			return
 		if world.player.in_vehicle:
 			world.player.exit_vehicle()
-		if _travel(marker.global_position + Vector3(0, 0.3, 1.2), delta):
-			_face_toward(marker.global_position + Vector3(0, 1.5, 0) + Vector3(0, 0, -6))
+		var mp: Vector3 = marker.global_position
+		var rr := MapData.get_map().nearest_road(mp, 40.0)
+		var stand := mp + Vector3(0, 0.3, 1.2)
+		if not rr.is_empty():
+			var to_road: Vector3 = rr.pos - mp
+			to_road.y = 0.0
+			stand = mp + to_road.normalized() * 1.4 + Vector3(0, 0.3, 0)
+		if _travel(stand, delta):
+			_face_toward(mp + Vector3(0, 1.5, 0))
 			shot("%s_giver" % id)
 			_pending_interact = true
 			idx += 1
@@ -178,9 +181,12 @@ func step(input: PlayerInput) -> void:
 			for tg in targets:
 				if r.snapped.has(tg.id):
 					continue
-				var spot: Vector3 = SNAP_SPOTS[tg.id]
 				if world.player.in_vehicle:
 					world.player.exit_vehicle()
+				if not _snap_spots.has(tg.id) and world._focus().distance_to(tg.pos) > 60.0:
+					_travel(Vector3(tg.pos.x, 0.3, tg.pos.z), delta)
+					return
+				var spot: Vector3 = _snap_spot(tg)
 				if _travel(spot, delta):
 					_face_toward(tg.pos)
 					var c: Camera3D = world.cam.camera
@@ -214,6 +220,16 @@ func _ride_test(input: PlayerInput, delta: float) -> void:
 		world.cam.yaw = PI
 		return
 	_ride_t += delta
+	# keep to the lane: aim at the lane point 14 m ahead along the street
+	var map := MapData.get_map()
+	var rr := map.nearest_road(sc.global_position, 30.0)
+	if not rr.is_empty():
+		var f := -sc.global_transform.basis.z
+		var d: int = 1 if f.dot(rr.dir) >= 0.0 else -1
+		var ahead := map.lane_point(rr.e, d, 0, rr.s + 14.0 * d)
+		var to := ahead - sc.global_position
+		to.y = 0.0
+		input.steer = clampf(sc.global_transform.basis.x.dot(to.normalized()) * 2.5, -1.0, 1.0)
 	input.throttle = 1.0 if _ride_t < 5.5 else 0.0
 	input.brake = 0.0 if _ride_t < 5.5 else 1.0
 	if absf(_ride_t - 4.0) < delta * 0.5:
@@ -250,6 +266,37 @@ func _travel(p: Vector3, delta: float) -> bool:
 		world.player.velocity = Vector3.ZERO
 	world.cam.yaw = atan2(-to.x / d, -to.z / d)
 	return d - hop < 1.0
+
+
+## A footpath spot 20-45 m along the street from a photo target with a clear
+## line of sight to it. Cached per target.
+func _snap_spot(tg: Dictionary) -> Vector3:
+	if _snap_spots.has(tg.id):
+		return _snap_spots[tg.id]
+	var map := MapData.get_map()
+	var target: Vector3 = tg.pos
+	var r := map.nearest_road(target, 150.0)
+	var best := target + Vector3(0, 0.3, 25)
+	BlockStreamer.update_focus(world._focus())
+	BlockStreamer.flush()
+	if not r.is_empty():
+		var space: PhysicsDirectSpaceState3D = world.get_world_3d().direct_space_state
+		var found := false
+		for off: float in [25.0, -25.0, 35.0, -35.0, 18.0, -18.0, 45.0, -45.0]:
+			for side: float in [1.0, -1.0]:
+				var s: float = clampf(r.s + off, 0.0, map.edge_length(r.e))
+				var p := map.walk_pos(r.e, side, s, 0.0)
+				if not map.is_land_at(p):
+					continue
+				var q := PhysicsRayQueryParameters3D.create(p + Vector3(0, 1.6, 0), target, 1)
+				if space.intersect_ray(q).is_empty():
+					best = p + Vector3(0, 0.3, 0)
+					found = true
+					break
+			if found:
+				break
+	_snap_spots[tg.id] = best
+	return best
 
 
 func _face_toward(target: Vector3) -> void:

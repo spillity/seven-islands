@@ -1,0 +1,362 @@
+class_name RoadTraffic
+extends Node3D
+## AI traffic on the real-street road graph (MapData). Each vehicle is a
+## kinematic body that follows its lane along an edge's polyline, keeps its
+## distance from whatever is ahead, yields at busy junctions and turns onto
+## a connected edge with a smooth curve. Lanes keep left (India).
+##
+## Vehicles live between SPAWN_MIN and RADIUS of the player: they are placed
+## out past the fog (and preferably behind the camera), never in view, and
+## recycled when they fall behind. A car the player hits stops, is shoved
+## aside and honks; it does not drive through the player.
+
+const RADIUS := 230.0
+const SPAWN_MIN := 135.0           ## the fog starts at 120 m
+const SETBACK := 1.5               ## metres short of the junction disc where a turn starts
+
+class Car:
+	var kind := "car"
+	var body: AnimatableBody3D
+	var e := 0
+	var dir := 1
+	var lane := 0
+	var s := 0.0
+	var speed := 0.0
+	var max_speed := 11.0
+	var length := 4.0
+	var turning := false
+	var t := 0.0
+	var turn_len := 1.0
+	var p0 := Vector3.ZERO
+	var pc := Vector3.ZERO
+	var p1 := Vector3.ZERO
+	var ne := 0
+	var nd := 1
+	var ns := 0.0
+	var stuck := 0.0
+	var hit_t := 0.0              ## seconds left stopped after a knock
+	var shove := Vector3.ZERO     ## sideways knock still to apply
+
+
+var cars: Array[Car] = []
+var focus := Vector3.ZERO
+var view_dir := Vector3.ZERO      ## camera forward (flat); spawns avoid what's in front
+var obstacles: Array = []         ## [{pos, vel, radius}] the player and parked vehicles
+var month := 12
+var allow_autos := true
+var honked := 0                   ## horn events, for the HUD / audio
+var _rng := RandomNumberGenerator.new()
+var _map: MapData
+var _by_body := {}
+
+
+func setup(n_cars: int, n_buses: int, n_small: int, seed_value: int, start_focus: Vector3) -> void:
+	name = "Traffic"
+	_map = MapData.get_map()
+	_rng.seed = seed_value
+	focus = start_focus
+	var kinds: Array[String] = []
+	for i in n_cars: kinds.append("car" if i % 3 != 2 else "taxi")
+	for i in n_buses: kinds.append("bus")
+	for i in n_small:
+		var k := "bike"
+		if allow_autos and i % 3 == 1:
+			k = "auto"
+		kinds.append(k)
+	for i in kinds.size():
+		var c := Car.new()
+		c.kind = kinds[i]
+		var size := VehicleMeshes.size_of(c.kind)
+		c.length = size.z
+		match c.kind:
+			"bus": c.max_speed = 9.0
+			"bike": c.max_speed = _rng.randf_range(11.0, 13.5)
+			"auto": c.max_speed = 8.5
+			_: c.max_speed = _rng.randf_range(10.0, 13.0)
+		c.body = AnimatableBody3D.new()
+		c.body.name = "%s_%d" % [c.kind, i]
+		c.body.sync_to_physics = true
+		c.body.collision_layer = 2
+		c.body.collision_mask = 0
+		var cs := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = size
+		cs.shape = box
+		cs.position.y = size.y * 0.5
+		c.body.add_child(cs)
+		var mi := MeshInstance3D.new()
+		mi.mesh = VehicleMeshes.get_mesh(c.kind, i)
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if c.kind == "bus" else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		c.body.add_child(mi)
+		add_child(c.body)
+		cars.append(c)
+		_by_body[c.body] = c
+		_spawn(c, 25.0, false)
+
+
+func lanes_of(e: int) -> int:
+	return _map.e_lanes[e] * (2 if _map.e_oneway[e] else 1)
+
+
+func _edge_ok(c: Car, e: int) -> bool:
+	if _map.e_rank[e] > 3:
+		return false
+	if c.kind == "bus" and _map.e_rank[e] > 1:
+		return false
+	var mid := _map.edge_point(e, _map.edge_length(e) * 0.5)
+	return _map.district_open(mid, month) and _map.is_land_at(mid)
+
+
+## Puts a car on a free lane point between min_r and RADIUS from the focus,
+## out of the camera's view where it can.
+func _spawn(c: Car, min_r: float, hide := true) -> void:
+	var edges := _map.edges_in_rect(Rect2(focus.x - RADIUS, focus.z - RADIUS, RADIUS * 2.0, RADIUS * 2.0))
+	if edges.is_empty():
+		c.body.visible = false
+		return
+	c.body.visible = true
+	for attempt in 40:
+		var e: int = edges[_rng.randi() % edges.size()]
+		if not _edge_ok(c, e) and attempt < 39:
+			continue
+		var L := _map.edge_length(e)
+		if L < 12.0 and attempt < 39:
+			continue
+		var dir := 1 if _map.e_oneway[e] or _rng.randf() < 0.5 else -1
+		var lane := _rng.randi() % lanes_of(e)
+		if c.kind == "bus" or c.kind == "auto":
+			lane = 0
+		var s := _rng.randf_range(6.0, maxf(6.5, L - 6.0))
+		var p := _map.lane_point(e, dir, lane, s)
+		var d := p.distance_to(Vector3(focus.x, 0, focus.z))
+		if (d < min_r or d > RADIUS) and attempt < 39:
+			continue
+		if hide and view_dir != Vector3.ZERO and attempt < 30:
+			var to := (p - focus)
+			to.y = 0.0
+			if to.normalized().dot(view_dir) > 0.3 and d < 190.0:
+				continue
+		if not _clear_at(p, c, 10.0) and attempt < 39:
+			continue
+		c.e = e
+		c.dir = dir
+		c.lane = lane
+		c.s = s
+		c.speed = c.max_speed * 0.6
+		c.turning = false
+		c.stuck = 0.0
+		c.hit_t = 0.0
+		c.shove = Vector3.ZERO
+		_apply(c, p, _fwd(c))
+		c.body.reset_physics_interpolation()
+		return
+
+
+func _fwd(c: Car) -> Vector3:
+	var f: Vector2 = _map.edge_frame(c.e, c.s)[1] * float(c.dir)
+	return Vector3(f.x, 0, f.y)
+
+
+func _clear_at(p: Vector3, self_car: Car, r: float) -> bool:
+	for o in cars:
+		if o != self_car and o.body.global_position.distance_to(p) < r:
+			return false
+	return true
+
+
+func _apply(c: Car, p: Vector3, f: Vector3) -> void:
+	if f.length_squared() < 0.0001:
+		f = Vector3.FORWARD
+	c.body.global_transform = Transform3D(Basis.looking_at(f.normalized(), Vector3.UP), p + c.shove)
+
+
+func _physics_process(delta: float) -> void:
+	if _map == null:
+		return
+	for c in cars:
+		if c.body.global_position.distance_to(focus) > RADIUS + 30.0:
+			_spawn(c, SPAWN_MIN)
+			continue
+		_drive(c, delta)
+
+
+## The player hit this traffic body: it stops for a few seconds, is shoved
+## along the hit, and honks.
+func on_hit(body: Node, push: Vector3, strength: float) -> void:
+	var c: Car = _by_body.get(body)
+	if c == null:
+		return
+	c.hit_t = clampf(strength * 0.5, 2.0, 6.0)
+	c.speed = 0.0
+	var p := push
+	p.y = 0.0
+	c.shove += p.normalized() * clampf(strength * 0.12, 0.2, 1.4) if p.length() > 0.01 else Vector3.ZERO
+	honked += 1
+
+
+func _drive(c: Car, delta: float) -> void:
+	if c.hit_t > 0.0:
+		c.hit_t -= delta
+		c.speed = 0.0
+		return
+	var target := c.max_speed
+	var pos := c.body.global_position
+	var fwd := -c.body.global_transform.basis.z
+	var gap := _gap_ahead(c, pos, fwd)
+	if gap < INF:
+		target = minf(target, maxf(0.0, (gap - 2.5) * 0.9))
+	if not c.turning:
+		var L := _map.edge_length(c.e)
+		var to_end := (L - c.s) if c.dir > 0 else c.s
+		var node := _map.e_b[c.e] if c.dir > 0 else _map.e_a[c.e]
+		var rad := _map.node_radius(node) + SETBACK
+		if to_end < rad + 14.0 and _map.node_degree(node) > 2:
+			target = minf(target, 7.0)
+			if _junction_busy(c, node) and to_end > rad - 0.5:
+				target = minf(target, maxf(0.0, (to_end - rad) * 0.8))
+	else:
+		target = minf(target, 6.5)
+	var acc := 2.5 if target > c.speed else 7.0
+	c.speed = move_toward(c.speed, target, acc * delta)
+	if c.speed < 0.2 and target < 0.2:
+		c.stuck += delta
+	else:
+		c.stuck = 0.0
+	if c.stuck > 20.0:
+		var far := c.body.global_position.distance_to(focus) > 120.0
+		if far:
+			_spawn(c, SPAWN_MIN)
+			return
+		c.stuck = 12.0   # in view: wait it out rather than vanish
+	var step := c.speed * delta
+	if c.turning:
+		c.t += step / c.turn_len
+		if c.t >= 1.0:
+			c.turning = false
+			c.e = c.ne
+			c.dir = c.nd
+			c.s = c.ns
+			c.lane = mini(c.lane, lanes_of(c.e) - 1)
+			_apply(c, _map.lane_point(c.e, c.dir, c.lane, c.s), _fwd(c))
+		else:
+			var t := c.t
+			var p := c.p0.lerp(c.pc, t).lerp(c.pc.lerp(c.p1, t), t)
+			var tan := ((c.pc - c.p0) * (1.0 - t) + (c.p1 - c.pc) * t)
+			_apply(c, p, tan)
+		return
+	c.s += step * c.dir
+	var L2 := _map.edge_length(c.e)
+	var end_node := _map.e_b[c.e] if c.dir > 0 else _map.e_a[c.e]
+	var trig := _map.node_radius(end_node) + SETBACK if _map.node_degree(end_node) > 1 else 0.5
+	var left := (L2 - c.s) if c.dir > 0 else c.s
+	if left <= trig:
+		if not _start_turn(c, end_node, trig):
+			# dead end or closed district: turn round out of sight, else wait
+			if c.body.global_position.distance_to(focus) > 120.0:
+				_spawn(c, SPAWN_MIN)
+			else:
+				c.dir = -c.dir if not _map.e_oneway[c.e] else c.dir
+				if _map.e_oneway[c.e]:
+					c.speed = 0.0
+					c.s = clampf(c.s, 0.0, L2)
+			return
+		return
+	_apply(c, _map.lane_point(c.e, c.dir, c.lane, c.s), _fwd(c))
+
+
+func _junction_busy(c: Car, node: int) -> bool:
+	var np: Vector2 = _map.node_pos[node]
+	var r := _map.node_radius(node) + 1.0
+	for o in cars:
+		if o == c or not o.turning:
+			continue
+		var p := o.body.global_position
+		if Vector2(p.x, p.z).distance_to(np) < r:
+			return true
+	return false
+
+
+## Picks the next edge at `node` and sets up the curve onto it.
+func _start_turn(c: Car, node: int, setback: float) -> bool:
+	var here: Vector3 = _fwd(c)
+	var options: Array = []
+	var weights: Array[float] = []
+	for o: Vector2i in _map.node_out[node]:
+		if o.x == c.e:
+			continue
+		if not _edge_ok(c, o.x):
+			continue
+		var start_s := 0.0 if o.y > 0 else _map.edge_length(o.x)
+		var f2: Vector2 = _map.edge_frame(o.x, start_s)[1] * float(o.y)
+		var d := here.dot(Vector3(f2.x, 0, f2.y))
+		if d < -0.6:
+			continue        # no hairpins
+		var w := 1.0 + maxf(d, 0.0) * 2.5
+		w *= 1.6 if _map.e_rank[o.x] <= _map.e_rank[c.e] else 0.6
+		options.append(o)
+		weights.append(w)
+	if options.is_empty():
+		return false
+	var total := 0.0
+	for w in weights:
+		total += w
+	var pick := _rng.randf() * total
+	var choice: Vector2i = options[0]
+	for i in options.size():
+		pick -= weights[i]
+		if pick <= 0.0:
+			choice = options[i]
+			break
+	var ne := choice.x
+	var nd := choice.y
+	var nlanes := lanes_of(ne)
+	var nlane := mini(c.lane, nlanes - 1)
+	var nset := _map.node_radius(node) + SETBACK if _map.node_degree(node) > 1 else 0.5
+	var nl := _map.edge_length(ne)
+	var ns := minf(nset, nl * 0.5) if nd > 0 else maxf(nl - nset, nl * 0.5)
+	c.p0 = c.body.global_position - c.shove
+	c.p1 = _map.lane_point(ne, nd, nlane, ns)
+	var f1 := here
+	var f2v: Vector2 = _map.edge_frame(ne, ns)[1] * float(nd)
+	var f2 := Vector3(f2v.x, 0, f2v.y)
+	# control point: where the two lane lines cross, or the midpoint
+	var denom := f1.x * f2.z - f1.z * f2.x
+	if absf(denom) > 0.15:
+		var d := c.p1 - c.p0
+		var tt := (d.x * f2.z - d.z * f2.x) / denom
+		c.pc = c.p0 + f1 * clampf(tt, 0.0, 30.0)
+	else:
+		c.pc = (c.p0 + c.p1) * 0.5
+	c.turn_len = maxf(1.0, c.p0.distance_to(c.pc) + c.pc.distance_to(c.p1)) * 0.9
+	c.t = 0.0
+	c.ne = ne
+	c.nd = nd
+	c.ns = ns
+	c.lane = nlane
+	c.turning = true
+	return true
+
+
+func _gap_ahead(c: Car, pos: Vector3, fwd: Vector3) -> float:
+	var best := INF
+	var half := c.length * 0.5
+	for o in cars:
+		if o == c:
+			continue
+		var rel := o.body.global_position - pos
+		var ahead := rel.dot(fwd)
+		if ahead <= 0.0 or ahead > 30.0:
+			continue
+		var lateral := absf(rel.cross(fwd).y)
+		if lateral > 1.5:
+			continue
+		best = minf(best, ahead - half - o.length * 0.5)
+	for ob in obstacles:
+		var rel: Vector3 = ob.pos - pos
+		var ahead := rel.dot(fwd)
+		if ahead <= 0.0 or ahead > 30.0:
+			continue
+		if absf(rel.cross(fwd).y) > 1.4 + ob.radius:
+			continue
+		best = minf(best, ahead - half - ob.radius)
+	return best

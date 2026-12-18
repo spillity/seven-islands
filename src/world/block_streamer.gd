@@ -23,6 +23,11 @@ var blocks := Vector2i(CityLayout.BLOCKS_X, CityLayout.BLOCKS_Z)
 var month := 12
 var world_seed := 71995
 var far_enabled := true
+## true: stream the real-street map (MapData + CityCell) from CELL_DIR instead
+## of the grid city. The game turns it on; the bench keeps the grid.
+var real_map := false
+const CELL_DIR := "res://world/cells"
+var _land_cache := {}
 
 var root: Node3D                   ## parent for block nodes; set by attach()
 var current_cell := Vector2i(-99, -99)
@@ -56,6 +61,31 @@ func attach(parent: Node3D) -> void:
 	root = parent
 
 
+## Switches to the real-street map. Bakes live in CELL_DIR; without them
+## cells are generated on the main thread.
+func use_real_map() -> void:
+	reset()
+	real_map = true
+	blocks = MapData.get_map().cells()
+	var cfg := get_node_or_null("/root/Config")
+	source = cfg.block_source if cfg else "baked"
+	if source == "baked" and not DirAccess.dir_exists_absolute(CELL_DIR):
+		push_warning("BlockStreamer: %s missing, generating cells on the main thread. Run tools/bake_blocks.gd -- --cells." % CELL_DIR)
+		source = "generate"
+
+
+func _cell_loadable(b: Vector2i) -> bool:
+	if not _land_cache.has(b):
+		_land_cache[b] = MapData.get_map().cell_land(b) > 0.0
+	if not _land_cache[b]:
+		return false
+	var map := MapData.get_map()
+	for z: float in [b.y * MapData.CELL + 1.0, (b.y + 0.5) * MapData.CELL, (b.y + 1) * MapData.CELL - 1.0]:
+		if map.district_open(Vector3(0, 0, z), month):
+			return true
+	return false
+
+
 func reset() -> void:
 	for b in loaded.keys():
 		_free_block(b)
@@ -74,12 +104,12 @@ func reset() -> void:
 	current_cell = Vector2i(-99, -99)
 
 
-static func block_path(b: Vector2i) -> String:
-	return "%s/block_%s.scn" % [BLOCK_DIR, BlockCoords.block_id(b)]
+func block_path(b: Vector2i) -> String:
+	return "%s/block_%s.scn" % [CELL_DIR if real_map else BLOCK_DIR, BlockCoords.block_id(b)]
 
 
-static func far_path(b: Vector2i) -> String:
-	return "%s/far_%s.res" % [BLOCK_DIR, BlockCoords.block_id(b)]
+func far_path(b: Vector2i) -> String:
+	return "%s/far_%s.res" % [CELL_DIR if real_map else BLOCK_DIR, BlockCoords.block_id(b)]
 
 
 func cell_for(pos: Vector3) -> Vector2i:
@@ -106,7 +136,7 @@ func _far(cell: Vector2i) -> Array[Vector2i]:
 func _loadable(set: Array[Vector2i]) -> Array[Vector2i]:
 	var out: Array[Vector2i] = []
 	for b in set:
-		if MapLayout.block_loadable(b, month):
+		if (_cell_loadable(b) if real_map else MapLayout.block_loadable(b, month)):
 			out.append(b)
 	return out
 
@@ -157,7 +187,7 @@ func _request(b: Vector2i) -> void:
 				return
 			pending[b] = {"path": path, "t0": t0}
 		"generate":
-			var node := BlockGenerator.generate(b, world_seed)
+			var node := CityCell.generate(b, world_seed) if real_map else BlockGenerator.generate(b, world_seed)
 			_begin_fill(b, node, t0)
 		_:
 			var stub := Node3D.new()
@@ -297,7 +327,7 @@ func _retarget_far() -> void:
 				if ResourceLoader.load_threaded_request(path, "Mesh") == OK:
 					far_pending[b] = path
 			"generate":
-				_place_far(b, BlockGenerator.generate_far_mesh(b, world_seed))
+				_place_far(b, CityCell.generate_far_mesh(b, world_seed) if real_map else BlockGenerator.generate_far_mesh(b, world_seed))
 			_:
 				_place_far(b, null)
 

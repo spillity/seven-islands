@@ -1,0 +1,112 @@
+extends GutTest
+## The real-street map: data loads, the coast is where it should be, the
+## road graph is connected, places sit on land footpaths, routes follow
+## streets, traffic stays on lanes and crowds stay off the sea.
+
+var map: MapData
+
+
+func before_all():
+	map = MapData.get_map()
+
+
+func test_map_loads_with_streets_and_buildings():
+	assert_gt(map.edge_count(), 2000, "road edges")
+	assert_gt(map.buildings.size(), 10000, "street-front buildings")
+	assert_eq(map.ground.size(), map.gw * map.gh, "ground raster complete")
+	assert_eq(map.districts.size(), 4)
+
+
+func test_coast_back_bay_is_sea_and_girgaon_is_land():
+	assert_false(map.is_land_at(map.anchor("chowpatty") + Vector3(-120, 0, 60)), "Back Bay west of the beach is sea")
+	assert_true(map.is_land_at(map.anchor("girgaon_chawls")), "Girgaon is land")
+	assert_true(map.is_land_at(map.anchor("the_terminus")), "the Terminus is land")
+
+
+func test_districts_run_north_to_south_in_story_order():
+	var months := []
+	for d in map.districts:
+		months.append(int(d.month))
+	assert_eq(months, [9, 6, 7, 8], "mill, Girgaon, Fort, Colaba")
+	assert_eq(int(map.district_at(map.anchor("chowpatty")).month), 6, "Chowpatty opens in June")
+	assert_eq(int(map.district_at(map.anchor("colaba_causeway")).month), 8)
+
+
+func test_june_places_are_on_land_footpaths_in_june():
+	for id in ["adi_chawl", "tanvi", "tapri", "dhol_maidan", "zipzap_hub", "sea_flat", "sea_curve", "chowpatty"]:
+		var p := Places.pos(id)
+		assert_true(map.is_land_at(p), "%s on land" % id)
+		assert_true(map.district_open(p, 6), "%s open in June" % id)
+		var r := map.nearest_road(p, 30.0)
+		assert_false(r.is_empty(), "%s next to a road" % id)
+
+
+func test_street_route_follows_roads():
+	var route := Places.street_route(Places.pos("tapri"), 400.0, 11)
+	assert_gt(route.size(), 20)
+	var length := 0.0
+	for i in route.size() - 1:
+		length += route[i].distance_to(route[i + 1])
+		assert_lt(map.nearest_road(route[i], 20.0).get("dist", 99.0), 12.0, "route point on a street")
+	assert_gt(length, 250.0)
+
+
+func test_lane_points_keep_left():
+	for e in range(0, map.edge_count(), 97):
+		if map.e_oneway[e]:
+			continue
+		var s := map.edge_length(e) * 0.5
+		var fr := map.edge_frame(e, s)
+		var f: Vector2 = fr[1]
+		var c: Vector2 = fr[0]
+		var p := map.lane_point(e, 1, 0, s)
+		var left := Vector2(f.y, -f.x)
+		assert_gt((Vector2(p.x, p.z) - c).dot(left), 0.1, "lane left of the centre line on edge %d" % e)
+
+
+func test_traffic_drives_on_lanes_and_spawns_out_of_sight():
+	var tm := RoadTraffic.new()
+	tm.month = 6
+	add_child_autofree(tm)
+	var start := Places.pos("zipzap_hub")
+	tm.setup(14, 1, 6, 5, start)
+	await wait_physics_frames(30 * 8)
+	var autos := 0
+	for c in tm.cars:
+		if c.kind == "auto":
+			autos += 1
+		if c.turning or not c.body.visible or c.shove != Vector3.ZERO:
+			continue
+		var lp := map.lane_point(c.e, c.dir, c.lane, c.s)
+		assert_almost_eq(c.body.global_position.distance_to(lp), 0.0, 0.05, "on its lane")
+		assert_true(map.is_land_at(c.body.global_position), "on land")
+	assert_gt(autos, 0, "autos in traffic")
+	# a recycled car comes back beyond the fog
+	var car: RoadTraffic.Car = tm.cars[0]
+	tm._spawn(car, RoadTraffic.SPAWN_MIN)
+	assert_gt(car.body.global_position.distance_to(start), RoadTraffic.SPAWN_MIN - 1.0)
+
+
+func test_crowd_walks_only_on_land():
+	var crowd := Crowd.new()
+	add_child_autofree(crowd)
+	var focus := Places.pos("sea_curve")
+	crowd.setup(80, 3, focus, true, 6)
+	for i in 120:
+		crowd.update_crowd(0.1, focus)
+	# (headless has no multimesh storage, so check the walkers' own state)
+	for i in crowd.count:
+		if crowd._e[i] < 0:
+			continue
+		var p := map.walk_pos(crowd._e[i], crowd._ws[i], crowd._s[i], crowd._side[i])
+		assert_true(map.is_land_at(p), "walker %d on land at %s" % [i, p])
+
+
+func test_cell_builds_roads_buildings_and_collision():
+	var c := Vector2i(int(Places.pos("adi_chawl").x / MapData.CELL), int(Places.pos("adi_chawl").z / MapData.CELL))
+	var n := CityCell.generate(c, 71995)
+	assert_gt(int(n.get_meta("buildings")), 10)
+	assert_lt(int(n.get_meta("triangles")), 60000, "cell triangle budget")
+	assert_not_null(n.get_node_or_null("Ground"))
+	assert_not_null(n.get_node_or_null("Collision"))
+	n.free()

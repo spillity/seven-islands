@@ -1,4 +1,4 @@
-# Seven Islands architecture (benchmark stage)
+# Seven Islands architecture
 
 Owner of core architecture: the lead (one owner). Isolated features can be
 built in parallel, but changes to the autoloads, `CityLayout`, `PlayerInput`
@@ -85,3 +85,32 @@ streaming), phones enforce all of them.
 2. Test Lab game-loop plugin: `TEST_LOOP` intent filter, scenario number and
    log file into `DeviceInfo`, thermal headroom from `PowerManager`.
 3. First phone runs on the free Spark quota, then fallbacks if needed.
+
+## Game (June district, first playable)
+
+Main scene is `scenes/game.tscn` (`src/game/game_world.gd`); with
+`--scenario=N` it hands over to the bench scene so CI and Test Lab runs are
+unchanged.
+
+- `MapLayout` (`src/world/map_layout.gd`) is the map data every system reads:
+  the 8 x 20 block world (1.6 x 4 km), 100 m lot kinds (sea, beach,
+  seafront, chawl, maidan, rail, station, market, fort, colaba, mill),
+  districts and the month each opens, `road_exists` / `road_open`,
+  landmarks and Island Rail stations. The streamer only loads blocks open
+  this month, traffic only uses open roads, crowds avoid the sea.
+- `Vehicle` (`src/vehicles/vehicle.gd`): one arcade controller, five
+  tunings in `Vehicle.SPECS` (scooter, motorbike, taxi, hatch, tempo).
+  Forces scale with mass. Two-wheelers lock roll and pitch and lean the
+  body visually. `Taxi` is the taxi tuning, kept for the bench.
+- Missions are data (`MissionDefs`) played by `MissionRunner`, which has no
+  nodes: the world feeds it positions and answers its signals (dialogue,
+  chase runner, rhythm game, photos). Step types: talk, goto, run (timed),
+  chase, snap, rhythm. `StoryState` is the save file (user://save.json).
+- UI: `GameHud` (objective, money, calendar, timer, compass, minimap),
+  `DialogueBox`, `RhythmOverlay`, `TouchControls` (adds SNAP and START).
+- `StoryBot` (`--autoplay`) rides the scooter on real physics, then plays
+  every June mission and the ZipZap side job, writes screenshots and a
+  log, and exits non-zero if anything fails. CI runs it.
+- Stopgap until the generator reads `MapLayout`: the game hides generated
+  buildings on sea lots and the merged props on coast blocks, and adds a
+  placeholder sea plane, sea wall and Chowpatty sand.

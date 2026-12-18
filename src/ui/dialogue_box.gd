@@ -59,6 +59,7 @@ func advance(choice := -1) -> bool:
 			return true
 		index = lines.size() - 1
 		showing_choices = true
+		_reveal = 1.0
 	queue_redraw()
 	return false
 

@@ -51,8 +51,8 @@ func _layout() -> void:
 		"brake": {"rect": r.call(right - 320, bottom - 170, 130, 120), "label": "BRAKE", "mode": "car"},
 		"left": {"rect": r.call(40, bottom - 190, 140, 140), "label": "<", "mode": "car"},
 		"right": {"rect": r.call(200, bottom - 190, 140, 140), "label": ">", "mode": "car"},
-		"exit": {"rect": r.call(right - 140, 30, 110, 80), "label": "EXIT", "mode": "car"},
-		"horn": {"rect": r.call(right - 270, 30, 110, 80), "label": "HORN", "mode": "car"},
+		"exit": {"rect": r.call(right - 140, 215, 110, 80), "label": "EXIT", "mode": "car"},
+		"horn": {"rect": r.call(right - 270, 215, 110, 80), "label": "HORN", "mode": "car"},
 	}
 	for k in _buttons:
 		_buttons[k]["touch"] = -1

@@ -183,9 +183,9 @@ func _build_sea_and_edges() -> void:
 	pm.size = Vector2(1400, 2400)
 	water.mesh = pm
 	var wm := StandardMaterial3D.new()
-	wm.albedo_color = Color(0.2, 0.38, 0.42)
-	wm.roughness = 0.15
-	wm.metallic_specular = 0.8
+	wm.albedo_color = Color(0.13, 0.27, 0.3)
+	wm.roughness = 0.55
+	wm.metallic_specular = 0.25
 	water.material_override = wm
 	water.position = Vector3(sea_x - 700, 0.2, (z0 + z1) * 0.5)
 	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -260,9 +260,11 @@ func _on_block_loaded(b: Vector2i, _ms: float) -> void:
 				c.visible = false
 	if not any_sea:
 		return
-	var occ := node.get_node_or_null("Occluder")
-	if occ:
-		occ.visible = false
+	# merged per block, so they can't be split by lot: hide them on coast blocks
+	for n in ["Occluder", "Cutout", "Props"]:
+		var c := node.get_node_or_null(n)
+		if c:
+			c.visible = false
 	var col := node.get_node_or_null("Collision")
 	if col:
 		var first := true
@@ -294,7 +296,7 @@ func _spawn_givers() -> void:
 		add_child(h)
 		var pos: Vector3 = m.start
 		h.global_position = Vector3(pos.x, CityLayout.KERB_H, pos.z) + _giver_offset(pos)
-		h.look_at(Vector3(pos.x, h.global_position.y, pos.z), Vector3.UP, true)
+		h.look_at(Vector3(pos.x, h.global_position.y, pos.z), Vector3.UP)
 		h.set_speed(0.0)
 		giver_npcs[g] = h
 
@@ -390,6 +392,7 @@ func _on_step_started(s: Dictionary) -> void:
 	match s.type:
 		"talk":
 			dialogue.open(s)
+			_frame_talk(s.get("speaker", ""))
 		"rhythm":
 			rhythm.open(s)
 		"chase":
@@ -402,6 +405,24 @@ func _on_step_started(s: Dictionary) -> void:
 	if s.type != "chase" and chase:
 		chase.queue_free()
 		chase = null
+
+
+## Over-the-shoulder framing for a talk: turn Adi to the speaker and put
+## the camera behind him, looking at them.
+func _frame_talk(speaker: String) -> void:
+	var h: Node3D = giver_npcs.get(speaker)
+	if h == null and chase and speaker == "Builder's boy":
+		h = chase
+	if h == null:
+		return
+	var from := player.global_position
+	var to := h.global_position - from
+	to.y = 0
+	if to.length() < 0.3 or to.length() > 12.0:
+		return
+	player.body.basis = Basis.looking_at(to.normalized(), Vector3.UP)
+	cam.yaw = atan2(-to.x, -to.z) + 0.35
+	cam.pitch = -0.08
 
 
 func _on_dialogue_finished(choice: int) -> void:

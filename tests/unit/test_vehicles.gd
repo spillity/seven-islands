@@ -88,3 +88,39 @@ func test_traffic_keeps_left_and_spaced():
 		for b in tm.cars:
 			if a != b:
 				assert_gt(a.body.global_position.distance_to(b.body.global_position), 1.5, "no overlap")
+
+
+func _make(kind: String) -> Vehicle:
+	var v := Vehicle.create(kind)
+	add_child_autofree(v)
+	v.place(Vector3(0, 0.3, 0), Vector3(0, 0, -1))
+	v.occupied = true
+	return v
+
+
+func test_every_vehicle_settles_and_drives():
+	for kind in Vehicle.SPECS:
+		var v := _make(kind)
+		await wait_physics_frames(45)
+		assert_true(v.is_grounded(), "%s on its wheels" % kind)
+		v.input.throttle = 1.0
+		await wait_physics_frames(30 * 8)
+		var kmh := v.speed() * 3.6
+		var top: float = v.spec.top_speed * 3.6
+		assert_gt(kmh, top * 0.6, "%s gets going (%.0f of %.0f km/h)" % [kind, kmh, top])
+		assert_lt(kmh, top * 1.1, "%s respects top speed" % kind)
+		assert_gt(v.global_transform.basis.y.y, 0.97, "%s upright" % kind)
+		v.queue_free()
+		await wait_physics_frames(2)
+
+
+func test_scooter_stays_upright_through_a_hard_turn():
+	var v := _make("scooter")
+	await wait_physics_frames(30)
+	v.input.throttle = 1.0
+	await wait_physics_frames(30 * 3)
+	v.input.steer = 1.0
+	await wait_physics_frames(30 * 3)
+	assert_gt(v.global_transform.basis.y.y, 0.99, "physics body never rolls")
+	assert_gt(absf(v.lean), 0.05, "body leans into the turn")
+	assert_gt(absf(v.angular_velocity.y), 0.2, "it actually turns")

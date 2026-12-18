@@ -30,6 +30,11 @@ var _pending_interact := false
 var _snap_i := 0
 var _completed := 0
 var _aim_tries := 0
+var _shot_ride := false
+var _ride_t := 0.0
+var _ride_start := Vector3.ZERO
+
+const RIDE_TEST := 7.0             ## seconds of real scooter riding before the missions
 
 
 func _init(w: Node, dir: String) -> void:
@@ -98,6 +103,9 @@ func step(input: PlayerInput) -> void:
 	if _wait > 0.0:
 		return
 	var r: MissionRunner = world.runner
+	if _ride_t < RIDE_TEST:
+		_ride_test(input, delta)
+		return
 	if not r.is_running():
 		if idx >= ORDER.size():
 			_finish("ok")
@@ -139,8 +147,19 @@ func step(input: PlayerInput) -> void:
 				_pending_interact = true
 				_wait = 0.8
 				return
+			var cur: Vector3 = world._focus()
+			if world.player.in_vehicle and _beat != "ride_%s_%d" % [r.mission.id, r.step_index] and cur.distance_to(s.pos) < 120.0 and cur.distance_to(s.pos) > 40.0:
+				_beat = "ride_%s_%d" % [r.mission.id, r.step_index]
+				var v: Vehicle = world.player.in_vehicle
+				v.place(Vector3(cur.x, 0.3, cur.z), (s.pos - cur).normalized())
+				_wait = 1.2
+				return
+			if _beat == "ride_%s_%d" % [r.mission.id, r.step_index] and _wait <= 0.0 and not _shot_ride:
+				_shot_ride = true
+				shot("%s_riding%d" % [r.mission.id, r.step_index])
 			if _travel(s.pos, delta):
 				_wait = 0.5
+				_shot_ride = false
 				shot("%s_arrive%d" % [r.mission.id, r.step_index])
 		"chase":
 			var c: ChaseRunner = world.chase
@@ -179,6 +198,35 @@ func step(input: PlayerInput) -> void:
 			if world.rhythm.visible and world.rhythm.chart and world.rhythm.chart.t > 6.0 and _beat != "rhythm":
 				_beat = "rhythm"
 				shot("%s_rhythm" % r.mission.id)
+
+
+## Real riding on real physics: get on the scooter, ride south down the
+## lane for a few seconds, photograph it, check it moved and stayed upright.
+func _ride_test(input: PlayerInput, delta: float) -> void:
+	var sc: Vehicle = world._vehicle_of("scooter")
+	if world.player.in_vehicle == null:
+		world.player.global_position = sc.global_position + Vector3(-1.2, 0.2, 0)
+		_ride_start = sc.global_position
+		input.interact = true
+		world.cam.yaw = PI
+		return
+	_ride_t += delta
+	input.throttle = 1.0 if _ride_t < 5.5 else 0.0
+	input.brake = 0.0 if _ride_t < 5.5 else 1.0
+	if absf(_ride_t - 4.0) < delta * 0.5:
+		shot("scooter_ride")
+	if _ride_t >= RIDE_TEST:
+		var moved := sc.global_position.distance_to(_ride_start)
+		var up := sc.global_transform.basis.y.y
+		_log("ride test: %.1f m in %.0f s, top %.0f km/h, upright %.2f" % [moved, RIDE_TEST, _top_kmh, up])
+		if moved < 30.0 or up < 0.95:
+			_finish("ride test failed")
+			return
+		world.player.exit_vehicle()
+	_top_kmh = maxf(_top_kmh, sc.speed() * 3.6)
+
+
+var _top_kmh := 0.0
 
 
 ## Moves Adi (or his vehicle) toward p. Returns true on arrival.

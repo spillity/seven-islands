@@ -52,6 +52,12 @@ jobs:
               --scenario=$s --bench-out=$PWD/bench_out/route$s
           done
 
+      - name: Story playthrough (bot plays every June mission)
+        run: |
+          xvfb-run -a -s "-screen 0 1280x720x24" timeout 900 $GODOT --path . \
+            --rendering-driver opengl3 --resolution 1280x720 --fixed-fps 30 -- \
+            --autoplay --shots-out=$PWD/bench_out/story
+
       - name: Check pass marks
         run: python3 ci/check_results.py bench_out/route1 bench_out/route2
 

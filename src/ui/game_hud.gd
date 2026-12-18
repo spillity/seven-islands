@@ -154,7 +154,7 @@ func _draw_compass(c: Vector2, u: float) -> void:
 func _draw_minimap(c: Vector2, u: float) -> void:
 	var r := MAP_R * u
 	draw_circle(c, r + 4 * u, Color(0.05, 0.04, 0.03, 0.8))
-	draw_circle(c, r, SEA)
+	draw_circle(c, r, ROAD)
 	var s := MAP_SCALE * u
 	var rot := camera_yaw   # map turns with the camera so "up" is where you look
 	var lot0 := MapLayout.lot_of(player_pos)
@@ -165,16 +165,19 @@ func _draw_minimap(c: Vector2, u: float) -> void:
 		for dx in range(-3, 4):
 			var lot := lot0 + Vector2i(dx, dz)
 			var kind := MapLayout.lot_kind(lot)
-			if not MapLayout.is_land(kind) and kind != "beach":
-				continue
+			var sea := not MapLayout.is_land(kind) and kind != "beach"
 			var open := MapLayout.block_unlocked(Vector2i(lot.x / 2, lot.y / 2), month)
 			var col := LAND if kind != "beach" else Color(0.78, 0.66, 0.45)
 			if kind == "maidan":
 				col = Color(0.45, 0.5, 0.3)
 			if not open:
 				col = col.darkened(0.55)
-			var o := Vector2(lot.x * 100.0 + 8.0, lot.y * 100.0 + 8.0)
-			var pts := PackedVector2Array([to_screen.call(o), to_screen.call(o + Vector2(84, 0)), to_screen.call(o + Vector2(84, 84)), to_screen.call(o + Vector2(0, 84))])
+			var inset := 0.0 if sea else 8.0
+			if sea:
+				col = SEA
+			var o := Vector2(lot.x * 100.0 + inset, lot.y * 100.0 + inset)
+			var sz := 100.0 - 2.0 * inset
+			var pts := PackedVector2Array([to_screen.call(o), to_screen.call(o + Vector2(sz, 0)), to_screen.call(o + Vector2(sz, sz)), to_screen.call(o + Vector2(0, sz))])
 			var inside := false
 			for pnt in pts:
 				if pnt.distance_to(c) < r * 1.4:

@@ -7,6 +7,9 @@ const SAVE_PATH := "user://save.json"
 const VERSION := 1
 const DAYS_PER_MONTH := 30
 
+## Which map the saved positions belong to.
+const MAP_ID := "south_bombay_1"
+
 var money := 150
 var day := 1                       ## 1 = 1 June; Visarjan is about day 100
 var completed: Array[String] = []
@@ -40,7 +43,7 @@ func add_rep(strand: String, amount: int) -> void:
 
 func to_dict() -> Dictionary:
 	return {
-		"version": VERSION, "money": money, "day": day, "completed": completed.duplicate(),
+		"version": VERSION, "map": MAP_ID, "money": money, "day": day, "completed": completed.duplicate(),
 		"flags": flags.duplicate(), "reputation": reputation.duplicate(), "deliveries": deliveries,
 		"player_pos": [player_pos.x, player_pos.y, player_pos.z],
 		"vehicle": {"kind": vehicle_kind, "pos": [vehicle_pos.x, vehicle_pos.y, vehicle_pos.z], "yaw": vehicle_yaw},
@@ -56,10 +59,14 @@ static func from_dict(d: Dictionary) -> StoryState:
 	s.flags = d.get("flags", {})
 	s.reputation = d.get("reputation", {})
 	s.deliveries = int(d.get("deliveries", 0))
-	var p: Array = d.get("player_pos", [0, 0, 0])
-	s.player_pos = Vector3(p[0], p[1], p[2])
 	var v: Dictionary = d.get("vehicle", {})
 	s.vehicle_kind = str(v.get("kind", "scooter"))
+	# positions from another map (the old grid) mean nothing here: keep the
+	# story progress, start at home
+	if str(d.get("map", "")) != MAP_ID:
+		return s
+	var p: Array = d.get("player_pos", [0, 0, 0])
+	s.player_pos = Vector3(p[0], p[1], p[2])
 	var vp: Array = v.get("pos", [0, 0, 0])
 	s.vehicle_pos = Vector3(vp[0], vp[1], vp[2])
 	s.vehicle_yaw = float(v.get("yaw", 0.0))

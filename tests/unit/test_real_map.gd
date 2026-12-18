@@ -110,3 +110,15 @@ func test_cell_builds_roads_buildings_and_collision():
 	assert_not_null(n.get_node_or_null("Ground"))
 	assert_not_null(n.get_node_or_null("Collision"))
 	n.free()
+
+
+func test_old_grid_save_keeps_progress_but_not_positions():
+	var d := {"version": 1, "money": 270, "day": 3, "completed": ["home_1", "rider_1"],
+		"player_pos": [514.6, 0.2, 1294.6], "vehicle": {"kind": "scooter", "pos": [500, -7507.3, 1330], "yaw": 0.0}}
+	var s := StoryState.from_dict(d)
+	assert_eq(s.money, 270)
+	assert_true(s.is_done("rider_1"))
+	assert_eq(s.player_pos, Vector3.ZERO, "grid position dropped")
+	assert_eq(s.vehicle_pos, Vector3.ZERO, "fallen scooter dropped")
+	var again := StoryState.from_dict(s.to_dict())
+	assert_eq(again.money, 270, "new saves round-trip")

@@ -84,7 +84,10 @@ func _ready() -> void:
 	state = null if new_game else StoryState.load_from()
 	if state == null:
 		state = StoryState.new()
+	if not _spot_ok(state.player_pos):
 		state.player_pos = Places.pos("adi_chawl") + Vector3(0, 0.2, 0)
+	if not _spot_ok(state.vehicle_pos):
+		state.vehicle_pos = Vector3.ZERO
 
 	var blocks_root := Node3D.new()
 	blocks_root.name = "Blocks"
@@ -474,21 +477,53 @@ func _on_vehicle_crashed(strength: float, other: Node, v: Vehicle) -> void:
 		hud.toast(["Arre! Dekh ke!", "Bhai, brakes!", "Oye! Insurance hai?"][randi() % 3], 1.5)
 
 
-## Fell off the sea wall or a pier: back onto the nearest street on land.
+## A saved or rescue position is usable: on land, in an open district, not
+## fallen through the world.
+func _spot_ok(p: Vector3) -> bool:
+	if p == Vector3.ZERO or p.y < -1.0:
+		return false
+	var map := MapData.get_map()
+	return map.in_map(p, 160.0) and map.is_land_at(p) and map.district_open(p, state.month())
+
+
+var _rescue_t := 0.0
+
+
+## Fell off the sea wall, a pier or through a gap: back onto the nearest
+## open street on land (or home), with the city there loaded first.
 func _rescue_from_sea(p: Vector3) -> void:
 	var map := MapData.get_map()
-	var r := map.nearest_road(Vector3(p.x, 0, p.z), 400.0)
-	if r.is_empty():
-		_teleport(state.player_pos)
-		return
-	var lane := map.lane_point(r.e, 1, 0, r.s)
-	_teleport(lane + Vector3(0, 0.4, 0))
+	var target := Places.pos("adi_chawl") + Vector3(0, 0.4, 0)
+	var dir := Vector3.FORWARD
+	var r := map.nearest_road(Vector3(p.x, 0, p.z), 300.0)
+	if not r.is_empty():
+		var lane := map.lane_point(r.e, 1, 0, r.s) + Vector3(0, 0.4, 0)
+		if _spot_ok(lane):
+			target = lane
+			dir = r.dir
+	BlockStreamer.update_focus(target)
+	BlockStreamer.flush()
+	_teleport(target)
 	if player.in_vehicle:
 		var v := player.in_vehicle
-		v.place(lane + Vector3(0, 0.4, 0), r.dir)
+		v.place(target, dir)
 		v.linear_velocity = Vector3.ZERO
 		v.angular_velocity = Vector3.ZERO
-	hud.toast("Fished out of the sea. Again.", 3.0)
+	if _rescue_t <= 0.0:
+		hud.toast("Fished out of the sea. Again.", 3.0)
+	_rescue_t = 4.0
+
+
+## A parked vehicle that dropped out of the world comes back to a lane near Adi.
+func _recover_vehicles() -> void:
+	for v in vehicles:
+		if v == player.in_vehicle or v.global_position.y > -3.0:
+			continue
+		var lane: Array = Places.lane_near(player.global_position + Vector3(6, 0, 6))
+		v.freeze = false
+		v.place(lane[0] + Vector3(0, 0.4, 0), lane[1])
+		v.linear_velocity = Vector3.ZERO
+		v.angular_velocity = Vector3.ZERO
 
 
 func _teleport(p: Vector3) -> void:
@@ -549,9 +584,11 @@ func _process(delta: float) -> void:
 	cam.update_camera(delta, input.look)
 	player.camera_yaw = cam.yaw
 	var focus := _focus()
+	_rescue_t -= delta
 	if focus.y < -2.0:
 		_rescue_from_sea(focus)
 		focus = _focus()
+	_recover_vehicles()
 	BlockStreamer.update_focus(focus)
 	crowd.update_crowd(delta, focus)
 	if runner.is_running():

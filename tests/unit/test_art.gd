@@ -61,5 +61,5 @@ func test_adi_and_friend_build_with_the_rig():
 
 func test_block_has_a_cutout_layer_for_railings_and_leaves():
 	var b := BlockGenerator.generate(Vector2i(1, 1), 7)
-	assert_not_null(b.get_node_or_null("Cutout"))
+	assert_not_null(b.get_node_or_null("Cutout0"))
 	b.free()

@@ -221,6 +221,40 @@ arr = np.asarray(im).astype(np.float32) + noise(T, T, 2, 12)[:, :, None]
 place("paving", to_img(arr))
 a = flat((230, 222, 208), 18, 3)
 place("dust", to_img(a))
+# sea: painted ripple bands (static; PS2-style water is a texture, not a sim)
+a = flat((72, 118, 122), 6, 3)
+for y in range(0, T, 4):
+    for x in range(T):
+        if (x + (y // 4) * 5) % 11 < 4:
+            a[y, x] = a[y, x] * 1.22 + 10
+        if (x + (y // 4) * 7) % 13 == 0:
+            a[min(y + 1, T - 1), x] = a[y, x] * 0.82
+place("water", to_img(a))
+a = flat((206, 182, 142), 16, 2)
+for _ in range(24):
+    x, y = rng.integers(0, T, 2)
+    a[y, x] *= 0.84
+place("sand", to_img(a))
+a = flat((128, 150, 82), 22, 3) + noise(T, T, 2, 14)[:, :, None] * np.array([0.6, 1.0, 0.4])
+for _ in range(10):
+    x, y = rng.integers(0, T - 3, 2)
+    a[y:y + 3, x:x + 3] = (172, 150, 110)
+place("grass", to_img(a))
+a = flat((150, 140, 128), 30, 1)
+place("ballast", to_img(a))
+im = Image.new("RGB", (T, T), (110, 92, 72)); d = ImageDraw.Draw(im)
+d.rectangle([0, 0, 31, 3], fill=(80, 66, 52)); d.rectangle([0, 28, 31, 31], fill=(80, 66, 52))
+arr = np.asarray(im).astype(np.float32) + noise(T, T, 2, 10)[:, :, None]
+place("sleeper", to_img(arr))
+im = Image.new("RGB", (T, T), (196, 186, 170)); d = ImageDraw.Draw(im)
+for y in range(0, T, 8):
+    d.line([0, y, T, y], fill=(150, 140, 126))
+    off = 8 if (y // 8) % 2 else 0
+    for x in range(off, T, 16):
+        d.line([x, y, x, y + 7], fill=(150, 140, 126))
+arr = np.asarray(im).astype(np.float32) + noise(T, T, 2, 14)[:, :, None]
+arr[24:, :] *= 0.72   # wet line at the foot
+place("stone", to_img(arr))
 im = Image.new("RGB", (T, T), (222, 178, 40)); d = ImageDraw.Draw(im)
 d.rectangle([16, 0, 31, 31], fill=(28, 26, 24))
 arr = np.asarray(im).astype(np.float32) + noise(T, T, 2, 10)[:, :, None]

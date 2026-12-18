@@ -390,3 +390,94 @@ func edge_miter(e: int, s: float) -> Array:
 	var fr := edge_frame(e, s)
 	var d: Vector2 = fr[1]
 	return [fr[0], Vector2(-d.y, d.x)]
+
+
+## The road node closest to `p` (an end of the nearest edge), or -1.
+func node_near(p: Vector3, max_r := 80.0) -> int:
+	var r := nearest_road(p, max_r)
+	if r.is_empty():
+		return -1
+	var a := e_a[r.e]
+	var b := e_b[r.e]
+	var q := Vector2(p.x, p.z)
+	return a if q.distance_squared_to(node_pos[a]) < q.distance_squared_to(node_pos[b]) else b
+
+
+## Shortest drive from node `from` to node `to` over roads of rank <= 3 in
+## open districts, keeping to one-way rules. A* on the road graph. Returns
+## the steps as Vector2i(edge, dir); empty if there is no way.
+func route(from: int, to: int, month := 12, max_visits := 6000) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	if from < 0 or to < 0 or from == to:
+		return out
+	var goal := node_pos[to]
+	var g := {from: 0.0}
+	var came := {}                    # node -> Vector2i(edge, dir) used to reach it
+	var heap: Array = [[node_pos[from].distance_to(goal), from]]
+	var visits := 0
+	while not heap.is_empty() and visits < max_visits:
+		var top: Array = _heap_pop(heap)
+		var n: int = top[1]
+		if n == to:
+			break
+		visits += 1
+		var gn: float = g[n]
+		for o: Vector2i in node_out[n]:
+			var e := o.x
+			if e_rank[e] > 3:
+				continue
+			var m := e_b[e] if o.y > 0 else e_a[e]
+			var gm := gn + e_len[e]
+			if g.has(m) and g[m] <= gm:
+				continue
+			if month < 12 and not district_open(Vector3(node_pos[m].x, 0, node_pos[m].y), month):
+				continue
+			g[m] = gm
+			came[m] = o
+			_heap_push(heap, [gm + node_pos[m].distance_to(goal), m])
+	if not came.has(to):
+		return out
+	var n := to
+	while n != from:
+		var step: Vector2i = came[n]
+		out.push_front(step)
+		n = e_a[step.x] if step.y > 0 else e_b[step.x]
+	return out
+
+
+static func _heap_push(h: Array, item: Array) -> void:
+	h.append(item)
+	var i := h.size() - 1
+	while i > 0:
+		var p := (i - 1) >> 1
+		if h[p][0] <= h[i][0]:
+			break
+		var t = h[p]
+		h[p] = h[i]
+		h[i] = t
+		i = p
+
+
+static func _heap_pop(h: Array) -> Array:
+	var top: Array = h[0]
+	var last: Array = h.pop_back()
+	if h.is_empty():
+		return top
+	h[0] = last
+	var i := 0
+	var n := h.size()
+	while true:
+		var l := i * 2 + 1
+		var r := l + 1
+		var s := i
+		if l < n and h[l][0] < h[s][0]:
+			s = l
+		if r < n and h[r][0] < h[s][0]:
+			s = r
+		if s == i:
+			break
+		var t = h[s]
+		h[s] = h[i]
+		h[i] = t
+		i = s
+	return top

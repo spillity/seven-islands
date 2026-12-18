@@ -26,8 +26,8 @@ func _ready() -> void:
 	cs.shape = cap
 	cs.position.y = 0.875
 	add_child(cs)
-	# Adi: teal shirt, dark jeans (art thread replaces this with create_adi)
-	body = Humanoid.create(0, [Color(0.5, 0.34, 0.24), Color(0.12, 0.55, 0.55), Color(0.16, 0.2, 0.3), Color(0.05, 0.05, 0.05), Color(0.2, 0.15, 0.1)])
+	# Adi: teal shirt and backpack (art thread)
+	body = Humanoid.create_adi()
 	body.set_shadows(true)
 	add_child(body)
 

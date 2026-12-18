@@ -1,12 +1,46 @@
 class_name MeshBuilder
 extends RefCounted
 ## Batches many coloured boxes into one ArrayMesh surface (one draw call).
-## Colours go in vertex colours, so the whole city shares one material.
+## Colours go in vertex colours; texture comes from one shared atlas
+## (art/city_atlas.png). Set the atlas tile with `tile()` before adding boxes:
+## UV holds repeat coordinates, UV2 holds the tile rect, decoded in
+## src/art/city.gdshaderinc. Boxes added with no tile use the white tile, so
+## they look exactly like the vertex colour.
 
 var verts := PackedVector3Array()
 var normals := PackedVector3Array()
 var colors := PackedColorArray()
 var indices := PackedInt32Array()
+var uvs := PackedVector2Array()
+var uv2s := PackedVector2Array()
+
+var _tile := Vector2(64.0, 64.0)    ## encoded tile rect (see encode_tile); white by default
+var _tile_m := Vector2.ONE          ## metres per repeat in world mode
+var _uv_off := Vector2.ZERO
+var _fit := false                   ## true: one tile stretched over each face
+var _front_only := false            ## true: only +Z faces (local) get the tile
+var _side := Vector2(64.0, 64.0)    ## tile for the other faces when front_only
+const _WHITE := Vector2(64.0, 64.0) ## tile (0,0), size 1x1
+
+
+## Encodes an atlas tile rect into UV2: x = tx + 64 * tw, y = ty + 64 * th.
+static func encode_tile(name: String) -> Vector2:
+	var r: Vector4i = AtlasTiles.TILES.get(name, Vector4i(0, 0, 1, 1))
+	return Vector2(r.x + 64 * r.z, r.y + 64 * r.w)
+
+
+## Texture for the boxes and quads that follow. `metres` is the size of one
+## repeat (world mode) and `offset` shifts it, in metres. `fit` stretches the
+## tile over each face instead; `front_only` paints only the local +Z face and
+## leaves the other faces white. Call with no name to go back to plain colour.
+## `side` names the tile the other faces get when `front_only` (default white).
+func tile(name := "", metres := Vector2.ONE, offset := Vector2.ZERO, fit := false, front_only := false, side := "") -> void:
+	_tile = _WHITE if name == "" else encode_tile(name)
+	_tile_m = metres
+	_uv_off = offset
+	_fit = fit
+	_front_only = front_only
+	_side = _WHITE if side == "" else encode_tile(side)
 
 const _FACES := [
 	[Vector3(1, 0, 0), Vector3(0, 1, 0), Vector3(0, 0, -1)],
@@ -45,9 +79,25 @@ func box(center: Vector3, size: Vector3, color: Color, basis := Basis.IDENTITY, 
 		var du := u * h
 		var dv := v * h
 		var face_shade := 1.0 if n.y > 0.5 else (0.92 if absf(n.x) > 0.5 else 1.0)
+		var painted := not (_front_only and n.z < 0.5)
+		var t2 := _tile if painted else _side
+		var vertical := absf(n.y) < 0.5
+		var hax := Vector3.UP.cross(n) if vertical else Vector3.RIGHT
+		var ext_h := absf(hax.dot(size))
+		var ext_v := size.y if vertical else size.z
 		for corner in [-du - dv, -du + dv, du + dv, du - dv]:
 			var local: Vector3 = c + corner
 			var p: Vector3 = center + basis * local
+			var st: Vector2
+			if _fit:
+				st = Vector2(hax.dot(local) / maxf(ext_h, 0.001) + 0.5,
+					(-local.y / maxf(ext_v, 0.001) + 0.5) if vertical else (local.z / maxf(ext_v, 0.001) + 0.5))
+			else:
+				var pl := center + local
+				st = Vector2(hax.dot(pl), -pl.y if vertical else pl.z)
+				st = (st + _uv_off) / _tile_m
+			uvs.append(st)
+			uv2s.append(t2)
 			verts.append(p)
 			normals.append((basis * n).normalized())
 			var col := color * face_shade
@@ -77,6 +127,11 @@ func beam(a: Vector3, b: Vector3, thickness: float, color: Color) -> void:
 func quad(x0: float, z0: float, x1: float, z1: float, y: float, color: Color) -> void:
 	var base := verts.size()
 	for p in [Vector3(x0, y, z0), Vector3(x1, y, z0), Vector3(x1, y, z1), Vector3(x0, y, z1)]:
+		var st := (Vector2(p.x, p.z) + _uv_off) / _tile_m
+		if _fit:
+			st = Vector2(0.0 if p.x == x0 else 1.0, 0.0 if p.z == z0 else 1.0)
+		uvs.append(st)
+		uv2s.append(_tile)
 		verts.append(p)
 		normals.append(Vector3.UP)
 		colors.append(color)
@@ -89,6 +144,8 @@ func append(other: MeshBuilder, offset := Vector3.ZERO) -> void:
 		verts.append(p + offset)
 	normals.append_array(other.normals)
 	colors.append_array(other.colors)
+	uvs.append_array(other.uvs)
+	uv2s.append_array(other.uv2s)
 	for i in other.indices:
 		indices.append(i + base)
 
@@ -100,6 +157,8 @@ func append_transformed(other: MeshBuilder, xf: Transform3D) -> void:
 	for n in other.normals:
 		normals.append((xf.basis * n).normalized())
 	colors.append_array(other.colors)
+	uvs.append_array(other.uvs)
+	uv2s.append_array(other.uv2s)
 	for i in other.indices:
 		indices.append(i + base)
 
@@ -110,6 +169,8 @@ func to_arrays() -> Array:
 	arr[Mesh.ARRAY_VERTEX] = verts
 	arr[Mesh.ARRAY_NORMAL] = normals
 	arr[Mesh.ARRAY_COLOR] = colors
+	arr[Mesh.ARRAY_TEX_UV] = uvs
+	arr[Mesh.ARRAY_TEX_UV2] = uv2s
 	arr[Mesh.ARRAY_INDEX] = indices
 	return arr
 
@@ -119,7 +180,8 @@ func build(material: Material = null, mesh: ArrayMesh = null) -> ArrayMesh:
 		mesh = ArrayMesh.new()
 	if verts.is_empty():
 		return mesh
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, to_arrays(), [], {}, Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES)
+	# no attribute compression: UV2 carries tile ids larger than 1
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, to_arrays())
 	if material:
 		mesh.surface_set_material(mesh.get_surface_count() - 1, material)
 	return mesh

@@ -29,6 +29,9 @@ signal crashed(strength: float, other: Node)
 signal tipped
 
 var kind := "taxi"
+## Settled height of the origin above the road per kind (measured headless).
+const RIDE_HEIGHT := {"scooter": 0.14, "motorbike": 0.21, "taxi": 0.23, "hatch": 0.21, "tempo": 0.27}
+
 var profile: VehicleProfile
 var spec: Dictionary             ## the profile's numbers, plus half_base
 var gear := 1
@@ -42,6 +45,8 @@ var body_node: Node3D
 var _wheels: Array = []          ## [mount: Vector3, front: bool]
 var _wheel_nodes: Array[MeshInstance3D] = []
 var _wheel_spin := 0.0
+var _wheel_scale := Vector3.ONE
+var _wheel_axis := Basis.IDENTITY   ## modelled wheels spin about x already
 var _compress := [0.0, 0.0, 0.0, 0.0]
 var _grounded := 0
 var _still_t := 0.0
@@ -115,10 +120,10 @@ func _ready() -> void:
 	var body := MeshInstance3D.new()
 	body.name = "Body"
 	body.mesh = _body_mesh()
-	if profile.mesh_has_wheels:
-		# that mesh sits on the ground; the body origin rides wheel_r minus the
-		# static sag above it
-		body.position.y = -(profile.wheel_r - G / (_wheels.size() * SPRING_PER_KG))
+	# modelled bodies sit on y = 0; the rigid body rides this far above the
+	# road (measured per kind, else wheel_r minus the static sag)
+	var sag := G / (_wheels.size() * SPRING_PER_KG)
+	body.position.y = -float(RIDE_HEIGHT.get(kind, profile.wheel_r - sag))
 	_shell.add_child(body)
 	_build_wheels()
 
@@ -151,15 +156,21 @@ func _body_mesh() -> Mesh:
 
 func _build_wheels() -> void:
 	var r: float = spec.wheel_r
-	var wheel_mesh := CylinderMesh.new()
-	wheel_mesh.top_radius = r
-	wheel_mesh.bottom_radius = r
-	wheel_mesh.height = 0.22 if not spec.two_wheeler else 0.12
-	wheel_mesh.radial_segments = 10
-	wheel_mesh.rings = 1
-	var wm := StandardMaterial3D.new()
-	wm.albedo_color = Color(0.07, 0.07, 0.07)
-	wheel_mesh.material = wm
+	var wheel_mesh: Mesh = VehicleMeshes.get_mesh("wheel")
+	var width := 0.22 if not spec.two_wheeler else 0.12
+	_wheel_scale = Vector3(width, r, r)
+	if wheel_mesh == null or wheel_mesh.get_surface_count() == 0:
+		var cyl := CylinderMesh.new()
+		cyl.top_radius = 1.0
+		cyl.bottom_radius = 1.0
+		cyl.height = 1.0
+		cyl.radial_segments = 10
+		cyl.rings = 1
+		var wm := StandardMaterial3D.new()
+		wm.albedo_color = Color(0.07, 0.07, 0.07)
+		cyl.material = wm
+		wheel_mesh = cyl
+		_wheel_axis = Basis(Vector3.FORWARD, PI * 0.5)
 	for i in _wheels.size():
 		var mi := MeshInstance3D.new()
 		mi.mesh = wheel_mesh
@@ -406,7 +417,8 @@ func _update_wheels(delta: float, v_fwd: float) -> void:
 		var is_front: bool = _wheels[i][1]
 		var y: float = mount.y - (spec.rest - _compress[i])
 		var x := mount.x if not spec.two_wheeler else 0.0
-		var b := Basis(Vector3.UP, steer_angle if is_front else 0.0) * Basis(Vector3.RIGHT, -_wheel_spin) * Basis(Vector3.FORWARD, PI * 0.5)
+		var b := Basis(Vector3.UP, steer_angle if is_front else 0.0) * Basis(Vector3.RIGHT, -_wheel_spin) * _wheel_axis
+		b = b.scaled_local(_wheel_scale) if _wheel_axis == Basis.IDENTITY else b.scaled_local(Vector3(_wheel_scale.y, _wheel_scale.x, _wheel_scale.z))
 		_wheel_nodes[i].transform = Transform3D(b, Vector3(x, y, mount.z))
 
 

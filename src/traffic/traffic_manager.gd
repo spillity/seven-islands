@@ -86,6 +86,12 @@ func setup(n_cars: int, n_buses: int, n_small: int, seed_value: int, start_focus
 		mi.mesh = VehicleMeshes.get_mesh(c.kind, i)
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if c.kind == "bus" else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		c.body.add_child(mi)
+		if c.kind == "bike":
+			# a street rider in the riding pose (lite body, no shadow)
+			var rider := Humanoid.create(i)
+			rider.position = Vector3(0, 0.87 - rider.seat_height(), 0.2)
+			rider.set_state("ride_bike")
+			c.body.add_child(rider)
 		add_child(c.body)
 		cars.append(c)
 		_spawn(c, 15.0)

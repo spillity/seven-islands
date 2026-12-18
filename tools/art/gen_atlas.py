@@ -235,7 +235,7 @@ for _ in range(24):
     x, y = rng.integers(0, T, 2)
     a[y, x] *= 0.84
 place("sand", to_img(a))
-a = flat((128, 150, 82), 22, 3) + noise(T, T, 2, 14)[:, :, None] * np.array([0.6, 1.0, 0.4])
+a = flat((104, 128, 72), 20, 3) + noise(T, T, 2, 14)[:, :, None] * np.array([0.6, 1.0, 0.4])
 for _ in range(10):
     x, y = rng.integers(0, T - 3, 2)
     a[y:y + 3, x:x + 3] = (172, 150, 110)
@@ -350,6 +350,32 @@ def face(kind):
 
 for k in ["m", "mo", "f"]:
     place("face_" + k, face(k))
+
+
+def face_painted(kind):
+    """Face paint for the modelled heads (eyes are real geometry): brows,
+    nose shade, lips and moustache over skin. Mapped from brow to chin."""
+    im = Image.new("RGB", (T, T), SKIN); d = ImageDraw.Draw(im)
+    hair = (30, 24, 22)
+    d.rectangle([4, 3, 12, 5], fill=hair); d.rectangle([19, 3, 27, 5], fill=hair)        # brows
+    d.rectangle([7, 8, 12, 9], fill=(200, 176, 164)); d.rectangle([19, 8, 24, 9], fill=(200, 176, 164))  # lid shade
+    d.rectangle([14, 11, 17, 19], fill=(214, 190, 178))                                  # nose bridge shade
+    d.rectangle([13, 19, 18, 20], fill=(176, 146, 134))                                  # nostrils
+    if kind == "mo":
+        d.rectangle([9, 21, 22, 23], fill=hair)
+        d.rectangle([11, 24, 20, 25], fill=(150, 82, 74))
+    elif kind == "f":
+        d.rectangle([11, 23, 20, 24], fill=(176, 70, 72)); d.rectangle([12, 25, 19, 26], fill=(150, 60, 62))
+    else:
+        d.rectangle([11, 24, 20, 25], fill=(160, 96, 86))
+    if kind == "stubble":
+        pass
+    arr = np.asarray(im).astype(np.float32) + noise(T, T, 2, 5)[:, :, None]
+    return to_img(arr)
+
+
+for k in ["m", "mo", "f"]:
+    place("face2_" + k, face_painted(k))
 place("skin", to_img(flat(SKIN, 6, 2)))
 place("hair", to_img(flat((26, 22, 22), 6, 1)))
 place("hair_back", to_img(flat((22, 18, 18), 0) + np.tile(np.arange(T)[None, :, None] % 3 == 0, (T, 1, 3)) * 10))

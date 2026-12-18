@@ -12,9 +12,25 @@ extends RefCounted
 static var _cache := {}
 
 
+## Modelled kinds (tools/art/vehicles/build_vehicles.py) by game kind.
+const MODELLED := {
+	"taxi": "taxi", "taxi_body": "taxi_body", "car": "hatch", "hatch_body": "hatch_body",
+	"bus": "bus", "auto": "auto", "bike": "motorbike", "motorbike_body": "motorbike_body",
+	"scooter_body": "scooter_body", "tempo_body": "tempo_body", "wheel": "wheel",
+}
+const MODEL_DIR := "res://art/vehicles/"
+const SCOOTER_COLS := [Color(0.86, 0.84, 0.8), Color(0.24, 0.42, 0.66), Color(0.72, 0.14, 0.12),
+	Color(0.32, 0.56, 0.48), Color(0.9, 0.74, 0.2), Color(0.16, 0.16, 0.18)]
+const TEMPO_COLS := [Color(0.22, 0.42, 0.62), Color(0.86, 0.84, 0.8), Color(0.3, 0.5, 0.32)]
+
+
 static func get_mesh(kind: String, variant := 0) -> ArrayMesh:
 	var key := "%s_%d" % [kind, variant]
 	if not _cache.has(key):
+		var modelled := _modelled(kind, variant)
+		if modelled != null:
+			_cache[key] = modelled
+			return modelled
 		var mb := MeshBuilder.new()
 		match kind:
 			"taxi": _taxi(mb, false)
@@ -29,6 +45,75 @@ static func get_mesh(kind: String, variant := 0) -> ArrayMesh:
 			"tempo_body": _tempo(mb, variant)
 		_cache[key] = mb.build(WorldMaterials.world())
 	return _cache[key]
+
+
+## Colour of one material of a modelled vehicle, per kind and variant.
+static func _colour(kind: String, mat: String, v: int) -> Color:
+	match mat:
+		"paint":
+			match kind:
+				"taxi", "taxi_body": return Color(0.10, 0.10, 0.11)
+				"bus": return Color(0.74, 0.13, 0.10)
+				"auto": return Color(0.13, 0.42, 0.22)
+				"scooter_body", "motorbike", "motorbike_body": return SCOOTER_COLS[v % SCOOTER_COLS.size()]
+				"tempo_body": return TEMPO_COLS[v % TEMPO_COLS.size()]
+				_: return CAR_COLS[v % CAR_COLS.size()]
+		"paint2":
+			match kind:
+				"taxi", "taxi_body", "auto": return Color(0.98, 0.76, 0.10)
+				"tempo_body": return Color(0.36, 0.30, 0.22)
+				_: return Color(0.85, 0.85, 0.82)
+		"canopy": return Palette.TARP if kind == "tempo_body" else Color(0.07, 0.07, 0.08)
+		"glass": return Color(0.50, 0.60, 0.66)
+		"chrome": return CHROME
+		"light": return Color(1.0, 0.97, 0.86)
+		"tail": return Color(0.78, 0.08, 0.06)
+		"seat": return Color(0.14, 0.10, 0.08)
+		"tyre": return Color(0.07, 0.07, 0.07)
+		"rim": return Color(0.62, 0.62, 0.64)
+		"plate": return Color(0.98, 0.82, 0.2) if kind in ["taxi", "taxi_body", "auto"] else Color(0.93, 0.92, 0.88)
+	return Color(0.10, 0.10, 0.10)   # dark trim
+
+
+## Loads a Blender-modelled vehicle (smooth shapes, baked AO in the vertex
+## colour), or null when the model file is missing.
+static func _modelled(kind: String, v: int) -> ArrayMesh:
+	if not MODELLED.has(kind):
+		return null
+	var path: String = MODEL_DIR + MODELLED[kind] + ".json"
+	if not FileAccess.file_exists(path):
+		return null
+	var d = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if d == null:
+		return null
+	var white := MeshBuilder.encode_tile("white")
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var base := 0
+	for part in d.parts:
+		var mat: String = part.mat
+		var col := _colour(kind, mat, v)
+		var t2 := white
+		var emissive := mat in ["light", "tail"]
+		var pv: Array = part.v
+		var pn: Array = part.n
+		var ao: Array = part.ao
+		for k in ao.size():
+			var p := Vector3(pv[k * 3], pv[k * 3 + 1], pv[k * 3 + 2])
+			var occ := 1.0 if emissive else lerpf(0.32, 1.0, float(ao[k]))
+			var c := col * occ
+			c.a = 1.0
+			st.set_color(c)
+			st.set_normal(Vector3(pn[k * 3], pn[k * 3 + 1], pn[k * 3 + 2]))
+			st.set_uv(Vector2.ZERO)
+			st.set_uv2(t2)
+			st.add_vertex(p)
+		for i in part.i:
+			st.add_index(base + int(i))
+		base += ao.size()
+	var mesh := st.commit()
+	mesh.surface_set_material(0, WorldMaterials.world())
+	return mesh
 
 
 ## Size (x width, y height, z length) for collision boxes.

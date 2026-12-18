@@ -62,9 +62,11 @@ static func generate(c: Vector2i, world_seed: int) -> Node3D:
 
 	var shells: Array[MeshBuilder] = []
 	var details: Array[MeshBuilder] = []
+	var boards: Array[MeshBuilder] = []    ## painted shop signs, own atlas
 	for i in 4:
 		shells.append(MeshBuilder.new())
 		details.append(MeshBuilder.new())
+		boards.append(MeshBuilder.new())
 	var count := 0
 	for bi in map.buildings_in_cell(c):
 		var row: Array = map.buildings[bi]
@@ -75,7 +77,9 @@ static func generate(c: Vector2i, world_seed: int) -> Node3D:
 		var s := MeshBuilder.new()
 		var d := MeshBuilder.new()
 		var cu := MeshBuilder.new()
-		BlockGenerator._build_building(bd, s, d, brng, cu)
+		var bo := MeshBuilder.new()
+		BlockGenerator._build_building(bd, s, d, brng, cu, bo)
+		boards[q].append_transformed(bo, bd.xf)
 		shells[q].append_transformed(s, bd.xf)
 		details[q].append_transformed(d, bd.xf)
 		cuts[q].append_transformed(cu, bd.xf)
@@ -86,10 +90,10 @@ static func generate(c: Vector2i, world_seed: int) -> Node3D:
 	var cut_mat := WorldMaterials.cutout()
 	for i in 4:
 		_add_mesh(root, "Shell%d" % i, shells[i], mat, true, 0.0)
-		_add_mesh(root, "Detail%d" % i, details[i], mat, false, BlockGenerator.DETAIL_RANGE)
+		BlockGenerator._add_mesh(root, "Detail%d" % i, details[i], mat, false, BlockGenerator.DETAIL_RANGE, boards[i], WorldMaterials.signs())
 		_add_mesh(root, "Props%d" % i, props[i], mat, false, BlockGenerator.PROPS_RANGE)
 		_add_mesh(root, "Cutout%d" % i, cuts[i], cut_mat, false, BlockGenerator.CUT_RANGE)
-		tris += shells[i].triangle_count() + details[i].triangle_count() + props[i].triangle_count() + cuts[i].triangle_count()
+		tris += shells[i].triangle_count() + details[i].triangle_count() + boards[i].triangle_count() + props[i].triangle_count() + cuts[i].triangle_count()
 	_add_collision(root, faces, solids)
 	root.set_meta("buildings", count)
 	root.set_meta("triangles", tris)

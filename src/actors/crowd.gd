@@ -23,47 +23,81 @@ var _s := PackedFloat32Array()
 var _ws := PackedFloat32Array()      ## footpath side +-1
 
 
-static func build_mesh() -> ArrayMesh:
-	# the same lofted body as the full NPCs, minus face texture; limbs swing
-	# rigidly in the vertex shader, so UV carries swing and pivot per vertex
-	var marker := Color(1, 0, 1)
-	var o := Humanoid.outfit(Color(0.56, 0.42, 0.34), marker, Color(0.25, 0.25, 0.3))
-	var st := SurfaceTool.new()
-	st.set_skin_weight_count(SurfaceTool.SKIN_4_WEIGHTS)
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	Humanoid._build_body(BodyBuilder.new(st, o["cols"]), o)
-	st.index()
-	var src := st.commit_to_arrays()
+## Body types in the background crowd, one MultiMesh each (instance i goes
+## to body i % size): a street needs heavy, thin, old and young people.
+const BODIES := [
+	["male", {}], ["female", {"kurta": true, "hem": 0.5, "bun": true}],
+	["male_heavy", {"face": "face_mo"}], ["female_old", {"kurta": true, "hem": 0.1, "bun": true}],
+	["male_thin", {"sleeves": "long"}], ["male_old", {"face": "face_mo", "kurta": true, "hem": 0.5}],
+]
+
+var _mms: Array[MultiMesh] = []
+
+
+## A crowd body: the modelled people at crowd detail (~600 triangles) when
+## present, else the lofted body. Limbs swing rigidly in the vertex shader,
+## so UV carries swing and pivot per vertex; marked shirt and trouser colours
+## are tinted per instance.
+static func build_mesh(body := "male", opts := {}) -> ArrayMesh:
+	var top_mark := Color(1, 0, 1)
+	var bot_mark := Color(0, 1, 1)
+	var o := Humanoid.outfit(Color(0.56, 0.42, 0.34), top_mark, bot_mark, opts)
+	o["body"] = body
+	o["detail"] = "crowd"
+	var src: Array
+	var heads: Array[Vector3] = Humanoid.rest_heads(body)
+	if PeopleMesh.available():
+		src = PeopleMesh.build(body, o).surface_get_arrays(0)
+	else:
+		var st := SurfaceTool.new()
+		st.set_skin_weight_count(SurfaceTool.SKIN_4_WEIGHTS)
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		Humanoid._build_body(BodyBuilder.new(st, o["cols"]), o)
+		st.index()
+		src = st.commit_to_arrays()
 	var verts: PackedVector3Array = src[Mesh.ARRAY_VERTEX]
 	var bones: PackedInt32Array = src[Mesh.ARRAY_BONES]
 	var weights: PackedFloat32Array = src[Mesh.ARRAY_WEIGHTS]
 	var colors: PackedColorArray = src[Mesh.ARRAY_COLOR]
+	var hip_y := heads[14].y
+	var arm_y := heads[7].y
 	var uvs := PackedVector2Array()
-	var uv2s := PackedVector2Array()     ## x = 1 for parts tinted per instance
+	var uv2s := PackedVector2Array()     ## x = 1 shirt tint, 2 trouser tint
 	uvs.resize(verts.size())
 	uv2s.resize(verts.size())
 	for i in verts.size():
-		var best := 0
-		var bw := -1.0
+		# swing by the share of leg / arm bones, so hips and shoulders bend softly
+		var sw := 0.0
+		var piv := 0.0
+		var share := 0.0
 		for k in 4:
-			if weights[i * 4 + k] > bw:
-				bw = weights[i * 4 + k]
-				best = bones[i * 4 + k]
-		var sw := Vector2.ZERO
-		if best >= 14 and best <= 16:
-			sw = Vector2(1.0, 0.92)
-		elif best >= 17:
-			sw = Vector2(-1.0, 0.92)
-		elif best >= 7 and best <= 9:
-			sw = Vector2(-0.7, 1.44)
-		elif best >= 11 and best <= 13:
-			sw = Vector2(0.7, 1.44)
-		uvs[i] = sw
+			var bone := bones[i * 4 + k]
+			var w := weights[i * 4 + k]
+			if bone >= 14 and bone <= 16:
+				sw += w
+				piv = hip_y
+			elif bone >= 17:
+				sw -= w
+				piv = hip_y
+			elif bone >= 7 and bone <= 9:
+				sw -= 0.7 * w
+				piv = arm_y
+			elif bone >= 11 and bone <= 13:
+				sw += 0.7 * w
+				piv = arm_y
+			share += w
+		uvs[i] = Vector2(sw, piv)
 		var c := colors[i]
-		var tinted := c.g < 0.05 and c.r > 0.8 and c.b > 0.8
-		uv2s[i] = Vector2(1.0 if tinted else 0.0, 0.0)
-		if tinted:
-			colors[i] = Color(1, 1, 1)
+		var tint := 0.0
+		if c.r > 0.8 * c.a and c.b > 0.8 * c.a and c.g < 0.05:
+			tint = 1.0
+		elif c.g > 0.8 * c.a and c.b > 0.8 * c.a and c.r < 0.05:
+			tint = 2.0
+		uv2s[i] = Vector2(tint, 0.0)
+		if tint > 0.0:
+			# keep the baked shading (cloth texture is not sampled in the crowd)
+			var shade := maxf(c.b, 0.0)
+			colors[i] = Color(shade, shade, shade)
 	var arr := []
 	arr.resize(Mesh.ARRAY_MAX)
 	arr[Mesh.ARRAY_VERTEX] = verts
@@ -79,9 +113,26 @@ static func build_mesh() -> ArrayMesh:
 	var tints := PackedVector3Array()
 	for c in Humanoid.TOPS:
 		tints.append(Vector3(c.r, c.g, c.b))
+	var btints := PackedVector3Array()
+	for k in 8:
+		var c: Color = Humanoid.BOTTOMS[k % Humanoid.BOTTOMS.size()]
+		btints.append(Vector3(c.r, c.g, c.b))
 	mat.set_shader_parameter("tints", tints)
+	mat.set_shader_parameter("bottom_tints", btints)
 	m.surface_set_material(0, mat)
 	return m
+
+
+## Walkers across all body MultiMeshes.
+func instance_total() -> int:
+	var n := 0
+	for mm in _mms:
+		n += mm.instance_count
+	return n
+
+
+func _xf(i: int, xf: Transform3D) -> void:
+	_mms[i % _mms.size()].set_instance_transform(i / _mms.size(), xf)
 
 
 func setup(n: int, seed_value: int, start_focus: Vector3, on_map := false, open_month := 12) -> void:
@@ -94,12 +145,25 @@ func setup(n: int, seed_value: int, start_focus: Vector3, on_map := false, open_
 	# moved every rendered frame, not per physics tick
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.use_custom_data = true
-	mm.mesh = build_mesh()
-	mm.instance_count = n
-	multimesh = mm
+	_mms.clear()
+	var kinds := BODIES.size() if PeopleMesh.available() else 1
+	for k in kinds:
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_custom_data = true
+		mm.mesh = build_mesh(BODIES[k][0], BODIES[k][1])
+		mm.instance_count = (n - k + kinds - 1) / kinds
+		_mms.append(mm)
+		if k == 0:
+			multimesh = mm
+		else:
+			var mi := MultiMeshInstance3D.new()
+			mi.name = "Crowd_%s" % BODIES[k][0]
+			mi.multimesh = mm
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+			mi.custom_aabb = AABB(Vector3(-100, -60, -100), Vector3(8000, 120, 8000))
+			add_child(mi)
 	_lot.resize(n)
 	_e.resize(n)
 	_s.resize(n)
@@ -110,7 +174,8 @@ func setup(n: int, seed_value: int, start_focus: Vector3, on_map := false, open_
 	for i in n:
 		_place(i, true)
 		var standing := _rng.randf() < 0.15
-		mm.set_instance_custom_data(i, Color(_rng.randf(), 0.0 if standing else absf(_speed[i]), _rng.randi_range(0, 7) / 8.0 + 0.01, 0))
+		_mms[i % _mms.size()].set_instance_custom_data(i / _mms.size(), Color(_rng.randf(), 0.0 if standing else absf(_speed[i]),
+			_rng.randi_range(0, 7) / 8.0 + 0.01, _rng.randi_range(0, 7) / 8.0 + 0.01))
 		if standing:
 			_speed[i] = 0.0
 	custom_aabb = AABB(Vector3(-100, -60, -100), Vector3(8000, 120, 8000))
@@ -153,12 +218,11 @@ func _place_map(i: int, anywhere: bool) -> void:
 
 func _update_map(delta: float) -> void:
 	var map := MapData.get_map()
-	var mm := multimesh
 	for i in count:
 		if _e[i] < 0:
 			_place_map(i, true)
 			if _e[i] < 0:
-				mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(0, -50, 0)))
+				_xf(i, Transform3D(Basis.IDENTITY, Vector3(0, -50, 0)))
 				continue
 		var e := _e[i]
 		var L := map.edge_length(e)
@@ -184,7 +248,7 @@ func _update_map(delta: float) -> void:
 		var f2: Vector2 = map.edge_frame(e, _s[i])[1]
 		var fwd := Vector3(f2.x, 0, f2.y) * (signf(_speed[i]) if _speed[i] != 0.0 else 1.0)
 		var right := fwd.cross(Vector3.UP)
-		mm.set_instance_transform(i, Transform3D(Basis(right, Vector3.UP, -fwd), p))
+		_xf(i, Transform3D(Basis(right, Vector3.UP, -fwd), p))
 
 
 func update_crowd(delta: float, new_focus: Vector3) -> void:
@@ -192,7 +256,6 @@ func update_crowd(delta: float, new_focus: Vector3) -> void:
 	if use_map:
 		_update_map(delta)
 		return
-	var mm := multimesh
 	var loop_len := CityLayout.lot_loop_length()
 	for i in count:
 		var lot_center := Vector3(_lot[i].x + 50.0, 0, _lot[i].y + 50.0)
@@ -209,4 +272,4 @@ func update_crowd(delta: float, new_focus: Vector3) -> void:
 		var right := fwd.cross(Vector3.UP)
 		p += right * _side[i]
 		var basis := Basis(right, Vector3.UP, -fwd)
-		mm.set_instance_transform(i, Transform3D(basis, p))
+		_xf(i, Transform3D(basis, p))

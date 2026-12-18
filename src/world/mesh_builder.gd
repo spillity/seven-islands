@@ -34,6 +34,13 @@ static func encode_tile(name: String) -> Vector2:
 ## tile over each face instead; `front_only` paints only the local +Z face and
 ## leaves the other faces white. Call with no name to go back to plain colour.
 ## `side` names the tile the other faces get when `front_only` (default white).
+## Same as tile() but with an explicit rect (in units of another atlas, such
+## as the sign atlas) instead of a city atlas tile name.
+func tile_rect(r: Vector4i, metres := Vector2.ONE, offset := Vector2.ZERO, fit := false, front_only := false, side := "") -> void:
+	tile("", metres, offset, fit, front_only, side)
+	_tile = Vector2(r.x + 64 * r.z, r.y + 64 * r.w)
+
+
 func tile(name := "", metres := Vector2.ONE, offset := Vector2.ZERO, fit := false, front_only := false, side := "") -> void:
 	_tile = _WHITE if name == "" else encode_tile(name)
 	_tile_m = metres

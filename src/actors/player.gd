@@ -36,7 +36,7 @@ func _physics_process(delta: float) -> void:
 	if in_vehicle:
 		if in_vehicle.is_two_wheeler():
 			var seat := in_vehicle.seat_transform()
-			global_transform = Transform3D(seat.basis, seat.origin - seat.basis.y * 0.9)
+			global_transform = Transform3D(seat.basis, seat.origin - seat.basis.y * body.seat_height())
 		else:
 			global_position = in_vehicle.global_position
 		return
@@ -66,6 +66,8 @@ func enter(v: Vehicle) -> void:
 	v.set_occupied(true)
 	visible = v.is_two_wheeler()
 	body.set_speed(0.0)
+	# seated with hands on the bars (two-wheelers) or the wheel (cars)
+	body.set_state(("ride_bike" if v.kind == "motorbike" else "ride") if v.is_two_wheeler() else "drive")
 	collision_layer = 0
 	collision_mask = 0
 
@@ -76,6 +78,7 @@ func exit_vehicle() -> void:
 		return
 	in_vehicle = null
 	taxi.set_occupied(false)
+	body.set_state("loco")
 	# driver's side is the right in India; riders step off to the left
 	var side := taxi.global_transform.basis.x * (1.6 if not taxi.is_two_wheeler() else -0.9)
 	global_position = taxi.global_position + side + Vector3(0, 0.2, 0)

@@ -51,6 +51,12 @@ func _init() -> void:
 		root.add_child(h)
 		h.position = Vector3(-5.5 + i * 0.85, 0, 0)
 		h.rotation.y = PI   # face the camera (+Z)
+	# street people: twelve variants, each with its own build, clothes and habit
+	for v in 12:
+		var h := Humanoid.create(v)
+		root.add_child(h)
+		h.position = Vector3(-5.2 + v * 0.8, 0, 4.4)
+		h.rotation.y = PI + (0.4 if v % 3 == 0 else -0.25 if v % 3 == 1 else 0.0)
 	var kinds := ["taxi", "car", "auto", "tempo_body", "scooter_body", "bike", "bus"]
 	for i in kinds.size():
 		var mi := MeshInstance3D.new()
@@ -66,8 +72,43 @@ func _init() -> void:
 		_look(Vector3(-4.6, 1.6, 2.0), Vector3(-4.6, 1.45, 0)),
 		_look(Vector3(-2, 3.5, 17.0), Vector3(-2, 0.8, 8)),
 		_look(Vector3(3.5, 1.3, 3.0), Vector3(0.5, 1.0, 0)),
+		_look(Vector3(-0.4, 1.7, 11.6), Vector3(-2.6, 0.8, 8.0)),   # auto close-up
 	]
 	_people = people
+	# pose line-up: Adi riding, driving, sitting, waving, talking
+	var poses := ["ride", "drive", "sit", "wave", "talk"]
+	for i in poses.size():
+		var a := Humanoid.create_adi() if i % 2 == 0 else Humanoid.create(0, Humanoid.friend_outfit())
+		root.add_child(a)
+		a.position = Vector3(-14.0 + i * 1.3, 0.45 if poses[i] in ["ride", "drive", "sit"] else 0.0, 3.0)
+		a.rotation.y = PI * 0.8
+		a.set_state(poses[i])
+	_cams.append(_look(Vector3(-11.4, 1.3, 7.5), Vector3(-11.4, 0.9, 3.0)))
+	# Adi mounted on the drivable two-wheelers, placed the way Player does it
+	var rides := ["scooter", "motorbike"]
+	for i in rides.size():
+		var spec: Dictionary = Vehicle.SPECS[rides[i]]
+		var rh := float(Vehicle.RIDE_HEIGHT[rides[i]])
+		var v := Node3D.new()   # the rigid body's origin, riding above the road
+		v.position = Vector3(-14.0 + i * 2.2, rh, -6.0)
+		v.rotation.y = -PI * 0.6
+		root.add_child(v)
+		var shell := MeshInstance3D.new()
+		shell.mesh = VehicleMeshes.get_mesh(spec.mesh)
+		shell.position.y = -rh
+		v.add_child(shell)
+		for z: float in [-spec.half_base, spec.half_base]:
+			var wh := MeshInstance3D.new()
+			wh.mesh = VehicleMeshes.get_mesh("wheel")
+			wh.scale = Vector3(0.12, spec.wheel_r, spec.wheel_r)
+			wh.position = Vector3(0, spec.wheel_r - rh, z)
+			v.add_child(wh)
+		var a := Humanoid.create_adi()
+		v.add_child(a)
+		a.position = spec.seat - Vector3(0, a.seat_height(), 0)
+		a.set_state("ride" if i == 0 else "ride_bike")
+	_cams.append(_look(Vector3(-12.9, 1.4, -2.2), Vector3(-12.9, 0.7, -6.0)))
+	_cams.append(_look(Vector3(-0.8, 1.3, 7.4), Vector3(-0.8, 0.95, 4.4)))   # street people
 
 
 func _look(from: Vector3, to: Vector3) -> Transform3D:

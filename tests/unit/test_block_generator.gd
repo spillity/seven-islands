@@ -17,7 +17,7 @@ func test_density_and_draw_call_budget():
 		if c is MeshInstance3D:
 			meshes += c.mesh.get_surface_count()
 	assert_gte(n.get_meta("buildings"), 30, "at least 30 buildings per block")
-	assert_lte(meshes, 17, "one block has at most 17 meshes (ranges hide most)")
+	assert_lte(meshes, 21, "at most 21 surfaces per block incl. sign boards (ranges hide most)")
 	assert_lt(n.get_meta("triangles"), 70000, "block triangle budget")
 	assert_not_null(n.get_node_or_null("Collision"))
 	assert_not_null(n.get_node_or_null("Occluder"))

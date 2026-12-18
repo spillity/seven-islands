@@ -1,8 +1,13 @@
 // Shared city surface: atlas tile x vertex colour, nearest texels, matte.
 // UV = repeat coordinates, UV2 = tile rect encoded as (tx + 64 * tw, ty + 64 * th).
+#ifdef SMOOTH_ATLAS
+uniform sampler2D atlas : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+#else
 uniform sampler2D atlas : source_color, filter_nearest_mipmap, repeat_disable;
+#endif
 uniform float grid = 16.0;
-uniform float max_lod = 2.0;   // stop mips before neighbouring tiles bleed in
+uniform float max_lod = 2.0;
+uniform float texel_per_tile = 32.0;   // stop mips before neighbouring tiles bleed in
 
 varying vec4 v_tile;           // xy = tile origin, zw = tile span (in tiles)
 
@@ -19,7 +24,7 @@ void vertex() {
 vec4 atlas_sample(vec2 uv) {
 	vec2 local = clamp(fract(uv), 0.002, 0.998);
 	vec2 auv = (v_tile.xy + local * v_tile.zw) / grid;
-	vec2 texel = uv * v_tile.zw * 32.0;
+	vec2 texel = uv * v_tile.zw * texel_per_tile;
 	vec2 dx = dFdx(texel);
 	vec2 dy = dFdy(texel);
 	float lod = clamp(0.5 * log2(max(dot(dx, dx), dot(dy, dy))), 0.0, max_lod);

@@ -139,6 +139,39 @@ func box(bone: int, center: Vector3, size: Vector3, slot: int, tile_name: String
 		_vert(mb.verts[i], mb.normals[i], mb.uvs[i], mb.uv2s[i], mb.colors[i], {bone: 1.0})
 
 
+## Soft rounded box (superellipsoid) for bags, buns and caps: `round` 1 is
+## an ellipsoid, smaller is boxier with rounded edges.
+func pillow(bone: int, center: Vector3, size: Vector3, slot: int, tile_name := "", tile_m := 0.2, round := 0.45, basis := Basis.IDENTITY, rings := 6, segs := 10) -> void:
+	var t2 := MeshBuilder.encode_tile(tile_name if tile_name != "" else "white")
+	var r := size * 0.5
+	var b := Basis(Vector3.UP, PI) * basis
+	var grid := []
+	for i in rings + 1:
+		var v := -PI * 0.5 + PI * i / rings
+		var row := []
+		for j in segs + 1:
+			var u := TAU * j / segs
+			var cv := cos(v)
+			var e := func(x: float) -> float: return signf(x) * pow(absf(x), round)
+			var q := Vector3(e.call(cv) * e.call(cos(u)), e.call(sin(v)), e.call(cv) * e.call(sin(u)))
+			var p := q * r
+			var n := Vector3(q.x / maxf(r.x, 1e-4), q.y / maxf(r.y, 1e-4), q.z / maxf(r.z, 1e-4)).normalized()
+			row.append([center + b * p, (b * n).normalized(), Vector2(p.x + p.z, -p.y) / tile_m])
+		grid.append(row)
+	var col: Color = cols[slot]
+	for i in rings:
+		for j in segs:
+			var a: Array = grid[i][j]
+			var b2: Array = grid[i][j + 1]
+			var c: Array = grid[i + 1][j + 1]
+			var d: Array = grid[i + 1][j]
+			for tri in [[a, b2, c], [a, c, d]]:
+				var vs := []
+				for v in tri:
+					vs.append([v[0], v[1], v[2], t2, col, {bone: 1.0}])
+				_tri(vs)
+
+
 ## Emits a triangle wound so its front faces outward (along the vertex
 ## normals), matching MeshBuilder's winding. Degenerate ones are dropped.
 func _tri(vs: Array) -> void:

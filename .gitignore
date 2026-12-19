@@ -5,3 +5,4 @@
 *.tmp
 export_credentials.cfg
 .env
+/world/cells/

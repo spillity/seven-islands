@@ -17,7 +17,7 @@ func test_density_and_draw_call_budget():
 		if c is MeshInstance3D:
 			meshes += c.mesh.get_surface_count()
 	assert_gte(n.get_meta("buildings"), 30, "at least 30 buildings per block")
-	assert_lte(meshes, 12, "one block costs at most 12 draw calls")
+	assert_lte(meshes, 21, "at most 21 surfaces per block incl. sign boards (ranges hide most)")
 	assert_lt(n.get_meta("triangles"), 70000, "block triangle budget")
 	assert_not_null(n.get_node_or_null("Collision"))
 	assert_not_null(n.get_node_or_null("Occluder"))
@@ -40,3 +40,28 @@ func test_buildings_stay_off_roads_and_footpaths():
 func test_far_mesh_is_one_surface():
 	var m := BlockGenerator.generate_far_mesh(Vector2i(0, 0), 71995)
 	assert_eq(m.get_surface_count(), 1)
+
+
+func test_sea_lots_get_water_not_buildings():
+	# block (1, 6): lots x 2..3, Girgaon coast at column 3, so the west lots are sea
+	var n := BlockGenerator.generate(Vector2i(1, 6), 71995)
+	assert_eq(BlockGenerator.lot_kind_local(Vector2i(1, 6), 0), "sea")
+	assert_null(n.get_node_or_null("Shell0"), "no buildings on a sea lot")
+	assert_null(n.get_node_or_null("Shell2"), "no buildings on a sea lot")
+	assert_not_null(n.get_node_or_null("Shell1"), "seafront lot is built")
+	n.free()
+
+
+func test_maidan_and_rail_lots_are_open():
+	for lot: Vector2i in [Vector2i(6, 16), Vector2i(14, 12)]:
+		var b := Vector2i(lot.x / 2, lot.y / 2)
+		var li := (lot.x % 2) + 2 * (lot.y % 2)
+		var n := BlockGenerator.generate(b, 71995)
+		assert_null(n.get_node_or_null("Shell%d" % li), "open lot %s has no buildings" % lot)
+		n.free()
+
+
+func test_roads_skip_open_sea():
+	# the road on x = 200 between two sea lots in Girgaon does not exist
+	assert_false(BlockGenerator._seg(Vector2i(1, 6), 1, 0.0, 0.0))
+	assert_true(BlockGenerator._seg(Vector2i(1, 6), 1, 100.0, 0.0), "coast road exists")

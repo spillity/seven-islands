@@ -71,6 +71,7 @@ var _last_heat := 0
 var _music_want := ""
 var _in_radio_vehicle: Vehicle = null
 var _rng := RandomNumberGenerator.new()
+var _buttons: AudioButtons = null
 
 
 func _ready() -> void:
@@ -368,6 +369,14 @@ func attach_game(w: Node) -> void:
 	if w.get("state"):
 		_last_month = int(w.state.month())
 	w.tree_exiting.connect(detach_game)
+	var cfg = w.get("cfg")
+	if cfg and cfg.has_method("is_touch") and cfg.is_touch():
+		var layer := CanvasLayer.new()
+		layer.layer = 5
+		w.add_child(layer)
+		_buttons = AudioButtons.new()
+		_buttons.audio = self
+		layer.add_child(_buttons)
 	music("title_theme", 0.5)
 	_music_want = "title_theme"
 	get_tree().create_timer(75.0).timeout.connect(func() -> void:
@@ -377,6 +386,7 @@ func attach_game(w: Node) -> void:
 
 func detach_game() -> void:
 	enabled = false
+	_buttons = null
 	world = null
 	_in_radio_vehicle = null
 	for p in [_music, _voice, _radio, _rain, _sting]:
@@ -425,18 +435,27 @@ func _on_heat(level: int) -> void:
 	_last_heat = level
 
 
+func radio_button() -> void:
+	_toast(cycle_radio())
+
+
+func lang_button() -> void:
+	_toast("Street language: " + cycle_swear_level())
+
+
+func _toast(t: String) -> void:
+	if world and world.get("hud") and world.hud.has_method("toast"):
+		world.hud.toast(t)
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if not enabled:
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_R and _in_radio_vehicle != null:
-			var n := cycle_radio()
-			if world and world.get("hud") and world.hud.has_method("toast"):
-				world.hud.toast(n)
+			radio_button()
 		elif event.keycode == KEY_F7:
-			var n2 := cycle_swear_level()
-			if world and world.get("hud") and world.hud.has_method("toast"):
-				world.hud.toast("Street language: " + n2)
+			lang_button()
 
 
 func _month() -> int:
@@ -496,14 +515,19 @@ func _update_vehicle_state(player: Node) -> void:
 	if lp:
 		lp.cutoff_hz = lerpf(lp.cutoff_hz, 2600.0 if closed else 20000.0, 0.1)
 	var radio_v: Vehicle = v if v != null and v.kind in RADIO_KINDS else null
+	if _buttons and is_instance_valid(_buttons):
+		var busy: bool = world.get("dialogue") != null and world.dialogue.is_open()
+		_buttons.visible = not busy
+		if _buttons.radio_visible != (radio_v != null):
+			_buttons.radio_visible = radio_v != null
+			_buttons.queue_redraw()
 	if radio_v != _in_radio_vehicle:
 		_in_radio_vehicle = radio_v
 		if radio_v != null:
 			if radio_station < 0:
 				radio_station = _rng.randi() % STATIONS.size()
 			_radio_start()
-			if world.get("hud") and world.hud.has_method("toast"):
-				world.hud.toast(radio_name() + "  (R to change)")
+			_toast(radio_name() + ("  (RADIO to change)" if _buttons else "  (R to change)"))
 		else:
 			_radio.stop()
 

@@ -21,6 +21,14 @@ var month := 12
 var _e := PackedInt32Array()
 var _s := PackedFloat32Array()
 var _ws := PackedFloat32Array()      ## footpath side +-1
+## Vehicles walkers should get out of the way of: [{pos: Vector3, vel: Vector3}],
+## filled by the world each frame (Adi's vehicle, police, nearby traffic).
+var threats: Array = []
+var _dodge := PackedVector3Array()   ## world-space sidestep offset per walker
+var _panic := PackedFloat32Array()   ## seconds left of hurrying away
+var _startle_t := 0.0
+signal startled(pos: Vector3)        ## someone jumped out of a vehicle's way (audio hook)
+signal bumped(pos: Vector3)          ## a vehicle clipped someone (audio hook)
 
 
 ## Body types in the background crowd, one MultiMesh each (instance i goes
@@ -151,6 +159,9 @@ func setup(n: int, seed_value: int, start_focus: Vector3, on_map := false, open_
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_custom_data = true
+		# the instance colour multiplies the vertex colour; left unset it is
+		# black on the Compatibility renderer (the "black walkers" bug)
+		mm.use_colors = true
 		mm.mesh = build_mesh(BODIES[k][0], BODIES[k][1])
 		mm.instance_count = (n - k + kinds - 1) / kinds
 		_mms.append(mm)
@@ -174,6 +185,8 @@ func setup(n: int, seed_value: int, start_focus: Vector3, on_map := false, open_
 	for i in n:
 		_place(i, true)
 		var standing := _rng.randf() < 0.15
+		var tone := _rng.randf_range(0.82, 1.08)   # a little light and shade per person
+		_mms[i % _mms.size()].set_instance_color(i / _mms.size(), Color(tone, tone * 0.98, tone * 0.96))
 		_mms[i % _mms.size()].set_instance_custom_data(i / _mms.size(), Color(_rng.randf(), 0.0 if standing else absf(_speed[i]),
 			_rng.randi_range(0, 7) / 8.0 + 0.01, _rng.randi_range(0, 7) / 8.0 + 0.01))
 		if standing:
@@ -216,8 +229,56 @@ func _place_map(i: int, anywhere: bool) -> void:
 	_side[i] = _rng.randf_range(-0.9, 0.9)
 
 
+## Sidestep and hurry when a moving vehicle is coming at this walker.
+func _react(i: int, p: Vector3, delta: float) -> Vector3:
+	if _dodge.size() != count:
+		_dodge.resize(count)
+		_panic.resize(count)
+	var off := _dodge[i]
+	var want := Vector3.ZERO
+	for t: Dictionary in threats:
+		var vel: Vector3 = t.vel
+		var sp := vel.length()
+		if sp < 2.0:
+			continue
+		var rel: Vector3 = p + off - t.pos
+		rel.y = 0.0
+		var d := rel.length()
+		var reach := 3.0 + sp * 0.9
+		if d > reach:
+			continue
+		var dir := vel / sp
+		var ahead := rel.dot(dir)
+		if ahead < -1.5:
+			continue
+		var lat := rel - dir * ahead
+		var side := lat.normalized() if lat.length() > 0.05 else dir.cross(Vector3.UP)
+		var need := clampf(2.6 - lat.length(), 0.0, 2.6)
+		want += side * need
+		if _panic[i] <= 0.0:
+			if _startle_t <= 0.0:
+				startled.emit(p)
+				_startle_t = 0.6
+		_panic[i] = 2.5
+		if d < 1.2 and sp > 5.0:
+			want += side * 1.5
+			bumped.emit(p)
+	if want.length() > 3.5:
+		want = want.normalized() * 3.5
+	if want == Vector3.ZERO and _panic[i] <= 0.0:
+		off = off.lerp(Vector3.ZERO, minf(1.0, delta * 0.8))
+	else:
+		off = off.lerp(off + want, minf(1.0, delta * 9.0))
+	if off.length() > 4.0:
+		off = off.normalized() * 4.0
+	_dodge[i] = off
+	_panic[i] = maxf(0.0, _panic[i] - delta)
+	return off
+
+
 func _update_map(delta: float) -> void:
 	var map := MapData.get_map()
+	_startle_t = maxf(0.0, _startle_t - delta)
 	for i in count:
 		if _e[i] < 0:
 			_place_map(i, true)
@@ -226,7 +287,10 @@ func _update_map(delta: float) -> void:
 				continue
 		var e := _e[i]
 		var L := map.edge_length(e)
-		_s[i] += _speed[i] * delta
+		var hurry := 1.0
+		if _panic.size() == count and _panic[i] > 0.0:
+			hurry = 2.2
+		_s[i] += _speed[i] * delta * hurry
 		if _s[i] > L or _s[i] < 0.0:
 			var node := map.e_b[e] if _s[i] > L else map.e_a[e]
 			var nx := map.next_walk(node, e, _rng)
@@ -244,7 +308,12 @@ func _update_map(delta: float) -> void:
 		var p := map.walk_pos(e, _ws[i], _s[i], _side[i])
 		if p.distance_to(focus) > RADIUS * 1.15:
 			_place_map(i, false)
+			if _dodge.size() == count:
+				_dodge[i] = Vector3.ZERO
+				_panic[i] = 0.0
 			continue
+		if not threats.is_empty() or (_dodge.size() == count and _dodge[i] != Vector3.ZERO):
+			p += _react(i, p, delta)
 		var f2: Vector2 = map.edge_frame(e, _s[i])[1]
 		var fwd := Vector3(f2.x, 0, f2.y) * (signf(_speed[i]) if _speed[i] != 0.0 else 1.0)
 		var right := fwd.cross(Vector3.UP)

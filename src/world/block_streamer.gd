@@ -189,7 +189,10 @@ func _start_queued() -> void:
 func _request(b: Vector2i) -> void:
 	block_load_started.emit(b)
 	var t0 := Time.get_ticks_usec()
-	match source:
+	var src := source
+	if src == "baked" and not ResourceLoader.exists(block_path(b)):
+		src = "generate"  # district not baked yet: build it live
+	match src:
 		"baked":
 			var path := block_path(b)
 			var err := ResourceLoader.load_threaded_request(path, "PackedScene", false, ResourceLoader.CACHE_MODE_REUSE)
@@ -332,7 +335,10 @@ func _retarget_far() -> void:
 			if far_nodes.has(b):
 				far_nodes[b].visible = not loaded.has(b)
 			continue
-		match source:
+		var fsrc := source
+		if fsrc == "baked" and not ResourceLoader.exists(far_path(b)):
+			fsrc = "generate"
+		match fsrc:
 			"baked":
 				var path := far_path(b)
 				if ResourceLoader.load_threaded_request(path, "Mesh") == OK:

@@ -796,6 +796,7 @@ func _process(delta: float) -> void:
 	if Engine.get_process_frames() % 30 == 0:
 		_tidy_borrowed(focus)
 	BlockStreamer.update_focus(focus)
+	_crowd_threats(focus)
 	crowd.update_crowd(delta, focus)
 	transit.update(delta, focus)   # transit
 	if runner.is_running():
@@ -1096,6 +1097,7 @@ func _ride_tick() -> void:
 	cam.target = ride.body
 	cam.update_camera(delta, input.look)
 	BlockStreamer.update_focus(rp)
+	_crowd_threats(rp)
 	crowd.update_crowd(delta, rp)
 	traffic.focus = rp
 	police.target = rp
@@ -1280,3 +1282,22 @@ func _notification(what: int) -> void:
 func quit_game(code := 0) -> void:
 	_quitting = true
 	get_tree().quit(code)
+
+
+## Moving vehicles near Adi that pedestrians should step away from.
+func _crowd_threats(focus: Vector3) -> void:
+	var t: Array = []
+	for v: Vehicle in vehicles:
+		if is_instance_valid(v) and v.linear_velocity.length() > 2.0 and v.global_position.distance_to(focus) < 80.0:
+			t.append({"pos": v.global_position, "vel": v.linear_velocity})
+	if police:
+		for u in police.units:
+			if is_instance_valid(u.body) and u.speed > 2.0:
+				t.append({"pos": u.body.global_position, "vel": u.heading * u.speed})
+	if traffic:
+		for c in traffic.cars:
+			if c.speed > 2.0 and is_instance_valid(c.body) and c.body.visible:
+				var cp := c.body.global_position
+				if cp.distance_to(focus) < 45.0:
+					t.append({"pos": cp, "vel": traffic._fwd(c) * c.speed})
+	crowd.threats = t

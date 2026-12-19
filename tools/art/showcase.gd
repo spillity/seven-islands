@@ -51,11 +51,26 @@ func _init() -> void:
 		root.add_child(h)
 		h.position = Vector3(-5.5 + i * 0.85, 0, 0)
 		h.rotation.y = PI   # face the camera (+Z)
+	# background crowd bodies (MultiMesh, vertex-shader walk), one of each build
+	for k in Crowd.BODIES.size():
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_custom_data = true
+		mm.use_colors = true
+		mm.mesh = Crowd.build_mesh(Crowd.BODIES[k][0], Crowd.BODIES[k][1])
+		mm.instance_count = 2
+		for j in 2:
+			mm.set_instance_transform(j, Transform3D(Basis(Vector3.UP, PI), Vector3(-5.0 + (k * 2 + j) * 0.75, 0, 5.6)))
+			mm.set_instance_color(j, Color.WHITE)
+			mm.set_instance_custom_data(j, Color(0.3 * j, 1.0 * j, (k + j * 3) % 8 / 8.0 + 0.01, (k * 3 + j) % 8 / 8.0 + 0.01))
+		var mmi := MultiMeshInstance3D.new()
+		mmi.multimesh = mm
+		root.add_child(mmi)
 	# street people: twelve variants, each with its own build, clothes and habit
 	for v in 12:
 		var h := Humanoid.create(v)
 		root.add_child(h)
-		h.position = Vector3(-5.2 + v * 0.8, 0, 4.4)
+		h.position = Vector3(-5.2 + v * 0.8, 0, 3.6)
 		h.rotation.y = PI + (0.4 if v % 3 == 0 else -0.25 if v % 3 == 1 else 0.0)
 	var kinds := ["taxi", "car", "auto", "tempo_body", "scooter_body", "bike", "bus"]
 	for i in kinds.size():
@@ -113,6 +128,7 @@ func _init() -> void:
 	_cams.append(_look(Vector3(-12.9, 1.4, -2.2), Vector3(-12.9, 0.7, -6.0)))
 	_cams.append(_look(Vector3(-1.5, 2.6, 19.5), Vector3(-2.5, 0.9, 13.0)))   # auto, taxi, jeep with Adi
 	_cams.append(_look(Vector3(-7.0, 1.5, 16.5), Vector3(-9.0, 1.0, 13.0)))   # Adi driving the auto
+	_cams.append(_look(Vector3(-0.8, 1.3, 7.6), Vector3(-0.8, 0.9, 5.6)))   # crowd bodies
 	_cams.append(_look(Vector3(-0.8, 1.3, 7.4), Vector3(-0.8, 0.95, 4.4)))   # street people
 
 

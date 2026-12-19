@@ -124,7 +124,10 @@ static func street_route(start: Vector3, length: float, seed_value: int) -> Arra
 				best_score = score
 				best = ne
 		if best.x < 0:
-			break
+			# dead end: turn round and run back up the same street
+			dir = -dir
+			s = end
+			continue
 		e = best.x
 		dir = best.y
 		s = 0.0 if dir > 0 else map.edge_length(e)

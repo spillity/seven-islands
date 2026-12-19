@@ -68,6 +68,11 @@ func _initialize() -> void:
 						closed += 1
 				if closed > 0:
 					_err(sw, "chase path: %d of %d points in closed districts" % [closed, s.path.size()])
+				var plen := 0.0
+				for pi in range(1, s.path.size()):
+					plen += s.path[pi].distance_to(s.path[pi - 1])
+				if plen < 150.0:
+					_err(sw, "chase path is only %.0f m long" % plen)
 			if t == "talk" or t == "cutscene":
 				var lines: Array = s.get("lines", [])
 				if t == "cutscene":

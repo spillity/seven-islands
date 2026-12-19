@@ -81,6 +81,9 @@ var bot: StoryBot
 var autoplay := false
 var story_mode := false            ## --story: the bot plays the whole story, across month reloads
 static var _resuming := false      ## a month change reloaded the scene: keep the save
+var _paid_in_mission := 0
+var _owed := 0                     ## a pay step Adi couldn't cover yet; taken from the mission reward
+static var _carry: StoryState = null  ## the state handed across that reload (autoplay never saves)
 var new_game := false
 var shots_out := ""
 var _touch_interact := false
@@ -135,6 +138,9 @@ func _ready() -> void:
 	BlockStreamer.use_real_map()
 
 	state = null if new_game else StoryState.load_from()
+	if _carry != null:
+		state = _carry
+		_carry = null
 	if state == null:
 		state = StoryState.new()
 	if not _spot_ok(state.player_pos):
@@ -537,7 +543,12 @@ func _on_cutscene_finished() -> void:
 func _on_pay_requested(amount: int) -> void:
 	var paid := mini(amount, state.money)
 	state.money -= paid
-	hud.toast("Paid ₹%d%s" % [paid, "" if paid == amount else " (all you had; the rest goes on the khata)"], 3.0)
+	_paid_in_mission += paid
+	_owed += amount - paid
+	if _owed > 0:
+		hud.toast("Paid ₹%d now; ₹%d comes out of this job's cut" % [paid, amount - paid], 3.0)
+	else:
+		hud.toast("Paid ₹%d" % paid, 3.0)
 
 
 func _on_rhythm_finished(score: float) -> void:
@@ -556,6 +567,12 @@ func _on_mission_completed(m: Dictionary) -> void:
 		state.money += reward
 	else:
 		state.complete(m.id, reward)
+	_paid_in_mission = 0
+	if _owed > 0:
+		var take := mini(_owed, state.money)
+		state.money -= take
+		reward -= take
+		_owed = 0
 	hud.toast("%s  complete   +₹%d" % [m.title, reward], 4.0)
 	hud.objective_text = ""
 	hud.has_objective = false
@@ -594,7 +611,9 @@ func _month_card(month: int) -> void:
 	hud.big_t = 4.0
 	await get_tree().create_timer(3.5).timeout
 	if is_inside_tree():
+		save_game()
 		_resuming = true
+		_carry = state
 		get_tree().reload_current_scene()
 
 
@@ -607,6 +626,9 @@ func _show_credits() -> void:
 
 func _on_mission_failed(m: Dictionary, reason: String) -> void:
 	_failed_reason = reason
+	state.money += _paid_in_mission   # a retry asks for the payment again
+	_paid_in_mission = 0
+	_owed = 0
 	hud.toast("Mission failed: " + reason, 4.0)
 	hud.timer = -1.0
 	if chase:

@@ -123,6 +123,7 @@ func _draw() -> void:
 		var vy1 := minf(y1, s.y - 40 * u)
 		if vy1 - vy0 > 50 * u:
 			_text(Vector2(s.x * 0.5, (vy0 + vy1) * 0.5), label, int(26 * u), Color(CREAM, 0.9 if open else 0.6))
+	TransitMap.draw(self, _to_screen, u, zoom, _font)   # transit: lines, stations, bus routes
 	for g in givers:
 		var gp := _to_screen(Vector2(g.pos.x, g.pos.z))
 		draw_circle(gp, 8 * u, GOLD)

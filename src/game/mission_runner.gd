@@ -11,6 +11,7 @@ signal objective(text: String, pos: Vector3, has_pos: bool)
 signal timer_changed(seconds_left: float)
 signal completed(mission: Dictionary)
 signal failed(mission: Dictionary, reason: String)
+signal pay_requested(amount: int)
 
 enum State { IDLE, RUNNING, DONE, FAILED }
 
@@ -25,6 +26,9 @@ var chase_at_end := false          ## the world sets this when the runner reache
 var snapped := {}                  ## target id -> true
 var flags := {}                    ## flags picked in this mission's dialogue
 var reps: Array[String] = []
+var global_flags := {}             ## flags from earlier missions (StoryState.flags), set by the world
+var heat_level := 0                ## the world's wanted level, for escape steps
+var _escape_t := 0.0
 
 
 func start(m: Dictionary) -> void:
@@ -51,8 +55,24 @@ func step_type() -> String:
 	return step().get("type", "")
 
 
+func has_flag(f: String) -> bool:
+	return flags.has(f) or global_flags.has(f)
+
+
+## Steps gated with if_flag / unless_flag run only when that flag was (or
+## was not) chosen, in this mission or any earlier one.
+func _step_on(s: Dictionary) -> bool:
+	if s.has("if_flag") and not has_flag(s.if_flag):
+		return false
+	if s.has("unless_flag") and has_flag(s.unless_flag):
+		return false
+	return true
+
+
 func _next() -> void:
 	step_index += 1
+	while step_index < mission.steps.size() and not _step_on(mission.steps[step_index]):
+		step_index += 1
 	if step_index >= mission.steps.size():
 		state = State.DONE
 		completed.emit(mission.duplicate())
@@ -65,6 +85,13 @@ func _next() -> void:
 		"chase":
 			chase_at_end = false
 			chase_pos = s.path[0]
+		"escape":
+			_escape_t = 0.0
+		"pay":
+			pay_requested.emit(int(s.amount))
+			step_started.emit(s)
+			_next()
+			return
 	step_started.emit(s)
 	_emit_objective()
 
@@ -119,6 +146,10 @@ func tick(delta: float, focus: Vector3, vehicle_kind: String) -> void:
 				_fail("He got away.")
 			else:
 				objective.emit(s.text, chase_pos, true)
+		"escape":
+			_escape_t += delta
+			if _escape_t > 1.0 and heat_level == 0:
+				_next()
 
 
 func _need_ok(s: Dictionary, vehicle_kind: String) -> bool:
@@ -134,6 +165,12 @@ func _need_ok(s: Dictionary, vehicle_kind: String) -> bool:
 
 static func _flat_dist(a: Vector3, b: Vector3) -> float:
 	return Vector2(a.x - b.x, a.z - b.z).length()
+
+
+## The world finished playing a cutscene step.
+func cutscene_done() -> void:
+	if state == State.RUNNING and step_type() == "cutscene":
+		_next()
 
 
 ## Dialogue finished. choice = index into the step's choices, or -1.

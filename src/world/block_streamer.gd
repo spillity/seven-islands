@@ -87,10 +87,21 @@ func _cell_loadable(b: Vector2i) -> bool:
 
 
 func reset() -> void:
+	_land_cache.clear()
+	current_cell = Vector2i(-99, -99)
+	if root == null or not is_instance_valid(root):
+		# the scene that held the blocks is gone (a reload): they went with it
+		root = null
+		loaded.clear()
+		far_nodes.clear()
 	for b in loaded.keys():
-		_free_block(b)
+		if is_instance_valid(loaded[b]):
+			_free_block(b)
+		else:
+			loaded.erase(b)
 	for b in far_nodes.keys():
-		far_nodes[b].queue_free()
+		if is_instance_valid(far_nodes[b]):
+			far_nodes[b].queue_free()
 	far_nodes.clear()
 	far_pending.clear()
 	pending.clear()

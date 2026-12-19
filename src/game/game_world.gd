@@ -51,6 +51,12 @@ const GIVER_LOOKS := {
 	"Pandu-kaka": [Color(0.42, 0.28, 0.2), Color(0.88, 0.85, 0.78), Color(0.88, 0.85, 0.78), Color(0.6, 0.6, 0.58), Color(0.25, 0.2, 0.15)],
 	"Tanvi": [Color(0.52, 0.36, 0.26), Color(0.85, 0.75, 0.25), Color(0.2, 0.25, 0.45), Color(0.05, 0.04, 0.03), Color(0.15, 0.1, 0.08)],
 	"Bhau": [Color(0.4, 0.27, 0.2), Color(0.95, 0.9, 0.8), Color(0.95, 0.9, 0.8), Color(0.05, 0.05, 0.05), Color(0.8, 0.45, 0.1)],
+	"Juhi": [Color(0.55, 0.38, 0.28), Color(0.95, 0.5, 0.15), Color(0.85, 0.8, 0.7), Color(0.05, 0.04, 0.03), Color(0.3, 0.2, 0.15)],
+	"Pinto": [Color(0.5, 0.35, 0.26), Color(0.2, 0.3, 0.7), Color(0.15, 0.15, 0.2), Color(0.06, 0.05, 0.05), Color(0.6, 0.45, 0.2)],
+	"Havaldar Shinde": [Color(0.45, 0.31, 0.23), Color(0.72, 0.62, 0.42), Color(0.72, 0.62, 0.42), Color(0.08, 0.07, 0.06), Color(0.1, 0.08, 0.06)],
+	"Rhea": [Color(0.7, 0.55, 0.45), Color(0.96, 0.85, 0.88), Color(0.9, 0.9, 0.92), Color(0.25, 0.15, 0.1), Color(0.95, 0.95, 0.95)],
+	"Salim-chacha": [Color(0.48, 0.33, 0.25), Color(0.92, 0.92, 0.9), Color(0.3, 0.3, 0.32), Color(0.75, 0.75, 0.72), Color(0.2, 0.15, 0.1)],
+	"Mehta-sir": [Color(0.6, 0.45, 0.36), Color(0.12, 0.12, 0.14), Color(0.35, 0.3, 0.25), Color(0.3, 0.3, 0.3), Color(0.15, 0.1, 0.08)],
 }
 
 var cfg: Node
@@ -73,6 +79,8 @@ var giver_npcs := {}               ## name -> Humanoid
 var chase: ChaseRunner
 var bot: StoryBot
 var autoplay := false
+var story_mode := false            ## --story: the bot plays the whole story, across month reloads
+static var _resuming := false      ## a month change reloaded the scene: keep the save
 var new_game := false
 var shots_out := ""
 var _touch_interact := false
@@ -88,6 +96,7 @@ var heat := Heat.new()
 var police: PoliceChase
 var _dialog_cb := Callable()       ## non-mission dialogue (borrow, caught) answers here
 var meter: MeterDown
+var cutscene: CutscenePlayer
 var deliveries: TempoDeliveries
 var ride: HailedRide               ## Adi in the back of a hailed auto or taxi
 var _meter_obj := false            ## the HUD objective belongs to Meter Down
@@ -112,8 +121,13 @@ func _ready() -> void:
 			new_game = true
 		elif a.begins_with("--shots-out="):
 			shots_out = a.substr(12)
-	if autoplay:
+		elif a == "--story":
+			story_mode = true
+	if autoplay and not _resuming:
 		new_game = true
+	if _resuming:
+		new_game = false
+	_resuming = false
 	var vp := get_viewport()
 	vp.scaling_3d_scale = cfg.render_scale
 	vp.use_occlusion_culling = cfg.occlusion
@@ -209,6 +223,10 @@ func _ready() -> void:
 	dialogue = DialogueBox.new()
 	ui.add_child(dialogue)
 	dialogue.finished.connect(_on_dialogue_finished)
+	cutscene = CutscenePlayer.new()
+	add_child(cutscene)
+	cutscene.finished.connect(_on_cutscene_finished)
+	runner.pay_requested.connect(_on_pay_requested)
 	rhythm = RhythmOverlay.new()
 	ui.add_child(rhythm)
 	rhythm.finished.connect(_on_rhythm_finished)
@@ -335,19 +353,36 @@ func _vehicle_of(kind: String) -> Vehicle:
 # ---------------------------------------------------------------- givers
 
 func _spawn_givers() -> void:
-	for m in MissionDefs.all():
+	_place_givers()
+
+
+## Each giver stands at the start of their next open mission; a giver with
+## nothing open steps out of the world until they have.
+func _place_givers() -> void:
+	var placed := {}
+	var running_giver: String = runner.mission.get("giver", "") if runner.is_running() else ""
+	for m in MissionDefs.available(state):
 		var g: String = m.giver
-		if giver_npcs.has(g) or not GIVER_LOOKS.has(g):
+		if placed.has(g) or g == running_giver or not GIVER_LOOKS.has(g):
 			continue
-		var outfit = Humanoid.giver_outfit(g)
-		var h := Humanoid.create(0, outfit if not outfit.is_empty() else GIVER_LOOKS[g])
-		h.name = "Giver_" + g
-		add_child(h)
+		placed[g] = true
+		var h: Humanoid = giver_npcs.get(g)
+		if h == null:
+			var outfit = Humanoid.giver_outfit(g)
+			h = Humanoid.create(0, outfit if not outfit.is_empty() else GIVER_LOOKS[g])
+			h.name = "Giver_" + g
+			add_child(h)
+			giver_npcs[g] = h
 		var pos: Vector3 = m.start
-		h.global_position = Vector3(pos.x, CityLayout.KERB_H, pos.z) + _giver_offset(pos)
-		h.look_at(Vector3(pos.x, h.global_position.y, pos.z), Vector3.UP)
+		h.visible = true
+		var off := _giver_offset(pos)
+		h.global_position = Vector3(pos.x, CityLayout.KERB_H, pos.z) + off
+		if off.length() > 0.1:
+			h.look_at(Vector3(pos.x, h.global_position.y, pos.z), Vector3.UP)
 		h.set_speed(0.0)
-		giver_npcs[g] = h
+	for g in giver_npcs:
+		if not placed.has(g) and g != running_giver:
+			giver_npcs[g].visible = false
 
 
 ## Stand the giver on the building side of the footpath, facing the marker.
@@ -365,6 +400,7 @@ func _refresh_givers() -> void:
 		giver_markers[id].queue_free()
 	giver_markers.clear()
 	var list: Array = []
+	_place_givers()
 	if not runner.is_running():
 		for m in MissionDefs.available(state):
 			_add_giver_marker(m.id, m.start, Color(0.95, 0.68, 0.25))
@@ -417,6 +453,8 @@ func start_mission(id: String) -> void:
 		giver_markers[k].queue_free()
 	giver_markers.clear()
 	hud.toast(m.title, 2.5)
+	runner.global_flags = state.flags
+	runner.heat_level = heat.level
 	runner.start(m)
 
 
@@ -441,6 +479,14 @@ func _on_step_started(s: Dictionary) -> void:
 			_frame_talk(s.get("speaker", ""))
 		"rhythm":
 			rhythm.open(s)
+		"cutscene":
+			hud.visible = false
+			touch.visible = false
+			cutscene.play(s.shots, dialogue)
+		"escape":
+			heat.crime(int(s.level))
+			if heat.level < int(s.level):
+				heat.crime(int(s.level))
 		"chase":
 			if chase:
 				chase.queue_free()
@@ -472,12 +518,26 @@ func _frame_talk(speaker: String) -> void:
 
 
 func _on_dialogue_finished(choice: int) -> void:
+	if cutscene.active:
+		return
 	if _dialog_cb.is_valid():
 		var cb := _dialog_cb
 		_dialog_cb = Callable()
 		cb.call(choice)
 		return
 	runner.talk_done(choice)
+
+
+func _on_cutscene_finished() -> void:
+	hud.visible = true
+	touch.visible = cfg.is_touch()
+	runner.cutscene_done()
+
+
+func _on_pay_requested(amount: int) -> void:
+	var paid := mini(amount, state.money)
+	state.money -= paid
+	hud.toast("Paid ₹%d%s" % [paid, "" if paid == amount else " (all you had; the rest goes on the khata)"], 3.0)
 
 
 func _on_rhythm_finished(score: float) -> void:
@@ -506,8 +566,43 @@ func _on_mission_completed(m: Dictionary) -> void:
 		chase.queue_free()
 		chase = null
 	runner.abort()
+	if m.get("final", false):
+		_show_credits()
+	var nm := int(m.get("advance_month", 0))
+	if nm > state.month():
+		state.day = maxi(state.day, (nm - MapLayout.START_MONTH) * StoryState.DAYS_PER_MONTH + 1)
+		save_game()
+		_month_card(nm)
+		return
 	_refresh_givers()
 	save_game()
+
+
+const MONTHS := {6: "June", 7: "July", 8: "August", 9: "September"}
+const MONTH_LINES := {
+	7: "July. The rains are here, and Fort has opened up.",
+	8: "August. Colaba and the waterfront are open.",
+	9: "September. Ganpati is coming. The mills are open.",
+}
+
+
+## A new month opens a new district: show the title card, then rebuild the
+## world from the save so the district walls, traffic and police all know.
+func _month_card(month: int) -> void:
+	hud.big_title = MONTHS.get(month, "")
+	hud.big_sub = MONTH_LINES.get(month, "")
+	hud.big_t = 4.0
+	await get_tree().create_timer(3.5).timeout
+	if is_inside_tree():
+		_resuming = true
+		get_tree().reload_current_scene()
+
+
+func _show_credits() -> void:
+	state.flags["story_done"] = true
+	hud.big_title = "Bombay Tera Adda"
+	hud.big_sub = "The end. The city is still yours."
+	hud.big_t = 8.0
 
 
 func _on_mission_failed(m: Dictionary, reason: String) -> void:
@@ -634,7 +729,7 @@ func _process(delta: float) -> void:
 		return
 	_gather_input(delta)
 	_update_map_screen(delta)
-	var busy := dialogue.is_open() or rhythm.visible or map_screen.visible
+	var busy := dialogue.is_open() or rhythm.visible or map_screen.visible or cutscene.active
 	if busy:
 		input.move = Vector2.ZERO
 		input.throttle = 0.0
@@ -693,6 +788,7 @@ func _process(delta: float) -> void:
 	if runner.is_running():
 		if chase:
 			runner.chase_pos = chase.global_position
+		runner.heat_level = heat.level
 		runner.tick(delta, focus, player.in_vehicle.kind if driving else "")
 	elif _meter_obj:
 		hud.has_objective = true

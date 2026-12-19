@@ -61,6 +61,13 @@ func _initialize() -> void:
 				_err(sw, "unknown vehicle " + str(s.vehicle))
 			if s.has("pos") and not mp.district_open(s.pos, int(m.get("month", 6))):
 				_err(sw, "pos in a closed district for month %d" % int(m.get("month", 6)))
+			if t == "chase":
+				var closed := 0
+				for cp in s.path:
+					if not mp.district_open(cp, int(m.get("month", 6))):
+						closed += 1
+				if closed > 0:
+					_err(sw, "chase path: %d of %d points in closed districts" % [closed, s.path.size()])
 			if t == "talk" or t == "cutscene":
 				var lines: Array = s.get("lines", [])
 				if t == "cutscene":

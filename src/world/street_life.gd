@@ -626,9 +626,16 @@ static func build_streets(c: Vector2i, o: Vector3, props: Array[MeshBuilder], cu
 				if L < r + 9.0 or map.e_rank[ee] > 3:
 					continue
 				var from_a: bool = map.e_a[ee] == nd
-				if _sharpest(map, nd, ee) > 0.82:
-					continue      # a narrow fork: crossings would overlap
-				_crossing(map, ee, from_a, r, o, ground)
+				var sharp := _sharpest(map, nd, ee)
+				if sharp > 0.9:
+					continue      # a narrow fork: no room for a crossing
+				# pull the crossing back far enough that it clears the
+				# neighbouring arm's crossing: half-width / tan(angle / 2)
+				var tan_half := sqrt((1.0 - sharp) / (1.0 + sharp))
+				var back := maxf(r, (r + 0.5) / maxf(tan_half, 0.05))
+				if L < back + 9.0:
+					continue
+				_crossing(map, ee, from_a, back, o, ground)
 				if major >= 2 and map.e_rank[ee] <= 2:
 					if _signal(map, ee, from_a, r, o, props, solids):
 						stats.signals += 1
@@ -639,6 +646,8 @@ static func build_streets(c: Vector2i, o: Vector3, props: Array[MeshBuilder], cu
 
 
 ## Largest cosine between edge e's direction out of node nd and any other arm.
+## (A crossing on each arm spans the carriageway, so two arms closer than
+## 90 degrees need their crossings pulled back from the node.)
 static func _sharpest(map: MapData, nd: int, e: int) -> float:
 	var d := _arm_dir(map, nd, e)
 	var best := -1.0

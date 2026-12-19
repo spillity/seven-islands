@@ -240,18 +240,23 @@ static func _shelter(m: MeshBuilder, b: MeshBuilder, xf: Transform3D, rng: Rando
 ## recorded: people at railings, plants, clotheslines, roof tanks and dishes,
 ## a shopkeeper on a stool. Building frame: front face at z 0 facing +Z.
 ## Returns how many people were added.
-static func dress_building(bd: BlockGenerator.Building, spots: Array, seed_v: int, props: MeshBuilder, cuts: MeshBuilder, life: MeshBuilder, budget: int) -> int:
+static func dress_building(bd: BlockGenerator.Building, spots: Array, seed_v: int, props: MeshBuilder, cuts: MeshBuilder, life: MeshBuilder, budget: int, o := Vector3.ZERO) -> int:
 	var rng := _rng(seed_v, 99)
+	var map := MapData.get_map()
 	var lm := MeshBuilder.new()
 	var lc := MeshBuilder.new()
 	var people := 0
-	for sp: Dictionary in spots:
+	# railings first: people up on the balconies and galleries are what
+	# make a street look lived in, so they get the building's budget first
+	var order := spots.filter(func(x: Dictionary) -> bool: return x.k == "balcony" or x.k == "gallery")
+	order.append_array(spots.filter(func(x: Dictionary) -> bool: return x.k != "balcony" and x.k != "gallery"))
+	for sp: Dictionary in order:
 		match sp.k:
 			"balcony":
 				var x: float = sp.x
 				var y: float = sp.y
 				var w: float = sp.w
-				if people < budget and rng.randf() < 0.3:
+				if people < budget and rng.randf() < 0.4:
 					var kind: String = BALCONY_KINDS[rng.randi() % BALCONY_KINDS.size()]
 					var zz := 0.62 if kind.begins_with("lean") else 0.5
 					var lp := Transform3D(_yaw180(), Vector3(x + rng.randf_range(-w * 0.2, w * 0.2), y, zz))
@@ -269,7 +274,7 @@ static func dress_building(bd: BlockGenerator.Building, spots: Array, seed_v: in
 			"gallery":
 				var y: float = sp.y
 				var w: float = sp.w
-				var n := mini(rng.randi_range(0, maxi(1, int(w / 9.0))), budget - people) if rng.randf() < 0.6 else 0
+				var n := mini(rng.randi_range(1, maxi(2, int(w / 4.5))), budget - people) if rng.randf() < 0.8 else 0
 				for k in n:
 					var kind: String = GALLERY_KINDS[rng.randi() % GALLERY_KINDS.size()]
 					var zz := 0.85 if kind.begins_with("lean") else 0.55
@@ -297,20 +302,22 @@ static func dress_building(bd: BlockGenerator.Building, spots: Array, seed_v: in
 					lm.tile()
 			"shop":
 				var x: float = sp.x
+				# shop fronts open on to the raised footpath, or the road near junctions
+				var gy := _street_y(map, bd.xf * Vector3(x, 0, 0.5) + o)
 				if sp.open and rng.randf() < 0.35:
 					var stock := rng.randi() % 3
 					for k in rng.randi_range(1, 3):
 						var px := x + rng.randf_range(-0.9, 0.9)
 						match stock:
-							0: _sack(lm, Vector3(px, 0.0, 0.35), rng)
-							1: _crate(lm, Vector3(px, 0.0, 0.35), rng, true)
-							_: lm.box(Vector3(px, 0.25, 0.3), Vector3(0.5, 0.5, 0.4), Color(0.75, 0.62, 0.45))
+							0: _sack(lm, Vector3(px, gy, 0.35), rng)
+							1: _crate(lm, Vector3(px, gy, 0.35), rng, true)
+							_: lm.box(Vector3(px, gy + 0.25, 0.3), Vector3(0.5, 0.5, 0.4), Color(0.75, 0.62, 0.45))
 				if sp.open and people < budget and rng.randf() < 0.18:
 					var kind: String = ["sit_m", "sit_old", "sit_phone"][rng.randi() % 3]
 					var sx := x + rng.randf_range(-0.6, 0.6)
-					_stool(lm, Vector3(sx, 0.0, 0.45))
+					_stool(lm, Vector3(sx, gy, 0.45))
 					var hy := StreetPeople.seat_height(kind)
-					_person(life, kind, bd.xf * Transform3D(_yaw180(), Vector3(sx, 0.47 + 0.07 - hy, 0.42)), rng)
+					_person(life, kind, bd.xf * Transform3D(_yaw180(), Vector3(sx, gy + 0.47 + 0.07 - hy, 0.42)), rng)
 					people += 1
 			"roof":
 				var h: float = sp.h
@@ -346,6 +353,19 @@ static func dress_building(bd: BlockGenerator.Building, spots: Array, seed_v: in
 	props.append_transformed(lm, bd.xf)
 	cuts.append_transformed(lc, bd.xf)
 	return people
+
+
+## Ground height at a world point by a road: kerb top on the footpath
+## (MapData.walk_pos rules), else 0.
+static func _street_y(map: MapData, wp: Vector3) -> float:
+	var rd := map.nearest_road(wp, 14.0)
+	if rd.is_empty():
+		return 0.0
+	var e: int = rd.e
+	if rd.dist > float(map.e_w[e]) * 0.5 + MapData.FOOT + 0.3:
+		return 0.0
+	var side := 1.0 if (wp - (rd.pos as Vector3)).dot(Vector3((rd.dir as Vector3).z, 0, -(rd.dir as Vector3).x)) > 0.0 else -1.0
+	return map.walk_pos(e, side, rd.s, 0.0).y if map.walk_side_ok(e, side) else 0.0
 
 
 static func _person(life: MeshBuilder, kind: String, xf: Transform3D, rng: RandomNumberGenerator) -> void:

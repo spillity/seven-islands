@@ -21,8 +21,8 @@ const SKIRT := 2.6              ## coast face depth below ground
 const FLOOR_H := BlockGenerator.FLOOR_H
 const QUADS := [Vector2(0, 0), Vector2(100, 0), Vector2(0, 100), Vector2(100, 100)]
 const STYLE_NAMES := ["chawl", "art_deco", "colonial", "shop_house", "mill", "tower"]
-const LIFE_PER_BUILDING := 3    ## most baked people one building gets
-const LIFE_PER_CELL := 90      ## most baked people on the buildings of one cell
+const LIFE_PER_BUILDING := 5    ## most baked people one building gets
+const LIFE_PER_CELL := 140     ## most baked people on the buildings of one cell
 
 static var _ground_style := {
 	MapData.G.LAND: ["dust", 3.0, Color(0.74, 0.68, 0.62)], MapData.G.ROAD: ["dust", 3.0, Color(0.74, 0.68, 0.62)],
@@ -88,7 +88,12 @@ static func generate(c: Vector2i, world_seed: int) -> Node3D:
 		boards.append(MeshBuilder.new())
 	var count := 0
 	var people := 0
-	for bi in map.buildings_in_cell(c):
+	# spread the cell's people over all its buildings: a fair share each, in
+	# a hashed order so the cap does not empty one end of the cell
+	var in_cell: Array = Array(map.buildings_in_cell(c))
+	in_cell.sort_custom(func(a: int, b: int) -> bool: return hash(a * 7919) < hash(b * 7919))
+	var per_bd := clampi(ceili(LIFE_PER_CELL * 1.6 / maxf(1.0, in_cell.size())), 2, LIFE_PER_BUILDING)
+	for bi: int in in_cell:
 		var row: Array = map.buildings[bi]
 		var bd := _building_of(row, o)
 		var brng := RandomNumberGenerator.new()
@@ -100,7 +105,7 @@ static func generate(c: Vector2i, world_seed: int) -> Node3D:
 		var bo := MeshBuilder.new()
 		var spots := []
 		BlockGenerator._build_building(bd, s, d, brng, cu, bo, spots)
-		people += StreetLife.dress_building(bd, spots, int(row[7]), props[q], cuts[q], life[q], mini(LIFE_PER_BUILDING, LIFE_PER_CELL - people))
+		people += StreetLife.dress_building(bd, spots, int(row[7]), props[q], cuts[q], life[q], mini(per_bd, LIFE_PER_CELL - people), o)
 		boards[q].append_transformed(bo, bd.xf)
 		shells[q].append_transformed(s, bd.xf)
 		details[q].append_transformed(d, bd.xf)

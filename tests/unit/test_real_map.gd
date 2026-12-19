@@ -107,8 +107,8 @@ func test_cell_builds_roads_buildings_and_collision():
 	var n := CityCell.generate(c, 71995)
 	assert_gt(int(n.get_meta("buildings")), 10)
 	# PC budget: buildings ~45k, street life (baked people, stalls, poles,
-	# wires, roof clutter) up to ~100k more; ranges hide most of it
-	assert_lt(int(n.get_meta("triangles")), 170000, "cell triangle budget")
+	# wires, roof clutter) up to ~130k more; ranges hide most of it
+	assert_lt(int(n.get_meta("triangles")), 200000, "cell triangle budget")
 	assert_not_null(n.get_node_or_null("Ground"))
 	assert_not_null(n.get_node_or_null("Collision"))
 	n.free()

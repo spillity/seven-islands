@@ -628,12 +628,19 @@ static func _build_building(bd: Building, shell: MeshBuilder, detail: MeshBuilde
 			cut.tile("railing", Vector2(1.0, 0.95), Vector2(0, -0.12))
 			cut.box(Vector3(0, y + 0.6, 1.17), Vector3(w, 0.95, 0.03), Color(0.9, 0.9, 0.9), Basis.IDENTITY, false, false)
 			if rng.randf() < 0.75:
-				var lx := rng.randf_range(-w * 0.4, w * 0.3)
+				# the line stays on the gallery: clamped to the facade (same
+				# random numbers, so the building is otherwise unchanged)
+				var lx := maxf(-w * 0.5 + 0.5, minf(rng.randf_range(-w * 0.4, w * 0.3), w * 0.5 - 4.2))
+				var lx1 := minf(lx + 4.0, w * 0.5 - 0.1)
 				for k in rng.randi_range(2, 6):
-					detail.tile("laundry_%d" % (rng.randi() % 6), Vector2.ONE, Vector2.ZERO, true)
-					detail.box(Vector3(lx + k * 0.65, y + 1.75, 1.05), Vector3(0.55, 0.75 + rng.randf() * 0.3, 0.03), white)
+					var tl := "laundry_%d" % (rng.randi() % 6)
+					var hh := 0.75 + rng.randf() * 0.3
+					if lx + k * 0.65 + 0.3 > lx1:
+						continue
+					detail.tile(tl, Vector2.ONE, Vector2.ZERO, true)
+					detail.box(Vector3(lx + k * 0.65, y + 1.75, 1.05), Vector3(0.55, hh, 0.03), white)
 				detail.tile()
-				detail.beam(Vector3(lx - 0.4, y + 2.15, 1.05), Vector3(lx + 4.0, y + 2.15, 1.05), 0.02, Palette.WIRE)
+				detail.beam(Vector3(lx - 0.4, y + 2.15, 1.05), Vector3(lx1, y + 2.15, 1.05), 0.02, Palette.WIRE)
 			if spots != null:
 				spots.append({"k": "gallery", "y": y + 0.16, "w": w, "z": 0.62, "f": f})
 		if bd.style == "art_deco":

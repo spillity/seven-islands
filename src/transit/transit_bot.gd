@@ -171,6 +171,15 @@ func _process(delta: float) -> void:
 			if _t > 2.0:
 				_shot("off_train")
 				_log("rides taken: %d" % transit.rides_taken)
+				var ms: Control = game.map_screen
+				ms.player_pos = game.player.global_position
+				ms.month = transit.month
+				ms.open()
+				_go("map")
+		"map":
+			if _t > 1.0:
+				_shot("map")
+				game.map_screen.close()
 				_finish(0 if transit.rides_taken >= 2 else 1)
 
 

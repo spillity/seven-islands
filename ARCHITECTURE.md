@@ -142,3 +142,39 @@ TrafficManager) stays for the benchmark scenes only.
   curved turns, spawns past the fog and out of view, cars knocked by the
   player stop and get shoved. Crowd and smart NPCs walk the footpaths.
 - Review renders: `tools/map_views.gd`.
+
+
+## Public transport (Dec 19 2026)
+
+Owned by the transit thread; everything lives in `src/transit/`, plus
+marked one-line hooks in `game_world.gd` (search for "transit").
+
+- `tools/transit/build_transit.py` turns `data/map/map.json` into
+  `data/transit/transit.json` (CI fails if it drifts): three local-train lines
+  on the real OSM rail corridors, smoothed into one centre line each (Sea Line
+  on the Western corridor, Mill Line on the Central, Dock Line on the Harbour,
+  which shares the Mill Line's track out of The Terminus), 19 stations with
+  invented names, level crossings; ten SBT (Saat Bet Transport) bus routes,
+  each a closed kerb-lane loop on the road graph with A* that keeps to
+  one-way rules and prefers main roads, and 140 shared stops with invented
+  names.
+- `TransitNet` loads it. `TransitWorld` builds the fixed parts per 200 m
+  cell: raised ballast beds, sleepers, rails, OHE masts and wires, compound
+  walls, stations (side platforms at real 840 mm height, canopies, name
+  boards in Devanagari and English, live next-train indicators, benches, tea
+  stall, booking office, stairs, end ramps), crossing barriers, and bus
+  shelters with name and route boards.
+- `TrainService`: timetable, no simulation. A train's place is a pure
+  function of the transit clock and its departure number (one every 4 min
+  per line): in from off the north edge, all stations to the terminus,
+  layover, crossover, back north. 9-car rakes of 20.6 m, kinematic bodies
+  only near the player. Barriers drop and traffic waits.
+- `BusService`: every bus simulated along its loop (cheap), with gap keeping
+  against traffic, other buses and the player, dwell at every stop, layover
+  at the ends; bodies only near the player. Traffic queues behind them.
+- `TransitPeople`: pooled Humanoids waiting, sitting, boarding and alighting
+  at stops and platforms near the player.
+- `Transit` is the facade the game uses: prompts, boarding dialogue (pick a
+  stop or station, pay the fare), rides (bus camera, or Adi standing in the
+  open doorway), E dozes to your stop (fade, honest clock jump), TC fines.
+- Test: `tests/unit/test_transit.gd`; `--transit-bot` rides a bus and a train.

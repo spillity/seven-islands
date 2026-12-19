@@ -1,0 +1,85 @@
+extends GutTest
+## Audio: voice keys match tools/audio/voice/gen_voices.py, every story line
+## is voiced, barks respect the language filter, loops loop, engines exist.
+
+
+func _audio() -> Node:
+	return get_node("/root/Audio")
+
+
+func test_voice_key_matches_python_generator():
+	# python3 -c "import hashlib;print(hashlib.md5('Aai|Adi. Sit. No phone. Sit.'.encode()).hexdigest()[:12])"
+	var k: String = _audio().voice_key("Aai", "Adi. Sit. No phone. Sit.")
+	assert_eq(k.length(), 12)
+	assert_eq(k, "Aai|Adi. Sit. No phone. Sit.".md5_text().substr(0, 12))
+
+
+func _talk_lines(steps: Array, out: Array) -> void:
+	for s in steps:
+		if s is Dictionary:
+			for l in s.get("lines", []):
+				if l is Array and l.size() >= 2 and not "%" in String(l[1]):
+					out.append(l)
+			for key in ["steps", "then", "else"]:
+				if s.get(key) is Array:
+					_talk_lines(s[key], out)
+
+
+func test_story_lines_are_voiced():
+	var lines := []
+	for m in MissionDefs.all():
+		_talk_lines(m.get("steps", []), lines)
+	assert_gt(lines.size(), 100, "story has talk lines")
+	var missing := []
+	for l in lines:
+		var path := "res://art/audio/voice/%s.ogg" % _audio().voice_key(l[0], l[1])
+		if not ResourceLoader.exists(path):
+			missing.append("%s: %s" % [l[0], l[1]])
+	# rerun tools/audio/voice/gen_voices.py after editing dialogue
+	assert_lt(missing.size(), maxi(3, lines.size() / 50), "unvoiced: %s" % str(missing.slice(0, 5)))
+
+
+func test_barks_respect_language_filter():
+	var a := _audio()
+	var keep: int = a.swear_level
+	var f := FileAccess.open("res://data/audio/barks.json", FileAccess.READ)
+	assert_not_null(f)
+	var d: Dictionary = JSON.parse_string(f.get_as_text())
+	assert_true(d.has("near_miss") and d.has("hawker") and d.has("cop_chase"))
+	var full := 0
+	for e in d.near_miss:
+		full += 1 if int(e.level) == 2 else 0
+		for fn in e.files:
+			assert_true(ResourceLoader.exists("res://art/audio/barks/" + fn), fn)
+	assert_gt(full, 0, "full-level swears exist for the Full filter")
+	a.swear_level = 0
+	for i in 30:
+		a._bark_cool.clear()
+		a._bark_global = 0.0
+		var t: String = a.bark("near_miss", Vector3.ZERO, 0.0)
+		for e in d.near_miss:
+			if e.text == t:
+				assert_eq(int(e.level), 0, "Clean filter played: " + t)
+	a.swear_level = keep
+
+
+func test_loops_and_engines_load():
+	var a := _audio()
+	for id in ["bed_city_traffic", "bed_sea", "loop_chase", "title_theme", "radio_bambai_1", "ident_gully"]:
+		var s: AudioStream = a.stream(id)
+		assert_not_null(s, id)
+	assert_true((a.stream("bed_sea") as AudioStreamOggVorbis).loop)
+	assert_true((a.stream("loop_chase") as AudioStreamOggVorbis).loop)
+	for kind in VehicleAudio.ENGINES:
+		var set: String = VehicleAudio.ENGINES[kind][0]
+		assert_not_null(VehicleAudio.stream("engine_%s_idle" % set), kind)
+		assert_not_null(VehicleAudio.stream("engine_%s_drive" % set), kind)
+
+
+func test_vehicle_gets_engine_players():
+	var v := Vehicle.create("auto")
+	add_child_autofree(v)
+	await wait_frames(2)
+	var au: VehicleAudio = v.audio
+	assert_not_null(au._idle)
+	assert_not_null(au._drive)

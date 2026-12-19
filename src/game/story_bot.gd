@@ -1,0 +1,363 @@
+class_name StoryBot
+extends Node
+## Plays the June missions start to finish (--autoplay) so CI and the lead
+## can check the whole flow in the real scene: walks up to each giver, reads
+## the dialogue, rides the scooter, chases, frames the photos and plays the
+## dhol. Travel is by hops along the straight line to the objective (it is
+## a flow test, not a driving test). Writes a screenshot per beat and a
+## log, then quits with 0 if every mission completed.
+
+const ORDER := ["home_1", "rider_1", "tapri_1", "creator_1", "dhol_1", "zipzap"]
+## --story: every story mission in MissionDefs order, whichever is open next.
+static var story_completed := 0
+static var story_t := 0.0
+static var ride_tested := false
+const HOP_SPEED := 40.0           ## m/s while travelling to an objective
+const TIMEOUT := 420.0
+const STORY_TIMEOUT := 3600.0
+
+var _snap_spots := {}
+
+var world: Node
+var out_dir := ""
+var t := 0.0
+var idx := 0
+var log_lines: PackedStringArray = []
+var done := false
+var _wait := 1.5
+var _shots := 0
+var _beat := ""
+var _pending_interact := false
+var _snap_i := 0
+var _completed := 0
+var _aim_tries := 0
+var _misses := 0
+var _shot_ride := false
+var _ride_t := 0.0
+var _ride_start := Vector3.ZERO
+
+const RIDE_TEST := 7.0             ## seconds of real scooter riding before the missions
+
+
+func _init(w: Node, dir: String) -> void:
+	world = w
+	out_dir = dir
+	name = "StoryBot"
+
+
+func _ready() -> void:
+	if out_dir == "":
+		out_dir = OS.get_user_data_dir().path_join("autoplay")
+	DirAccess.make_dir_recursive_absolute(out_dir)
+	world.runner.completed.connect(_on_completed)
+	world.runner.failed.connect(_on_failed)
+	_log("autoplay start")
+
+
+func _on_completed(m: Dictionary) -> void:
+	_completed += 1
+	story_completed += 1
+	_wait = 1.0
+	_log("completed %s (day %d, money %d)" % [m.get("id", "?"), world.state.day, world.state.money])
+
+
+func _on_failed(m: Dictionary, reason: String) -> void:
+	_log("FAILED step %d of %s: %s" % [world.runner.step_index, m.get("id", "?"), reason])
+
+
+func _log(s: String) -> void:
+	var line := "[%6.1f] %s" % [t, s]
+	print("STORYBOT ", line)
+	log_lines.append(line)
+
+
+func shot(label: String) -> void:
+	_shots += 1
+	if DisplayServer.get_name() == "headless":
+		return
+	var img := world.get_viewport().get_texture().get_image()
+	if img == null or img.is_empty():
+		return
+	var path := out_dir.path_join("%02d_%s.png" % [_shots, label])
+	img.save_png(path)
+	_log("shot " + path.get_file())
+
+
+## Fills input for this frame; may also move Adi directly.
+func step(input: PlayerInput) -> void:
+	var delta := get_process_delta_time()
+	t += delta
+	story_t += delta
+	input.move = Vector2.ZERO
+	input.throttle = 0.0
+	input.brake = 0.0
+	input.steer = 0.0
+	input.look = Vector2.ZERO
+	input.interact = false
+	if done:
+		return
+	if (t > TIMEOUT and not world.story_mode) or story_t > STORY_TIMEOUT:
+		_finish("timeout")
+		return
+	if _pending_interact:
+		_pending_interact = false
+		input.interact = true
+		return
+	_wait -= delta
+	if _wait > 0.0:
+		return
+	var r: MissionRunner = world.runner
+	if _ride_t < RIDE_TEST and not ride_tested:
+		_ride_test(input, delta)
+		return
+	ride_tested = true
+	if world.hud.big_t > 0.0:
+		return                     # month card / end title showing
+	if not r.is_running():
+		var id := ""
+		if world.story_mode:
+			if world.state.flags.has("story_done"):
+				_finish("ok")
+				return
+			var av: Array[Dictionary] = MissionDefs.available(world.state)
+			if av.is_empty():
+				_log("story: nothing available (month %d, done %s)" % [world.state.month(), world.state.completed])
+				_finish("stuck")
+				return
+			id = av[0].id
+		else:
+			if idx >= ORDER.size():
+				_finish("ok")
+				return
+			id = ORDER[idx]
+		var marker: WorldMarker = world.giver_markers.get(id)
+		if marker == null:
+			_log("no giver marker for %s" % id)
+			_finish("missing giver")
+			return
+		if world.player.in_vehicle:
+			world.player.exit_vehicle()
+		var mp: Vector3 = marker.global_position
+		var rr := MapData.get_map().nearest_road(mp, 40.0)
+		var stand := mp + Vector3(0, 0.3, 1.2)
+		if not rr.is_empty():
+			var to_road: Vector3 = rr.pos - mp
+			to_road.y = 0.0
+			stand = mp + to_road.normalized() * 1.4 + Vector3(0, 0.3, 0)
+		if _travel(stand, delta):
+			_face_toward(mp + Vector3(0, 1.5, 0))
+			shot("%s_giver" % id)
+			_pending_interact = true
+			idx += 1
+			_wait = 0.6
+		return
+	var s := r.step()
+	if world.cutscene.active:
+		if world.dialogue.is_open():
+			if world.dialogue.index == 0 and world.dialogue._reveal >= 1.0 and _beat != "cut_%s_%d_%d" % [r.mission.id, r.step_index, world.cutscene._i]:
+				_beat = "cut_%s_%d_%d" % [r.mission.id, r.step_index, world.cutscene._i]
+				shot("%s_cut%d" % [r.mission.id, r.step_index])
+			world.dialogue.advance()
+			world.dialogue.advance()
+			_wait = 0.3
+		return
+	match s.type:
+		"escape":
+			# a flow test: wait for the jeeps to show, then pay chai-paani
+			if _beat != "escape_%s_%d" % [r.mission.id, r.step_index]:
+				_beat = "escape_%s_%d" % [r.mission.id, r.step_index]
+				_wait = 3.0
+				return
+			if world.dialogue.is_open():
+				world.dialogue.advance(0)
+				return
+			_log("escape step: clearing heat %d" % world.heat.level)
+			shot("%s_escape" % r.mission.id)
+			world.heat.clear()
+			_wait = 1.5
+		"talk":
+			if world.dialogue.is_open():
+				if world.dialogue.showing_choices:
+					shot("%s_choice" % r.mission.id)
+					world.dialogue.advance(0)
+				else:
+					if world.dialogue.index == 0 and world.dialogue._reveal >= 1.0:
+						shot("%s_talk%d" % [r.mission.id, r.step_index])
+					world.dialogue.advance()
+					world.dialogue.advance()
+				_wait = 0.35
+		"goto", "run":
+			if s.get("need", "any") == "vehicle" and world.player.in_vehicle == null:
+				var want: String = s.get("vehicle", "scooter")
+				var v: Vehicle = world._vehicle_of(want)
+				var p: Vector3 = world.player.global_position
+				if v == null:
+					v = world._add_borrowed(want, 0, Transform3D(Basis.IDENTITY, p))
+				v.place(p + Vector3(1.5, 0.3, 0), Vector3(0, 0, 1))
+				_pending_interact = true
+				_wait = 0.8
+				return
+			var cur: Vector3 = world._focus()
+			if world.player.in_vehicle and _beat != "ride_%s_%d" % [r.mission.id, r.step_index] and cur.distance_to(s.pos) < 120.0 and cur.distance_to(s.pos) > 40.0:
+				_beat = "ride_%s_%d" % [r.mission.id, r.step_index]
+				var v: Vehicle = world.player.in_vehicle
+				v.place(Vector3(cur.x, 0.3, cur.z), (s.pos - cur).normalized())
+				_wait = 1.2
+				return
+			if _beat == "ride_%s_%d" % [r.mission.id, r.step_index] and _wait <= 0.0 and not _shot_ride:
+				_shot_ride = true
+				shot("%s_riding%d" % [r.mission.id, r.step_index])
+			if _travel(s.pos, delta):
+				_wait = 0.5
+				_shot_ride = false
+				shot("%s_arrive%d" % [r.mission.id, r.step_index])
+		"chase":
+			var c: ChaseRunner = world.chase
+			if c == null:
+				return
+			if _beat != "chase_" + r.mission.id:
+				_beat = "chase_" + r.mission.id
+				_face_toward(c.global_position + Vector3(0, 1.0, 0))
+				shot("%s_chase" % r.mission.id)
+				_wait = 2.0
+				return
+			_travel(c.global_position + Vector3(-1.0, 0.3, 0), delta)
+		"snap":
+			var targets: Array = s.targets
+			for tg in targets:
+				if r.snapped.has(tg.id):
+					continue
+				if world.player.in_vehicle:
+					world.player.exit_vehicle()
+				if not _snap_spots.has(tg.id) and world._focus().distance_to(tg.pos) > 60.0:
+					_travel(Vector3(tg.pos.x, 0.3, tg.pos.z), delta)
+					return
+				var spot: Vector3 = _snap_spot(tg)
+				if _travel(spot, delta):
+					_face_toward(tg.pos)
+					var c: Camera3D = world.cam.camera
+					var aim := (-c.global_transform.basis.z).dot((tg.pos - c.global_position).normalized())
+					_aim_tries += 1
+					if aim > 0.995 or _aim_tries > 30:
+						_aim_tries = 0
+						var got: Array = world.take_photo()
+						shot("%s_photo_%s" % [r.mission.id, tg.id])
+						if got.is_empty():
+							_misses += 1
+							_log("photo missed %s (aim %.3f), try %d, cam %s, dist %.1f, step %s" % [tg.id, aim, _misses, c.global_position, c.global_position.distance_to(tg.pos), r.step_type()])
+							if _misses >= 3:
+								_finish("photo miss")
+						_wait = 0.6
+				return
+		"rhythm":
+			if world.rhythm.visible and world.rhythm.chart and world.rhythm.chart.t > 6.0 and _beat != "rhythm":
+				_beat = "rhythm"
+				shot("%s_rhythm" % r.mission.id)
+
+
+## Real riding on real physics: get on the scooter, ride south down the
+## lane for a few seconds, photograph it, check it moved and stayed upright.
+func _ride_test(input: PlayerInput, delta: float) -> void:
+	var sc: Vehicle = world._vehicle_of("scooter")
+	if world.player.in_vehicle == null:
+		world.player.global_position = sc.global_position + Vector3(-1.2, 0.2, 0)
+		_ride_start = sc.global_position
+		input.interact = true
+		world.cam.yaw = PI
+		return
+	_ride_t += delta
+	# keep to the lane: aim at the lane point 14 m ahead along the street
+	var map := MapData.get_map()
+	var rr := map.nearest_road(sc.global_position, 30.0)
+	if not rr.is_empty():
+		var f := -sc.global_transform.basis.z
+		var d: int = 1 if f.dot(rr.dir) >= 0.0 else -1
+		var ahead := map.lane_point(rr.e, d, 0, rr.s + 14.0 * d)
+		var to := ahead - sc.global_position
+		to.y = 0.0
+		input.steer = clampf(sc.global_transform.basis.x.dot(to.normalized()) * 2.5, -1.0, 1.0)
+	input.throttle = 1.0 if _ride_t < 5.5 else 0.0
+	input.brake = 0.0 if _ride_t < 5.5 else 1.0
+	if absf(_ride_t - 4.0) < delta * 0.5:
+		shot("scooter_ride")
+	if _ride_t >= RIDE_TEST:
+		var moved := sc.global_position.distance_to(_ride_start)
+		var up := sc.global_transform.basis.y.y
+		_log("ride test: %.1f m in %.0f s, top %.0f km/h, upright %.2f" % [moved, RIDE_TEST, _top_kmh, up])
+		if moved < 30.0 or up < 0.95:
+			_finish("ride test failed")
+			return
+		world.player.exit_vehicle()
+	_top_kmh = maxf(_top_kmh, sc.speed() * 3.6)
+
+
+var _top_kmh := 0.0
+
+
+## Moves Adi (or his vehicle) toward p. Returns true on arrival.
+func _travel(p: Vector3, delta: float) -> bool:
+	var v: Vehicle = world.player.in_vehicle
+	var cur: Vector3 = v.global_position if v else world.player.global_position
+	var to := Vector3(p.x - cur.x, 0, p.z - cur.z)
+	var d := to.length()
+	if d < 1.0:
+		return true
+	var hop := minf(d, HOP_SPEED * delta * 4.0)
+	var np := cur + to / d * hop
+	np.y = p.y if d - hop < 1.0 else maxf(p.y, 0.3)
+	if v:
+		v.place(np, to / d)
+	else:
+		world.player.global_position = np
+		world.player.velocity = Vector3.ZERO
+	world.cam.yaw = atan2(-to.x / d, -to.z / d)
+	return d - hop < 1.0
+
+
+## A footpath spot 20-45 m along the street from a photo target with a clear
+## line of sight to it. Cached per target.
+func _snap_spot(tg: Dictionary) -> Vector3:
+	if _snap_spots.has(tg.id):
+		return _snap_spots[tg.id]
+	var map := MapData.get_map()
+	var target: Vector3 = tg.pos
+	var r := map.nearest_road(target, 150.0)
+	var best := target + Vector3(0, 0.3, 25)
+	BlockStreamer.update_focus(world._focus())
+	BlockStreamer.flush()
+	if not r.is_empty():
+		var space: PhysicsDirectSpaceState3D = world.get_world_3d().direct_space_state
+		var found := false
+		for off: float in [25.0, -25.0, 35.0, -35.0, 18.0, -18.0, 45.0, -45.0]:
+			for side: float in [1.0, -1.0]:
+				var s: float = clampf(r.s + off, 0.0, map.edge_length(r.e))
+				var p := map.walk_pos(r.e, side, s, 0.0)
+				if not map.is_land_at(p):
+					continue
+				var q := PhysicsRayQueryParameters3D.create(p + Vector3(0, 1.6, 0), target, 1)
+				if space.intersect_ray(q).is_empty():
+					best = p + Vector3(0, 0.3, 0)
+					found = true
+					break
+			if found:
+				break
+	_snap_spots[tg.id] = best
+	return best
+
+
+func _face_toward(target: Vector3) -> void:
+	var from: Vector3 = world.cam.camera.global_position
+	var d := target - from
+	world.cam.yaw = atan2(-d.x, -d.z)
+	var h := Vector2(d.x, d.z).length()
+	world.cam.pitch = clampf(atan2(d.y, h), -0.6, 0.3)
+
+
+func _finish(why: String) -> void:
+	done = true
+	_log("autoplay end: %s, %d missions completed" % [why, story_completed if world.story_mode else _completed])
+	var f := FileAccess.open(out_dir.path_join("log.txt"), FileAccess.WRITE)
+	if f:
+		f.store_string("\n".join(log_lines) + "\n")
+	await get_tree().create_timer(0.5).timeout
+	world.quit_game(0 if why == "ok" else 1)

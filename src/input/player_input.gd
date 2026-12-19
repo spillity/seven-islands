@@ -18,6 +18,17 @@ func clear_edges() -> void:
 	look = Vector2.ZERO
 
 
+func clear() -> void:
+	move = Vector2.ZERO
+	look = Vector2.ZERO
+	sprint = false
+	interact = false
+	throttle = 0.0
+	brake = 0.0
+	steer = 0.0
+	horn = false
+
+
 func copy_from(o: PlayerInput) -> void:
 	move = o.move
 	look = o.look

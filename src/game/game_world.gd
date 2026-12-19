@@ -1,0 +1,1331 @@
+extends Node3D
+## The game: June in Girgaon and Marine Drive. Streams the open district,
+## puts Adi, his scooter and four other vehicles in it, places mission
+## givers, runs the missions and saves progress.
+##
+## Command-line options (after `--`): --new-game ignores the save,
+## --autoplay plays every mission with the StoryBot and writes screenshots to
+## --shots-out=DIR, --touch forces the phone controls.
+
+const ENTER_RANGE := 3.5
+const GIVER_RANGE := 3.0
+const AUTOSAVE_EVERY := 60.0
+
+## What the other driver shouts when you hit them (Mumbai street Hindi).
+const SHOUTS := [
+	"अबे! अंधा है क्या?",
+	"ओए! देख के चला ना!",
+	"साला, गाड़ी है या टैंक?",
+	"भाई, ब्रेक किस लिए है?",
+	"अरे बाप रे! पगला गया क्या?",
+	"ए हीरो, लाइसेंस है क्या?",
+	"तेरी तो...! रुक, रुक!",
+	"घर पे बता के आया क्या?",
+]
+
+const PARKED := [
+	# kind, place, metres east, metres south (snapped to the nearest lane)
+	["scooter", "adi_chawl", 0.0, 0.0],
+	["motorbike", "tanvi", 20.0, 10.0],
+	["taxi", "sea_flat", 0.0, 0.0],
+	["hatch", "grant_road", 0.0, 0.0],
+	["tempo", "zipzap_hub", 15.0, 0.0],
+	["auto", "tapri", 14.0, 0.0],
+]
+
+## Traffic kind -> the drivable profile that stands in for it.
+const TRAFFIC_DRIVE := {"car": "hatch", "taxi": "taxi", "bike": "motorbike", "auto": "auto"}
+const BORROW_FEE := {"bike": 100, "auto": 150, "taxi": 200, "car": 250}
+const DRIVER := {
+	"bike": ["Biker", "क्या हुआ भाई? जल्दी बोल।"],
+	"auto": ["Rikshawala", "कहाँ जाना है? मीटर से चलेगा, हाँ।"],
+	"taxi": ["Taxiwala", "बोलो साहब, किधर चलना है?"],
+	"car": ["Driver", "क्या है? हटो सामने से!"],
+}
+const VICTIM_SHOUTS := ["अबे चोर! पुलिस! पुलिस!", "मेरी गाड़ी! पकड़ो साले को!", "अरे रुक, हरामखोर!"]
+const MAX_BORROWED := 3
+
+const GIVER_LOOKS := {
+	"Aai": [Color(0.5, 0.34, 0.24), Color(0.62, 0.15, 0.3), Color(0.62, 0.15, 0.3), Color(0.08, 0.06, 0.05), Color(0.1, 0.08, 0.06)],
+	"ZipZap": [Color(0.45, 0.3, 0.22), Color(0.95, 0.45, 0.1), Color(0.15, 0.15, 0.2), Color(0.05, 0.05, 0.05), Color(0.1, 0.08, 0.06)],
+	"Pandu-kaka": [Color(0.42, 0.28, 0.2), Color(0.88, 0.85, 0.78), Color(0.88, 0.85, 0.78), Color(0.6, 0.6, 0.58), Color(0.25, 0.2, 0.15)],
+	"Tanvi": [Color(0.52, 0.36, 0.26), Color(0.85, 0.75, 0.25), Color(0.2, 0.25, 0.45), Color(0.05, 0.04, 0.03), Color(0.15, 0.1, 0.08)],
+	"Bhau": [Color(0.4, 0.27, 0.2), Color(0.95, 0.9, 0.8), Color(0.95, 0.9, 0.8), Color(0.05, 0.05, 0.05), Color(0.8, 0.45, 0.1)],
+	"Juhi": [Color(0.55, 0.38, 0.28), Color(0.95, 0.5, 0.15), Color(0.85, 0.8, 0.7), Color(0.05, 0.04, 0.03), Color(0.3, 0.2, 0.15)],
+	"Pinto": [Color(0.5, 0.35, 0.26), Color(0.2, 0.3, 0.7), Color(0.15, 0.15, 0.2), Color(0.06, 0.05, 0.05), Color(0.6, 0.45, 0.2)],
+	"Havaldar Shinde": [Color(0.45, 0.31, 0.23), Color(0.72, 0.62, 0.42), Color(0.72, 0.62, 0.42), Color(0.08, 0.07, 0.06), Color(0.1, 0.08, 0.06)],
+	"Rhea": [Color(0.7, 0.55, 0.45), Color(0.96, 0.85, 0.88), Color(0.9, 0.9, 0.92), Color(0.25, 0.15, 0.1), Color(0.95, 0.95, 0.95)],
+	"Salim-chacha": [Color(0.48, 0.33, 0.25), Color(0.92, 0.92, 0.9), Color(0.3, 0.3, 0.32), Color(0.75, 0.75, 0.72), Color(0.2, 0.15, 0.1)],
+	"Mehta-sir": [Color(0.6, 0.45, 0.36), Color(0.12, 0.12, 0.14), Color(0.35, 0.3, 0.25), Color(0.3, 0.3, 0.3), Color(0.15, 0.1, 0.08)],
+}
+
+var cfg: Node
+var state: StoryState
+var player: Player
+var vehicles: Array[Vehicle] = []
+var traffic: RoadTraffic
+var npcs: NpcManager
+var crowd: Crowd
+var cam: ShoulderCamera
+var touch: TouchControls
+var hud: GameHud
+var dialogue: DialogueBox
+var rhythm: RhythmOverlay
+var input := PlayerInput.new()
+var runner := MissionRunner.new()
+var objective_marker: WorldMarker
+var giver_markers := {}            ## mission id -> WorldMarker
+var giver_npcs := {}               ## name -> Humanoid
+var chase: ChaseRunner
+var bot: StoryBot
+var autoplay := false
+var story_mode := false            ## --story: the bot plays the whole story, across month reloads
+static var _resuming := false      ## a month change reloaded the scene: keep the save
+var _paid_in_mission := 0
+var _owed := 0                     ## a pay step Adi couldn't cover yet; taken from the mission reward
+static var _carry: StoryState = null  ## the state handed across that reload (autoplay never saves)
+var new_game := false
+var shots_out := ""
+var _touch_interact := false
+var _touch_snap := false
+var _touch_map := false
+var _map_held := false
+var map_screen: MapScreen
+var _autosave_t := 0.0
+var _failed_reason := ""
+var _zipzap_seed := 1
+var _quitting := false
+var heat := Heat.new()
+var police: PoliceChase
+var _dialog_cb := Callable()       ## non-mission dialogue (borrow, caught) answers here
+var meter: MeterDown
+var cutscene: CutscenePlayer
+var deliveries: TempoDeliveries
+var ride: HailedRide               ## Adi in the back of a hailed auto or taxi
+var transit: Transit               ## buses, trains, stops and stations (src/transit/)
+var _meter_obj := false            ## the HUD objective belongs to Meter Down
+var _hail_rng := RandomNumberGenerator.new()
+var _horn_was := false
+var _steer := 0.0                  ## ramped steering (digital thumbs and keys)
+var _horn_times: Array[float] = []
+
+
+func _ready() -> void:
+	cfg = get_node("/root/Config")
+	if cfg.scenario > 0:
+		# benchmark runs (CI, Test Lab) use the bench scene
+		set_process(false)
+		set_physics_process(false)
+		get_tree().change_scene_to_file.call_deferred("res://scenes/bench_world.tscn")
+		return
+	for a in OS.get_cmdline_user_args():
+		if a == "--autoplay":
+			autoplay = true
+		elif a == "--new-game":
+			new_game = true
+		elif a.begins_with("--shots-out="):
+			shots_out = a.substr(12)
+		elif a == "--story":
+			story_mode = true
+	if autoplay and not _resuming:
+		new_game = true
+	if _resuming:
+		new_game = false
+	_resuming = false
+	var vp := get_viewport()
+	vp.scaling_3d_scale = cfg.render_scale
+	vp.use_occlusion_culling = cfg.occlusion
+	Lighting.golden_hour(self, cfg)
+	BlockStreamer.use_real_map()
+
+	state = null if new_game else StoryState.load_from()
+	if _carry != null:
+		state = _carry
+		_carry = null
+	if state == null:
+		state = StoryState.new()
+	if not _spot_ok(state.player_pos):
+		state.player_pos = Places.pos("adi_chawl") + Vector3(0, 0.2, 0)
+	if not _spot_ok(state.vehicle_pos):
+		state.vehicle_pos = Vector3.ZERO
+
+	var blocks_root := Node3D.new()
+	blocks_root.name = "Blocks"
+	add_child(blocks_root)
+	BlockStreamer.month = state.month()
+	BlockStreamer.attach(blocks_root)
+	BlockStreamer.update_focus(state.player_pos)
+	BlockStreamer.flush()
+	_build_sea_and_edges()
+
+	for spec in PARKED:
+		var v := Vehicle.create(spec[0])
+		add_child(v)
+		var lane: Array = Places.lane_near(Places.pos(spec[1]) + Vector3(spec[2], 0, spec[3]))
+		v.place(lane[0] + Vector3(0, 0.3, 0), lane[1])
+		v.crashed.connect(_on_vehicle_crashed.bind(v))
+		v.tipped.connect(_on_vehicle_tipped.bind(v))
+		vehicles.append(v)
+	var sc := _vehicle_of("scooter")
+	if state.vehicle_pos != Vector3.ZERO and sc:
+		sc.place(state.vehicle_pos, Basis(Vector3.UP, state.vehicle_yaw) * Vector3.FORWARD)
+
+	player = Player.new()
+	add_child(player)
+	player.global_position = state.player_pos
+
+	traffic = RoadTraffic.new()
+	traffic.month = state.month()
+	# real autos stop at Bandra; Aarsh asked for them anyway (playtest, Dec 18 2026)
+	traffic.allow_autos = true
+	add_child(traffic)
+	# transit: scheduled SBT buses replace the random traffic buses
+	traffic.setup(cfg.traffic_cars, 0, cfg.traffic_small, 99, state.player_pos)
+	transit = Transit.new()
+	add_child(transit)
+	transit.setup(self, state.month(), float(state.day) * 3600.0)
+	police = PoliceChase.new()
+	police.month = state.month()
+	police.target = state.player_pos
+	add_child(police)
+	police.caught.connect(_on_caught)
+	meter = MeterDown.new()
+	meter.month = state.month()
+	add_child(meter)
+	meter.toast_fn = func(t: String, sec: float) -> void: hud.toast(t, sec)
+	meter.paid.connect(_on_fare_paid)
+	deliveries = TempoDeliveries.new()
+	deliveries.month = state.month()
+	add_child(deliveries)
+	deliveries.toast_fn = func(t: String, sec: float) -> void: hud.toast(t, sec)
+	deliveries.delivered.connect(func(pay: int, kept: int) -> void:
+		state.money += pay
+		hud.toast("Delivered %d of %d crates: ₹%d" % [kept, TempoDeliveries.CRATES, pay], 3.0))
+	heat.changed.connect(_on_heat_changed)
+	npcs = NpcManager.new()
+	add_child(npcs)
+	npcs.setup(cfg.smart_npcs, 1234, state.player_pos, true, state.month())
+	crowd = Crowd.new()
+	add_child(crowd)
+	crowd.setup(cfg.crowd_size, 777, state.player_pos, true, state.month())
+
+	cam = ShoulderCamera.new()
+	add_child(cam)
+	cam.setup(cfg.far_plane)
+	cam.mode = cfg.camera_mode
+	cam.target = player
+	cam.yaw = PI * 0.5
+	cam.snap()
+
+	var ui := CanvasLayer.new()
+	ui.name = "UI"
+	add_child(ui)
+	hud = GameHud.new()
+	ui.add_child(hud)
+	map_screen = MapScreen.new()
+	touch = TouchControls.new()
+	ui.add_child(touch)
+	touch.visible = cfg.is_touch()
+	touch.interact_pressed.connect(func(): _touch_interact = true)
+	touch.snap_pressed.connect(func(): _touch_snap = true)
+	touch.map_pressed.connect(func(): _touch_map = true)
+	ui.add_child(map_screen)
+	hud.key_hints = not cfg.is_touch()
+	dialogue = DialogueBox.new()
+	ui.add_child(dialogue)
+	dialogue.finished.connect(_on_dialogue_finished)
+	cutscene = CutscenePlayer.new()
+	add_child(cutscene)
+	cutscene.finished.connect(_on_cutscene_finished)
+	runner.pay_requested.connect(_on_pay_requested)
+	rhythm = RhythmOverlay.new()
+	ui.add_child(rhythm)
+	rhythm.finished.connect(_on_rhythm_finished)
+
+	objective_marker = WorldMarker.make(GameHud.TEAL, true, 2.2)
+	add_child(objective_marker)
+	objective_marker.visible = false
+	runner.objective.connect(_on_objective)
+	runner.timer_changed.connect(func(t): hud.timer = maxf(t, 0.0))
+	runner.step_started.connect(_on_step_started)
+	runner.completed.connect(_on_mission_completed)
+	runner.failed.connect(_on_mission_failed)
+	_spawn_givers()
+	_refresh_givers()
+	if has_node("/root/Audio"):
+		get_node("/root/Audio").attach_game(self)   # music, voices, ambience, barks
+
+	if autoplay:
+		bot = StoryBot.new(self, shots_out)
+		add_child(bot)
+		rhythm.autoplay = true
+	if OS.get_cmdline_user_args().has("--transit-bot"):   # transit: ride test
+		add_child(TransitBot.new(self, shots_out))
+	elif DisplayServer.get_name() != "headless" and not cfg.is_touch():
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	if state.completed.is_empty():
+		hud.toast("June. Girgaon. Aai wants a word.", 5.0)
+
+
+# ------------------------------------------------------------------ world
+
+## One ocean under the whole map (cells draw no water, so nothing z-fights
+## at the coast), and invisible walls: the open districts' north and south
+## borders, with striped barricades where roads cross them, and the map's
+## inland edges where the street data stops.
+func _build_sea_and_edges() -> void:
+	var map := MapData.get_map()
+	var sea := MeshBuilder.new()
+	sea.tile("water", Vector2(6, 6))
+	sea.quad(-3000, -3000, map.size.x + 3000, map.size.y + 3000, BlockGenerator.WATER_Y, Color.WHITE)
+	var water := MeshInstance3D.new()
+	water.name = "Sea"
+	water.mesh = sea.build(WorldMaterials.world())
+	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(water)
+	var z0 := INF
+	var z1 := -INF
+	for d in map.districts:
+		if int(d.month) <= state.month():
+			z0 = minf(z0, float(d.z0))
+			z1 = maxf(z1, float(d.z1))
+	var w := map.size.x
+	var edge := 152.0
+	for z in [maxf(z0, edge) + 0.5, minf(z1, map.size.y - edge) - 0.5]:
+		_wall(Vector3(w * 0.5, -2.0, z), Vector3(w, 8, 1.0))
+		_barricades(map, z)
+	_wall(Vector3(map.size.x - edge, -2.0, map.size.y * 0.5), Vector3(1.0, 8, map.size.y))
+	_wall(Vector3(edge, -2.0, map.size.y * 0.5), Vector3(1.0, 8, map.size.y))
+
+
+## Yellow-striped barricades across every road that crosses the line z.
+func _barricades(map: MapData, z: float) -> void:
+	var mb := MeshBuilder.new()
+	for e in map.edges_in_rect(Rect2(0, z - 2.0, map.size.x, 4.0)):
+		var pts: PackedVector2Array = map.e_pts[e]
+		for k in pts.size() - 1:
+			var a := pts[k]
+			var b := pts[k + 1]
+			if (a.y - z) * (b.y - z) > 0.0 or absf(b.y - a.y) < 0.01:
+				continue
+			var t := (z - a.y) / (b.y - a.y)
+			var x := lerpf(a.x, b.x, t)
+			var half: float = map.e_w[e] * 0.5 + MapData.FOOT
+			for i in int(half * 2.0 / 2.0):
+				var cx := x - half + 1.0 + i * 2.0
+				mb.box(Vector3(cx, 0.55, z), Vector3(1.8, 1.1, 0.35), Color(0.95, 0.72, 0.1) if i % 2 == 0 else Color(0.12, 0.12, 0.12))
+	if mb.is_empty():
+		return
+	var mi := MeshInstance3D.new()
+	mi.name = "Barricades"
+	mi.mesh = mb.build(WorldMaterials.world())
+	add_child(mi)
+
+
+func _box(n: String, center: Vector3, size: Vector3, col: Color, solid: bool) -> void:
+	var mi := MeshInstance3D.new()
+	mi.name = n
+	var bm := BoxMesh.new()
+	bm.size = size
+	mi.mesh = bm
+	var m := StandardMaterial3D.new()
+	m.albedo_color = col
+	mi.material_override = m
+	mi.position = center
+	add_child(mi)
+	if solid:
+		var sb := StaticBody3D.new()
+		sb.collision_layer = 1
+		var cs := CollisionShape3D.new()
+		var bs := BoxShape3D.new()
+		bs.size = size
+		cs.shape = bs
+		sb.add_child(cs)
+		sb.position = center
+		add_child(sb)
+
+
+func _wall(center: Vector3, size: Vector3) -> void:
+	var sb := StaticBody3D.new()
+	sb.name = "EdgeWall"
+	sb.collision_layer = 32          # walls only: cameras and photo rays ignore them
+	var cs := CollisionShape3D.new()
+	var bs := BoxShape3D.new()
+	bs.size = size
+	cs.shape = bs
+	sb.add_child(cs)
+	sb.position = center + Vector3(0, size.y * 0.5, 0)
+	add_child(sb)
+
+
+func _vehicle_of(kind: String) -> Vehicle:
+	for v in vehicles:
+		if v.kind == kind:
+			return v
+	return null
+
+
+# ---------------------------------------------------------------- givers
+
+func _spawn_givers() -> void:
+	_place_givers()
+
+
+## Each giver stands at the start of their next open mission; a giver with
+## nothing open steps out of the world until they have.
+func _place_givers() -> void:
+	var placed := {}
+	var running_giver: String = runner.mission.get("giver", "") if runner.is_running() else ""
+	for m in MissionDefs.available(state):
+		var g: String = m.giver
+		if placed.has(g) or g == running_giver or not GIVER_LOOKS.has(g):
+			continue
+		placed[g] = true
+		var h: Humanoid = giver_npcs.get(g)
+		if h == null:
+			var outfit = Humanoid.giver_outfit(g)
+			h = Humanoid.create(0, outfit if not outfit.is_empty() else GIVER_LOOKS[g])
+			h.name = "Giver_" + g
+			add_child(h)
+			giver_npcs[g] = h
+		var pos: Vector3 = m.start
+		h.visible = true
+		var off := _giver_offset(pos)
+		h.global_position = Vector3(pos.x, CityLayout.KERB_H, pos.z) + off
+		if off.length() > 0.1:
+			h.look_at(Vector3(pos.x, h.global_position.y, pos.z), Vector3.UP)
+		h.set_speed(0.0)
+	for g in giver_npcs:
+		if not placed.has(g) and g != running_giver:
+			giver_npcs[g].visible = false
+
+
+## Stand the giver on the building side of the footpath, facing the marker.
+func _giver_offset(pos: Vector3) -> Vector3:
+	var r := MapData.get_map().nearest_road(pos, 40.0)
+	if r.is_empty():
+		return Vector3.ZERO
+	var away: Vector3 = pos - r.pos
+	away.y = 0.0
+	return away.normalized() * 1.2 if away.length() > 0.1 else Vector3.ZERO
+
+
+func _refresh_givers() -> void:
+	for id in giver_markers:
+		giver_markers[id].queue_free()
+	giver_markers.clear()
+	var list: Array = []
+	_place_givers()
+	if not runner.is_running():
+		for m in MissionDefs.available(state):
+			_add_giver_marker(m.id, m.start, Color(0.95, 0.68, 0.25))
+			list.append({"pos": m.start, "title": m.title})
+		if state.is_done("home_1"):
+			_add_giver_marker("zipzap", MissionDefs.zipzap_delivery(0).start + Vector3(0, 0, 8), GameHud.TEAL)
+			list.append({"pos": MissionDefs.zipzap_delivery(0).start, "title": "ZipZap"})
+	hud.givers = list
+
+
+func _add_giver_marker(id: String, pos: Vector3, col: Color) -> void:
+	var mk := WorldMarker.make(col, false, 1.4)
+	add_child(mk)
+	mk.global_position = pos
+	giver_markers[id] = mk
+
+
+func _nearest_giver(pos: Vector3) -> String:
+	var best := ""
+	var best_d := INF
+	for id in giver_markers:
+		var d := MissionRunner._flat_dist(pos, giver_markers[id].global_position)
+		if d < best_d:
+			best_d = d
+			best = id
+	return best if best_d <= GIVER_RANGE else ""
+
+
+func nearest_giver_any(pos: Vector3) -> Dictionary:
+	var best := {}
+	var best_d := INF
+	for id in giver_markers:
+		var d := MissionRunner._flat_dist(pos, giver_markers[id].global_position)
+		if d < best_d:
+			best_d = d
+			best = {"id": id, "pos": giver_markers[id].global_position}
+	return best
+
+
+func start_mission(id: String) -> void:
+	var m: Dictionary
+	if id == "zipzap":
+		_zipzap_seed += 1
+		m = MissionDefs.zipzap_delivery(_zipzap_seed + state.deliveries * 7)
+	else:
+		m = MissionDefs.by_id(id)
+	if m.is_empty():
+		return
+	for k in giver_markers:
+		giver_markers[k].queue_free()
+	giver_markers.clear()
+	hud.toast(m.title, 2.5)
+	runner.global_flags = state.flags
+	runner.heat_level = heat.level
+	runner.start(m)
+
+
+# --------------------------------------------------------------- missions
+
+func _on_objective(text: String, pos: Vector3, has_pos: bool) -> void:
+	hud.objective_text = text
+	hud.has_objective = has_pos
+	hud.objective_pos = pos
+	objective_marker.visible = has_pos and runner.step_type() != "chase"
+	if has_pos:
+		objective_marker.global_position = Vector3(pos.x, CityLayout.KERB_H, pos.z)
+
+
+func _on_step_started(s: Dictionary) -> void:
+	hud.timer = -1.0 if s.type != "run" else s.time
+	touch.snap_mode = s.type == "snap"
+	touch.queue_redraw()
+	match s.type:
+		"talk":
+			dialogue.open(s)
+			_frame_talk(s.get("speaker", ""))
+		"rhythm":
+			rhythm.open(s)
+		"cutscene":
+			hud.visible = false
+			touch.visible = false
+			cutscene.play(s.shots, dialogue)
+		"escape":
+			heat.crime(int(s.level))
+			if heat.level < int(s.level):
+				heat.crime(int(s.level))
+		"chase":
+			if chase:
+				chase.queue_free()
+			chase = ChaseRunner.new()
+			add_child(chase)
+			chase.setup(s.path, s.speed, player)
+			chase.reached_end.connect(func(): runner.chase_at_end = true)
+	if s.type != "chase" and chase:
+		chase.queue_free()
+		chase = null
+
+
+## Over-the-shoulder framing for a talk: turn Adi to the speaker and put
+## the camera behind him, looking at them.
+func _frame_talk(speaker: String) -> void:
+	var h: Node3D = giver_npcs.get(speaker)
+	if h == null and chase and speaker == "Builder's boy":
+		h = chase
+	if h == null:
+		return
+	var from := player.global_position
+	var to := h.global_position - from
+	to.y = 0
+	if to.length() < 0.3 or to.length() > 12.0:
+		return
+	player.body.basis = Basis.looking_at(to.normalized(), Vector3.UP)
+	cam.yaw = atan2(-to.x, -to.z) + 0.35
+	cam.pitch = -0.08
+
+
+func _on_dialogue_finished(choice: int) -> void:
+	if cutscene.active:
+		return
+	if _dialog_cb.is_valid():
+		var cb := _dialog_cb
+		_dialog_cb = Callable()
+		cb.call(choice)
+		return
+	runner.talk_done(choice)
+
+
+func _on_cutscene_finished() -> void:
+	hud.visible = true
+	touch.visible = cfg.is_touch()
+	runner.cutscene_done()
+
+
+func _on_pay_requested(amount: int) -> void:
+	var paid := mini(amount, state.money)
+	state.money -= paid
+	_paid_in_mission += paid
+	_owed += amount - paid
+	if _owed > 0:
+		hud.toast("Paid ₹%d now; ₹%d comes out of this job's cut" % [paid, amount - paid], 3.0)
+	else:
+		hud.toast("Paid ₹%d" % paid, 3.0)
+
+
+func _on_rhythm_finished(score: float) -> void:
+	hud.toast("Beat: %d%%" % int(score * 100), 2.5)
+	runner.rhythm_done(score)
+
+
+func _on_mission_completed(m: Dictionary) -> void:
+	for f in runner.flags:
+		state.flags[f] = true
+	for r in runner.reps:
+		state.add_rep(r, 1)
+	var reward: int = m.get("reward", 0)
+	if m.get("side", false):
+		state.deliveries += 1
+		state.money += reward
+	else:
+		state.complete(m.id, reward)
+	_paid_in_mission = 0
+	if _owed > 0:
+		var take := mini(_owed, state.money)
+		state.money -= take
+		reward -= take
+		_owed = 0
+	hud.toast("%s  complete   +₹%d" % [m.title, reward], 4.0)
+	hud.objective_text = ""
+	hud.has_objective = false
+	hud.timer = -1.0
+	objective_marker.visible = false
+	touch.snap_mode = false
+	if chase:
+		chase.queue_free()
+		chase = null
+	runner.abort()
+	if m.get("final", false):
+		_show_credits()
+	var nm := int(m.get("advance_month", 0))
+	if nm > state.month():
+		state.day = maxi(state.day, (nm - MapLayout.START_MONTH) * StoryState.DAYS_PER_MONTH + 1)
+		save_game()
+		_month_card(nm)
+		return
+	_refresh_givers()
+	save_game()
+
+
+const MONTHS := {6: "June", 7: "July", 8: "August", 9: "September"}
+const MONTH_LINES := {
+	7: "July. The rains are here, and Fort has opened up.",
+	8: "August. Colaba and the waterfront are open.",
+	9: "September. Ganpati is coming. The mills are open.",
+}
+
+
+## A new month opens a new district: show the title card, then rebuild the
+## world from the save so the district walls, traffic and police all know.
+func _month_card(month: int) -> void:
+	hud.big_title = MONTHS.get(month, "")
+	hud.big_sub = MONTH_LINES.get(month, "")
+	hud.big_t = 4.0
+	await get_tree().create_timer(3.5).timeout
+	if is_inside_tree():
+		save_game()
+		_resuming = true
+		_carry = state
+		get_tree().reload_current_scene()
+
+
+func _show_credits() -> void:
+	state.flags["story_done"] = true
+	hud.big_title = "Bombay Tera Adda"
+	hud.big_sub = "The end. The city is still yours."
+	hud.big_t = 8.0
+
+
+func _on_mission_failed(m: Dictionary, reason: String) -> void:
+	_failed_reason = reason
+	state.money += _paid_in_mission   # a retry asks for the payment again
+	_paid_in_mission = 0
+	_owed = 0
+	hud.toast("Mission failed: " + reason, 4.0)
+	hud.timer = -1.0
+	if chase:
+		chase.queue_free()
+		chase = null
+	# put Adi back where the failed step makes sense, then retry that step
+	var s := runner.step()
+	if s.type == "chase":
+		var start: Vector3 = s.path[0]
+		_teleport(start + Vector3(-4, 0.2, 0))
+	runner.state = MissionRunner.State.RUNNING
+	runner.step_index -= 1
+	runner.call("_next")
+
+
+## A hard knock with the player aboard: camera shake, the traffic car is
+## shoved and stops, and a hard enough hit throws a rider off the bike.
+func _on_vehicle_crashed(strength: float, other: Node, v: Vehicle) -> void:
+	if player.in_vehicle != v:
+		return
+	cam.bump(strength)
+	traffic.on_hit(other, v.linear_velocity + (other.global_position - v.global_position) if other is Node3D else Vector3.ZERO, strength)
+	if police.is_police(other):
+		heat.crime(2)
+		hud.toast("तेरी तो! You rammed the police.", 2.5)
+	if v.is_two_wheeler() and strength > 7.5:
+		var fwd := -v.global_transform.basis.z
+		player.exit_vehicle()
+		player.global_position = v.global_position - fwd * 1.2 + v.global_transform.basis.x * -1.0 + Vector3(0, 0.3, 0)
+		player.velocity = Vector3.ZERO
+		hud.toast("Ouch. Back on the bike.", 2.5)
+	elif strength > 4.0:
+		hud.toast(SHOUTS[randi() % SHOUTS.size()], 2.0)
+	if strength > 4.0:
+		meter.on_bump()
+
+
+func _on_vehicle_tipped(v: Vehicle) -> void:
+	if player.in_vehicle != v:
+		return
+	cam.bump(6.0)
+	hud.toast("अरे बाप रे! Rikku is on its side. Hold on...", 2.5)
+
+
+## A saved or rescue position is usable: on land, in an open district, not
+## fallen through the world.
+func _spot_ok(p: Vector3) -> bool:
+	if p == Vector3.ZERO or p.y < -1.0:
+		return false
+	var map := MapData.get_map()
+	return map.in_map(p, 160.0) and map.is_land_at(p) and map.district_open(p, state.month())
+
+
+var _rescue_t := 0.0
+
+
+## Fell off the sea wall, a pier or through a gap: back onto the nearest
+## open street on land (or home), with the city there loaded first.
+func _rescue_from_sea(p: Vector3) -> void:
+	var map := MapData.get_map()
+	var target := Places.pos("adi_chawl") + Vector3(0, 0.4, 0)
+	var dir := Vector3.FORWARD
+	var r := map.nearest_road(Vector3(p.x, 0, p.z), 300.0)
+	if not r.is_empty():
+		var lane := map.lane_point(r.e, 1, 0, r.s) + Vector3(0, 0.4, 0)
+		if _spot_ok(lane):
+			target = lane
+			dir = r.dir
+	BlockStreamer.update_focus(target)
+	BlockStreamer.flush()
+	_teleport(target)
+	if player.in_vehicle:
+		var v := player.in_vehicle
+		v.place(target, dir)
+		v.linear_velocity = Vector3.ZERO
+		v.angular_velocity = Vector3.ZERO
+	if _rescue_t <= 0.0:
+		hud.toast("Fished out of the sea. Again.", 3.0)
+	_rescue_t = 4.0
+
+
+## A parked vehicle that dropped out of the world comes back to a lane near Adi.
+func _recover_vehicles() -> void:
+	for v in vehicles:
+		if v == player.in_vehicle or v.global_position.y > -3.0:
+			continue
+		var lane: Array = Places.lane_near(player.global_position + Vector3(6, 0, 6))
+		v.freeze = false
+		v.place(lane[0] + Vector3(0, 0.4, 0), lane[1])
+		v.linear_velocity = Vector3.ZERO
+		v.angular_velocity = Vector3.ZERO
+
+
+func _teleport(p: Vector3) -> void:
+	if player.in_vehicle:
+		var v := player.in_vehicle
+		v.place(p, -v.global_transform.basis.z)
+	else:
+		player.global_position = p
+		player.velocity = Vector3.ZERO
+		player.reset_physics_interpolation()
+	BlockStreamer.update_focus(p)
+
+
+func save_game() -> void:
+	state.player_pos = player.global_position + Vector3(0, 0.2, 0)
+	var sc := _vehicle_of("scooter")
+	if sc:
+		state.vehicle_pos = sc.global_position
+		var f := -sc.global_transform.basis.z
+		state.vehicle_yaw = atan2(-f.x, -f.z)
+	if not autoplay:
+		state.save()
+
+
+# ------------------------------------------------------------------ frame
+
+func _process(delta: float) -> void:
+	if _quitting:
+		return
+	_gather_input(delta)
+	_update_map_screen(delta)
+	var busy := dialogue.is_open() or rhythm.visible or map_screen.visible or cutscene.active
+	if busy:
+		input.move = Vector2.ZERO
+		input.throttle = 0.0
+		input.sprint = false
+		input.brake = 1.0
+		input.interact = false
+	if ride:
+		_ride_tick()
+		return
+	# transit: on a bus or train, E dozes to the stop
+	if transit.riding():
+		transit.ride_tick(delta, input.interact)
+		input.clear_edges()
+		return
+	var driving := player.in_vehicle != null
+	var snap_now := (Input.is_physical_key_pressed(KEY_C) and not _snap_held) or _touch_snap
+	_snap_held = Input.is_physical_key_pressed(KEY_C)
+	_touch_snap = false
+	if input.interact:
+		var gid := _nearest_giver(_focus())
+		if gid != "" and not runner.is_running():
+			start_mission(gid)
+		elif player.in_vehicle or nearest_vehicle(player.global_position) or not transit.try_interact():   # transit: stops and platforms
+			_toggle_vehicle()
+		driving = player.in_vehicle != null
+	if snap_now and runner.step_type() == "snap":
+		take_photo()
+	if driving and input.horn and not _horn_was:
+		_press_horn(player.in_vehicle)
+	_horn_was = input.horn
+	if driving:
+		_shape_steering(player.in_vehicle, delta)
+		player.in_vehicle.input.copy_from(input)
+	else:
+		player.input.copy_from(input)
+	cam.in_car = driving
+	cam.on_bike = driving and player.in_vehicle.is_two_wheeler()
+	if driving:
+		cam.vehicle_cam = player.in_vehicle.profile.camera
+		cam.speed_t = absf(player.in_vehicle.speed()) / player.in_vehicle.profile.top_speed
+	cam.target = player.in_vehicle if driving else player
+	cam.update_camera(delta, input.look)
+	player.camera_yaw = cam.yaw
+	var focus := _focus()
+	_rescue_t -= delta
+	if focus.y < -2.0:
+		_rescue_from_sea(focus)
+		focus = _focus()
+	_recover_vehicles()
+	police.target = focus
+	police.target_speed = absf(player.in_vehicle.speed()) if driving else Vector3(player.velocity.x, 0, player.velocity.z).length()
+	police.view_dir = traffic.view_dir
+	heat.tick(delta, police.seen)
+	meter.update(delta, player.in_vehicle, not runner.is_running() and heat.level == 0)
+	deliveries.update(delta, player.in_vehicle, not runner.is_running() and heat.level == 0)
+	_meter_hud()
+	if Engine.get_process_frames() % 30 == 0:
+		_tidy_borrowed(focus)
+	BlockStreamer.update_focus(focus)
+	_crowd_threats(focus)
+	crowd.update_crowd(delta, focus)
+	transit.update(delta, focus)   # transit
+	if runner.is_running():
+		if chase:
+			runner.chase_pos = chase.global_position
+		runner.heat_level = heat.level
+		runner.tick(delta, focus, player.in_vehicle.kind if driving else "")
+	elif _meter_obj:
+		hud.has_objective = true
+		hud.objective_pos = _job_target()
+	elif not hud.has_objective or not runner.is_running():
+		var g := nearest_giver_any(focus)
+		hud.has_objective = not g.is_empty()
+		if not g.is_empty():
+			hud.objective_pos = g.pos
+	_update_hud(driving, focus)
+	input.clear_edges()
+	_autosave_t += delta
+	if _autosave_t > AUTOSAVE_EVERY and not runner.is_running():
+		_autosave_t = 0.0
+		save_game()
+
+
+var _snap_held := false
+
+
+func _focus() -> Vector3:
+	return player.in_vehicle.global_position if player.in_vehicle else player.global_position
+
+
+func take_photo() -> Array[String]:
+	var c := cam.camera
+	var from := c.global_position
+	var fwd := -c.global_transform.basis.z
+	var space := get_world_3d().direct_space_state
+	var vis := func(target: Vector3) -> bool:
+		var q := PhysicsRayQueryParameters3D.create(from, target, 1)
+		var hit := space.intersect_ray(q)
+		return hit.is_empty() or hit.position.distance_to(target) < 6.0
+	hud.flash()
+	if has_node("/root/Audio"):
+		get_node("/root/Audio").ui("camera_shutter")
+	var got := runner.snap_taken(from, fwd, vis)
+	for id in got:
+		for t in MissionDefs.creator_1().steps[1].targets:
+			if t.id == id:
+				hud.toast("Got it: " + t.name, 2.0)
+	if got.is_empty():
+		hud.toast("Not quite. Frame it closer.", 1.5)
+	return got
+
+
+func _physics_process(delta: float) -> void:
+	var focus := _focus()
+	var threats := []
+	for v in vehicles:
+		if v.linear_velocity.length() > 4.0:
+			threats.append({"pos": v.global_position, "vel": v.linear_velocity, "radius": 10.0})
+	if input.horn:
+		threats.append({"pos": focus, "vel": Vector3.ZERO, "radius": 15.0})
+	npcs.update_npcs(delta, focus, threats)
+	traffic.focus = focus
+	var vf := -cam.camera.global_transform.basis.z
+	traffic.view_dir = Vector3(vf.x, 0, vf.z).normalized()
+	traffic.obstacles.clear()
+	traffic.sirens = police.siren_list()
+	if player.in_vehicle and player.in_vehicle.siren:
+		var pv := player.in_vehicle
+		traffic.sirens.append({"pos": pv.global_position, "fwd": -pv.global_transform.basis.z})
+	for v in vehicles:
+		if v.global_position.distance_to(focus) < 80.0:
+			traffic.obstacles.append({"pos": v.global_position, "vel": v.linear_velocity, "radius": 1.2})
+	if player.in_vehicle == null:
+		traffic.obstacles.append({"pos": player.global_position, "vel": player.velocity, "radius": 0.6})
+	transit.add_obstacles(traffic.obstacles)   # transit: queue behind buses, wait at crossings
+
+
+func _gather_input(_delta: float) -> void:
+	if bot:
+		bot.step(input)
+		return
+	var keep_interact := input.interact
+	InputSetup.read_desktop(input)
+	if touch.visible:
+		touch.apply(input)
+	input.interact = input.interact or _touch_interact or keep_interact
+	_touch_interact = false
+
+
+## M (or the MAP button) opens the full map; M, Esc or CLOSE shuts it.
+func _update_map_screen(delta: float) -> void:
+	var m_now := Input.is_physical_key_pressed(KEY_M)
+	var toggle := (m_now and not _map_held) or _touch_map
+	_map_held = m_now
+	_touch_map = false
+	if map_screen.visible and Input.is_physical_key_pressed(KEY_ESCAPE):
+		toggle = true
+	if toggle and not dialogue.is_open() and not rhythm.visible:
+		if map_screen.visible:
+			map_screen.close()
+			if not cfg.is_touch() and not autoplay:
+				Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		else:
+			map_screen.player_pos = _focus()
+			map_screen.player_yaw = hud.player_yaw
+			map_screen.objective_pos = hud.objective_pos
+			map_screen.has_objective = hud.has_objective
+			map_screen.objective_text = hud.objective_text
+			map_screen.givers = hud.givers
+			map_screen.month = state.month()
+			map_screen.open()
+			if has_node("/root/Audio"):
+				get_node("/root/Audio").ui("open")
+			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	if map_screen.visible:
+		map_screen.player_pos = _focus()
+		map_screen.tick(delta)
+
+
+func _toggle_vehicle() -> void:
+	if player.in_vehicle:
+		if absf(player.in_vehicle.speed()) < 3.0:
+			player.exit_vehicle()
+		return
+	var v := nearest_vehicle(player.global_position)
+	if v:
+		player.enter(v)
+		return
+	if heat.level >= 2:
+		var u := police.stealable(player.global_position)
+		if u:
+			_steal_police_jeep(u)
+			return
+	var c := traffic.nearest_car(player.global_position, ENTER_RANGE + 0.5)
+	if c:
+		_talk_to_driver(c)
+
+
+# ------------------------------------------------------------------ other people's vehicles
+
+## Walk up to any car, auto or bike in traffic: its driver stops and you can
+## pay to borrow it, or pull them out and take it (that's a crime).
+func _talk_to_driver(c: RoadTraffic.Car) -> void:
+	traffic.hold(c, 60.0)
+	var who: Array = DRIVER.get(c.kind, DRIVER.car)
+	var fee: int = BORROW_FEE.get(c.kind, 200)
+	var ids: Array[String] = []
+	var choices: Array = []
+	if state.money >= fee:
+		ids.append("pay")
+		choices.append({"text": "Pay ₹%d to borrow it" % fee})
+	var hail_to := Vector3.ZERO
+	if (c.kind == "auto" or c.kind == "taxi") and hud.has_objective:
+		hail_to = hud.objective_pos
+		var est := Fares.for_game_m(c.kind, player.global_position.distance_to(hail_to) * 1.3)
+		if state.money >= est:
+			ids.append("hail")
+			choices.append({"text": "Meter down: take me to the marker (about ₹%d)" % est})
+	ids.append("take")
+	choices.append({"text": "Get out. I'm taking it."})
+	ids.append("leave")
+	choices.append({"text": "Never mind"})
+	dialogue.open({"lines": [[who[0], who[1]]], "choices": choices})
+	_dialog_cb = func(choice: int) -> void:
+		var pick: String = ids[choice] if choice >= 0 and choice < ids.size() else "leave"
+		match pick:
+			"pay":
+				state.money -= fee
+				_swap_into(c, false)
+				hud.toast("ठीक है, पर गाड़ी वापस लाना! (−₹%d)" % fee, 2.5)
+			"hail":
+				var km := Fares.real_km(player.global_position.distance_to(hail_to))
+				if km < 1.2 and _hail_rng.randf() < 0.5:
+					hud.toast("इतना पास? पैदल जाओ भाई!", 2.5)
+					traffic.release(c)
+				else:
+					_start_ride(c, hail_to)
+			"take":
+				_swap_into(c, true)
+				heat.crime(1)
+				hud.toast(VICTIM_SHOUTS[randi() % VICTIM_SHOUTS.size()], 2.5)
+			_:
+				traffic.release(c)
+
+
+## The traffic body leaves the road and a drivable Vehicle takes its place
+## in the same frame, already moving at its speed.
+func _swap_into(c: RoadTraffic.Car, stolen: bool) -> void:
+	var info := traffic.take(c)
+	var kind: String = TRAFFIC_DRIVE.get(info.kind, "hatch")
+	var v := _add_borrowed(kind, info.variant, info.xform)
+	v.stolen = stolen
+	player.enter(v)
+
+
+func _add_borrowed(kind: String, mesh_variant: int, xf: Transform3D) -> Vehicle:
+	var old := vehicles.filter(func(x): return x.borrowed and x != player.in_vehicle)
+	if old.size() >= MAX_BORROWED:
+		_drop_vehicle(old[0])
+	var v := Vehicle.create(kind, mesh_variant)
+	v.borrowed = true
+	add_child(v)
+	v.place(xf.origin, -xf.basis.z)
+	v.crashed.connect(_on_vehicle_crashed.bind(v))
+	v.tipped.connect(_on_vehicle_tipped.bind(v))
+	vehicles.append(v)
+	return v
+
+
+func _drop_vehicle(v: Vehicle) -> void:
+	vehicles.erase(v)
+	v.queue_free()
+
+
+## Borrowed vehicles left far behind go back to the city.
+func _tidy_borrowed(focus: Vector3) -> void:
+	for v in vehicles.duplicate():
+		if v.borrowed and v != player.in_vehicle and v.global_position.distance_to(focus) > 220.0:
+			_drop_vehicle(v)
+
+
+func _steal_police_jeep(u: PoliceChase.Unit) -> void:
+	var xf := police.take(u)
+	var v := _add_borrowed("police_jeep", 0, xf)
+	v.stolen = true
+	player.enter(v)
+	heat.crime(3)
+	hud.toast("पुलिस की गाड़ी?! अब तो गया तू।", 3.0)
+
+
+## Steering feel per vehicle: a press ramps to full lock at the profile's
+## rate (quicker back to centre), and lane assist eases the wheel toward the
+## road's heading while the thumb is near centre.
+func _shape_steering(v: Vehicle, delta: float) -> void:
+	var want := input.steer
+	var rate := v.profile.steer_ramp * (2.0 if absf(want) < absf(_steer) or signf(want) != signf(_steer) else 1.0)
+	_steer = move_toward(_steer, want, rate * delta)
+	var out := _steer
+	if v.profile.lane_assist and absf(want) < 0.15 and absf(v.speed()) > 4.0:
+		out = clampf(out + _lane_nudge(v), -1.0, 1.0)
+	input.steer = out
+
+
+func _lane_nudge(v: Vehicle) -> float:
+	var r := MapData.get_map().nearest_road(v.global_position, 12.0)
+	if r.is_empty():
+		return 0.0
+	var fwd := -v.global_transform.basis.z
+	fwd.y = 0.0
+	var dir: Vector3 = r.dir if fwd.dot(r.dir) >= 0.0 else -r.dir
+	var ang := fwd.normalized().signed_angle_to(dir, Vector3.UP)
+	if absf(ang) > 0.6:
+		return 0.0                 # turning a corner on purpose
+	return -clampf(ang * 1.5, -0.35, 0.35)
+
+
+## Tap the horn: a honk (its own sound per vehicle), or on the police jeep
+## the siren on/off. Leaning on it makes the street glare back.
+func _press_horn(v: Vehicle) -> void:
+	if v.profile.siren:
+		v.toggle_siren()
+		hud.toast("Siren on. Traffic edges over." if v.siren else "Siren off.", 1.5)
+		return
+	v.honk()
+	var now := Time.get_ticks_msec() / 1000.0
+	_horn_times.append(now)
+	while not _horn_times.is_empty() and now - _horn_times[0] > 4.0:
+		_horn_times.pop_front()
+	if _horn_times.size() >= 6:
+		_horn_times.clear()
+		hud.toast(["क्या बजा रहा है? बंद कर!", "Horn not OK please, bhai.", "कान फट जाएंगे, यार!"][randi() % 3], 2.0)
+
+
+# ------------------------------------------------------------------ rides and fares
+
+func _start_ride(c: RoadTraffic.Car, to: Vector3) -> void:
+	var info := traffic.take(c)
+	ride = HailedRide.new()
+	ride.traffic = traffic
+	add_child(ride)
+	ride.setup(info.kind, info.variant, info.xform, to, state.month())
+	ride.arrived.connect(_on_ride_arrived)
+	player.visible = false
+	player.collision_layer = 0
+	player.collision_mask = 0
+	player.set_physics_process(false)
+	player.velocity = Vector3.ZERO
+	hud.toast(["चलो, मीटर डाउन।", "बैठो। रास्ता मुझे पता है।"][_hail_rng.randi() % 2], 2.5)
+
+
+## While riding in the back: the camera follows the ride, E skips to the end.
+func _ride_tick() -> void:
+	var delta := get_process_delta_time()
+	var rp := ride.position_now()
+	player.global_position = rp + Vector3(0, 0.3, 0)
+	if input.interact and not dialogue.is_open():
+		ride.skip()
+		input.clear_edges()
+		return
+	cam.in_car = true
+	cam.on_bike = false
+	cam.target = ride.body
+	cam.update_camera(delta, input.look)
+	BlockStreamer.update_focus(rp)
+	_crowd_threats(rp)
+	crowd.update_crowd(delta, rp)
+	traffic.focus = rp
+	police.target = rp
+	if runner.is_running():
+		runner.tick(delta, rp, "")
+	hud.meter_text = "METER  ₹%d  ·  %.1f km" % [ride.fare(), Fares.real_km(ride.meter_m)]
+	hud.prompt = "E  ·  Skip the ride (₹%d)" % ride.fare(ride.meter_m + ride.remaining()) if not cfg.is_touch() else ""
+	if touch.enter_label != "SKIP" or not touch.can_enter:
+		touch.can_enter = true
+		touch.enter_label = "SKIP"
+		touch.queue_redraw()
+	hud.player_pos = rp
+	input.clear_edges()
+
+
+func _on_ride_arrived(fare: int) -> void:
+	var r := ride
+	ride = null
+	var paid := mini(fare, state.money)
+	state.money -= paid
+	var at := Places._street_point(MapData.get_map(), r.position_now())
+	r.queue_free()
+	player.set_physics_process(true)
+	player.visible = true
+	player.collision_layer = 16
+	player.collision_mask = 1 | 2 | 8 | 32
+	_teleport(at)
+	hud.meter_text = ""
+	hud.toast("Paid the meter: ₹%d%s" % [paid, "" if paid == fare else " (all you had)"], 3.0)
+
+
+func _on_fare_paid(fare: int, tip: int) -> void:
+	state.money += fare + tip
+	hud.toast("Fare ₹%d%s" % [fare, "  + tip ₹%d" % tip if tip > 0 else "  (no tip, bumpy ride)"], 3.0)
+
+
+func _job_target() -> Vector3:
+	if deliveries.active:
+		return deliveries.dest
+	return meter.target if meter.state == MeterDown.State.PICKUP else meter.dest
+
+
+## Meter Down borrows the objective card and compass while no mission runs.
+func _meter_hud() -> void:
+	hud.meter_text = meter.meter_text()
+	if runner.is_running():
+		_meter_obj = false
+		return
+	if meter.state == MeterDown.State.PICKUP or meter.state == MeterDown.State.RIDE or deliveries.active:
+		_meter_obj = true
+		hud.objective_text = deliveries.objective_text() if deliveries.active else meter.objective_text()
+		var to := _job_target()
+		objective_marker.visible = true
+		objective_marker.global_position = Vector3(to.x, CityLayout.KERB_H, to.z)
+	elif _meter_obj:
+		_meter_obj = false
+		hud.objective_text = ""
+		objective_marker.visible = false
+
+
+# ------------------------------------------------------------------ wanted level
+
+func _on_heat_changed(level: int) -> void:
+	police.set_level(level)
+	if level == 0:
+		hud.toast("Lost them. Chill.", 2.5)
+
+
+## A jeep pulled up while Adi was stopped: pay chai-paani or spend the night
+## in the thana. Never a game over.
+func _on_caught() -> void:
+	if dialogue.is_open() or heat.level == 0:
+		return
+	var fine := heat.bribe()
+	var ids: Array[String] = []
+	var choices: Array = []
+	if state.money >= fine:
+		ids.append("pay")
+		choices.append({"text": "Pay ₹%d chai-paani" % fine})
+	ids.append("thana")
+	choices.append({"text": "Night in the thana"})
+	var lines := [["Havaldar", "बस! बहुत भाग लिया। गाड़ी साइड में लगा।"],
+		["Havaldar", "₹%d दे, या थाने में रात गुज़ार। बोल?" % fine]]
+	dialogue.open({"lines": lines, "choices": choices})
+	_dialog_cb = func(choice: int) -> void:
+		var pick: String = ids[choice] if choice >= 0 and choice < ids.size() else "thana"
+		if pick == "pay":
+			state.money -= fine
+			heat.clear()
+			hud.toast("Chai-paani paid (−₹%d). Havaldar waves you on." % fine, 3.0)
+		else:
+			_night_in_thana()
+
+
+func _night_in_thana() -> void:
+	var v := player.in_vehicle
+	if v:
+		player.exit_vehicle()
+		if v.borrowed:
+			_drop_vehicle(v)
+	heat.clear()
+	if runner.is_running():
+		runner.abort()
+		_failed_reason = "You spent the night in the thana."
+	state.day += 1
+	_teleport(Places.pos("thana"))
+	hud.toast("Morning. Thana steps, no phone charge, and Aai has heard. Everyone has heard.", 5.0)
+	save_game()
+
+
+func nearest_vehicle(pos: Vector3) -> Vehicle:
+	var best: Vehicle = null
+	var best_d := ENTER_RANGE
+	for v in vehicles:
+		var d := pos.distance_to(v.global_position)
+		if d < best_d:
+			best_d = d
+			best = v
+	return best
+
+
+func _update_hud(driving: bool, focus: Vector3) -> void:
+	hud.money = state.money
+	hud.heat = heat.level
+	hud.heat_cool = heat.cooling()
+	hud.day = state.day
+	hud.month = state.month()
+	hud.player_pos = focus
+	var t := player.in_vehicle.global_transform if driving else player.body.global_transform
+	var f := -t.basis.z if driving else t.basis.z
+	hud.player_yaw = atan2(-f.x, -f.z)
+	hud.camera_yaw = cam.yaw
+	var prompt := ""
+	var can := false
+	var label := "RIDE"
+	if not dialogue.is_open() and not rhythm.visible:
+		var gid := _nearest_giver(focus) if not runner.is_running() else ""
+		if gid != "":
+			var title: String = "ZipZap orders" if gid == "zipzap" else MissionDefs.by_id(gid).title
+			prompt = "E  ·  Start: " + title
+			can = true
+			label = "START"
+		elif driving:
+			prompt = "E  ·  Get off" if absf(player.in_vehicle.speed()) < 3.0 else ""
+		else:
+			var v := nearest_vehicle(player.global_position)
+			var c := traffic.nearest_car(player.global_position, ENTER_RANGE + 0.5) if v == null else null
+			if v:
+				prompt = "E  ·  Ride the " + v.label().to_lower()
+				can = true
+			elif heat.level >= 2 and police.stealable(player.global_position):
+				prompt = "E  ·  Steal the police jeep"
+				can = true
+				label = "STEAL"
+			elif c:
+				prompt = "E  ·  Talk to the driver"
+				can = true
+				label = "TALK"
+			elif transit.prompt != "":   # transit: at a stop or on a platform
+				prompt = transit.prompt
+				can = true
+				label = transit.prompt_label
+		if runner.step_type() == "snap":
+			prompt = "C  ·  Take photo" if prompt == "" else prompt
+	hud.prompt = prompt if not cfg.is_touch() else ""
+	var mode := "car" if driving else "foot"
+	if touch.mode != mode or touch.can_enter != can or touch.enter_label != label:
+		touch.mode = mode
+		touch.can_enter = can
+		touch.enter_label = label
+		touch.queue_redraw()
+	if OS.is_debug_build() and not autoplay:
+		hud.debug_text = "%d fps  %d draws  %dk tris" % [Engine.get_frames_per_second(), int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)), int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)) / 1000]
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED:
+		if state and player:
+			save_game()
+
+
+func quit_game(code := 0) -> void:
+	_quitting = true
+	get_tree().quit(code)
+
+
+## Moving vehicles near Adi that pedestrians should step away from.
+func _crowd_threats(focus: Vector3) -> void:
+	var t: Array = []
+	for v: Vehicle in vehicles:
+		if is_instance_valid(v) and v.linear_velocity.length() > 2.0 and v.global_position.distance_to(focus) < 80.0:
+			t.append({"pos": v.global_position, "vel": v.linear_velocity})
+	if police:
+		for u in police.units:
+			if is_instance_valid(u.body) and u.speed > 2.0:
+				t.append({"pos": u.body.global_position, "vel": u.heading * u.speed})
+	if traffic:
+		for c in traffic.cars:
+			if c.speed > 2.0 and is_instance_valid(c.body) and c.body.visible:
+				var cp := c.body.global_position
+				if cp.distance_to(focus) < 45.0:
+					t.append({"pos": cp, "vel": traffic._fwd(c) * c.speed})
+	crowd.threats = t

@@ -26,29 +26,30 @@ func _center(b: Vector2i) -> Vector3:
 
 
 func test_right_blocks_loaded_at_every_grid_position():
-	for z in CityLayout.BLOCKS:
-		for x in CityLayout.BLOCKS:
+	var size := Vector2i(CityLayout.BLOCKS_X, CityLayout.BLOCKS_Z)
+	for z in range(4, 11):
+		for x in CityLayout.BLOCKS_X:
 			var c := Vector2i(x, z)
 			bs.update_focus(_center(c))
 			bs.flush()
-			var want := BlockCoords.near_set(c, CityLayout.BLOCKS)
+			var want := BlockCoords.near_set(c, size).filter(func(b): return MapLayout.block_loadable(b, bs.month))
 			assert_eq(bs.loaded.size(), want.size(), "count at %s" % c)
 			for b in want:
 				assert_true(bs.loaded.has(b), "%s loaded at %s" % [b, c])
-			var far := BlockCoords.far_set(c, CityLayout.BLOCKS)
+			var far := BlockCoords.far_set(c, size).filter(func(b): return MapLayout.block_loadable(b, bs.month))
 			assert_eq(bs.far_nodes.size(), far.size(), "far count at %s" % c)
 	assert_eq(bs.double_loads, 0, "no block loaded twice while resident")
 	assert_lte(bs.max_resident, bs.MAX_IN_MEMORY)
 
 
 func test_blocks_are_freed_when_left_behind():
-	bs.update_focus(_center(Vector2i(1, 1)))
+	bs.update_focus(_center(Vector2i(3, 6)))
 	bs.flush()
-	var old: Node3D = bs.loaded[Vector2i(0, 0)]
+	var old: Node3D = bs.loaded[Vector2i(2, 5)]
 	watch_signals(bs)
-	bs.update_focus(_center(Vector2i(2, 1)))
+	bs.update_focus(_center(Vector2i(4, 6)))
 	bs.flush()
-	assert_false(bs.loaded.has(Vector2i(0, 0)))
+	assert_false(bs.loaded.has(Vector2i(2, 5)))
 	assert_signal_emitted(bs, "block_freed")
 	await wait_physics_frames(2)
 	assert_false(is_instance_valid(old), "old block node freed")
@@ -78,10 +79,10 @@ func test_staying_in_a_block_does_not_reload():
 func test_children_arrive_over_several_frames():
 	bs.source = "generate"
 	bs.far_enabled = false
-	bs.update_focus(_center(Vector2i(0, 0)))
+	bs.update_focus(_center(Vector2i(3, 6)))
 	# first poll attaches at most PIECES_PER_FRAME children
-	var node: Node3D = bs.loaded[Vector2i(0, 0)]
+	var node: Node3D = bs.loaded[Vector2i(3, 6)]
 	assert_lte(node.get_child_count(), bs.PIECES_PER_FRAME)
 	bs.flush()
 	assert_gt(node.get_child_count(), bs.PIECES_PER_FRAME)
-	assert_true(bs.is_ready_at(Vector2i(0, 0)))
+	assert_true(bs.is_ready_at(Vector2i(3, 6)))

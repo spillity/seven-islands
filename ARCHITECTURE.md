@@ -1,4 +1,4 @@
-# Seven Islands architecture (benchmark stage)
+# Seven Islands architecture
 
 Owner of core architecture: the lead (one owner). Isolated features can be
 built in parallel, but changes to the autoloads, `CityLayout`, `PlayerInput`
@@ -85,3 +85,96 @@ streaming), phones enforce all of them.
 2. Test Lab game-loop plugin: `TEST_LOOP` intent filter, scenario number and
    log file into `DeviceInfo`, thermal headroom from `PowerManager`.
 3. First phone runs on the free Spark quota, then fallbacks if needed.
+
+## Game (June district, first playable)
+
+Main scene is `scenes/game.tscn` (`src/game/game_world.gd`); with
+`--scenario=N` it hands over to the bench scene so CI and Test Lab runs are
+unchanged.
+
+- `MapLayout` (`src/world/map_layout.gd`) is the map data every system reads:
+  the 8 x 20 block world (1.6 x 4 km), 100 m lot kinds (sea, beach,
+  seafront, chawl, maidan, rail, station, market, fort, colaba, mill),
+  districts and the month each opens, `road_exists` / `road_open`,
+  landmarks and Island Rail stations. The streamer only loads blocks open
+  this month, traffic only uses open roads, crowds avoid the sea.
+- `Vehicle` (`src/vehicles/vehicle.gd`): one arcade controller, five
+  tunings in `Vehicle.SPECS` (scooter, motorbike, taxi, hatch, tempo).
+  Forces scale with mass. Two-wheelers lock roll and pitch and lean the
+  body visually. `Taxi` is the taxi tuning, kept for the bench.
+- Missions are data (`MissionDefs`) played by `MissionRunner`, which has no
+  nodes: the world feeds it positions and answers its signals (dialogue,
+  chase runner, rhythm game, photos). Step types: talk, goto, run (timed),
+  chase, snap, rhythm. `StoryState` is the save file (user://save.json).
+- UI: `GameHud` (objective, money, calendar, timer, compass, minimap),
+  `DialogueBox`, `RhythmOverlay`, `TouchControls` (adds SNAP and START).
+- `StoryBot` (`--autoplay`) rides the scooter on real physics, then plays
+  every June mission and the ZipZap side job, writes screenshots and a
+  log, and exits non-zero if anything fails. CI runs it.
+- The generator builds the coast, beach, maidans and rail from `MapLayout`;
+  the game only adds the far ocean plane and invisible district walls.
+
+
+## Real-street map (Dec 18 2026)
+
+The game now runs on a compressed copy of real South Bombay instead of the
+square grid. The grid city (CityLayout, MapLayout, BlockGenerator,
+TrafficManager) stays for the benchmark scenes only.
+
+- `tools/osm/build_map.py` turns the OpenStreetMap extract in `data/osm/`
+  (ODbL, credit in `data/osm/LICENSE.txt`) into `data/map/`: a road graph at
+  half scale with real road widths, minor streets thinned and close junctions
+  merged; a 2 m ground-class raster (sea, land, sand, grass, rail, promenade,
+  road, footpath); rail lines, stations, place anchors, story district bands
+  by latitude, and ~20k street-front buildings placed along every road side.
+  CI rebuilds it and fails if the committed data drifts.
+- `MapData` loads that data and answers road, lane, footpath and ground
+  queries. `Places` turns anchors into story spots on footpaths, street
+  routes and delivery drops.
+- `CityCell` builds a 200 m cell: ground rectangles by class, coast faces,
+  sea wall and tetrapods on promenades, road ribbons along the real
+  polylines, raised footpaths with painted kerbs, centre dashes, junction
+  discs, lamps and trees, rail track, and buildings from BlockGenerator's
+  building kit. One ocean plane in the game world covers all water.
+- `BlockStreamer.use_real_map()` streams cells from `world/cells` (bake with
+  `tools/bake_blocks.gd -- --cells`).
+- `RoadTraffic` drives the road graph: lanes keep left, junction yield,
+  curved turns, spawns past the fog and out of view, cars knocked by the
+  player stop and get shoved. Crowd and smart NPCs walk the footpaths.
+- Review renders: `tools/map_views.gd`.
+
+
+## Public transport (Dec 19 2026)
+
+Owned by the transit thread; everything lives in `src/transit/`, plus
+marked one-line hooks in `game_world.gd` (search for "transit").
+
+- `tools/transit/build_transit.py` turns `data/map/map.json` into
+  `data/transit/transit.json` (CI fails if it drifts): three local-train lines
+  on the real OSM rail corridors, smoothed into one centre line each (Sea Line
+  on the Western corridor, Mill Line on the Central, Dock Line on the Harbour,
+  which shares the Mill Line's track out of The Terminus), 19 stations with
+  invented names, level crossings; ten SBT (Saat Bet Transport) bus routes,
+  each a closed kerb-lane loop on the road graph with A* that keeps to
+  one-way rules and prefers main roads, and 140 shared stops with invented
+  names.
+- `TransitNet` loads it. `TransitWorld` builds the fixed parts per 200 m
+  cell: raised ballast beds, sleepers, rails, OHE masts and wires, compound
+  walls, stations (side platforms at real 840 mm height, canopies, name
+  boards in Devanagari and English, live next-train indicators, benches, tea
+  stall, booking office, stairs, end ramps), crossing barriers, and bus
+  shelters with name and route boards.
+- `TrainService`: timetable, no simulation. A train's place is a pure
+  function of the transit clock and its departure number (one every 4 min
+  per line): in from off the north edge, all stations to the terminus,
+  layover, crossover, back north. 9-car rakes of 20.6 m, kinematic bodies
+  only near the player. Barriers drop and traffic waits.
+- `BusService`: every bus simulated along its loop (cheap), with gap keeping
+  against traffic, other buses and the player, dwell at every stop, layover
+  at the ends; bodies only near the player. Traffic queues behind them.
+- `TransitPeople`: pooled Humanoids waiting, sitting, boarding and alighting
+  at stops and platforms near the player.
+- `Transit` is the facade the game uses: prompts, boarding dialogue (pick a
+  stop or station, pay the fare), rides (bus camera, or Adi standing in the
+  open doorway), E dozes to your stop (fade, honest clock jump), TC fines.
+- Test: `tests/unit/test_transit.gd`; `--transit-bot` rides a bus and a train.

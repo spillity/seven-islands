@@ -1,7 +1,8 @@
 class_name Player
 extends CharacterBody3D
 ## The player on foot: CharacterBody3D with the same rig as the NPCs.
-## Movement is relative to the camera yaw. Enters and leaves the taxi.
+## Movement is relative to the camera yaw. Gets on and off any Vehicle:
+## seated and visible in every vehicle.
 
 const WALK := 2.2
 const SPRINT := 6.0
@@ -10,13 +11,13 @@ const GRAVITY := 18.0
 var input := PlayerInput.new()
 var camera_yaw := 0.0
 var body: Humanoid
-var in_vehicle: Taxi = null
+var in_vehicle: Vehicle = null
 
 
 func _ready() -> void:
 	name = "Player"
 	collision_layer = 16
-	collision_mask = 1 | 2 | 8
+	collision_mask = 1 | 2 | 8 | 32
 	floor_snap_length = 0.3
 	var cs := CollisionShape3D.new()
 	var cap := CapsuleShape3D.new()
@@ -25,15 +26,18 @@ func _ready() -> void:
 	cs.shape = cap
 	cs.position.y = 0.875
 	add_child(cs)
-	# Vicky placeholder colours: white shirt, khaki trousers (driver's uniform)
-	body = Humanoid.create(0, [Color(0.5, 0.34, 0.24), Color(0.95, 0.95, 0.9), Color(0.55, 0.47, 0.32), Color(0.05, 0.05, 0.05), Color(0.2, 0.15, 0.1)])
+	# Adi: teal shirt and backpack (art thread)
+	body = Humanoid.create_adi()
 	body.set_shadows(true)
 	add_child(body)
 
 
 func _physics_process(delta: float) -> void:
 	if in_vehicle:
-		global_position = in_vehicle.global_position
+		# seated and visible in every vehicle: on the saddle, the auto's front
+		# seat or behind the wheel (right-hand drive)
+		var seat := in_vehicle.seat_transform()
+		global_transform = Transform3D(seat.basis, seat.origin - seat.basis.y * body.seat_height())
 		return
 	var m := input.move
 	var basis_yaw := Basis(Vector3.UP, camera_yaw)
@@ -56,10 +60,17 @@ func _physics_process(delta: float) -> void:
 	body.set_speed(flat.length())
 
 
-func enter(taxi: Taxi) -> void:
-	in_vehicle = taxi
-	taxi.occupied = true
-	visible = false
+func enter(v: Vehicle) -> void:
+	in_vehicle = v
+	v.set_occupied(true)
+	visible = true
+	body.set_speed(0.0)
+	# seated with hands on the bars (two-wheelers) or the wheel (cars)
+	var pose := "drive"
+	match v.kind:
+		"motorbike": pose = "ride_bike"
+		"scooter", "auto": pose = "ride"   # the auto has a handlebar too
+	body.set_state(pose)
 	collision_layer = 0
 	collision_mask = 0
 
@@ -69,12 +80,14 @@ func exit_vehicle() -> void:
 	if taxi == null:
 		return
 	in_vehicle = null
-	taxi.occupied = false
-	var side := taxi.global_transform.basis.x * -1.6   # driver's side is the right in India
-	side = taxi.global_transform.basis.x * 1.6
+	taxi.set_occupied(false)
+	body.set_state("loco")
+	# driver's side is the right in India; riders step off to the left
+	var side := taxi.global_transform.basis.x * (1.6 if not taxi.is_two_wheeler() else -0.9)
 	global_position = taxi.global_position + side + Vector3(0, 0.2, 0)
 	velocity = Vector3.ZERO
 	visible = true
+	global_basis = Basis.IDENTITY
 	collision_layer = 16
-	collision_mask = 1 | 2 | 8
+	collision_mask = 1 | 2 | 8 | 32
 	reset_physics_interpolation()

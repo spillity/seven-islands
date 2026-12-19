@@ -3,13 +3,15 @@ config_version=5
 
 [application]
 config/name="Seven Islands"
-config/description="Open-source Mumbai open-world story game. Greybox benchmark build."
-run/main_scene="res://scenes/bench_world.tscn"
+config/description="Open-source Mumbai open-world story game."
+run/main_scene="res://scenes/game.tscn"
 config/features=PackedStringArray("4.8", "GL Compatibility")
 run/max_fps=30
 config/icon="res://icon.svg"
 
 [autoload]
+
+Audio="*res://src/audio/audio_director.gd"
 Config="*res://src/core/game_config.gd"
 InputSetup="*res://src/input/input_setup.gd"
 BenchRecorder="*res://src/bench/bench_recorder.gd"

@@ -1,0 +1,585 @@
+class_name CityCell
+extends RefCounted
+## Builds one 200 m streaming cell of the real-street map (MapData): ground
+## by class (dust, sand, grass, ballast, sea-front promenade), the coast edge
+## with sea walls, roads as ribbons along the real street polylines, raised
+## footpaths, centre dashes, street-front buildings (BlockGenerator's
+## building kit), trees, lamps and rail track. Deterministic per cell.
+##
+## Same output layout as BlockGenerator so BlockStreamer and the bake tool
+## treat both alike: Ground, Shell0..3, Detail0..3, Props0..3, Cutout0..3,
+## Collision, plus Life0..3: the baked people of StreetLife (balconies,
+## galleries, bus stops, stalls). Props carry a second surface with the
+## street boards (bus stop ads, stall boards). The sea itself is one ocean plane in the game world, so cells
+## never draw water and nothing z-fights at the coast.
+
+const C := MapData.CELL
+const PIECE := 20.0             ## road and footpath pieces, assigned by midpoint
+const ROAD_Y := 0.02
+const DASH_Y := 0.035
+const SKIRT := 2.6              ## coast face depth below ground
+const FLOOR_H := BlockGenerator.FLOOR_H
+const QUADS := [Vector2(0, 0), Vector2(100, 0), Vector2(0, 100), Vector2(100, 100)]
+const STYLE_NAMES := ["chawl", "art_deco", "colonial", "shop_house", "mill", "tower"]
+const LIFE_PER_BUILDING := 5    ## most baked people one building gets
+const LIFE_PER_CELL := 140     ## most baked people on the buildings of one cell
+
+static var _ground_style := {
+	MapData.G.LAND: ["dust", 3.0, Color(0.74, 0.68, 0.62)], MapData.G.ROAD: ["dust", 3.0, Color(0.74, 0.68, 0.62)],
+	MapData.G.WALK: ["dust", 3.0, Color(0.74, 0.68, 0.62)], MapData.G.SAND: ["sand", 3.0, Color(1, 1, 1)],
+	MapData.G.GRASS: ["grass", 4.0, Color(1, 1, 1)], MapData.G.PITCH: ["grass", 4.0, Color(1.05, 1.0, 0.85)],
+	MapData.G.RAIL: ["ballast", 2.0, Color(1, 1, 1)], MapData.G.PROM: ["dust", 3.0, Color(0.74, 0.68, 0.62)],
+}
+
+
+static func origin(c: Vector2i) -> Vector3:
+	return Vector3(c.x * C, 0, c.y * C)
+
+
+static func _quad_of(p: Vector3) -> int:
+	return (1 if p.x >= 100.0 else 0) + (2 if p.z >= 100.0 else 0)
+
+
+static func generate(c: Vector2i, world_seed: int) -> Node3D:
+	var map := MapData.get_map()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = BlockCoords.block_seed(c, world_seed)
+	var root := Node3D.new()
+	root.name = "Block_%s" % BlockCoords.block_id(c)
+	root.set_meta("block", c)
+	var o := origin(c)
+	var mat := WorldMaterials.world()
+
+	var ground := MeshBuilder.new()
+	var props: Array[MeshBuilder] = []
+	var cuts: Array[MeshBuilder] = []
+	for i in 4:
+		props.append(MeshBuilder.new())
+		cuts.append(MeshBuilder.new())
+	var faces := PackedVector3Array()      ## collision triangles: ground, footpaths
+	var solids: Array = []                 ## [Transform3D, size] collision boxes
+	var walls: Array = []                  ## sea wall [point, toward sea], for StreetLife
+	var busy: Array[Vector3] = []          ## lamps and trees, kept clear of clutter
+	var life: Array[MeshBuilder] = []      ## baked people per quadrant
+	var street: Array[MeshBuilder] = []    ## street boards per quadrant (StreetTiles)
+	for i in 4:
+		life.append(MeshBuilder.new())
+		street.append(MeshBuilder.new())
+
+	_build_ground(map, c, o, ground, faces, props, solids, rng, walls)
+	for stp: Dictionary in bus_stops_in_cell(c):
+		busy.append(stp.pos - o)
+	_build_roads(map, c, o, ground, faces, props, cuts, rng, solids, busy)
+	_build_rail(map, c, o, ground, props)
+	var t_props := _tri_sum(props) + _tri_sum(cuts) + ground.triangle_count()
+	StreetLife.build_bus_stops(c, o, props, street, life, solids)
+	var st := StreetLife.build_streets(c, o, props, cuts, street, life, ground, solids, busy)
+	var pigeons := StreetLife.build_pigeons(c, walls, props)
+	var street_tris := _tri_sum(props) + _tri_sum(cuts) + ground.triangle_count() - t_props
+	var t_dress := _tri_sum(props) + _tri_sum(cuts)
+	_add_mesh(root, "Ground", ground, mat, false, 0.0)
+
+	var shells: Array[MeshBuilder] = []
+	var details: Array[MeshBuilder] = []
+	var boards: Array[MeshBuilder] = []    ## painted shop signs, own atlas
+	for i in 4:
+		shells.append(MeshBuilder.new())
+		details.append(MeshBuilder.new())
+		boards.append(MeshBuilder.new())
+	var count := 0
+	var people := 0
+	# spread the cell's people over all its buildings: a fair share each, in
+	# a hashed order so the cap does not empty one end of the cell
+	var in_cell: Array = Array(map.buildings_in_cell(c))
+	in_cell.sort_custom(func(a: int, b: int) -> bool: return hash(a * 7919) < hash(b * 7919))
+	var per_bd := clampi(ceili(LIFE_PER_CELL * 1.6 / maxf(1.0, in_cell.size())), 2, LIFE_PER_BUILDING)
+	for bi: int in in_cell:
+		var row: Array = map.buildings[bi]
+		var bd := _building_of(row, o)
+		var brng := RandomNumberGenerator.new()
+		brng.seed = int(row[7])
+		var q := _quad_of(bd.xf.origin)
+		var s := MeshBuilder.new()
+		var d := MeshBuilder.new()
+		var cu := MeshBuilder.new()
+		var bo := MeshBuilder.new()
+		var spots := []
+		BlockGenerator._build_building(bd, s, d, brng, cu, bo, spots)
+		people += StreetLife.dress_building(bd, spots, int(row[7]), props[q], cuts[q], life[q], mini(per_bd, LIFE_PER_CELL - people), o)
+		boards[q].append_transformed(bo, bd.xf)
+		shells[q].append_transformed(s, bd.xf)
+		details[q].append_transformed(d, bd.xf)
+		cuts[q].append_transformed(cu, bd.xf)
+		var h := bd.floors * FLOOR_H
+		solids.append([Transform3D(bd.xf.basis, bd.xf * Vector3(0, h * 0.5, -bd.depth * 0.5)), Vector3(bd.width, h, bd.depth)])
+		count += 1
+	var dress_tris := _tri_sum(props) + _tri_sum(cuts) - t_dress
+	var tris := ground.triangle_count()
+	var cut_mat := WorldMaterials.cutout()
+	for i in 4:
+		_add_mesh(root, "Shell%d" % i, shells[i], mat, true, 0.0)
+		BlockGenerator._add_mesh(root, "Detail%d" % i, details[i], mat, false, BlockGenerator.DETAIL_RANGE, boards[i], WorldMaterials.signs())
+		_add_mesh(root, "Props%d" % i, props[i], mat, false, BlockGenerator.PROPS_RANGE, street[i], StreetLife.street_material())
+		_add_mesh(root, "Cutout%d" % i, cuts[i], cut_mat, false, BlockGenerator.CUT_RANGE)
+		var lm := StreetPeople.make_node(life[i], "Life%d" % i, StreetLife.PEOPLE_RANGE)
+		if lm != null:
+			root.add_child(lm)
+		tris += shells[i].triangle_count() + details[i].triangle_count() + boards[i].triangle_count() + props[i].triangle_count() + cuts[i].triangle_count()
+		tris += street[i].triangle_count() + life[i].triangle_count()
+	_add_collision(root, faces, solids)
+	root.set_meta("buildings", count)
+	root.set_meta("triangles", tris)
+	root.set_meta("life", {"people": people + st.people, "stops": bus_stops_in_cell(c).size(), "poles": st.poles,
+		"stalls": st.stalls, "signals": st.signals, "dogs": st.dogs, "pigeons": pigeons,
+		"street_triangles": street_tris + _tri_sum(street), "dress_triangles": dress_tris, "people_triangles": life[0].triangle_count() + life[1].triangle_count() + life[2].triangle_count() + life[3].triangle_count()})
+	return root
+
+
+## Bus stops whose shelter is in cell c: world positions and headings, see
+## StreetLife.bus_stops_in_cell for the fields. Buses hook on to these.
+static func bus_stops_in_cell(c: Vector2i) -> Array:
+	return StreetLife.bus_stops_in_cell(c)
+
+
+static func _tri_sum(mbs: Array[MeshBuilder]) -> int:
+	var n := 0
+	for m in mbs:
+		n += m.triangle_count()
+	return n
+
+
+static func _building_of(row: Array, o: Vector3) -> BlockGenerator.Building:
+	var bd := BlockGenerator.Building.new()
+	var style: String = STYLE_NAMES[int(row[6])]
+	bd.width = row[3]
+	bd.depth = row[4]
+	bd.floors = int(row[5])
+	match style:
+		"mill":
+			bd.style = "colonial"
+		"tower":
+			bd.style = "art_deco"
+		_:
+			bd.style = style
+	bd.xf = Transform3D(Basis(Vector3.UP, float(row[2])), Vector3(row[0], 0, row[1]) - o)
+	return bd
+
+
+static func _add_mesh(root: Node3D, name: String, mb: MeshBuilder, mat: Material, shadows: bool, range_end: float, extra: MeshBuilder = null, extra_mat: Material = null) -> void:
+	if mb.is_empty():
+		return
+	var mi := MeshInstance3D.new()
+	mi.name = name
+	mi.mesh = mb.build(mat)
+	if extra != null and not extra.is_empty():
+		extra.build(extra_mat, mi.mesh)   # second surface, same node and range
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if range_end > 0.0:
+		mi.visibility_range_end = range_end
+		mi.visibility_range_end_margin = 10.0
+		mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+	root.add_child(mi)
+
+
+# ------------------------------------------------------------------ ground
+
+## Ground classes as merged rectangles (row runs joined downward), a stone
+## face down to the water along every coast edge, and a sea wall with
+## parapet and tetrapods where the coast is a promenade.
+static func _build_ground(map: MapData, c: Vector2i, o: Vector3, m: MeshBuilder, faces: PackedVector3Array, props: Array[MeshBuilder], solids: Array, rng: RandomNumberGenerator, walls: Variant = null) -> void:
+	var r := map.res
+	var n := int(C / r)
+	var gx0 := int(o.x / r)
+	var gz0 := int(o.z / r)
+	var cls := PackedByteArray()
+	cls.resize((n + 2) * (n + 2))
+	for j in n + 2:
+		for i in n + 2:
+			var gx := gx0 + i - 1
+			var gz := gz0 + j - 1
+			var v := MapData.G.SEA
+			if gx >= 0 and gz >= 0 and gx < map.gw and gz < map.gh:
+				v = map.ground[gz * map.gw + gx]
+			cls[j * (n + 2) + i] = _group(v)
+	# rectangles: merge runs of one class row by row
+	var open := {}     ## key "x0,x1,class" -> [z0]
+	for j in n + 1:
+		var runs := {}
+		if j < n:
+			var i := 0
+			while i < n:
+				var v := cls[(j + 1) * (n + 2) + i + 1]
+				var i0 := i
+				while i < n and cls[(j + 1) * (n + 2) + i + 1] == v:
+					i += 1
+				if v != MapData.G.SEA:
+					runs["%d,%d,%d" % [i0, i, v]] = true
+		for k in open.keys():
+			if not runs.has(k):
+				var parts: PackedStringArray = k.split(",")
+				_ground_rect(m, faces, int(parts[0]) * r, open[k] * r, int(parts[1]) * r, j * r, int(parts[2]))
+				open.erase(k)
+		for k in runs:
+			if not open.has(k):
+				open[k] = j
+	# coast faces: wherever land meets sea between two pixels
+	var sea_wall := MeshBuilder.new()
+	m.tile("stone", Vector2(2, 2))
+	for j in n:
+		for i in n:
+			var v := cls[(j + 1) * (n + 2) + i + 1]
+			if v == MapData.G.SEA:
+				continue
+			var x0 := i * r
+			var z0 := j * r
+			for side in 4:
+				var ni: int = i + [1, -1, 0, 0][side]
+				var nj: int = j + [0, 0, 1, -1][side]
+				if cls[(nj + 1) * (n + 2) + ni + 1] != MapData.G.SEA:
+					continue
+				var a: Vector3
+				var b: Vector3
+				match side:
+					0: a = Vector3(x0 + r, 0, z0); b = Vector3(x0 + r, 0, z0 + r)
+					1: a = Vector3(x0, 0, z0 + r); b = Vector3(x0, 0, z0)
+					2: a = Vector3(x0 + r, 0, z0 + r); b = Vector3(x0, 0, z0 + r)
+					3: a = Vector3(x0, 0, z0); b = Vector3(x0 + r, 0, z0)
+				_wall(m, a, b, -SKIRT, 0.0, Color(0.62, 0.58, 0.52))
+				var mid := (a + b) * 0.5
+				if v == MapData.G.PROM or v == MapData.G.LAND:
+					# parapet on the promenade, rocks and tetrapods below it
+					var dir := (b - a).normalized()
+					var out := Vector3(dir.z, 0, -dir.x)     # toward the sea
+					var bas := Basis.looking_at(dir, Vector3.UP)
+					var q := _quad_of(mid)
+					props[q].tile("stone", Vector2(1.5, 1.5))
+					props[q].box(mid + Vector3(0, 0.45, 0) - out * 0.3, Vector3(0.5, 0.9, r + 0.02), Color(0.78, 0.74, 0.66), bas)
+					props[q].tile()
+					solids.append([Transform3D(bas, mid + Vector3(0, 0.75, 0) - out * 0.3), Vector3(0.6, 1.5, r)])
+					if walls != null and v == MapData.G.PROM:
+						walls.append([mid, out])
+					if rng.randf() < 0.35:
+						var tp := mid + out * rng.randf_range(1.0, 3.5) + Vector3(0, -1.2, 0)
+						props[q].tile("stone", Vector2(1, 1))
+						props[q].box(tp, Vector3(1.3, 1.1, 1.3), Color(0.70, 0.68, 0.63), Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, rng.randf() * 0.6))
+						props[q].tile()
+	m.tile()
+
+
+static func _group(v: int) -> int:
+	match v:
+		MapData.G.ROAD, MapData.G.WALK:
+			return MapData.G.LAND
+		MapData.G.WATER:
+			return MapData.G.SEA
+		MapData.G.PITCH:
+			return MapData.G.GRASS
+	return v
+
+
+static func _ground_rect(m: MeshBuilder, faces: PackedVector3Array, x0: float, z0: float, x1: float, z1: float, v: int) -> void:
+	var st: Array = _ground_style.get(v, _ground_style[MapData.G.LAND])
+	m.tile(st[0], Vector2(st[1], st[1]))
+	var col: Color = st[2]
+	m.quad(x0, z0, x1, z1, 0.0, col)
+	m.tile()
+	faces.append_array([Vector3(x0, 0, z0), Vector3(x1, 0, z0), Vector3(x1, 0, z1),
+		Vector3(x0, 0, z0), Vector3(x1, 0, z1), Vector3(x0, 0, z1)])
+
+
+## Vertical quad from a to b (ground points), y0..y1, facing left of a->b.
+static func _wall(m: MeshBuilder, a: Vector3, b: Vector3, y0: float, y1: float, col: Color) -> void:
+	var d := b - a
+	var L := d.length()
+	if L < 0.001:
+		return
+	var nrm := Vector3(d.z, 0, -d.x) / L
+	var along := a.x * d.x / L + a.z * d.z / L
+	var base := m.verts.size()
+	var pts := [a + Vector3(0, y0, 0), b + Vector3(0, y0, 0), b + Vector3(0, y1, 0), a + Vector3(0, y1, 0)]
+	var uvs := [Vector2(along, -y0), Vector2(along + L, -y0), Vector2(along + L, -y1), Vector2(along, -y1)]
+	for k in 4:
+		m.verts.append(pts[k])
+		m.normals.append(nrm)
+		m.colors.append(col)
+		m.uvs.append(uvs[k] / m._tile_m)
+		m.uv2s.append(m._tile)
+	m.indices.append_array([base, base + 2, base + 1, base, base + 3, base + 2])
+
+
+## Flat quad with world-planar UVs (corners in order around the quad).
+static func _flat(m: MeshBuilder, p: Array, col: Color) -> void:
+	var base := m.verts.size()
+	for q: Vector3 in p:
+		m.verts.append(q)
+		m.normals.append(Vector3.UP)
+		m.colors.append(col)
+		m.uvs.append((Vector2(q.x, q.z) + m._uv_off) / m._tile_m)
+		m.uv2s.append(m._tile)
+	# keep the face pointing up whichever way the corners run
+	var up: float = (p[1] - p[0]).cross(p[2] - p[0]).y
+	if up < 0.0:
+		m.indices.append_array([base, base + 1, base + 2, base, base + 2, base + 3])
+	else:
+		m.indices.append_array([base, base + 2, base + 1, base, base + 3, base + 2])
+
+
+static func _disc(m: MeshBuilder, ctr: Vector3, rad: float, col: Color, sides := 12) -> void:
+	var base := m.verts.size()
+	m.verts.append(ctr)
+	m.normals.append(Vector3.UP)
+	m.colors.append(col)
+	m.uvs.append((Vector2(ctr.x, ctr.z) + m._uv_off) / m._tile_m)
+	m.uv2s.append(m._tile)
+	for k in sides:
+		var a := TAU * k / sides
+		var q := ctr + Vector3(cos(a), 0, sin(a)) * rad
+		m.verts.append(q)
+		m.normals.append(Vector3.UP)
+		m.colors.append(col)
+		m.uvs.append((Vector2(q.x, q.z) + m._uv_off) / m._tile_m)
+		m.uv2s.append(m._tile)
+	for k in sides:
+		m.indices.append_array([base, base + 1 + (k + 1) % sides, base + 1 + k])
+
+
+# ------------------------------------------------------------------ roads
+
+## Every road edge piece whose midpoint is in this cell: carriageway, centre
+## dashes, footpath slab with its painted kerb each side, lamps and trees on
+## the big roads. Junction discs at nodes in the cell fill the corners.
+static func _build_roads(map: MapData, c: Vector2i, o: Vector3, m: MeshBuilder, faces: PackedVector3Array, props: Array[MeshBuilder], cuts: Array[MeshBuilder], rng: RandomNumberGenerator, solids: Array, busy: Array[Vector3] = []) -> void:
+	var rect := Rect2(o.x - 30.0, o.z - 30.0, C + 60.0, C + 60.0)
+	var cell_rect := Rect2(o.x, o.z, C, C)
+	var kh := MapData.KERB_H
+	var n_stops := busy.size()     ## busy starts with this cell's bus stops
+	for e in map.edges_in_rect(rect):
+		var L := map.edge_length(e)
+		var half: float = map.e_w[e] * 0.5
+		var rank: int = map.e_rank[e]
+		var trim_a := map.node_radius(map.e_a[e]) + MapData.FOOT + 0.6 if map.node_degree(map.e_a[e]) > 1 else 0.0
+		var trim_b := map.node_radius(map.e_b[e]) + MapData.FOOT + 0.6 if map.node_degree(map.e_b[e]) > 1 else 0.0
+		var pieces := maxi(1, ceili(L / PIECE))
+		var step := L / pieces
+		for k in pieces:
+			var s0 := k * step
+			var s1 := s0 + step
+			var mid := map.edge_point(e, (s0 + s1) * 0.5)
+			if not cell_rect.has_point(Vector2(mid.x, mid.z)):
+				continue
+			# one continuous strip through the piece, mitred at the polyline's
+			# own vertices
+			var ss := _stations(map, e, s0, s1)
+			var cps: Array[Vector3] = []
+			var sides: Array[Vector3] = []
+			for st in ss:
+				var mt := map.edge_miter(e, st)
+				cps.append(Vector3(mt[0].x, 0, mt[0].y) - o)
+				sides.append(Vector3(mt[1].x, 0, mt[1].y))
+			var up := Vector3(0, ROAD_Y, 0)
+			m.tile("asphalt", Vector2(4, 4))
+			for t in ss.size() - 1:
+				_flat(m, [cps[t] - sides[t] * half + up, cps[t + 1] - sides[t + 1] * half + up,
+					cps[t + 1] + sides[t + 1] * half + up, cps[t] + sides[t] * half + up], Palette.ASPHALT)
+			m.tile()
+			# footpaths, trimmed back from junctions, same mitred stations
+			var fss := PackedFloat32Array()
+			for st in ss:
+				if st >= trim_a and st <= L - trim_b:
+					fss.append(st)
+			if ss[0] < trim_a and ss[ss.size() - 1] > trim_a:
+				fss.insert(0, trim_a)
+			if ss[ss.size() - 1] > L - trim_b and ss[0] < L - trim_b:
+				fss.append(L - trim_b)
+			fss.sort()
+			if fss.size() >= 2 and fss[fss.size() - 1] - fss[0] > 0.5:
+				var fp: Array[Vector3] = []
+				var fsd: Array[Vector3] = []
+				for st in fss:
+					var mt := map.edge_miter(e, st)
+					fp.append(Vector3(mt[0].x, 0, mt[0].y) - o)
+					fsd.append(Vector3(mt[1].x, 0, mt[1].y))
+				var hk := Vector3(0, kh, 0)
+				for side: float in [-1.0, 1.0]:
+					var probe := (fp[0] + fp[fp.size() - 1]) * 0.5 + o + fsd[0] * side * (half + MapData.FOOT * 0.5)
+					if not map.is_land_at(probe):
+						continue
+					# on the sea front the footpath widens into the promenade and
+					# runs right up to the sea wall, following the road's curve
+					var widths := PackedFloat32Array()
+					for t in fp.size():
+						widths.append(_walk_width(map, fp[t] + o, fsd[t].normalized() * side, half, rank))
+					for t in fp.size() - 1:
+						if fss[t + 1] - fss[t] < 0.05:
+							continue
+						var ia := fp[t] + fsd[t] * side * half
+						var ib := fp[t + 1] + fsd[t + 1] * side * half
+						var oa := fp[t] + fsd[t] * side * (half + widths[t])
+						var ob := fp[t + 1] + fsd[t + 1] * side * (half + widths[t + 1])
+						m.tile("paving", Vector2(2, 2))
+						var top := [ia + hk, ib + hk, ob + hk, oa + hk]
+						_flat(m, top, Palette.FOOTPATH)
+						faces.append_array([top[0], top[1], top[2], top[0], top[2], top[3]])
+						m.tile("kerb", Vector2(3, 0.3))
+						if side > 0.0:
+							_wall(m, ib, ia, 0.0, kh, Palette.KERB)
+						else:
+							_wall(m, ia, ib, 0.0, kh, Palette.KERB)
+						faces.append_array([ia, ib, ib + hk, ia, ib + hk, ia + hk])
+						m.tile()
+					# lamps and trees along the big roads, one chance per piece side
+					var mid_i := fp.size() / 2
+					var mp := (fp[0] + fp[fp.size() - 1]) * 0.5 if fp.size() == 2 else fp[mid_i]
+					var ms := fsd[0] if fp.size() == 2 else fsd[mid_i]
+					ms = ms.normalized()
+					var clear := _clear_of_stops(mp, busy, n_stops)
+					if rank <= 1 and rng.randf() < 0.5 and clear:
+						var lp := mp + ms * side * (half + 0.35) + hk
+						busy.append(lp)
+						var q := _quad_of(lp)
+						solids.append([Transform3D(Basis.IDENTITY, lp + Vector3(0, 1.5, 0)), Vector3(0.25, 3.0, 0.25)])
+						props[q].box(lp + Vector3(0, 3.5, 0), Vector3(0.14, 7.0, 0.14), Palette.POLE)
+						var arm := -ms * side
+						props[q].beam(lp + Vector3(0, 6.9, 0), lp + Vector3(0, 6.9, 0) + arm * 1.8, 0.1, Palette.POLE)
+						props[q].box(lp + Vector3(0, 6.8, 0) + arm * 1.7, Vector3(0.5, 0.18, 0.5), Palette.LAMP)
+					elif rank >= 1 and rng.randf() < 0.18 and clear:
+						var tp := mp + ms * side * (half + MapData.FOOT - 0.6) + hk
+						busy.append(tp)
+						var q2 := _quad_of(tp)
+						solids.append([Transform3D(Basis.IDENTITY, tp + Vector3(0, 1.5, 0)), Vector3(0.4, 3.0, 0.4)])
+						BlockGenerator._tree(props[q2], cuts[q2], tp, rng.randf_range(0.8, 1.15), rng)
+			# centre dashes on two-way roads, away from junctions
+			if not map.e_oneway[e] and rank <= 2:
+				var sd := ceilf(s0 / 6.0) * 6.0
+				while sd + 3.0 <= s1:
+					if sd > trim_a + 2.0 and sd + 3.0 < L - trim_b - 2.0:
+						var ma := map.edge_miter(e, sd)
+						var mb := map.edge_miter(e, sd + 3.0)
+						var da := Vector3(ma[0].x, DASH_Y, ma[0].y) - o
+						var db := Vector3(mb[0].x, DASH_Y, mb[0].y) - o
+						var wa := Vector3(ma[1].x, 0, ma[1].y).normalized() * 0.08
+						var wb := Vector3(mb[1].x, 0, mb[1].y).normalized() * 0.08
+						_flat(m, [da - wa, db - wb, db + wb, da + wa], Palette.MARKING)
+					sd += 6.0
+	# junction discs at nodes in the cell
+	for e in map.edges_in_rect(cell_rect):
+		for nd: int in [map.e_a[e], map.e_b[e]]:
+			var np: Vector2 = map.node_pos[nd]
+			if not cell_rect.has_point(np):
+				continue
+			if map.node_degree(nd) < 2 and e != map.node_edges[nd][0]:
+				continue
+			if e != map.node_edges[nd][0]:
+				continue   # draw each node once, from its first edge
+			m.tile("asphalt", Vector2(4, 4))
+			_disc(m, Vector3(np.x, ROAD_Y, np.y) - o, map.node_radius(nd) + 0.4, Palette.ASPHALT)
+			m.tile()
+
+
+## True when p (cell space) is at least 7 m from the first n points of pts
+## (the bus stops), so no lamp or tree stands in front of a shelter.
+static func _clear_of_stops(p: Vector3, pts: Array[Vector3], n: int) -> bool:
+	for i in n:
+		if Vector2(pts[i].x - p.x, pts[i].z - p.z).length() < 7.0:
+			return false
+	return true
+
+
+## Footpath width at a point: FOOT, or out to just short of the sea where a
+## big road runs along the coast (the promenade).
+static func _walk_width(map: MapData, p: Vector3, out: Vector3, half: float, rank: int) -> float:
+	if rank > 1:
+		return MapData.FOOT
+	var d := half + MapData.FOOT
+	while d < half + 34.0:
+		var g := map.ground_at(p.x + out.x * d, p.z + out.z * d)
+		if g == MapData.G.SEA or g == MapData.G.WATER:
+			return clampf(d - half - 0.6, MapData.FOOT, 34.0)
+		if g != MapData.G.PROM and g != MapData.G.WALK and g != MapData.G.ROAD and d > half + MapData.FOOT + 3.0:
+			return MapData.FOOT
+		d += 1.0
+	return MapData.FOOT
+
+
+## Distances along e from s0 to s1 including the polyline vertices between.
+static func _stations(map: MapData, e: int, s0: float, s1: float) -> PackedFloat32Array:
+	var out := PackedFloat32Array([s0])
+	for v in map.e_cum[e]:
+		if v > s0 + 0.05 and v < s1 - 0.05:
+			out.append(v)
+	out.append(s1)
+	return out
+
+
+# ------------------------------------------------------------------ rail
+
+static func _build_rail(map: MapData, c: Vector2i, o: Vector3, m: MeshBuilder, props: Array[MeshBuilder]) -> void:
+	var cell_rect := Rect2(o.x, o.z, C, C)
+	for line in map.rail:
+		for k in line.size() - 1:
+			var a: Vector2 = line[k]
+			var b: Vector2 = line[k + 1]
+			var L := a.distance_to(b)
+			var n := maxi(1, ceili(L / PIECE))
+			for i in n:
+				var pa := a.lerp(b, float(i) / n)
+				var pb := a.lerp(b, float(i + 1) / n)
+				var mid := (pa + pb) * 0.5
+				if not cell_rect.has_point(mid):
+					continue
+				var d := (pb - pa).normalized()
+				var nrm := Vector3(-d.y, 0, d.x)
+				var A := Vector3(pa.x, 0, pa.y) - o
+				var B := Vector3(pb.x, 0, pb.y) - o
+				m.tile("ballast", Vector2(2, 2))
+				_flat(m, [A - nrm * 1.8 + Vector3(0, 0.05, 0), B - nrm * 1.8 + Vector3(0, 0.05, 0), B + nrm * 1.8 + Vector3(0, 0.05, 0), A + nrm * 1.8 + Vector3(0, 0.05, 0)], Color(1, 1, 1))
+				m.tile()
+				var q := _quad_of((A + B) * 0.5)
+				var bas := Basis.looking_at(Vector3(d.x, 0, d.y), Vector3.UP)
+				for side: float in [-0.75, 0.75]:
+					props[q].box((A + B) * 0.5 + nrm * side + Vector3(0, 0.14, 0), Vector3(0.08, 0.1, pa.distance_to(pb)), Color(0.35, 0.33, 0.32), bas)
+
+
+# ------------------------------------------------------------------ collision
+
+static func _add_collision(root: Node3D, faces: PackedVector3Array, solids: Array) -> void:
+	var body := StaticBody3D.new()
+	body.name = "Collision"
+	body.collision_layer = 1
+	body.collision_mask = 0
+	if not faces.is_empty():
+		var cs := CollisionShape3D.new()
+		var sh := ConcavePolygonShape3D.new()
+		sh.backface_collision = true
+		sh.set_faces(faces)
+		cs.shape = sh
+		body.add_child(cs)
+	for sd in solids:
+		var cs := CollisionShape3D.new()
+		var bs := BoxShape3D.new()
+		bs.size = sd[1]
+		cs.shape = bs
+		cs.transform = sd[0]
+		body.add_child(cs)
+	root.add_child(body)
+
+
+## Merged mesh for the far ring: ground and plain building shells.
+static func generate_far_mesh(c: Vector2i, world_seed: int) -> ArrayMesh:
+	var map := MapData.get_map()
+	var o := origin(c)
+	var m := MeshBuilder.new()
+	var faces := PackedVector3Array()
+	var props: Array[MeshBuilder] = [MeshBuilder.new(), MeshBuilder.new(), MeshBuilder.new(), MeshBuilder.new()]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = BlockCoords.block_seed(c, world_seed)
+	_build_ground(map, c, o, m, faces, props, [], rng)
+	for bi in map.buildings_in_cell(c):
+		var row: Array = map.buildings[bi]
+		var bd := _building_of(row, o)
+		var h := bd.floors * FLOOR_H
+		var col: Color = Palette.WALLS[int(row[7]) % Palette.WALLS.size()]
+		m.tile("plaster", Vector2(3, 3))
+		m.box(bd.xf * Vector3(0, h * 0.5, -bd.depth * 0.5), Vector3(bd.width, h, bd.depth), col, bd.xf.basis, true)
+	m.tile()
+	return m.build(WorldMaterials.world())

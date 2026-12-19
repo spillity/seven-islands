@@ -8,8 +8,13 @@ extends Node
 ## log, then quits with 0 if every mission completed.
 
 const ORDER := ["home_1", "rider_1", "tapri_1", "creator_1", "dhol_1", "zipzap"]
+## --story: every story mission in MissionDefs order, whichever is open next.
+static var story_completed := 0
+static var story_t := 0.0
+static var ride_tested := false
 const HOP_SPEED := 40.0           ## m/s while travelling to an objective
 const TIMEOUT := 420.0
+const STORY_TIMEOUT := 3600.0
 
 var _snap_spots := {}
 
@@ -51,6 +56,7 @@ func _ready() -> void:
 
 func _on_completed(m: Dictionary) -> void:
 	_completed += 1
+	story_completed += 1
 	_wait = 1.0
 	_log("completed %s (day %d, money %d)" % [m.get("id", "?"), world.state.day, world.state.money])
 
@@ -81,6 +87,7 @@ func shot(label: String) -> void:
 func step(input: PlayerInput) -> void:
 	var delta := get_process_delta_time()
 	t += delta
+	story_t += delta
 	input.move = Vector2.ZERO
 	input.throttle = 0.0
 	input.brake = 0.0
@@ -89,7 +96,7 @@ func step(input: PlayerInput) -> void:
 	input.interact = false
 	if done:
 		return
-	if t > TIMEOUT:
+	if (t > TIMEOUT and not world.story_mode) or story_t > STORY_TIMEOUT:
 		_finish("timeout")
 		return
 	if _pending_interact:
@@ -100,14 +107,29 @@ func step(input: PlayerInput) -> void:
 	if _wait > 0.0:
 		return
 	var r: MissionRunner = world.runner
-	if _ride_t < RIDE_TEST:
+	if _ride_t < RIDE_TEST and not ride_tested:
 		_ride_test(input, delta)
 		return
+	ride_tested = true
+	if world.hud.big_t > 0.0:
+		return                     # month card / end title showing
 	if not r.is_running():
-		if idx >= ORDER.size():
-			_finish("ok")
-			return
-		var id: String = ORDER[idx]
+		var id := ""
+		if world.story_mode:
+			if world.state.flags.has("story_done"):
+				_finish("ok")
+				return
+			var av: Array[Dictionary] = MissionDefs.available(world.state)
+			if av.is_empty():
+				_log("story: nothing available (month %d, done %s)" % [world.state.month(), world.state.completed])
+				_finish("stuck")
+				return
+			id = av[0].id
+		else:
+			if idx >= ORDER.size():
+				_finish("ok")
+				return
+			id = ORDER[idx]
 		var marker: WorldMarker = world.giver_markers.get(id)
 		if marker == null:
 			_log("no giver marker for %s" % id)
@@ -130,7 +152,29 @@ func step(input: PlayerInput) -> void:
 			_wait = 0.6
 		return
 	var s := r.step()
+	if world.cutscene.active:
+		if world.dialogue.is_open():
+			if world.dialogue.index == 0 and world.dialogue._reveal >= 1.0 and _beat != "cut_%s_%d_%d" % [r.mission.id, r.step_index, world.cutscene._i]:
+				_beat = "cut_%s_%d_%d" % [r.mission.id, r.step_index, world.cutscene._i]
+				shot("%s_cut%d" % [r.mission.id, r.step_index])
+			world.dialogue.advance()
+			world.dialogue.advance()
+			_wait = 0.3
+		return
 	match s.type:
+		"escape":
+			# a flow test: wait for the jeeps to show, then pay chai-paani
+			if _beat != "escape_%s_%d" % [r.mission.id, r.step_index]:
+				_beat = "escape_%s_%d" % [r.mission.id, r.step_index]
+				_wait = 3.0
+				return
+			if world.dialogue.is_open():
+				world.dialogue.advance(0)
+				return
+			_log("escape step: clearing heat %d" % world.heat.level)
+			shot("%s_escape" % r.mission.id)
+			world.heat.clear()
+			_wait = 1.5
 		"talk":
 			if world.dialogue.is_open():
 				if world.dialogue.showing_choices:
@@ -147,6 +191,8 @@ func step(input: PlayerInput) -> void:
 				var want: String = s.get("vehicle", "scooter")
 				var v: Vehicle = world._vehicle_of(want)
 				var p: Vector3 = world.player.global_position
+				if v == null:
+					v = world._add_borrowed(want, 0, Transform3D(Basis.IDENTITY, p))
 				v.place(p + Vector3(1.5, 0.3, 0), Vector3(0, 0, 1))
 				_pending_interact = true
 				_wait = 0.8
@@ -309,7 +355,7 @@ func _face_toward(target: Vector3) -> void:
 
 func _finish(why: String) -> void:
 	done = true
-	_log("autoplay end: %s, %d missions completed" % [why, _completed])
+	_log("autoplay end: %s, %d missions completed" % [why, story_completed if world.story_mode else _completed])
 	var f := FileAccess.open(out_dir.path_join("log.txt"), FileAccess.WRITE)
 	if f:
 		f.store_string("\n".join(log_lines) + "\n")

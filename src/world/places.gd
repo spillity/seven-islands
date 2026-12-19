@@ -25,6 +25,16 @@ const SPOTS := {
 	"colaba_causeway": ["colaba_causeway", 0.0, 0.0],
 	"mills": ["mills", 0.0, 0.0],
 	"thana": ["grant_road", 40.0, 30.0],
+	"kalbadevi": ["kalbadevi_market", 20.0, 25.0],
+	"malabar_hill": ["malabar_hill", 0.0, 0.0],
+	"nariman_point": ["nariman_point", 0.0, 0.0],
+	"oval_maidan": ["oval_maidan", 0.0, 0.0],
+	"azad_maidan": ["azad_maidan", 0.0, 0.0],
+	"colaba_tip": ["colaba_tip", 0.0, 0.0],
+	"tardeo": ["tardeo", 0.0, 0.0],
+	"racecourse": ["racecourse", 0.0, 0.0],
+	"haji_ali": ["haji_ali", 0.0, 0.0],
+	"byculla": ["byculla", 0.0, 0.0],
 }
 
 static var _cache := {}

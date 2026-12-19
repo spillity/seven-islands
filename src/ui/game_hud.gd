@@ -27,6 +27,9 @@ var camera_yaw := 0.0
 var givers: Array = []             ## [{pos, title}]
 var month := 6
 var debug_text := ""
+var big_title := ""                ## month cards and the end title
+var big_sub := ""
+var big_t := 0.0
 var meter_text := ""               ## running fare, while a meter is on
 var heat := 0                      ## wanted level 0-3
 var heat_cool := 0.0               ## 0-1, how close the level is to dropping
@@ -57,6 +60,7 @@ func _process(delta: float) -> void:
 		t.t -= delta
 	_toasts = _toasts.filter(func(t): return t.t > 0.0)
 	_flash = maxf(0.0, _flash - delta)
+	big_t = maxf(0.0, big_t - delta)
 	queue_redraw()
 
 
@@ -132,6 +136,11 @@ func _draw() -> void:
 		var a := clampf(t.t * 2.0, 0.0, 1.0)
 		_text(Vector2(vs.x * 0.5, vs.y * 0.3 + i * 34 * u), t.text, int(26 * u), Color(CREAM, a), HORIZONTAL_ALIGNMENT_CENTER, 0)
 	_draw_minimap(Vector2(vs.x - (MAP_R + 14) * u, (MAP_R + 14) * u), u)
+	if big_t > 0.0 and big_title != "":
+		var a := clampf(big_t, 0.0, 1.0)
+		draw_rect(Rect2(Vector2(0, vs.y * 0.36), Vector2(vs.x, vs.y * 0.22)), Color(0.05, 0.03, 0.03, 0.7 * a))
+		_text(Vector2(vs.x * 0.5, vs.y * 0.47), big_title, int(64 * u), Color(0.98, 0.85, 0.45, a), HORIZONTAL_ALIGNMENT_CENTER, 0)
+		_text(Vector2(vs.x * 0.5, vs.y * 0.53), big_sub, int(24 * u), Color(CREAM, a), HORIZONTAL_ALIGNMENT_CENTER, 0)
 	if key_hints:
 		_text(Vector2(vs.x - (MAP_R + 14) * u, (2 * MAP_R + 44) * u), "M  ·  Map", int(17 * u), CREAM, HORIZONTAL_ALIGNMENT_CENTER, 0)
 	if debug_text != "":

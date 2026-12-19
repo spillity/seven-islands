@@ -99,6 +99,7 @@ var meter: MeterDown
 var cutscene: CutscenePlayer
 var deliveries: TempoDeliveries
 var ride: HailedRide               ## Adi in the back of a hailed auto or taxi
+var transit: Transit               ## buses, trains, stops and stations (src/transit/)
 var _meter_obj := false            ## the HUD objective belongs to Meter Down
 var _hail_rng := RandomNumberGenerator.new()
 var _horn_was := false
@@ -172,7 +173,11 @@ func _ready() -> void:
 	# real autos stop at Bandra; Aarsh asked for them anyway (playtest, Dec 18 2026)
 	traffic.allow_autos = true
 	add_child(traffic)
-	traffic.setup(cfg.traffic_cars, cfg.traffic_buses, cfg.traffic_small, 99, state.player_pos)
+	# transit: scheduled SBT buses replace the random traffic buses
+	traffic.setup(cfg.traffic_cars, 0, cfg.traffic_small, 99, state.player_pos)
+	transit = Transit.new()
+	add_child(transit)
+	transit.setup(self, state.month(), float(state.day) * 3600.0)
 	police = PoliceChase.new()
 	police.month = state.month()
 	police.target = state.player_pos
@@ -246,6 +251,8 @@ func _ready() -> void:
 		bot = StoryBot.new(self, shots_out)
 		add_child(bot)
 		rhythm.autoplay = true
+	if OS.get_cmdline_user_args().has("--transit-bot"):   # transit: ride test
+		add_child(TransitBot.new(self, shots_out))
 	elif DisplayServer.get_name() != "headless" and not cfg.is_touch():
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	if state.completed.is_empty():
@@ -739,6 +746,11 @@ func _process(delta: float) -> void:
 	if ride:
 		_ride_tick()
 		return
+	# transit: on a bus or train, E dozes to the stop
+	if transit.riding():
+		transit.ride_tick(delta, input.interact)
+		input.clear_edges()
+		return
 	var driving := player.in_vehicle != null
 	var snap_now := (Input.is_physical_key_pressed(KEY_C) and not _snap_held) or _touch_snap
 	_snap_held = Input.is_physical_key_pressed(KEY_C)
@@ -747,7 +759,7 @@ func _process(delta: float) -> void:
 		var gid := _nearest_giver(_focus())
 		if gid != "" and not runner.is_running():
 			start_mission(gid)
-		else:
+		elif player.in_vehicle or nearest_vehicle(player.global_position) or not transit.try_interact():   # transit: stops and platforms
 			_toggle_vehicle()
 		driving = player.in_vehicle != null
 	if snap_now and runner.step_type() == "snap":
@@ -785,6 +797,7 @@ func _process(delta: float) -> void:
 		_tidy_borrowed(focus)
 	BlockStreamer.update_focus(focus)
 	crowd.update_crowd(delta, focus)
+	transit.update(delta, focus)   # transit
 	if runner.is_running():
 		if chase:
 			runner.chase_pos = chase.global_position
@@ -855,6 +868,7 @@ func _physics_process(delta: float) -> void:
 			traffic.obstacles.append({"pos": v.global_position, "vel": v.linear_velocity, "radius": 1.2})
 	if player.in_vehicle == null:
 		traffic.obstacles.append({"pos": player.global_position, "vel": player.velocity, "radius": 0.6})
+	transit.add_obstacles(traffic.obstacles)   # transit: queue behind buses, wait at crossings
 
 
 func _gather_input(_delta: float) -> void:
@@ -1240,6 +1254,10 @@ func _update_hud(driving: bool, focus: Vector3) -> void:
 				prompt = "E  ·  Talk to the driver"
 				can = true
 				label = "TALK"
+			elif transit.prompt != "":   # transit: at a stop or on a platform
+				prompt = transit.prompt
+				can = true
+				label = transit.prompt_label
 		if runner.step_type() == "snap":
 			prompt = "C  ·  Take photo" if prompt == "" else prompt
 	hud.prompt = prompt if not cfg.is_touch() else ""

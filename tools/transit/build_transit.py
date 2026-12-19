@@ -617,6 +617,7 @@ def build_routes(d, gr, R):
         f2 = (f2[0] / (math.hypot(*f2) or 1), f2[1] / (math.hypot(*f2) or 1))
         pc = corner(p0, f1, pts[0], f2)
         pts += bezier(p0, pc, pts[0], 6)[:-1]
+        pts.append(pts[0])              # closed: the last point is the first
         cum = cumulative(pts)
         half_s = runs[len(out) - 1][1]       # the far terminal is reached here
         stop_list = []
@@ -670,7 +671,7 @@ def build_routes(d, gr, R):
         term_names = (TERMINALS.get(a, ("?", "?")), TERMINALS.get(b, ("?", "?")))
         routes.append({"id": "r" + number, "number": number, "color": color,
                        "from": term_names[0][0], "from_hi": term_names[0][1], "to": term_names[1][0], "to_hi": term_names[1][1],
-                       "pts": [[round(p[0], 2), round(p[1], 2)] for p in dp_simplify(pts, 0.05)],
+                       "pts": [[round(p[0], 2), round(p[1], 2)] for p in dp_simplify(pts[:-1], 0.05) + [pts[0]]],
                        "length": round(cum[-1], 1), "turn_s": round(half_s, 1), "stops": dedup})
         print("route", number, "loop %.0f m" % cum[-1], "stops", len(dedup), file=sys.stderr)
     for st in stops:

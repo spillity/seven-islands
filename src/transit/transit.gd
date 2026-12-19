@@ -91,7 +91,10 @@ func update(delta: float, focus: Vector3) -> void:
 	_watch_dwells()
 	_tick_fade(delta)
 	if game and not riding():
-		_update_prompt(game.player.global_position)
+		if game.player.in_vehicle or game.cutscene.active:
+			prompt = ""
+		else:
+			_update_prompt(game.player.global_position)
 
 
 func add_obstacles(out: Array) -> void:
@@ -323,7 +326,7 @@ func _at_platform(pl: Dictionary) -> void:
 			_toast("Missed it! Next one is a few minutes.", 2.5)
 			return
 		var fare := train_fare(absf(float(dest.s) - float(st.s)))
-		var ticket := game.state.money >= fare
+		var ticket: bool = game.state.money >= fare
 		if ticket:
 			game.state.money -= fare
 		_start_train(hit.li, hit.k, dir, dest.id, int(pl.side), fare, ticket)
@@ -382,12 +385,13 @@ func _start_train(li: int, k: int, dir: int, dest: String, side: int, fare: int,
 	var adi := Humanoid.create_adi()
 	adi.name = "AdiOnTrain"
 	car.add_child(adi)
-	adi.position = Vector3(xside * (TransitMeshes.CAR_W * 0.5 - 0.25), TransitMeshes.FLOOR, door_z)
-	adi.rotation = Vector3(0, PI * 0.5 * -xside + (0.0 if dir > 0 else PI) * 0.0, 0)
+	# in the open doorway, one hand on the pole, facing the way the train goes
+	adi.position = Vector3(xside * (TransitMeshes.CAR_W * 0.5 + 0.02), TransitMeshes.FLOOR, door_z)
+	adi.rotation = Vector3(0, (0.0 if dir > 0 else PI) - xside * 0.35 * (1.0 if dir > 0 else -1.0), 0)
 	var eye := Node3D.new()
 	eye.name = "RideCam"
 	car.add_child(eye)
-	eye.position = Vector3(xside * 2.6, TransitMeshes.FLOOR + 0.3, door_z)
+	eye.position = Vector3(xside * 2.3, TransitMeshes.FLOOR - 0.3, door_z + (-1.2 if dir > 0 else 1.2))
 	eye.rotation = Vector3(0, 0.0 if dir > 0 else PI, 0)
 	ride = {"kind": "train", "li": li, "k": k, "dir": dir, "dest": dest, "fare": fare, "ticket": ticket,
 		"adi": adi, "eye": eye, "car": best, "xside": xside, "tc_done": false}
@@ -405,7 +409,10 @@ func ride_pos() -> Vector3:
 	if ride.kind == "bus":
 		return (ride.bus as BusService.Bus).xf.origin
 	var eye: Node3D = ride.eye
-	return eye.global_position if is_instance_valid(eye) else game.player.global_position
+	var ts := trains.state(ride.li, ride.k)
+	if ts.active and is_instance_valid(eye):
+		return trains.car_xform(ride.li, ts, ride.car) * eye.position
+	return game.player.global_position
 
 
 ## Called by the game every frame while riding (instead of the foot/drive tick).
@@ -423,14 +430,14 @@ func ride_tick(delta: float, interact: bool) -> void:
 		var b: BusService.Bus = ride.bus
 		b.near = true
 		cam.vehicle_cam = "tall"
-		cam.target = b.body
+		cam.target = b.body.get_node("RideCam")
 		game.hud.meter_text = "SBT %s  ·  to %s" % [b.route.number, net.stops[ride.dest].name]
 		if b.at_stop == ride.dest and b.dwell > 0.0:
 			_end_bus(b)
 			return
 	else:
 		var ts := trains.state(ride.li, ride.k)
-		cam.vehicle_cam = "car"
+		cam.vehicle_cam = "auto"
 		cam.target = ride.eye
 		var l := trains.profiles[ride.li].line
 		game.hud.meter_text = "%s  ·  to %s" % [l.name, l.station(ride.dest).name]
@@ -484,12 +491,17 @@ func _end_bus(b: BusService.Bus) -> void:
 	game.cam.in_car = false
 	_toast("%s. Mind the step." % st.name, 2.5)
 	ride_ended.emit("bus", at)
-	_ = b
+	b.hold = 0.0
 
 
 func _end_train() -> void:
 	var adi: Node3D = ride.adi
-	var at: Vector3 = adi.global_position if is_instance_valid(adi) else game.player.global_position
+	# from the timetable, not the body: a kinematic body moved this frame
+	# reports its new place only after the next physics step
+	var ts := trains.state(ride.li, ride.k)
+	var at: Vector3 = game.player.global_position
+	if ts.active and is_instance_valid(adi):
+		at = trains.car_xform(ride.li, ts, ride.car) * adi.position
 	# step out onto the platform
 	var l := trains.profiles[ride.li].line
 	var pr := TransitNet.poly_project(l.pts, l.cum, Vector2(at.x, at.z))

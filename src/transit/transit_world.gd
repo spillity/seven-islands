@@ -452,7 +452,7 @@ func _station_side(l: TransitNet.Line, st: Dictionary, side: float, s0: float, s
 	var ramp_c := top_p + out * stair_len * 0.5 + Vector3(0, PLAT_Y * 0.5 - 0.25, 0)
 	var ang := atan2(PLAT_Y, stair_len)
 	_solid(Transform3D(bas_s * Basis(Vector3.RIGHT, ang), ramp_c), Vector3(6.0, 0.3, sqrt(stair_len * stair_len + PLAT_Y * PLAT_Y)))
-	var office := fr0[0] + out * (e1 - 2.2) + fr0[1] * 9.0 + Vector3(0, PLAT_Y, 0)
+	var office: Vector3 = fr0[0] + out * (e1 - 2.2) + fr0[1] * 9.0 + Vector3(0, PLAT_Y, 0)
 	var bas_o := Basis.looking_at(fr0[1], Vector3.UP)
 	m.tile("plaster", Vector2(3, 3))
 	m.box(office + Vector3(0, 1.4, 0), Vector3(3.6, 2.8, 5.0), STATION_CREAM, bas_o, true, true)

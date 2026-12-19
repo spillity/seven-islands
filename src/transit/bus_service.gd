@@ -106,6 +106,10 @@ func _make_body(b: Bus) -> void:
 	side.position = Vector3(-size.x * 0.5 - 0.03, size.y - 0.9, -2.0)
 	side.rotation = Vector3(0, -PI * 0.5, 0)
 	body.add_child(side)
+	var eye := Node3D.new()
+	eye.name = "RideCam"            # the ride camera hangs back from here
+	eye.position = Vector3(0, 0.6, size.z * 0.5)
+	body.add_child(eye)
 	add_child(body)
 	body.visible = false
 	body.global_position = Vector3(0, -300, 0)

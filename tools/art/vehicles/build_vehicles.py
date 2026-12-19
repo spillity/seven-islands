@@ -487,7 +487,7 @@ def taxi(body_only):
     text("meter_word", Plane((-0.877, 1.16, -0.81), (0, 0, 1), (0, 1, 0)), "FOR", 0.018, "decal_white", off=0.002)
     for s in (-1, 1):
         mud_flap("flap_r%d" % s, s * 0.7, 1.72, 0.34)
-    exhaust("exhaust", 0.48, 0.2, 2.0)
+    exhaust("exhaust", 0.48, 0.2, 1.92, 0.22)
     for s in (-1, 1):
         rbox("refl%d" % s, (s * 0.7, 0.42, 2.155), (0.07, 0.035, 0.008), "reflector", 0.0)
     # interior
@@ -563,7 +563,7 @@ def hatch(body_only):
     rbox("bumper_r", (0, 0.4, 1.86), (1.64, 0.18, 0.12), "dark", 0.06)
     car_plate("plate_f", -1.96, 0.47, "front", "SI 03 MH 2210", 0.46, 0.1)
     car_plate("plate_r", 1.871, 0.68, "back", "SI 03 MH 2210", 0.44, 0.1)
-    exhaust("exhaust", -0.5, 0.24, 1.86, 0.2)
+    exhaust("exhaust", -0.5, 0.24, 1.8, 0.18)
     for s in (-1, 1):
         x = s * hw
         handle("hdl_f%d" % s, x, 0.86, -0.04, "trim")

@@ -73,6 +73,11 @@ static func build(sex: String, o: Dictionary) -> ArrayMesh:
 	st.index()
 	# automatic LODs (meshoptimizer): a person 15 m away draws a few hundred
 	# triangles instead of 3,500, which keeps a busy street in the phone budget
+	if o.get("detail", "") == "crowd":
+		# the crowd copies the arrays into its own mesh: no LODs, keep colours as built
+		var plain := st.commit()
+		plain.surface_set_material(0, WorldMaterials.actor())
+		return plain
 	var im := ImporterMesh.new()
 	im.add_surface(Mesh.PRIMITIVE_TRIANGLES, st.commit_to_arrays(), [], {}, WorldMaterials.actor())
 	im.generate_lods(25.0, 60.0, [])

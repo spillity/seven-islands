@@ -151,6 +151,9 @@ func setup(n: int, seed_value: int, start_focus: Vector3, on_map := false, open_
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_custom_data = true
+		# the instance colour multiplies the vertex colour; left unset it is
+		# black on the Compatibility renderer (the "black walkers" bug)
+		mm.use_colors = true
 		mm.mesh = build_mesh(BODIES[k][0], BODIES[k][1])
 		mm.instance_count = (n - k + kinds - 1) / kinds
 		_mms.append(mm)
@@ -174,6 +177,8 @@ func setup(n: int, seed_value: int, start_focus: Vector3, on_map := false, open_
 	for i in n:
 		_place(i, true)
 		var standing := _rng.randf() < 0.15
+		var tone := _rng.randf_range(0.82, 1.08)   # a little light and shade per person
+		_mms[i % _mms.size()].set_instance_color(i / _mms.size(), Color(tone, tone * 0.98, tone * 0.96))
 		_mms[i % _mms.size()].set_instance_custom_data(i / _mms.size(), Color(_rng.randf(), 0.0 if standing else absf(_speed[i]),
 			_rng.randi_range(0, 7) / 8.0 + 0.01, _rng.randi_range(0, 7) / 8.0 + 0.01))
 		if standing:

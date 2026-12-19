@@ -32,6 +32,7 @@ func open(step: Dictionary) -> void:
 	showing_choices = false
 	_reveal = 0.0
 	visible = true
+	_voice_line()
 	queue_redraw()
 
 
@@ -53,6 +54,8 @@ func advance(choice := -1) -> bool:
 		return false
 	index += 1
 	_reveal = 0.0
+	if index < lines.size():
+		_voice_line()
 	if index >= lines.size():
 		if choices.is_empty():
 			_close(-1)
@@ -64,8 +67,26 @@ func advance(choice := -1) -> bool:
 	return false
 
 
+## Plays the current line's recorded voice (Audio autoload, VoiceBank keys).
+func _voice_line() -> void:
+	var audio := get_node_or_null("/root/Audio")
+	if audio and index < lines.size() and (lines[index] as Array).size() >= 2:
+		audio.say(String(lines[index][0]), String(lines[index][1]))
+
+
 func _close(choice: int) -> void:
 	visible = false
+	var audio := get_node_or_null("/root/Audio")
+	if audio:
+		if choice >= 0 and choice < choices.size():
+			audio.ui("select")
+			var said := String(choices[choice].get("text", ""))
+			if said.begins_with("\""):
+				audio.say("Adi", said.strip_edges().trim_prefix("\"").trim_suffix("\""))
+			else:
+				audio.stop_voice()
+		else:
+			audio.stop_voice()
 	finished.emit(choice)
 
 

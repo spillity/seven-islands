@@ -1,0 +1,295 @@
+class_name BusService
+extends Node3D
+## SBT (Saat Bet Transport) buses on their routes. Each bus follows its
+## route's kerb-lane loop (TransitNet.Route), keeps its distance from traffic,
+## other buses, the player and parked vehicles, pulls in at every stop on the
+## way, opens its door, lets people off and on, and lays over at both ends.
+##
+## All buses are simulated all the time (it is cheap: a distance along a
+## polyline); only those near the player have a visible body, which is
+## kinematic so it shoves whatever it hits like the traffic does.
+
+signal arrived(bus: Bus, stop_i: int)     ## stopped at a stop, door open
+signal departing(bus: Bus, stop_i: int)
+
+const SPACING := 850.0          ## metres of loop per bus
+const VMAX := 9.5
+const NEAR := 420.0
+const DWELL := 9.0
+const LAYOVER := 28.0
+const DOOR := Vector3(-1.3, 0.0, -3.6)    ## local door point (left side, front); bus faces -Z
+
+class Bus:
+	var id := 0
+	var route: TransitNet.Route
+	var s := 0.0
+	var speed := 0.0
+	var next_k := 0               ## index into route.stops of the next stop
+	var dwell := 0.0
+	var at_stop := -1             ## stop index while stopped there
+	var body: AnimatableBody3D
+	var board: Label3D
+	var near := false
+	var xf := Transform3D()
+	var hold := 0.0               ## extra dwell asked for (someone running for it)
+	var skip_stops := false       ## Adi asked to fast-forward
+
+var net: TransitNet
+var traffic: RoadTraffic
+var buses: Array[Bus] = []
+var focus := Vector3.ZERO
+var month := 12
+var _rng := RandomNumberGenerator.new()
+var _font: Font
+var _map: MapData
+
+
+func setup(road_traffic: RoadTraffic, seed_value := 31) -> void:
+	name = "Buses"
+	net = TransitNet.get_net()
+	traffic = road_traffic
+	_map = MapData.get_map()
+	_rng.seed = seed_value
+	_font = UiFonts.main()
+	var id := 0
+	for rt in net.routes:
+		var n := maxi(2, int(rt.length / SPACING))
+		for i in n:
+			var b := Bus.new()
+			b.id = id
+			b.route = rt
+			b.s = rt.length * float(i) / n + _rng.randf_range(0.0, 60.0)
+			b.next_k = _next_stop_k(rt, b.s)
+			b.speed = VMAX * 0.6
+			_make_body(b)
+			buses.append(b)
+			id += 1
+
+
+func _make_body(b: Bus) -> void:
+	var body := AnimatableBody3D.new()
+	body.name = "SBT_%s_%d" % [b.route.number, b.id]
+	body.sync_to_physics = true
+	body.collision_layer = 2
+	body.collision_mask = 0
+	var size := VehicleMeshes.size_of("bus")
+	var cs := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = size
+	cs.shape = box
+	cs.position.y = size.y * 0.5
+	body.add_child(cs)
+	var mi := MeshInstance3D.new()
+	mi.mesh = VehicleMeshes.get_mesh("bus", b.id)
+	body.add_child(mi)
+	# route number and destination, lit amber, front and nearside
+	b.board = Label3D.new()
+	b.board.font = _font
+	b.board.font_size = 22
+	b.board.pixel_size = 0.009
+	b.board.modulate = Color(1.0, 0.62, 0.14)
+	b.board.outline_size = 0
+	b.board.double_sided = false
+	b.board.visibility_range_end = 80.0
+	b.board.position = Vector3(0, size.y - 0.55, -size.z * 0.5 - 0.06)
+	b.board.rotation = Vector3(0, PI, 0)
+	body.add_child(b.board)
+	var side := Label3D.new()
+	side.name = "SideNumber"
+	side.font = _font
+	side.font_size = 40
+	side.pixel_size = 0.01
+	side.modulate = Color(0.98, 0.95, 0.85)
+	side.double_sided = false
+	side.visibility_range_end = 80.0
+	side.text = b.route.number
+	side.position = Vector3(-size.x * 0.5 - 0.03, size.y - 0.9, -2.0)
+	side.rotation = Vector3(0, -PI * 0.5, 0)
+	body.add_child(side)
+	add_child(body)
+	body.visible = false
+	body.global_position = Vector3(0, -300, 0)
+	b.body = body
+	_update_board(b)
+
+
+func _update_board(b: Bus) -> void:
+	var to := b.route.heading_to(b.s)
+	b.board.text = "%s  %s" % [b.route.number, to.to_upper()]
+
+
+static func _next_stop_k(rt: TransitNet.Route, s: float) -> int:
+	for k in rt.stops.size():
+		if float(rt.stops[k][1]) > s + 1.0:
+			return k
+	return 0
+
+
+## Loop distance from s forward to stop k.
+static func ahead(rt: TransitNet.Route, s: float, k: int) -> float:
+	return fposmod(float(rt.stops[k][1]) - s, rt.length)
+
+
+func transform_at(b: Bus) -> Transform3D:
+	var fr := b.route.frame(b.s)
+	var p: Vector2 = fr[0]
+	# face along a short chord so turns look smooth
+	var q: Vector2 = b.route.frame(b.s + 4.0)[0]
+	var r: Vector2 = b.route.frame(b.s - 4.0)[0]
+	var f := q - r
+	if f.length_squared() < 0.0001:
+		f = fr[1]
+	f = f.normalized()
+	return Transform3D(Basis.looking_at(Vector3(f.x, 0, f.y), Vector3.UP), Vector3(p.x, 0, p.y))
+
+
+func door_point(b: Bus) -> Vector3:
+	return b.xf * DOOR + Vector3(0, MapData.KERB_H, 0)
+
+
+func update(delta: float, new_focus: Vector3) -> void:
+	focus = new_focus
+	for b in buses:
+		var p := b.route.point(b.s)
+		var d := Vector2(p.x - focus.x, p.z - focus.z).length()
+		var was := b.near
+		b.near = d < NEAR and _map.district_open(p, month)
+		_drive(b, delta)
+		if b.near:
+			b.xf = transform_at(b)
+			b.body.global_transform = b.xf
+			if not was:
+				b.body.visible = true
+				b.body.reset_physics_interpolation()
+				_update_board(b)
+		elif was:
+			b.body.visible = false
+			b.body.global_position = Vector3(0, -300, 0)
+
+
+func _drive(b: Bus, delta: float) -> void:
+	var rt := b.route
+	if b.dwell > 0.0:
+		b.dwell -= delta
+		b.speed = 0.0
+		if b.dwell <= 0.0:
+			if b.hold > 0.0:
+				b.dwell = b.hold
+				b.hold = 0.0
+				return
+			var left := b.at_stop
+			b.at_stop = -1
+			b.next_k = (b.next_k + 1) % rt.stops.size()
+			if b.near:
+				departing.emit(b, left)
+				_update_board(b)
+		return
+	var to_stop := ahead(rt, b.s, b.next_k)
+	var target := VMAX
+	# slow for bends: compare the heading now and 14 m on
+	var f0: Vector2 = rt.frame(b.s)[1]
+	var f1: Vector2 = rt.frame(b.s + 14.0)[1]
+	var bend := absf(f0.angle_to(f1))
+	if bend > 0.35:
+		target = minf(target, lerpf(7.0, 3.5, clampf((bend - 0.35) / 0.9, 0.0, 1.0)))
+	# brake for the stop
+	target = minf(target, maxf(1.2, sqrt(maxf(0.0, to_stop - 0.5) * 2.0 * 1.4)))
+	if b.near:
+		var gap := _gap_ahead(b)
+		if gap < INF:
+			target = minf(target, maxf(0.0, (gap - 3.0) * 0.8))
+	var acc := 1.4 if target > b.speed else 3.5
+	b.speed = move_toward(b.speed, target, acc * delta)
+	var step := b.speed * delta
+	if to_stop <= step + 0.05 or to_stop < 0.6:
+		b.s = fposmod(b.s + to_stop, rt.length)
+		b.speed = 0.0
+		var stop_i := int(rt.stops[b.next_k][0])
+		b.at_stop = stop_i
+		var term := b.next_k == 0 or absf(float(rt.stops[b.next_k][1]) - rt.turn_s) < 80.0
+		b.dwell = LAYOVER if term else DWELL + _rng.randf_range(-2.0, 4.0)
+		if b.skip_stops:
+			b.dwell = 0.6
+		if b.near:
+			arrived.emit(b, stop_i)
+		return
+	b.s = fposmod(b.s + step, rt.length)
+
+
+func _gap_ahead(b: Bus) -> float:
+	var pos := b.xf.origin
+	var fwd := -b.xf.basis.z
+	var half := 5.25
+	var best := INF
+	for c in traffic.cars:
+		var rel := c.body.global_position - pos
+		var ahead_d := rel.dot(fwd)
+		if ahead_d <= 0.0 or ahead_d > 30.0 or absf(rel.cross(fwd).y) > 2.0:
+			continue
+		best = minf(best, ahead_d - half - c.length * 0.5)
+	for o in buses:
+		if o == b or not o.near:
+			continue
+		var rel := o.xf.origin - pos
+		var ahead_d := rel.dot(fwd)
+		if ahead_d <= 0.0 or ahead_d > 30.0 or absf(rel.cross(fwd).y) > 2.0:
+			continue
+		best = minf(best, ahead_d - half * 2.0)
+	for ob in traffic.obstacles:
+		if ob.get("transit", false):
+			continue
+		var rel: Vector3 = ob.pos - pos
+		var ahead_d := rel.dot(fwd)
+		if ahead_d <= 0.0 or ahead_d > 30.0 or absf(rel.cross(fwd).y) > 1.5 + float(ob.radius):
+			continue
+		best = minf(best, ahead_d - half - float(ob.radius))
+	return best
+
+
+## Near buses as obstacles for road traffic (cars queue behind a bus at a stop).
+func add_obstacles(out: Array) -> void:
+	for b in buses:
+		if not b.near:
+			continue
+		var c := b.xf.origin
+		var fwd := -b.xf.basis.z
+		# three discs along the bus so the whole length blocks
+		for z: float in [-3.6, 0.0, 3.6]:
+			out.append({"pos": c + fwd * z, "vel": fwd * b.speed, "radius": 1.6, "transit": true})
+
+
+## A bus of `rt` standing at stop_i with its door open, or null.
+func bus_at(stop_i: int) -> Bus:
+	for b in buses:
+		if b.at_stop == stop_i and b.dwell > 1.0:
+			return b
+	return null
+
+
+## Seconds until the next bus of route rt reaches stop k (route.stops index), roughly.
+func eta(rt: TransitNet.Route, k: int) -> float:
+	var best := INF
+	for b in buses:
+		if b.route != rt:
+			continue
+		var d := ahead(rt, b.s, k)
+		var stops_between := 0
+		var kk := b.next_k
+		while kk != k and stops_between < rt.stops.size():
+			stops_between += 1
+			kk = (kk + 1) % rt.stops.size()
+		best = minf(best, d / (VMAX * 0.7) + stops_between * DWELL + maxf(b.dwell, 0.0))
+	return best
+
+
+## Fast-forward: puts the bus just short of stop k and lets it roll in.
+func jump_to(b: Bus, k: int) -> void:
+	b.dwell = 0.0
+	b.at_stop = -1
+	b.next_k = k
+	b.s = fposmod(float(b.route.stops[k][1]) - 18.0, b.route.length)
+	b.speed = 4.0
+	b.xf = transform_at(b)
+	b.body.global_transform = b.xf
+	b.body.reset_physics_interpolation()
+	_update_board(b)

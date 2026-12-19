@@ -359,6 +359,12 @@ func attach_game(w: Node) -> void:
 		w.runner.pay_requested.connect(func(_a: int) -> void: ui("cash_register"))
 	if w.get("heat"):
 		w.heat.changed.connect(_on_heat)
+	var crowd = w.get("crowd")
+	if crowd and crowd.has_signal("startled"):
+		crowd.startled.connect(func(p: Vector3) -> void: bark("near_miss", p + Vector3(0, 1.6, 0), 2.5))
+		crowd.bumped.connect(func(p: Vector3) -> void:
+			sfx("punch_%d" % (_rng.randi() % 3 + 1), p + Vector3(0, 1.0, 0), -4.0)
+			bark("hit", p + Vector3(0, 1.4, 0), 2.0))
 	if w.get("state"):
 		_last_month = int(w.state.month())
 	w.tree_exiting.connect(detach_game)

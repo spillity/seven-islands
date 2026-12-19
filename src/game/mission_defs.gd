@@ -18,13 +18,35 @@ static func at(id: String, east := 0.0, south := 0.0) -> Vector3:
 	return Places.pos(id) + Vector3(east, 0, south)
 
 
+## A cutscene camera point: metres east/south of a place, `height` up.
+static func cam(id: String, east := 0.0, south := 0.0, height := 1.7) -> Vector3:
+	return Places.pos(id) + Vector3(east, height, south)
+
+
 ## Photo target: a few metres up at a place, so walls and parapets don't hide it.
 static func sight(id: String) -> Vector3:
 	return Places.pos(id) + Vector3(0, 1.85, 0)
 
 
+## Every mission giver (also the speaker name on their lines).
+const GIVERS := ["Aai", "Tanvi", "Juhi", "ZipZap", "Pandu-kaka", "Bhau", "Pinto", "Havaldar Shinde",
+	"Rhea", "Salim-chacha", "Mehta-sir"]
+
+static var _all: Array[Dictionary] = []
+
+
+## The June opening missions here, then the story acts in src/game/story/
+## (act1.gd .. act4.gd, each with static missions()).
 static func all() -> Array[Dictionary]:
-	return [home_1(), rider_1(), tapri_1(), creator_1(), dhol_1()]
+	if _all.is_empty():
+		_all = [home_1(), rider_1(), tapri_1(), creator_1(), dhol_1()]
+		for n in range(1, 5):
+			var path := "res://src/game/story/act%d.gd" % n
+			if ResourceLoader.exists(path):
+				var scr: GDScript = load(path)
+				for m in scr.missions():
+					_all.append(m)
+	return _all
 
 
 static func by_id(id: String) -> Dictionary:
@@ -41,6 +63,8 @@ static func available(state: StoryState) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for m in all():
 		if state.is_done(m.id):
+			continue
+		if int(m.get("month", 6)) > state.month():
 			continue
 		var ok := true
 		for r in m.get("requires", []):

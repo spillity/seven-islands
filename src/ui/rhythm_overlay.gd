@@ -46,6 +46,9 @@ func _process(delta: float) -> void:
 func _tap(lane: int) -> void:
 	_pulse[lane] = 1.0
 	var ok := chart.tap(lane)
+	var audio := get_node_or_null("/root/Audio")
+	if audio:
+		audio.sfx(["dhol_dha", "dhol_tin"][lane] if ok else "dhol_tin")
 	_last_result = (["DHA!", "TIN!"][lane]) if ok else "off beat"
 	_result_t = 0.4
 

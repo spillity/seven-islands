@@ -241,6 +241,8 @@ func _ready() -> void:
 	runner.failed.connect(_on_mission_failed)
 	_spawn_givers()
 	_refresh_givers()
+	if has_node("/root/Audio"):
+		get_node("/root/Audio").attach_game(self)   # music, voices, ambience, barks
 
 	if autoplay:
 		bot = StoryBot.new(self, shots_out)
@@ -824,6 +826,8 @@ func take_photo() -> Array[String]:
 		var hit := space.intersect_ray(q)
 		return hit.is_empty() or hit.position.distance_to(target) < 6.0
 	hud.flash()
+	if has_node("/root/Audio"):
+		get_node("/root/Audio").ui("camera_shutter")
 	var got := runner.snap_taken(from, fwd, vis)
 	for id in got:
 		for t in MissionDefs.creator_1().steps[1].targets:
@@ -892,6 +896,8 @@ func _update_map_screen(delta: float) -> void:
 			map_screen.givers = hud.givers
 			map_screen.month = state.month()
 			map_screen.open()
+			if has_node("/root/Audio"):
+				get_node("/root/Audio").ui("open")
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	if map_screen.visible:
 		map_screen.player_pos = _focus()

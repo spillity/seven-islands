@@ -6,8 +6,12 @@ extends RefCounted
 ## edge. India drives on the left, so lanes sit left of the centre line.
 
 const BLOCK := 200.0
-const BLOCKS := 7
-const WORLD := BLOCK * BLOCKS
+const BLOCKS_X := 8              ## west to east, 1.6 km
+const BLOCKS_Z := 20             ## north to south, 4 km
+const WORLD_X := BLOCK * BLOCKS_X
+const WORLD_Z := BLOCK * BLOCKS_Z
+const LOTS_X := 16
+const LOTS_Z := 40
 const ROAD_SPACING := 100.0
 const ROAD_HALF := 7.0           ## carriageway half width (2 lanes each way)
 const WALK_WIDTH := 4.0          ## footpath width
@@ -18,8 +22,15 @@ const STOP_BACK := ROAD_HALF + WALK_WIDTH + 1.0     ## stop line distance before
 const SIGNAL_CYCLE := 20.0
 
 
-static func road_count() -> int:
-	return int(WORLD / ROAD_SPACING) + 1
+## Number of road lines crossing axis: axis 0 roads run along x, so their
+## fixed coordinate is z.
+static func road_count(axis: int) -> int:
+	return int(world_extent(1 - axis) / ROAD_SPACING) + 1
+
+
+## World length along x (axis 0) or z (axis 1).
+static func world_extent(axis: int) -> float:
+	return WORLD_X if axis == 0 else WORLD_Z
 
 
 ## Coordinate of road line i (0..road_count-1).
@@ -27,12 +38,12 @@ static func road_coord(i: int) -> float:
 	return i * ROAD_SPACING
 
 
-static func nearest_road(c: float) -> float:
-	return clampf(roundf(c / ROAD_SPACING) * ROAD_SPACING, 0.0, WORLD)
+static func nearest_road(c: float, extent := WORLD_Z) -> float:
+	return clampf(roundf(c / ROAD_SPACING) * ROAD_SPACING, 0.0, extent)
 
 
 static func block_of(pos: Vector3) -> Vector2i:
-	return Vector2i(clampi(floori(pos.x / BLOCK), 0, BLOCKS - 1), clampi(floori(pos.z / BLOCK), 0, BLOCKS - 1))
+	return Vector2i(clampi(floori(pos.x / BLOCK), 0, BLOCKS_X - 1), clampi(floori(pos.z / BLOCK), 0, BLOCKS_Z - 1))
 
 
 static func block_origin(b: Vector2i) -> Vector3:
@@ -40,7 +51,7 @@ static func block_origin(b: Vector2i) -> Vector3:
 
 
 static func in_world(p: Vector3, margin := 0.0) -> bool:
-	return p.x >= -margin and p.z >= -margin and p.x <= WORLD + margin and p.z <= WORLD + margin
+	return p.x >= -margin and p.z >= -margin and p.x <= WORLD_X + margin and p.z <= WORLD_Z + margin
 
 
 ## Left-of-travel unit normal for direction d on the ground plane.
@@ -95,8 +106,8 @@ static func lot_loop_length() -> float:
 
 
 static func lot_min_of(pos: Vector3) -> Vector2:
-	return Vector2(clampf(floorf(pos.x / ROAD_SPACING), 0, WORLD / ROAD_SPACING - 1) * ROAD_SPACING,
-		clampf(floorf(pos.z / ROAD_SPACING), 0, WORLD / ROAD_SPACING - 1) * ROAD_SPACING)
+	return Vector2(clampf(floorf(pos.x / ROAD_SPACING), 0, LOTS_X - 1) * ROAD_SPACING,
+		clampf(floorf(pos.z / ROAD_SPACING), 0, LOTS_Z - 1) * ROAD_SPACING)
 
 
 ## Nearest loop parameter u on a lot loop to point p.

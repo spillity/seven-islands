@@ -1,0 +1,669 @@
+#!/usr/bin/env python3
+"""Builds the game's South Bombay map from the OpenStreetMap extract.
+
+Reads data/osm/{roads,features}.json and writes:
+  data/map/map.json    road graph, rail, stations and place anchors (game metres)
+  data/map/ground.bin  ground classes at GROUND_RES m per pixel (see CLASSES):
+                       u32 width, u32 height, then gzip of width*height bytes
+  data/map/minimap.png small colour map for the HUD
+
+The city is compressed: every position is scaled by SCALE about the map
+origin, so distances and block sizes shrink but roads keep real widths. Minor
+streets are thinned so a compressed block still has room for buildings, and
+junctions closer than MERGE_R are merged. North is -Z, east is +X.
+
+Map data (c) OpenStreetMap contributors, ODbL 1.0. See data/osm/LICENSE.txt.
+Usage: python3 tools/osm/build_map.py
+"""
+import json
+import math
+import os
+import sys
+from collections import defaultdict
+
+import numpy as np
+from PIL import Image, ImageDraw
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+OSM = os.path.join(ROOT, "data", "osm")
+OUT = os.path.join(ROOT, "data", "map")
+
+SCALE = 0.5                 # game metres per real metre
+LAT0, LON0 = 18.94, 72.83   # projection centre
+CROP = (18.893, 72.800, 18.998, 72.860)   # south, west, north, east
+MARGIN = 150.0              # game metres of sea around the crop
+GROUND_RES = 2.0            # game metres per ground pixel
+MERGE_R = 7.0               # junctions closer than this merge
+THIN_R = 17.0               # a minor street this close to a kept road is a duplicate
+
+CLASSES = {"sea": 0, "land": 1, "sand": 2, "grass": 3, "rail": 4, "water": 5, "pitch": 6, "road": 7, "walk": 8, "prom": 9}
+FOOT = 2.6                  # footpath width each side of a road
+# story districts by latitude band, north to south (month the district opens)
+DISTRICTS = [("mill", 9, 18.968, 90.0), ("girgaon", 6, 18.942, 18.968), ("fort", 7, 18.925, 18.942), ("colaba", 8, 0.0, 18.925)]
+STYLES = ["chawl", "art_deco", "colonial", "shop_house", "mill", "tower"]
+
+# road classes: game width (kerb to kerb), lanes per direction, rank
+ROAD = {
+    "trunk": (16.0, 2, 0), "primary": (14.0, 2, 0), "secondary": (11.0, 1, 1),
+    "tertiary": (9.0, 1, 2), "unclassified": (7.5, 1, 3), "residential": (7.0, 1, 3),
+    "living_street": (5.5, 1, 4), "trunk_link": (8.0, 1, 1), "primary_link": (8.0, 1, 1),
+    "secondary_link": (7.5, 1, 2), "tertiary_link": (7.0, 1, 3),
+}
+MINOR = 3   # rank from which streets get thinned
+
+# Real places -> game anchor ids (game names live in MapLayout; these are only positions)
+ANCHORS = {
+    "chowpatty": (18.9547, 72.8143),        # beach
+    "marine_drive_mid": (18.9440, 72.8232),
+    "nariman_point": (18.9256, 72.8230),
+    "sea_curve": (18.9488, 72.8195),
+    "girgaon_chawls": (18.9545, 72.8195),
+    "girgaon_maidan": (18.9530, 72.8215),
+    "kalbadevi_market": (18.9500, 72.8300),
+    "market_hall": (18.9473, 72.8343),       # Crawford Market
+    "the_terminus": (18.9400, 72.8355),      # CSMT
+    "fort_fountain": (18.9322, 72.8313),     # Flora Fountain
+    "oval_maidan": (18.9295, 72.8280),
+    "azad_maidan": (18.9388, 72.8318),
+    "colaba_causeway": (18.9160, 72.8290),
+    "waterfront_palace": (18.9217, 72.8332), # Taj / Gateway
+    "colaba_tip": (18.9010, 72.8120),
+    "grant_road": (18.9630, 72.8170),
+    "tardeo": (18.9700, 72.8130),
+    "racecourse": (18.9825, 72.8195),
+    "haji_ali": (18.9827, 72.8089),
+    "byculla": (18.9770, 72.8330),
+    "mills": (18.9950, 72.8290),             # Lower Parel mills
+    "malabar_hill": (18.9530, 72.8030),
+}
+
+
+def project(lat, lon):
+    x = (lon - LON0) * math.cos(math.radians(LAT0)) * 111320.0
+    z = -(lat - LAT0) * 110574.0
+    return x * SCALE, z * SCALE
+
+
+def main():
+    roads = json.load(open(os.path.join(OSM, "roads.json")))["elements"]
+    feats = json.load(open(os.path.join(OSM, "features.json")))["elements"]
+    s, w, n, e = CROP
+    x0, z0 = project(n, w)
+    x1, z1 = project(s, e)
+    off = (-x0 + MARGIN, -z0 + MARGIN)
+    size = (x1 - x0 + 2 * MARGIN, z1 - z0 + 2 * MARGIN)
+
+    def P(pt):
+        x, z = project(pt["lat"], pt["lon"])
+        return (x + off[0], z + off[1])
+
+    def in_crop(pt):
+        return s <= pt["lat"] <= n and w <= pt["lon"] <= e
+
+    # ------------------------------------------------------------- roads
+    ways = []
+    for el in roads:
+        t = el.get("tags", {})
+        hw = t.get("highway")
+        if hw not in ROAD:
+            continue
+        if t.get("bridge") == "yes" and t.get("layer", "0") not in ("0", ""):
+            continue            # flyovers: no ramps yet
+        if t.get("tunnel") == "yes" or t.get("layer", "0").startswith("-"):
+            continue
+        geom = el["geometry"]
+        if not any(in_crop(p) for p in geom):
+            continue
+        keys = [(round(p["lat"], 7), round(p["lon"], 7)) for p in geom]
+        pts = [P(p) for p in geom]
+        ways.append({"cls": hw, "rank": ROAD[hw][2], "keys": keys, "pts": pts,
+                     "oneway": t.get("oneway") in ("yes", "1", "-1"), "rev": t.get("oneway") == "-1",
+                     "len": sum(math.dist(pts[i], pts[i + 1]) for i in range(len(pts) - 1))})
+    print("road ways in crop:", len(ways), file=sys.stderr)
+
+    # thin minor streets: longest first, drop one that mostly runs within
+    # THIN_R of roads already kept
+    cell = 10.0
+    occ = defaultdict(list)
+
+    def add_occ(pts):
+        for a, b in zip(pts, pts[1:]):
+            L = math.dist(a, b)
+            for k in range(int(L / 4.0) + 1):
+                t = k * 4.0 / L if L > 0 else 0
+                p = (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)
+                occ[(int(p[0] // cell), int(p[1] // cell))].append(p)
+
+    def near_kept(p):
+        cx, cz = int(p[0] // cell), int(p[1] // cell)
+        r = int(THIN_R // cell) + 1
+        for dx in range(-r, r + 1):
+            for dz in range(-r, r + 1):
+                for q in occ.get((cx + dx, cz + dz), ()):
+                    if (q[0] - p[0]) ** 2 + (q[1] - p[1]) ** 2 < THIN_R * THIN_R:
+                        return True
+        return False
+
+    def interior_samples(pts, skip=12.0):
+        total = sum(math.dist(pts[i], pts[i + 1]) for i in range(len(pts) - 1))
+        out, acc = [], 0.0
+        for a, b in zip(pts, pts[1:]):
+            L = math.dist(a, b)
+            k = 0
+            while k * 3.0 < L:
+                d = acc + k * 3.0
+                if skip < d < total - skip:
+                    t = k * 3.0 / L
+                    out.append((a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t))
+                k += 1
+            acc += L
+        return out
+
+    kept = []
+    major = [wy for wy in ways if wy["rank"] < MINOR]
+    minor = sorted([wy for wy in ways if wy["rank"] >= MINOR], key=lambda wy: -wy["len"])
+    for wy in major:
+        kept.append(wy)
+        add_occ(wy["pts"])
+    dropped = 0
+    for wy in minor:
+        samp = interior_samples(wy["pts"])
+        if wy["len"] < 14.0:
+            dropped += 1
+            continue
+        if samp:
+            near = sum(1 for p in samp if near_kept(p))
+            if near / len(samp) > 0.35:
+                dropped += 1
+                continue
+        kept.append(wy)
+        add_occ(wy["pts"])
+    print("kept", len(kept), "dropped", dropped, file=sys.stderr)
+
+    # graph: split at shared OSM nodes
+    use = defaultdict(int)
+    for wy in kept:
+        for i, k in enumerate(wy["keys"]):
+            use[k] += 2 if i in (0, len(wy["keys"]) - 1) else 1
+    node_id = {}
+    nodes = []
+
+    def nid(k, p):
+        if k not in node_id:
+            node_id[k] = len(nodes)
+            nodes.append(list(p))
+        return node_id[k]
+
+    edges = []
+    for wy in kept:
+        keys, pts = wy["keys"], wy["pts"]
+        if wy["rev"]:
+            keys, pts = keys[::-1], pts[::-1]
+        start = 0
+        for i in range(1, len(keys)):
+            if i == len(keys) - 1 or use[keys[i]] >= 2:
+                a = nid(keys[start], pts[start])
+                b = nid(keys[i], pts[i])
+                if a != b:
+                    edges.append({"a": a, "b": b, "pts": [list(p) for p in pts[start:i + 1]],
+                                  "cls": wy["cls"], "oneway": wy["oneway"]})
+                start = i
+
+    # merge close junctions (union-find) so compressed crossings don't overlap
+    parent = list(range(len(nodes)))
+
+    def find(i):
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    grid = defaultdict(list)
+    for i, p in enumerate(nodes):
+        grid[(int(p[0] // MERGE_R), int(p[1] // MERGE_R))].append(i)
+    deg = defaultdict(int)
+    for ed in edges:
+        deg[ed["a"]] += 1
+        deg[ed["b"]] += 1
+    for i, p in enumerate(nodes):
+        cx, cz = int(p[0] // MERGE_R), int(p[1] // MERGE_R)
+        for dx in (-1, 0, 1):
+            for dz in (-1, 0, 1):
+                for j in grid.get((cx + dx, cz + dz), ()):
+                    if j > i and math.dist(p, nodes[j]) < MERGE_R:
+                        parent[find(j)] = find(i)
+    groups = defaultdict(list)
+    for i in range(len(nodes)):
+        groups[find(i)].append(i)
+    newpos = {}
+    for r, members in groups.items():
+        xs = [nodes[m][0] for m in members]
+        zs = [nodes[m][1] for m in members]
+        newpos[r] = [sum(xs) / len(xs), sum(zs) / len(zs)]
+    merged = []
+    seen = set()
+    for ed in edges:
+        a, b = find(ed["a"]), find(ed["b"])
+        if a == b:
+            continue
+        pts = ed["pts"]
+        pts[0] = newpos[a]
+        pts[-1] = newpos[b]
+        key = (min(a, b), max(a, b), round(sum(p[0] for p in pts) / len(pts)))
+        if key in seen:
+            continue
+        seen.add(key)
+        merged.append(dict(ed, a=a, b=b, pts=pts))
+    # contract degree-2 nodes into one polyline (same class and direction)
+    adj = defaultdict(list)
+    for i, ed in enumerate(merged):
+        adj[ed["a"]].append(i)
+        adj[ed["b"]].append(i)
+    alive = [True] * len(merged)
+    for nd, es in list(adj.items()):
+        es = [i for i in es if alive[i]]
+        if len(es) != 2:
+            continue
+        i, j = es
+        A, B = merged[i], merged[j]
+        if A["cls"] != B["cls"] or A["oneway"] != B["oneway"] or i == j:
+            continue
+        # orient A ending at nd and B starting at nd
+        if A["b"] != nd:
+            if A["oneway"]:
+                continue
+            A["a"], A["b"], A["pts"] = A["b"], A["a"], A["pts"][::-1]
+        if B["a"] != nd:
+            if B["oneway"]:
+                continue
+            B["a"], B["b"], B["pts"] = B["b"], B["a"], B["pts"][::-1]
+        if A["a"] == B["b"]:
+            continue
+        A["pts"] = A["pts"] + B["pts"][1:]
+        A["b"] = B["b"]
+        alive[j] = False
+        adj[B["b"]] = [i if x == j else x for x in adj[B["b"]]]
+        adj[nd] = []
+    final = [ed for k, ed in enumerate(merged) if alive[k]]
+
+    # drop tiny dead-end stubs
+    for _ in range(2):
+        deg = defaultdict(int)
+        for ed in final:
+            deg[ed["a"]] += 1
+            deg[ed["b"]] += 1
+        final = [ed for ed in final if not ((deg[ed["a"]] == 1 or deg[ed["b"]] == 1) and plen(ed["pts"]) < 18.0)]
+
+    used = sorted({ed["a"] for ed in final} | {ed["b"] for ed in final})
+    remap = {old: k for k, old in enumerate(used)}
+    out_nodes = [[round(c, 2) for c in newpos[old]] for old in used]
+    out_edges = []
+    for ed in final:
+        # keep the real curve: light simplification, then round every bend
+        # (Chaikin corner cutting, ends fixed) so a curve is a curve and not
+        # three straight roads stitched together
+        pts = dp_simplify(smooth(dp_simplify(ed["pts"], 0.3), 3), 0.06)
+        wdt, lanes, rank = ROAD[ed["cls"]]
+        out_edges.append({"a": remap[ed["a"]], "b": remap[ed["b"]], "cls": ed["cls"], "w": wdt,
+                          "lanes": lanes, "oneway": ed["oneway"],
+                          "pts": [[round(p[0], 2), round(p[1], 2)] for p in pts]})
+    print("graph nodes", len(out_nodes), "edges", len(out_edges),
+          "km", round(sum(plen(e["pts"]) for e in out_edges) / 1000, 1), file=sys.stderr)
+
+    # ------------------------------------------------------------- ground
+    W = int(math.ceil(size[0] / GROUND_RES))
+    H = int(math.ceil(size[1] / GROUND_RES))
+    img = Image.new("L", (W, H), CLASSES["land"])
+    dr = ImageDraw.Draw(img)
+
+    def pix(p):
+        return (p[0] / GROUND_RES, p[1] / GROUND_RES)
+
+    BARRIER = 200
+    coast = [el for el in feats if el["type"] == "way" and el.get("tags", {}).get("natural") == "coastline"]
+    for el in coast:
+        pts = [pix(P(p)) for p in el["geometry"]]
+        dr.line(pts, fill=BARRIER, width=2)
+    # the crop's own edge is a barrier too: past it is margin sea, filled later
+    c0 = pix((MARGIN, MARGIN))
+    c1 = pix((size[0] - MARGIN, size[1] - MARGIN))
+    dr.rectangle([c0[0] - 1, c0[1] - 1, c1[0] + 1, c1[1] + 1], outline=BARRIER, width=2)
+    seeds = [(18.930, 72.801), (18.894, 72.830), (18.900, 72.858), (18.990, 72.801)]
+    for la, lo in seeds:
+        sp = pix(P({"lat": la, "lon": lo}))
+        sp = (int(sp[0]), int(sp[1]))
+        if 0 <= sp[0] < W and 0 <= sp[1] < H and img.getpixel(sp) == CLASSES["land"]:
+            ImageDraw.floodfill(img, sp, CLASSES["sea"], border=BARRIER)
+    # sea margin outside the crop
+    a = np.array(img)
+    mx, mz = int(MARGIN / GROUND_RES), int(MARGIN / GROUND_RES)
+    edge_sea = a.copy()
+    a[a == BARRIER] = CLASSES["land"]
+    img = Image.fromarray(a)
+    dr = ImageDraw.Draw(img)
+
+    def poly(el, cls, only_land=True):
+        g = el.get("geometry")
+        if not g or len(g) < 3:
+            return
+        pts = [pix(P(p)) for p in g]
+        if pts[0] != pts[-1]:
+            return
+        dr.polygon(pts, fill=cls)
+
+    for el in feats:
+        t = el.get("tags", {})
+        if el["type"] != "way":
+            continue
+        if t.get("natural") in ("sand", "beach"):
+            poly(el, CLASSES["sand"])
+        elif t.get("leisure") in ("park", "garden") or t.get("landuse") in ("grass", "recreation_ground") or t.get("natural") in ("wood", "scrub"):
+            poly(el, CLASSES["grass"])
+        elif t.get("leisure") in ("pitch", "stadium"):
+            poly(el, CLASSES["pitch"])
+        elif t.get("landuse") == "railway":
+            poly(el, CLASSES["rail"])
+    for el in feats:
+        t = el.get("tags", {})
+        if el["type"] == "way" and (t.get("natural") == "water" or t.get("waterway") == "dock"):
+            poly(el, CLASSES["water"])
+    a = np.array(img)
+    sea = np.array(edge_sea) == CLASSES["sea"]
+    a[sea] = CLASSES["sea"]
+    # everything outside the crop is sea
+    a[:mz + 2, :] = CLASSES["sea"]
+    a[H - mz - 2:, :] = CLASSES["sea"]
+    a[:, :mx + 2] = CLASSES["sea"]
+    a[:, W - mx - 2:] = CLASSES["sea"]
+    # the crop's north and east edges cut through land: make them land so the
+    # map has no fake coast; the game walls them off instead
+    print("ground", W, "x", H, "sea %.0f%%" % (100.0 * (a == 0).mean()), file=sys.stderr)
+
+    # roads only where there is land
+    def on_land(p):
+        x, z = int(p[0] / GROUND_RES), int(p[1] / GROUND_RES)
+        return 0 <= x < W and 0 <= z < H and a[z, x] != CLASSES["sea"]
+
+    out_edges = [ed for ed in out_edges if sum(on_land(p) for p in ed["pts"]) >= max(1, len(ed["pts"]) // 2)]
+
+    # roads and footpaths into the ground classes (land only)
+    rimg = Image.new("L", (W, H), 0)
+    rd = ImageDraw.Draw(rimg)
+    for ed in sorted(out_edges, key=lambda e: e["w"]):
+        pts = [pix(p) for p in ed["pts"]]
+        rd.line(pts, fill=8, width=max(1, int(round((ed["w"] + 2 * FOOT) / GROUND_RES))), joint="curve")
+    for ed in out_edges:
+        pts = [pix(p) for p in ed["pts"]]
+        rd.line(pts, fill=7, width=max(1, int(round(ed["w"] / GROUND_RES))), joint="curve")
+    r = np.array(rimg)
+    landish = a != CLASSES["sea"]
+    a[(r == 8) & landish & (a != CLASSES["water"])] = CLASSES["walk"]
+    a[(r == 7) & landish & (a != CLASSES["water"])] = CLASSES["road"]
+
+    # sea front promenade: land within 18 m of the sea and beside a major road
+    mimg = Image.new("L", (W, H), 0)
+    md_ = ImageDraw.Draw(mimg)
+    for ed in out_edges:
+        if ROAD[ed["cls"]][2] <= 1:
+            md_.line([pix(p) for p in ed["pts"]], fill=1, width=int((ed["w"] + 70.0) / GROUND_RES))
+    near_major = np.array(mimg) == 1
+    sea_m = a == CLASSES["sea"]
+    ns = sea_m.copy()
+    for _ in range(int(18.0 / GROUND_RES)):
+        g = ns.copy()
+        g[1:, :] |= ns[:-1, :]
+        g[:-1, :] |= ns[1:, :]
+        g[:, 1:] |= ns[:, :-1]
+        g[:, :-1] |= ns[:, 1:]
+        ns = g
+    prom = ns & near_major & ((a == CLASSES["land"]) | (a == CLASSES["walk"]) | (a == CLASSES["grass"]))
+    a[prom] = CLASSES["prom"]
+
+    buildings = place_buildings(a, out_edges, P)
+    print("buildings", len(buildings), file=sys.stderr)
+
+    # ------------------------------------------------------------- rail
+    rail = []
+    for el in feats:
+        t = el.get("tags", {})
+        if el["type"] == "way" and t.get("railway") == "rail" and t.get("service") not in ("yard", "siding", "spur", "crossover"):
+            g = el["geometry"]
+            if not any(in_crop(p) for p in g):
+                continue
+            if t.get("layer", "0") not in ("0", "") or t.get("bridge") == "yes":
+                pass
+            rail.append(dp_simplify([P(p) for p in g], 1.0))
+    stations = []
+    seen_st = set()
+    for el in feats:
+        t = el.get("tags", {})
+        if el["type"] == "node" and t.get("railway") == "station" and t.get("station") != "subway" and "Metro" not in t.get("name", ""):
+            pt = {"lat": el["lat"], "lon": el["lon"]}
+            if not in_crop(pt):
+                continue
+            nm = t.get("name", "")
+            if nm in seen_st:
+                continue
+            seen_st.add(nm)
+            stations.append({"real": nm, "pos": [round(c, 1) for c in P(pt)]})
+
+    anchors = {k: [round(c, 1) for c in P({"lat": la, "lon": lo})] for k, (la, lo) in ANCHORS.items()}
+
+    os.makedirs(OUT, exist_ok=True)
+    dz = []
+    for name, month, la0, la1 in DISTRICTS:
+        zn = project(min(la1, 89.0), LON0)[1] + off[1]
+        zs = project(la0, LON0)[1] + off[1]
+        dz.append({"id": name, "month": month, "z0": round(max(0.0, zn), 1), "z1": round(min(size[1], zs), 1)})
+    meta = {"scale": SCALE, "districts": dz, "styles": STYLES, "size": [round(size[0], 1), round(size[1], 1)], "ground_res": GROUND_RES,
+            "classes": CLASSES, "lat0": LAT0, "lon0": LON0, "offset": [round(off[0], 2), round(off[1], 2)],
+            "crop": CROP, "attribution": "Map data (c) OpenStreetMap contributors, ODbL 1.0"}
+    with open(os.path.join(OUT, "map.json"), "w") as f:
+        json.dump({"meta": meta, "nodes": out_nodes, "edges": out_edges,
+                   "rail": [[[round(p[0], 1), round(p[1], 1)] for p in r] for r in rail],
+                   "stations": stations, "anchors": anchors, "buildings": buildings}, f, separators=(",", ":"))
+    import gzip
+    import struct
+    with open(os.path.join(OUT, "ground.bin"), "wb") as f:
+        f.write(struct.pack("<II", W, H))
+        f.write(gzip.compress(a.astype(np.uint8).tobytes(), 9, mtime=0))
+
+    # minimap: 4 m/px colour map with roads
+    pal = {9: (214, 200, 176), 7: (196, 178, 150), 8: (196, 178, 150), 0: (38, 74, 92), 1: (196, 178, 150), 2: (226, 205, 160), 3: (122, 150, 84), 4: (150, 132, 112), 5: (52, 92, 108), 6: (138, 160, 90)}
+    rgb = np.zeros((H, W, 3), np.uint8)
+    for k, c in pal.items():
+        rgb[a == k] = c
+    mm = Image.fromarray(rgb).resize((W // 2, H // 2), Image.BILINEAR)
+    md = ImageDraw.Draw(mm)
+    for ed in out_edges:
+        pts = [(p[0] / 4.0, p[1] / 4.0) for p in ed["pts"]]
+        col = (250, 236, 200) if ROAD[ed["cls"]][2] <= 1 else (236, 226, 206)
+        md.line(pts, fill=col, width=max(1, int(ed["w"] / 4.0 + 0.5)))
+    for r in rail:
+        md.line([(p[0] / 4.0, p[1] / 4.0) for p in r], fill=(110, 90, 80), width=1)
+    mm.save(os.path.join(OUT, "minimap.png"))
+    print("wrote", OUT, file=sys.stderr)
+
+
+def place_buildings(a, edges, P):
+    """Street-front buildings along every road side, major roads first.
+
+    Returns [x, z, yaw, width, depth, floors, style, seed]: front-centre on
+    the footpath's back edge, yaw so local +Z faces the street.
+    """
+    import random
+    H, W = a.shape
+    occ = np.zeros_like(a, dtype=bool)
+    free = (a == CLASSES["land"])
+    # keep the sea front open: promenades, sea walls and rocks, no buildings
+    sea = (a == CLASSES["sea"])
+    near_sea = sea.copy()
+    for _ in range(int(22.0 / GROUND_RES)):
+        g = near_sea.copy()
+        g[1:, :] |= near_sea[:-1, :]
+        g[:-1, :] |= near_sea[1:, :]
+        g[:, 1:] |= near_sea[:, :-1]
+        g[:, :-1] |= near_sea[:, 1:]
+        near_sea = g
+    free &= ~near_sea
+    rnd = random.Random(71995)
+    out = []
+    zb = [(d[0], project(d[2], LON0)[1], project(d[3] if d[3] < 89 else 89, LON0)[1]) for d in DISTRICTS]
+    off_z = P({"lat": LAT0, "lon": LON0})[1]
+
+    def district(z):
+        for name, zs, zn in zb:
+            if zn + off_z <= z <= zs + off_z:
+                return name
+        return "girgaon"
+
+    def ok_rect(cx, cz, ux, uz, w, d):
+        # sample the footprint at 1.5 m: all free land, none taken
+        nx, nz = uz, -ux  # into the lot, away from the street
+        steps_w = max(2, int(w / 1.5))
+        steps_d = max(2, int(d / 1.5))
+        cells = []
+        for i in range(steps_w + 1):
+            for j in range(steps_d + 1):
+                px = cx + ux * (-w / 2 + w * i / steps_w) + nx * (d * j / steps_d)
+                pz = cz + uz * (-w / 2 + w * i / steps_w) + nz * (d * j / steps_d)
+                gx, gz = int(px / GROUND_RES), int(pz / GROUND_RES)
+                if not (0 <= gx < W and 0 <= gz < H) or not free[gz, gx] or occ[gz, gx]:
+                    return None
+                cells.append((gz, gx))
+        return cells
+
+    order = sorted(range(len(edges)), key=lambda i: (ROAD[edges[i]["cls"]][2], -plen(edges[i]["pts"])))
+    for ei in order:
+        ed = edges[ei]
+        pts = ed["pts"]
+        rank = ROAD[ed["cls"]][2]
+        for side in (1, -1):
+            for a0, b0 in zip(pts, pts[1:]):
+                L = math.dist(a0, b0)
+                if L < 6.0:
+                    continue
+                ux, uz = (b0[0] - a0[0]) / L, (b0[1] - a0[1]) / L
+                # left normal of travel (x,z) -> (uz, -ux); side picks the side
+                nx, nz = uz * side, -ux * side
+                back = ed["w"] * 0.5 + FOOT + 0.8
+                t = 2.0
+                while t < L - 4.0:
+                    w = rnd.uniform(8.0, 18.0) if rank >= 2 else rnd.uniform(10.0, 22.0)
+                    w = min(w, L - t - 1.0)
+                    if w < 6.0:
+                        break
+                    d = rnd.uniform(9.0, 15.0)
+                    cx = a0[0] + ux * (t + w / 2) + nx * back
+                    cz = a0[1] + uz * (t + w / 2) + nz * back
+                    # building frame: +Z local faces the street (= -n), so the
+                    # along-street axis is chosen so that cross(x, up) = into lot
+                    bx, bz = -nz, nx          # local +X in world
+                    got = None
+                    for ww, dd in ((w, d), (w, d * 0.7), (w * 0.6, d), (w * 0.6, 7.0), (6.5, 7.0)):
+                        cx = a0[0] + ux * (t + ww / 2) + nx * back
+                        cz = a0[1] + uz * (t + ww / 2) + nz * back
+                        got = ok_rect(cx, cz, bx, bz, ww - 0.4, dd)
+                        if got:
+                            w, d = ww, dd
+                            break
+                    if not got:
+                        t += 1.5
+                        continue
+                    for c in got:
+                        occ[c] = True
+                    dist = district(cz)
+                    roll = rnd.random()
+                    if dist == "fort":
+                        style = "colonial" if roll < 0.45 else ("art_deco" if roll < 0.75 else "shop_house")
+                    elif dist == "colaba":
+                        style = "colonial" if roll < 0.3 else ("shop_house" if roll < 0.6 else ("art_deco" if roll < 0.8 else "chawl"))
+                    elif dist == "mill":
+                        style = "chawl" if roll < 0.45 else ("mill" if roll < 0.65 else ("shop_house" if roll < 0.85 else "tower"))
+                    else:
+                        style = "chawl" if roll < 0.5 else ("shop_house" if roll < 0.75 else ("art_deco" if roll < 0.9 else "colonial"))
+                    if ed["cls"] in ("trunk", "primary") and roll < 0.25:
+                        style = "art_deco"
+                    floors = {"chawl": (3, 5), "art_deco": (4, 7), "colonial": (3, 5), "shop_house": (2, 4),
+                              "mill": (2, 3), "tower": (10, 18)}[style]
+                    yaw = math.atan2(-nx, -nz)   # local +Z = -n (toward the street)
+                    out.append([round(cx, 2), round(cz, 2), round(yaw, 4), round(w - 0.4, 2), round(d, 2),
+                                rnd.randint(*floors), STYLES.index(style), rnd.randrange(1 << 30)])
+                    t += w
+    # back rows: fill block interiors so no street looks onto empty ground.
+    # Each faces away from the nearest taken frontage, on a 16 m lattice.
+    step = 16.0
+    nz_ = int(H * GROUND_RES / step)
+    nx_ = int(W * GROUND_RES / step)
+    for j in range(nz_):
+        for i in range(nx_):
+            cx = (i + 0.5) * step + rnd.uniform(-2, 2)
+            cz = (j + 0.5) * step + rnd.uniform(-2, 2)
+            gx, gz = int(cx / GROUND_RES), int(cz / GROUND_RES)
+            if not free[gz, gx] or occ[gz, gx]:
+                continue
+            yaw = rnd.choice([0.0, math.pi * 0.5, math.pi, -math.pi * 0.5]) + rnd.uniform(-0.05, 0.05)
+            bx, bz = math.cos(yaw), -math.sin(yaw)
+            nx, nz = -math.sin(yaw), -math.cos(yaw)
+            for w, d in ((13.0, 12.0), (10.0, 10.0), (7.0, 8.0)):
+                fx, fz = cx - nx * d / 2, cz - nz * d / 2
+                got = ok_rect(fx, fz, bx, bz, w, d)
+                if got:
+                    for c in got:
+                        occ[c] = True
+                    dist = district(cz)
+                    style = "chawl" if dist in ("girgaon", "mill") and rnd.random() < 0.7 else ("colonial" if dist == "fort" else "shop_house")
+                    floors = rnd.randint(2, 5)
+                    out.append([round(fx, 2), round(fz, 2), round(yaw, 4), w, d, floors, STYLES.index(style), rnd.randrange(1 << 30)])
+                    break
+    return out
+
+
+def smooth(pts, iterations):
+    """Chaikin corner cutting with fixed ends; bends of under 4 degrees and
+    segments shorter than 1 m are left alone."""
+    for _ in range(iterations):
+        if len(pts) < 3:
+            return pts
+        out = [pts[0]]
+        for i in range(1, len(pts) - 1):
+            a, b, c = pts[i - 1], pts[i], pts[i + 1]
+            ab = math.atan2(b[1] - a[1], b[0] - a[0])
+            bc = math.atan2(c[1] - b[1], c[0] - b[0])
+            turn = abs((bc - ab + math.pi) % (2 * math.pi) - math.pi)
+            if turn < math.radians(4):
+                out.append(b)
+                continue
+            # cut a quarter of each neighbouring segment, at most 25 m
+            la, lc = math.dist(a, b), math.dist(b, c)
+            ka = min(0.25 * la, 25.0) / max(la, 1e-6)
+            kc = min(0.25 * lc, 25.0) / max(lc, 1e-6)
+            out.append((b[0] + (a[0] - b[0]) * ka, b[1] + (a[1] - b[1]) * ka))
+            out.append((b[0] + (c[0] - b[0]) * kc, b[1] + (c[1] - b[1]) * kc))
+        out.append(pts[-1])
+        pts = out
+    return pts
+
+
+def plen(pts):
+    return sum(math.dist(pts[i], pts[i + 1]) for i in range(len(pts) - 1))
+
+
+def dp_simplify(pts, eps):
+    if len(pts) < 3:
+        return pts
+    a, b = pts[0], pts[-1]
+    dx, dz = b[0] - a[0], b[1] - a[1]
+    L = math.hypot(dx, dz) or 1e-9
+    best, bi = -1.0, 0
+    for i in range(1, len(pts) - 1):
+        d = abs((pts[i][0] - a[0]) * dz - (pts[i][1] - a[1]) * dx) / L
+        if d > best:
+            best, bi = d, i
+    if best <= eps:
+        return [a, b]
+    return dp_simplify(pts[:bi + 1], eps)[:-1] + dp_simplify(pts[bi:], eps)
+
+
+if __name__ == "__main__":
+    main()

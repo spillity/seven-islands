@@ -40,6 +40,18 @@ jobs:
       - name: Bake greybox blocks
         run: $GODOT --headless --path . -s res://tools/bake_blocks.gd
 
+      - name: Bake real-map cells (June district)
+        run: $GODOT --headless --path . -s res://tools/bake_blocks.gd -- --cells --month=6
+
+      - name: Map data is up to date with the OSM extract
+        run: |
+          pip install --quiet numpy pillow
+          cp data/map/ground.bin /tmp/ground_committed.bin
+          python3 tools/osm/build_map.py
+          git diff --stat --exit-code data/map/map.json
+          # gzip bytes vary with the zlib build, so compare the raster itself
+          python3 -c "import gzip,sys; r=lambda p: gzip.decompress(open(p,'rb').read()[8:]); sys.exit(0 if r('/tmp/ground_committed.bin') == r('data/map/ground.bin') else 1)"
+
       - name: Unit tests (GUT)
         run: $GODOT --headless --path . -s addons/gut/gut_cmdln.gd -gexit -gjunit_xml_file=bench_out/gut.xml
 
@@ -51,6 +63,12 @@ jobs:
               --rendering-driver opengl3 --resolution 1280x720 --fixed-fps 30 -- \
               --scenario=$s --bench-out=$PWD/bench_out/route$s
           done
+
+      - name: Story playthrough (bot plays every June mission)
+        run: |
+          xvfb-run -a -s "-screen 0 1280x720x24" timeout 900 $GODOT --path . \
+            --rendering-driver opengl3 --resolution 1280x720 --fixed-fps 30 -- \
+            --autoplay --shots-out=$PWD/bench_out/story
 
       - name: Check pass marks
         run: python3 ci/check_results.py bench_out/route1 bench_out/route2

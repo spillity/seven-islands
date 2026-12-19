@@ -117,7 +117,7 @@ func _init() -> void:
 			for ax in prof.axles:
 				for side: float in ([0.0] if prof.two_wheeler else [-1.0, 1.0]):
 					var wh := MeshInstance3D.new()
-					wh.mesh = VehicleMeshes.get_mesh("wheel")
+					wh.mesh = VehicleMeshes.get_mesh(VehicleMeshes.wheel_kind(rides[i]))
 					wh.scale = Vector3(0.12 if prof.two_wheeler else 0.22, prof.wheel_r, prof.wheel_r)
 					wh.position = Vector3(ax.x * side, prof.wheel_r - rh, ax.y)
 					v.add_child(wh)

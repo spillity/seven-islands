@@ -190,7 +190,7 @@ func _body_mesh() -> Mesh:
 
 func _build_wheels() -> void:
 	var r: float = spec.wheel_r
-	var wheel_mesh: Mesh = VehicleMeshes.get_mesh("wheel")
+	var wheel_mesh: Mesh = VehicleMeshes.get_mesh(VehicleMeshes.wheel_kind(kind))
 	var width := 0.22 if not spec.two_wheeler else 0.12
 	_wheel_scale = Vector3(width, r, r)
 	if wheel_mesh == null or wheel_mesh.get_surface_count() == 0:

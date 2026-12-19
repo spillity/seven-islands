@@ -18,11 +18,22 @@ const MODELLED := {
 	"bus": "bus", "auto": "auto", "auto_body": "auto_body", "police_jeep": "police_jeep",
 	"police_jeep_body": "police_jeep_body", "bike": "motorbike", "motorbike_body": "motorbike_body",
 	"scooter_body": "scooter_body", "tempo_body": "tempo_body", "wheel": "wheel",
+	"wheel_steel": "wheel_steel", "wheel_spoke": "wheel_spoke",
 }
 const MODEL_DIR := "res://art/vehicles/"
 const SCOOTER_COLS := [Color(0.86, 0.84, 0.8), Color(0.24, 0.42, 0.66), Color(0.72, 0.14, 0.12),
 	Color(0.32, 0.56, 0.48), Color(0.9, 0.74, 0.2), Color(0.16, 0.16, 0.18)]
 const TEMPO_COLS := [Color(0.22, 0.42, 0.62), Color(0.86, 0.84, 0.8), Color(0.3, 0.5, 0.32)]
+
+
+## The separate wheel model a drivable kind spins: pressed steel with a
+## hubcap for the taxi and the tempo, wire spokes for the motorbike, alloy
+## for the rest.
+static func wheel_kind(vehicle_kind: String) -> String:
+	match vehicle_kind:
+		"taxi", "tempo": return "wheel_steel"
+		"motorbike": return "wheel_spoke"
+	return "wheel"
 
 
 static func get_mesh(kind: String, variant := 0) -> ArrayMesh:
@@ -56,30 +67,93 @@ static func _colour(kind: String, mat: String, v: int) -> Color:
 				"taxi", "taxi_body": return Color(0.10, 0.10, 0.11)
 				"bus": return Color(0.74, 0.13, 0.10)
 				"police_jeep", "police_jeep_body": return Color(0.90, 0.90, 0.88) if v % 2 == 0 else Color(0.14, 0.2, 0.36)
-				"auto": return Color(0.13, 0.42, 0.22)
-				"scooter_body", "motorbike", "motorbike_body": return SCOOTER_COLS[v % SCOOTER_COLS.size()]
+				"auto", "auto_body": return Color(0.13, 0.42, 0.22)
+				"scooter_body", "motorbike", "motorbike_body", "bike": return SCOOTER_COLS[v % SCOOTER_COLS.size()]
 				"tempo_body": return TEMPO_COLS[v % TEMPO_COLS.size()]
 				_: return CAR_COLS[v % CAR_COLS.size()]
 		"paint2":
 			match kind:
-				"taxi", "taxi_body", "auto": return Color(0.98, 0.76, 0.10)
+				"taxi", "taxi_body", "auto", "auto_body": return Color(0.98, 0.76, 0.10)
 				"tempo_body": return Color(0.36, 0.30, 0.22)
+				"bus": return Color(0.95, 0.88, 0.70)
 				"police_jeep", "police_jeep_body": return Color(0.16, 0.26, 0.6) if v % 2 == 0 else Color(0.9, 0.9, 0.88)
 				_: return Color(0.85, 0.85, 0.82)
 		"canopy": return Palette.TARP if kind == "tempo_body" else Color(0.07, 0.07, 0.08)
-		"glass": return Color(0.50, 0.60, 0.66)
+		"glass": return Color(0.42, 0.52, 0.58)
 		"chrome": return CHROME
 		"light": return Color(1.0, 0.97, 0.86)
 		"tail": return Color(0.78, 0.08, 0.06)
-		"seat": return Color(0.14, 0.10, 0.08)
+		"indicator": return Color(1.0, 0.56, 0.1)
+		"reflector": return Color(0.85, 0.12, 0.06)
+		"seat":
+			match kind:
+				"taxi", "taxi_body": return Color(0.22, 0.13, 0.10)
+				"bus": return Color(0.22, 0.36, 0.52)
+				_: return Color(0.14, 0.10, 0.08)
+		"interior":
+			match kind:
+				"taxi", "taxi_body": return Color(0.62, 0.52, 0.40)
+				"bus": return Color(0.78, 0.76, 0.66)
+				"police_jeep", "police_jeep_body", "tempo_body": return Color(0.30, 0.30, 0.28)
+				_: return Color(0.46, 0.44, 0.42)
+		"dash": return Color(0.16, 0.15, 0.15)
+		"trim": return Color(0.22, 0.22, 0.23)
+		"seam": return Color(0.03, 0.03, 0.035)
+		"rubber": return Color(0.05, 0.05, 0.05)
 		"tyre": return Color(0.07, 0.07, 0.07)
-		"rim": return Color(0.62, 0.62, 0.64)
-		"plate": return Color(0.98, 0.82, 0.2) if kind in ["taxi", "taxi_body", "auto"] else Color(0.93, 0.92, 0.88)
+		"rim":
+			match kind:
+				"taxi", "taxi_body", "auto", "auto_body", "tempo_body": return Color(0.12, 0.12, 0.12)
+				"bus": return Color(0.64, 0.12, 0.10)
+				"police_jeep", "police_jeep_body": return Color(0.86, 0.86, 0.84)
+				_: return Color(0.62, 0.62, 0.64)
+		"metal": return Color(0.46, 0.46, 0.48)
+		"plate": return Color(0.98, 0.82, 0.2) if kind in ["taxi", "taxi_body", "auto", "auto_body", "tempo_body", "bus"] else Color(0.93, 0.92, 0.88)
+		"decal_dark": return Color(0.04, 0.04, 0.05)
+		"decal_white": return Color(0.95, 0.94, 0.9)
+		"decal_red": return Color(0.8, 0.1, 0.08)
+		"decal_yellow": return Color(0.98, 0.8, 0.12)
+		"decal_blue": return Color(0.12, 0.3, 0.7)
+		"garland": return Color(1.0, 0.55, 0.06)
+		"charm": return Color(0.86, 0.16, 0.12)
+		"wood": return Color(0.5, 0.34, 0.2)
+		"rope": return Color(0.78, 0.68, 0.48)
+		"cng": return Color(0.9, 0.9, 0.86)
 	return Color(0.10, 0.10, 0.10)   # dark trim
 
 
+## Surface finish of a material: x roughness, y metallic, z emission, w rim.
+static func _finish(mat: String) -> Vector4:
+	match mat:
+		"paint", "paint2": return Vector4(0.3, 0.0, 0.0, 0.25)
+		"chrome": return Vector4(0.14, 1.0, 0.0, 0.0)
+		"rim", "metal", "cng": return Vector4(0.35, 0.55, 0.0, 0.0)
+		"light": return Vector4(0.1, 0.0, 0.35, 0.0)
+		"tail", "indicator", "reflector": return Vector4(0.12, 0.0, 0.25, 0.0)
+		"seat": return Vector4(0.45, 0.0, 0.0, 0.15)
+		"plate", "decal_white", "decal_red", "decal_yellow", "decal_blue": return Vector4(0.4, 0.0, 0.0, 0.1)
+		"tyre", "rubber", "seam", "rope", "canopy": return Vector4(0.92, 0.0, 0.0, 0.1)
+	return Vector4(0.7, 0.0, 0.0, 0.1)
+
+
+static var _paint_mat: ShaderMaterial
+static var _glass_mat: ShaderMaterial
+
+
+static func _materials() -> void:
+	if _paint_mat == null:
+		_paint_mat = ShaderMaterial.new()
+		_paint_mat.shader = load("res://src/art/vehicle.gdshader")
+		_paint_mat.resource_name = "vehicle_paint"
+		_glass_mat = ShaderMaterial.new()
+		_glass_mat.shader = load("res://src/art/vehicle_glass.gdshader")
+		_glass_mat.resource_name = "vehicle_glass"
+		_glass_mat.render_priority = 1
+
+
 ## Loads a Blender-modelled vehicle (smooth shapes, baked AO in the vertex
-## colour), or null when the model file is missing.
+## colour), or null when the model file is missing. Surface 0 is the opaque
+## body, surface 1 (when there is glass) the see-through windows.
 static func _modelled(kind: String, v: int) -> ArrayMesh:
 	if not MODELLED.has(kind):
 		return null
@@ -89,33 +163,41 @@ static func _modelled(kind: String, v: int) -> ArrayMesh:
 	var d = JSON.parse_string(FileAccess.get_file_as_string(path))
 	if d == null:
 		return null
-	var white := MeshBuilder.encode_tile("white")
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var base := 0
+	_materials()
+	var tools := {}
 	for part in d.parts:
 		var mat: String = part.mat
+		var glass := mat == "glass"
+		if not tools.has(glass):
+			var t := SurfaceTool.new()
+			t.begin(Mesh.PRIMITIVE_TRIANGLES)
+			tools[glass] = [t, 0]
+		var st: SurfaceTool = tools[glass][0]
+		var base: int = tools[glass][1]
 		var col := _colour(kind, mat, v)
-		var t2 := white
-		var emissive := mat in ["light", "tail"]
+		var fin := _finish(mat)
+		var emissive := fin.z > 0.0
 		var pv: Array = part.v
 		var pn: Array = part.n
 		var ao: Array = part.ao
 		for k in ao.size():
 			var p := Vector3(pv[k * 3], pv[k * 3 + 1], pv[k * 3 + 2])
-			var occ := 1.0 if emissive else lerpf(0.32, 1.0, float(ao[k]))
+			var occ := lerpf(0.75, 1.0, float(ao[k])) if emissive else lerpf(0.3, 1.0, float(ao[k]))
 			var c := col * occ
 			c.a = 1.0
 			st.set_color(c)
 			st.set_normal(Vector3(pn[k * 3], pn[k * 3 + 1], pn[k * 3 + 2]))
-			st.set_uv(Vector2.ZERO)
-			st.set_uv2(t2)
+			st.set_uv(Vector2(fin.x, fin.y))
+			st.set_uv2(Vector2(fin.z, fin.w))
 			st.add_vertex(p)
 		for i in part.i:
 			st.add_index(base + int(i))
-		base += ao.size()
-	var mesh := st.commit()
-	mesh.surface_set_material(0, WorldMaterials.world())
+		tools[glass][1] = base + ao.size()
+	var mesh := ArrayMesh.new()
+	for glass: bool in [false, true]:
+		if tools.has(glass):
+			tools[glass][0].commit(mesh)
+			mesh.surface_set_material(mesh.get_surface_count() - 1, _glass_mat if glass else _paint_mat)
 	return mesh
 
 

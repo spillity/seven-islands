@@ -538,7 +538,10 @@ static func _plan_lot(lot_min: Vector2, rng: RandomNumberGenerator) -> Array[Bui
 ## Walls carry a painted bay tile (mould streaks under each sill) tinted by the
 ## wall colour; windows, shops, signs and laundry are atlas tiles in their own
 ## colours; railings and grille cages go to `cut` (alpha-tested).
-static func _build_building(bd: Building, shell: MeshBuilder, detail: MeshBuilder, rng: RandomNumberGenerator, cut: MeshBuilder, boards: MeshBuilder) -> void:
+## `spots`, when given, collects where life can go (building frame): balconies,
+## gallery floors, windows, shop bays and the roof, for StreetLife to dress.
+## It takes no random numbers, so passing it does not change the building.
+static func _build_building(bd: Building, shell: MeshBuilder, detail: MeshBuilder, rng: RandomNumberGenerator, cut: MeshBuilder, boards: MeshBuilder, spots: Variant = null) -> void:
 	var w := bd.width
 	var d := bd.depth
 	var h := bd.floors * FLOOR_H
@@ -565,7 +568,11 @@ static func _build_building(bd: Building, shell: MeshBuilder, detail: MeshBuilde
 	if rng.randf() < 0.5:
 		shell.tile("plaster", Vector2(2, 2))
 		shell.box(Vector3(-w * 0.3, h + 1.3, -d * 0.4), Vector3(2.5, 2.6, 3.0), wall * 0.85)
+		if spots != null:
+			spots.append({"k": "roof_room", "x": -w * 0.3, "z": -d * 0.4})
 	shell.tile()
+	if spots != null:
+		spots.append({"k": "roof", "h": h, "w": w, "d": d, "wall": wall})
 
 	# ground floor
 	if bd.style == "colonial":
@@ -580,11 +587,22 @@ static func _build_building(bd: Building, shell: MeshBuilder, detail: MeshBuilde
 		for i in bays:
 			var cx := -w * 0.5 + (i + 0.5) * bay_w
 			var open := rng.randf() < 0.55
+			# closed shutters sit at mixed heights: some pulled half up over a
+			# dark shop, picked from the bay so no random number is used
+			var lift: float = 0.0 if open else [0.0, 0.0, 0.0, 1.1, 1.6, 0.0, 0.7][(i * 3 + bd.floors * 5 + int(w * 7.0)) % 7]
 			if open:
 				detail.tile("shop_%d" % (rng.randi() % 4), Vector2(1.6, 1.3), Vector2(0, 0.05), false, true)
 			else:
 				detail.tile("shutter", Vector2.ONE, Vector2.ZERO, true, true)
-			detail.box(Vector3(cx, 1.3, 0.03), Vector3(bay_w - 0.5, 2.6, 0.08), white if open else Color(0.9, 0.88, 0.85))
+			if lift > 0.0:
+				var sh_h := 2.6 - lift
+				detail.box(Vector3(cx, lift + sh_h * 0.5, 0.05), Vector3(bay_w - 0.5, sh_h, 0.1), Color(0.9, 0.88, 0.85))
+				detail.tile("shop_%d" % ((i + bd.floors) % 4), Vector2(1.6, 1.3), Vector2(0, 0.05), false, true)
+				detail.box(Vector3(cx, lift * 0.5, 0.0), Vector3(bay_w - 0.5, lift, 0.04), Color(0.55, 0.52, 0.5))
+			else:
+				detail.box(Vector3(cx, 1.3, 0.03), Vector3(bay_w - 0.5, 2.6, 0.08), white if open else Color(0.9, 0.88, 0.85))
+			if spots != null:
+				spots.append({"k": "shop", "x": cx, "w": bay_w, "open": open or lift > 1.0})
 			if bd.style == "shop_house" or rng.randf() < 0.6:
 				# one board per bay from 64 painted signs, at the sign's own 4:1 shape
 				var sw := bay_w - 0.3
@@ -610,12 +628,21 @@ static func _build_building(bd: Building, shell: MeshBuilder, detail: MeshBuilde
 			cut.tile("railing", Vector2(1.0, 0.95), Vector2(0, -0.12))
 			cut.box(Vector3(0, y + 0.6, 1.17), Vector3(w, 0.95, 0.03), Color(0.9, 0.9, 0.9), Basis.IDENTITY, false, false)
 			if rng.randf() < 0.75:
-				var lx := rng.randf_range(-w * 0.4, w * 0.3)
+				# the line stays on the gallery: clamped to the facade (same
+				# random numbers, so the building is otherwise unchanged)
+				var lx := maxf(-w * 0.5 + 0.5, minf(rng.randf_range(-w * 0.4, w * 0.3), w * 0.5 - 4.2))
+				var lx1 := minf(lx + 4.0, w * 0.5 - 0.1)
 				for k in rng.randi_range(2, 6):
-					detail.tile("laundry_%d" % (rng.randi() % 6), Vector2.ONE, Vector2.ZERO, true)
-					detail.box(Vector3(lx + k * 0.65, y + 1.75, 1.05), Vector3(0.55, 0.75 + rng.randf() * 0.3, 0.03), white)
+					var tl := "laundry_%d" % (rng.randi() % 6)
+					var hh := 0.75 + rng.randf() * 0.3
+					if lx + k * 0.65 + 0.3 > lx1:
+						continue
+					detail.tile(tl, Vector2.ONE, Vector2.ZERO, true)
+					detail.box(Vector3(lx + k * 0.65, y + 1.75, 1.05), Vector3(0.55, hh, 0.03), white)
 				detail.tile()
-				detail.beam(Vector3(lx - 0.4, y + 2.15, 1.05), Vector3(lx + 4.0, y + 2.15, 1.05), 0.02, Palette.WIRE)
+				detail.beam(Vector3(lx - 0.4, y + 2.15, 1.05), Vector3(lx1, y + 2.15, 1.05), 0.02, Palette.WIRE)
+			if spots != null:
+				spots.append({"k": "gallery", "y": y + 0.16, "w": w, "z": 0.62, "f": f})
 		if bd.style == "art_deco":
 			detail.tile("plaster", Vector2(2, 2))
 			detail.box(Vector3(0, y + 0.1, 0.25), Vector3(w + 0.2, 0.2, 0.5), wall * 1.06)
@@ -635,12 +662,16 @@ static func _build_building(bd: Building, shell: MeshBuilder, detail: MeshBuilde
 					cut.box(Vector3(cx, y + 1.5, 0.36), Vector3(ww + 0.3, 1.7, 0.7), Color(0.85, 0.85, 0.85), Basis.IDENTITY, false, false)
 					detail.tile("plaster", Vector2(1, 1))
 					detail.box(Vector3(cx, y + 0.63, 0.36), Vector3(ww + 0.32, 0.06, 0.72), Palette.GRILLE)
+					if spots != null:
+						spots.append({"k": "grille", "x": cx, "y": y + 0.66, "w": ww + 0.3, "f": f})
 				elif r < 0.6:
 					# small balcony
 					detail.tile("plaster", Vector2(2, 2))
 					detail.box(Vector3(cx, y + 0.08, 0.5), Vector3(bay_w - 0.3, 0.14, 1.0), wall * 0.85)
 					cut.tile("railing", Vector2(1.0, 0.85), Vector2(0, -0.1))
 					cut.box(Vector3(cx, y + 0.55, 0.98), Vector3(bay_w - 0.3, 0.85, 0.03), Color(0.9, 0.9, 0.9), Basis.IDENTITY, false, false)
+					if spots != null:
+						spots.append({"k": "balcony", "x": cx, "y": y + 0.15, "w": bay_w - 0.3, "z": 0.5, "f": f})
 					if rng.randf() < 0.35:
 						detail.tile()
 						detail.box(Vector3(cx + 0.3, y + 0.4, 0.6), Vector3(0.35, 0.5, 0.35), Color(0.6, 0.3, 0.2))

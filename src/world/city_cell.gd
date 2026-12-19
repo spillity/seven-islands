@@ -8,7 +8,9 @@ extends RefCounted
 ##
 ## Same output layout as BlockGenerator so BlockStreamer and the bake tool
 ## treat both alike: Ground, Shell0..3, Detail0..3, Props0..3, Cutout0..3,
-## Collision. The sea itself is one ocean plane in the game world, so cells
+## Collision, plus Life0..3: the baked people of StreetLife (balconies,
+## galleries, bus stops, stalls). Props carry a second surface with the
+## street boards (bus stop ads, stall boards). The sea itself is one ocean plane in the game world, so cells
 ## never draw water and nothing z-fights at the coast.
 
 const C := MapData.CELL
@@ -19,6 +21,8 @@ const SKIRT := 2.6              ## coast face depth below ground
 const FLOOR_H := BlockGenerator.FLOOR_H
 const QUADS := [Vector2(0, 0), Vector2(100, 0), Vector2(0, 100), Vector2(100, 100)]
 const STYLE_NAMES := ["chawl", "art_deco", "colonial", "shop_house", "mill", "tower"]
+const LIFE_PER_BUILDING := 3    ## most baked people one building gets
+const LIFE_PER_CELL := 90      ## most baked people on the buildings of one cell
 
 static var _ground_style := {
 	MapData.G.LAND: ["dust", 3.0, Color(0.74, 0.68, 0.62)], MapData.G.ROAD: ["dust", 3.0, Color(0.74, 0.68, 0.62)],
@@ -54,10 +58,25 @@ static func generate(c: Vector2i, world_seed: int) -> Node3D:
 		cuts.append(MeshBuilder.new())
 	var faces := PackedVector3Array()      ## collision triangles: ground, footpaths
 	var solids: Array = []                 ## [Transform3D, size] collision boxes
+	var walls: Array = []                  ## sea wall [point, toward sea], for StreetLife
+	var busy: Array[Vector3] = []          ## lamps and trees, kept clear of clutter
+	var life: Array[MeshBuilder] = []      ## baked people per quadrant
+	var street: Array[MeshBuilder] = []    ## street boards per quadrant (StreetTiles)
+	for i in 4:
+		life.append(MeshBuilder.new())
+		street.append(MeshBuilder.new())
 
-	_build_ground(map, c, o, ground, faces, props, solids, rng)
-	_build_roads(map, c, o, ground, faces, props, cuts, rng, solids)
+	_build_ground(map, c, o, ground, faces, props, solids, rng, walls)
+	for stp: Dictionary in bus_stops_in_cell(c):
+		busy.append(stp.pos - o)
+	_build_roads(map, c, o, ground, faces, props, cuts, rng, solids, busy)
 	_build_rail(map, c, o, ground, props)
+	var t_props := _tri_sum(props) + _tri_sum(cuts) + ground.triangle_count()
+	StreetLife.build_bus_stops(c, o, props, street, life, solids)
+	var st := StreetLife.build_streets(c, o, props, cuts, street, life, ground, solids, busy)
+	var pigeons := StreetLife.build_pigeons(c, walls, props)
+	var street_tris := _tri_sum(props) + _tri_sum(cuts) + ground.triangle_count() - t_props
+	var t_dress := _tri_sum(props) + _tri_sum(cuts)
 	_add_mesh(root, "Ground", ground, mat, false, 0.0)
 
 	var shells: Array[MeshBuilder] = []
@@ -68,6 +87,7 @@ static func generate(c: Vector2i, world_seed: int) -> Node3D:
 		details.append(MeshBuilder.new())
 		boards.append(MeshBuilder.new())
 	var count := 0
+	var people := 0
 	for bi in map.buildings_in_cell(c):
 		var row: Array = map.buildings[bi]
 		var bd := _building_of(row, o)
@@ -78,7 +98,9 @@ static func generate(c: Vector2i, world_seed: int) -> Node3D:
 		var d := MeshBuilder.new()
 		var cu := MeshBuilder.new()
 		var bo := MeshBuilder.new()
-		BlockGenerator._build_building(bd, s, d, brng, cu, bo)
+		var spots := []
+		BlockGenerator._build_building(bd, s, d, brng, cu, bo, spots)
+		people += StreetLife.dress_building(bd, spots, int(row[7]), props[q], cuts[q], life[q], mini(LIFE_PER_BUILDING, LIFE_PER_CELL - people))
 		boards[q].append_transformed(bo, bd.xf)
 		shells[q].append_transformed(s, bd.xf)
 		details[q].append_transformed(d, bd.xf)
@@ -86,18 +108,39 @@ static func generate(c: Vector2i, world_seed: int) -> Node3D:
 		var h := bd.floors * FLOOR_H
 		solids.append([Transform3D(bd.xf.basis, bd.xf * Vector3(0, h * 0.5, -bd.depth * 0.5)), Vector3(bd.width, h, bd.depth)])
 		count += 1
+	var dress_tris := _tri_sum(props) + _tri_sum(cuts) - t_dress
 	var tris := ground.triangle_count()
 	var cut_mat := WorldMaterials.cutout()
 	for i in 4:
 		_add_mesh(root, "Shell%d" % i, shells[i], mat, true, 0.0)
 		BlockGenerator._add_mesh(root, "Detail%d" % i, details[i], mat, false, BlockGenerator.DETAIL_RANGE, boards[i], WorldMaterials.signs())
-		_add_mesh(root, "Props%d" % i, props[i], mat, false, BlockGenerator.PROPS_RANGE)
+		_add_mesh(root, "Props%d" % i, props[i], mat, false, BlockGenerator.PROPS_RANGE, street[i], StreetLife.street_material())
 		_add_mesh(root, "Cutout%d" % i, cuts[i], cut_mat, false, BlockGenerator.CUT_RANGE)
+		var lm := StreetPeople.make_node(life[i], "Life%d" % i, StreetLife.PEOPLE_RANGE)
+		if lm != null:
+			root.add_child(lm)
 		tris += shells[i].triangle_count() + details[i].triangle_count() + boards[i].triangle_count() + props[i].triangle_count() + cuts[i].triangle_count()
+		tris += street[i].triangle_count() + life[i].triangle_count()
 	_add_collision(root, faces, solids)
 	root.set_meta("buildings", count)
 	root.set_meta("triangles", tris)
+	root.set_meta("life", {"people": people + st.people, "stops": bus_stops_in_cell(c).size(), "poles": st.poles,
+		"stalls": st.stalls, "signals": st.signals, "dogs": st.dogs, "pigeons": pigeons,
+		"street_triangles": street_tris + _tri_sum(street), "dress_triangles": dress_tris, "people_triangles": life[0].triangle_count() + life[1].triangle_count() + life[2].triangle_count() + life[3].triangle_count()})
 	return root
+
+
+## Bus stops whose shelter is in cell c: world positions and headings, see
+## StreetLife.bus_stops_in_cell for the fields. Buses hook on to these.
+static func bus_stops_in_cell(c: Vector2i) -> Array:
+	return StreetLife.bus_stops_in_cell(c)
+
+
+static func _tri_sum(mbs: Array[MeshBuilder]) -> int:
+	var n := 0
+	for m in mbs:
+		n += m.triangle_count()
+	return n
 
 
 static func _building_of(row: Array, o: Vector3) -> BlockGenerator.Building:
@@ -117,12 +160,14 @@ static func _building_of(row: Array, o: Vector3) -> BlockGenerator.Building:
 	return bd
 
 
-static func _add_mesh(root: Node3D, name: String, mb: MeshBuilder, mat: Material, shadows: bool, range_end: float) -> void:
+static func _add_mesh(root: Node3D, name: String, mb: MeshBuilder, mat: Material, shadows: bool, range_end: float, extra: MeshBuilder = null, extra_mat: Material = null) -> void:
 	if mb.is_empty():
 		return
 	var mi := MeshInstance3D.new()
 	mi.name = name
 	mi.mesh = mb.build(mat)
+	if extra != null and not extra.is_empty():
+		extra.build(extra_mat, mi.mesh)   # second surface, same node and range
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if range_end > 0.0:
 		mi.visibility_range_end = range_end
@@ -136,7 +181,7 @@ static func _add_mesh(root: Node3D, name: String, mb: MeshBuilder, mat: Material
 ## Ground classes as merged rectangles (row runs joined downward), a stone
 ## face down to the water along every coast edge, and a sea wall with
 ## parapet and tetrapods where the coast is a promenade.
-static func _build_ground(map: MapData, c: Vector2i, o: Vector3, m: MeshBuilder, faces: PackedVector3Array, props: Array[MeshBuilder], solids: Array, rng: RandomNumberGenerator) -> void:
+static func _build_ground(map: MapData, c: Vector2i, o: Vector3, m: MeshBuilder, faces: PackedVector3Array, props: Array[MeshBuilder], solids: Array, rng: RandomNumberGenerator, walls: Variant = null) -> void:
 	var r := map.res
 	var n := int(C / r)
 	var gx0 := int(o.x / r)
@@ -206,6 +251,8 @@ static func _build_ground(map: MapData, c: Vector2i, o: Vector3, m: MeshBuilder,
 					props[q].box(mid + Vector3(0, 0.45, 0) - out * 0.3, Vector3(0.5, 0.9, r + 0.02), Color(0.78, 0.74, 0.66), bas)
 					props[q].tile()
 					solids.append([Transform3D(bas, mid + Vector3(0, 0.75, 0) - out * 0.3), Vector3(0.6, 1.5, r)])
+					if walls != null and v == MapData.G.PROM:
+						walls.append([mid, out])
 					if rng.randf() < 0.35:
 						var tp := mid + out * rng.randf_range(1.0, 3.5) + Vector3(0, -1.2, 0)
 						props[q].tile("stone", Vector2(1, 1))
@@ -296,10 +343,11 @@ static func _disc(m: MeshBuilder, ctr: Vector3, rad: float, col: Color, sides :=
 ## Every road edge piece whose midpoint is in this cell: carriageway, centre
 ## dashes, footpath slab with its painted kerb each side, lamps and trees on
 ## the big roads. Junction discs at nodes in the cell fill the corners.
-static func _build_roads(map: MapData, c: Vector2i, o: Vector3, m: MeshBuilder, faces: PackedVector3Array, props: Array[MeshBuilder], cuts: Array[MeshBuilder], rng: RandomNumberGenerator, solids: Array) -> void:
+static func _build_roads(map: MapData, c: Vector2i, o: Vector3, m: MeshBuilder, faces: PackedVector3Array, props: Array[MeshBuilder], cuts: Array[MeshBuilder], rng: RandomNumberGenerator, solids: Array, busy: Array[Vector3] = []) -> void:
 	var rect := Rect2(o.x - 30.0, o.z - 30.0, C + 60.0, C + 60.0)
 	var cell_rect := Rect2(o.x, o.z, C, C)
 	var kh := MapData.KERB_H
+	var n_stops := busy.size()     ## busy starts with this cell's bus stops
 	for e in map.edges_in_rect(rect):
 		var L := map.edge_length(e)
 		var half: float = map.e_w[e] * 0.5
@@ -379,16 +427,19 @@ static func _build_roads(map: MapData, c: Vector2i, o: Vector3, m: MeshBuilder, 
 					var mp := (fp[0] + fp[fp.size() - 1]) * 0.5 if fp.size() == 2 else fp[mid_i]
 					var ms := fsd[0] if fp.size() == 2 else fsd[mid_i]
 					ms = ms.normalized()
-					if rank <= 1 and rng.randf() < 0.5:
+					var clear := _clear_of_stops(mp, busy, n_stops)
+					if rank <= 1 and rng.randf() < 0.5 and clear:
 						var lp := mp + ms * side * (half + 0.35) + hk
+						busy.append(lp)
 						var q := _quad_of(lp)
 						solids.append([Transform3D(Basis.IDENTITY, lp + Vector3(0, 1.5, 0)), Vector3(0.25, 3.0, 0.25)])
 						props[q].box(lp + Vector3(0, 3.5, 0), Vector3(0.14, 7.0, 0.14), Palette.POLE)
 						var arm := -ms * side
 						props[q].beam(lp + Vector3(0, 6.9, 0), lp + Vector3(0, 6.9, 0) + arm * 1.8, 0.1, Palette.POLE)
 						props[q].box(lp + Vector3(0, 6.8, 0) + arm * 1.7, Vector3(0.5, 0.18, 0.5), Palette.LAMP)
-					elif rank >= 1 and rng.randf() < 0.18:
+					elif rank >= 1 and rng.randf() < 0.18 and clear:
 						var tp := mp + ms * side * (half + MapData.FOOT - 0.6) + hk
+						busy.append(tp)
 						var q2 := _quad_of(tp)
 						solids.append([Transform3D(Basis.IDENTITY, tp + Vector3(0, 1.5, 0)), Vector3(0.4, 3.0, 0.4)])
 						BlockGenerator._tree(props[q2], cuts[q2], tp, rng.randf_range(0.8, 1.15), rng)
@@ -418,6 +469,15 @@ static func _build_roads(map: MapData, c: Vector2i, o: Vector3, m: MeshBuilder, 
 			m.tile("asphalt", Vector2(4, 4))
 			_disc(m, Vector3(np.x, ROAD_Y, np.y) - o, map.node_radius(nd) + 0.4, Palette.ASPHALT)
 			m.tile()
+
+
+## True when p (cell space) is at least 7 m from the first n points of pts
+## (the bus stops), so no lamp or tree stands in front of a shelter.
+static func _clear_of_stops(p: Vector3, pts: Array[Vector3], n: int) -> bool:
+	for i in n:
+		if Vector2(pts[i].x - p.x, pts[i].z - p.z).length() < 7.0:
+			return false
+	return true
 
 
 ## Footpath width at a point: FOOT, or out to just short of the sea where a

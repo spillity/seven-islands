@@ -15,11 +15,12 @@ func test_every_mission_is_well_formed():
 		ids[m.id] = true
 		assert_gt(m.steps.size(), 0, "%s has steps" % m.id)
 		assert_true(MapData.get_map().is_land_at(m.start), "%s starts on land" % m.id)
-		assert_true(MapData.get_map().district_open(m.start, 6), "%s starts in the June district" % m.id)
+		var mo: int = m.get("month", 6)
+		assert_true(MapData.get_map().district_open(m.start, mo), "%s starts in an open district" % m.id)
 		for s in m.steps:
-			assert_true(s.type in ["talk", "goto", "run", "chase", "snap", "rhythm"], "%s step type %s" % [m.id, s.type])
+			assert_true(s.type in ["talk", "goto", "run", "chase", "snap", "rhythm", "cutscene", "escape", "pay"], "%s step type %s" % [m.id, s.type])
 			if s.has("pos"):
-				assert_true(MapData.get_map().district_open(s.pos, 6) and MapData.get_map().is_land_at(s.pos), "%s target %s is reachable in June" % [m.id, s.pos])
+				assert_true(MapData.get_map().district_open(s.pos, mo) and MapData.get_map().is_land_at(s.pos), "%s target %s is reachable in month %d" % [m.id, s.pos, mo])
 	var types := {}
 	for m in MissionDefs.all():
 		types[m.type] = true
@@ -32,7 +33,9 @@ func test_only_home_1_is_available_on_a_new_game():
 	assert_eq(av.size(), 1)
 	assert_eq(av[0].id, "home_1")
 	st.complete("home_1", 0)
-	assert_eq(MissionDefs.available(st).size(), 4, "home_1 opens the four strands")
+	var ids: Array = MissionDefs.available(st).map(func(m): return m.id)
+	assert_eq(ids.size(), 5, "home_1 opens the four strands and the story")
+	assert_has(ids, "a1_juhi")
 
 
 func test_goto_needs_the_right_vehicle():
@@ -182,3 +185,65 @@ func test_save_round_trip():
 	assert_almost_eq(back.vehicle_yaw, 1.2, 0.001)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	assert_null(StoryState.load_from("user://nope.json"))
+
+
+func _mission(steps: Array) -> Dictionary:
+	return {"id": "t", "title": "T", "start": Vector3.ZERO, "steps": steps}
+
+
+func test_cutscene_waits_for_the_player():
+	var r := MissionRunner.new()
+	r.start(_mission([{"type": "cutscene", "shots": [], "lines": []}, {"type": "talk", "lines": []}]))
+	assert_eq(r.step_type(), "cutscene")
+	r.talk_done()
+	assert_eq(r.step_type(), "cutscene", "talk_done does not skip a cutscene")
+	r.cutscene_done()
+	assert_eq(r.step_type(), "talk")
+
+
+func test_escape_needs_heat_to_clear():
+	var r := MissionRunner.new()
+	r.start(_mission([{"type": "escape", "level": 2, "text": "Lose the cops"}, {"type": "talk", "lines": []}]))
+	r.heat_level = 2
+	r.tick(2.0, Vector3.ZERO, "")
+	assert_eq(r.step_type(), "escape")
+	r.heat_level = 0
+	r.tick(0.5, Vector3.ZERO, "")
+	assert_eq(r.step_type(), "talk")
+
+
+func test_pay_asks_the_world_and_moves_on():
+	var r := MissionRunner.new()
+	var got := []
+	r.pay_requested.connect(func(a): got.append(a))
+	r.start(_mission([{"type": "pay", "amount": 1500}, {"type": "talk", "lines": []}]))
+	assert_eq(got, [1500])
+	assert_eq(r.step_type(), "talk")
+
+
+func test_flags_gate_steps():
+	var r := MissionRunner.new()
+	r.global_flags = {"kept_cut": true}
+	var m := _mission([
+		{"type": "talk", "lines": [], "choices": [{"text": "a", "flag": "picked_a"}, {"text": "b"}]},
+		{"type": "talk", "lines": [], "id": "a_only", "if_flag": "picked_a"},
+		{"type": "talk", "lines": [], "id": "no_cut", "unless_flag": "kept_cut"},
+		{"type": "talk", "lines": [], "id": "cut", "if_flag": "kept_cut"},
+	])
+	r.start(m)
+	r.talk_done(1)
+	assert_eq(r.step().get("id"), "cut", "skips a_only (not picked) and no_cut (has kept_cut)")
+	r.talk_done()
+	assert_false(r.is_running())
+
+
+func test_story_has_a_final_mission_and_three_endings():
+	var finals := MissionDefs.all().filter(func(m): return m.get("final", false))
+	assert_eq(finals.size(), 1)
+	var flags := {}
+	for s in finals[0].steps:
+		for c in s.get("choices", []):
+			if c.has("flag"):
+				flags[c.flag] = true
+	for f in ["ending_family", "ending_pinto", "ending_own"]:
+		assert_true(flags.has(f), "ending %s is reachable" % f)

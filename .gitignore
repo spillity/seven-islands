@@ -6,3 +6,4 @@
 export_credentials.cfg
 .env
 /world/cells/
+__pycache__/

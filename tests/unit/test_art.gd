@@ -41,12 +41,25 @@ func test_city_materials_are_atlas_shaders():
 
 
 func test_every_vehicle_kind_builds():
-	for k in ["taxi", "taxi_body", "car", "hatch_body", "bus", "bike", "auto", "scooter_body", "motorbike_body", "tempo_body"]:
+	# drivable kinds get the PC detail budget, traffic-only kinds and the bus less
+	var budget := {"taxi": 8000, "taxi_body": 13000, "car": 8000, "hatch_body": 13000, "bus": 8500,
+		"bike": 8000, "auto": 13000, "scooter_body": 13000, "motorbike_body": 13000, "tempo_body": 13000,
+		"police_jeep": 13500, "wheel": 1600, "wheel_steel": 1600, "wheel_spoke": 1600}
+	for k: String in budget:
 		var mesh := VehicleMeshes.get_mesh(k, 1)
 		assert_gt(mesh.get_surface_count(), 0, k)
-		var idx: PackedInt32Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_INDEX]
-		var tris := idx.size() / 3
-		assert_lt(tris, 3000, "%s under the 3k triangle budget" % k)
+		var tris := 0
+		for s in mesh.get_surface_count():
+			tris += mesh.surface_get_arrays(s)[Mesh.ARRAY_INDEX].size() / 3
+		assert_lt(tris, budget[k], "%s under its triangle budget" % k)
+
+
+func test_modelled_vehicles_have_see_through_glass():
+	var mesh := VehicleMeshes.get_mesh("taxi_body", 0)
+	assert_eq(mesh.get_surface_count(), 2, "opaque body and a glass surface")
+	assert_eq(mesh.surface_get_material(1).resource_name, "vehicle_glass")
+	assert_eq(VehicleMeshes.wheel_kind("motorbike"), "wheel_spoke")
+	assert_eq(VehicleMeshes.wheel_kind("hatch"), "wheel")
 
 
 func test_adi_and_friend_build_with_the_rig():

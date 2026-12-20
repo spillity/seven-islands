@@ -178,3 +178,40 @@ marked one-line hooks in `game_world.gd` (search for "transit").
   stop or station, pay the fare), rides (bus camera, or Adi standing in the
   open doorway), E dozes to your stop (fade, honest clock jump), TC fines.
 - Test: `tests/unit/test_transit.gd`; `--transit-bot` rides a bus and a train.
+
+## Graphics tiers and the realism pass (Dec 2026)
+
+`Config.tier` is `"pc"` on desktop and `"mobile"` on phones (`--tier=mobile`
+previews the phone tier on PC). It picks people detail in `PeopleMesh`:
+
+| Who | PC | Phone |
+| --- | --- | --- |
+| Adi, friend, mission givers (`full`) | `_hd`, MakeHuman's full 26.7k-triangle body, 3 hair shells | `""`, 5.2k body |
+| Street NPCs (`lite`) | `""` | `_lite` |
+| Moving crowd | `""` with skin masks | `_crowd` |
+| Baked balcony and stall people | `_crowd` | `_crowd` |
+
+Android exports leave the `_hd` files out (`export_presets.cfg`).
+
+- **Skin:** every body carries MakeHuman UVs into one shared mask texture,
+  `art/people/skin_masks.png` (lips, brows, stubble, cavities, palms), made by
+  `tools/art/people/face_masks.py`. `src/art/people.gdshader` does wrap-lit
+  skin with a warm terminator (cheap subsurface fake on every renderer), wet
+  eyes, hair sheen and cloth weave. CUSTOM0 = MH UV + kind, CUSTOM1 = hair
+  colour + beard.
+- **Faces:** each body type gets its own CC0 detail targets (`FACES` in
+  `mh_shape.py`), so the eight bodies are eight faces.
+- **Clothes** drape over a smoothed copy of the body (`smooth` per vertex).
+- **Hair** grows from the scalp triangles of the body itself (`_emit_scalp`);
+  long cuts add the MakeHuman hair helper below.
+- **Vehicles:** `vehicle.gdshader` adds a clear coat with a sharp reflection of
+  the sky and a city skyline (`env_reflect.gdshaderinc`, analytic, works on
+  Compatibility), chrome, and model-space wear (grime, dust, streaks, chips,
+  rust) driven by `instance uniform float wear` (set per car with
+  `set_instance_shader_parameter("wear", x)`, default 0.45).
+- **Streets:** `StreetKit.for_edge(map, e)` picks surface, footpath, kerb
+  paint, centre and edge lines, lamp style, gutters, bollards and wear decal
+  densities from the district, road class and a per-street seed.
+  `CityCell._dress_road` draws them in the cell's existing ground, props and
+  cutout meshes, so there are no new draw calls. Review renders:
+  `tools/art/street_views.gd`.

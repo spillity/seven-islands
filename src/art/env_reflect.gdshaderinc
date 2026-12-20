@@ -8,6 +8,9 @@ uniform vec3 env_mid : source_color = vec3(0.92, 0.42, 0.55);
 uniform vec3 env_horizon : source_color = vec3(1.0, 0.62, 0.32);
 uniform vec3 env_city : source_color = vec3(0.30, 0.20, 0.20);
 uniform vec3 env_ground : source_color = vec3(0.16, 0.11, 0.10);
+// the sky is drawn as a plain colour, the lit scene runs at sun energy ~2.6:
+// reflections are scaled to sit at the same brightness as what they mirror
+uniform float env_energy = 2.4;
 
 float env_hash(float n) {
 	return fract(sin(n * 127.1) * 43758.5453);
@@ -27,7 +30,7 @@ vec3 env_sample(vec3 r) {
 	if (y <= -0.02) {
 		c = mix(env_city * 0.8, env_ground, smoothstep(-0.02, -0.35, y));
 	}
-	return c;
+	return c * env_energy;
 }
 
 // Schlick Fresnel for a dielectric coat with reflectance f0.

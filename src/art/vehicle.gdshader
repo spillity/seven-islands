@@ -61,7 +61,7 @@ void fragment() {
 	float n1 = vn3(p * vec3(3.0, 6.0, 3.0));
 	float n2 = vn3(p * 18.0);
 	// grime splashed up from the road, thickest behind the wheels
-	float grime = smoothstep(0.75, 0.05, p.y + n1 * 0.25) * (0.35 + 0.65 * w);
+	float grime = smoothstep(0.85, 0.1, p.y + n1 * 0.3) * (0.4 + 0.6 * w);
 	// dust settles on upward faces (roof, bonnet, boot)
 	float dust = smoothstep(0.55, 0.95, on.y) * smoothstep(0.3, 0.7, n1) * w * 0.7;
 	// rain streaks: thin vertical runs on the sides
@@ -74,7 +74,7 @@ void fragment() {
 
 	float coat_amt = 0.0;
 	if (paint) {
-		alb = mix(alb, grime_col, grime * 0.55);
+		alb = mix(alb, grime_col, grime * 0.75);
 		alb = mix(alb, dust_col * (0.7 + 0.3 * n2), dust);
 		alb = mix(alb, alb * 0.75, streak);
 		alb = mix(alb, rust_col * (0.7 + 0.6 * n2), chip);
@@ -101,7 +101,9 @@ void fragment() {
 	float ndv = dot(NORMAL, VIEW);
 	vec3 refl = vec3(0.0);
 	if (paint) {
-		refl = env_sample(r) * env_fresnel(ndv, 0.06) * coat_amt * ao * 1.8;
+		float fr = max(env_fresnel(ndv, 0.08), 0.16);
+		refl = env_sample(r) * fr * coat_amt * ao * 1.6;
+		ALBEDO = alb * (1.0 - fr * coat_amt * 0.6);
 	} else if (chrome) {
 		refl = env_sample(r) * mix(vec3(0.75), alb, 0.3) * (1.0 - grime * 0.6) * ao * 0.8;
 	} else if (rough < 0.5 && UV2.x < 0.01) {

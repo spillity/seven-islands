@@ -31,13 +31,16 @@ static func tier() -> String:
 
 
 ## Mesh file level for an outfit detail on this tier (see build_people.py).
-static func level_for(detail: String) -> String:
+## Baked city people (StreetPeople: balconies, stalls) always stay at crowd
+## detail: there are up to 140 per cell. Only the moving Crowd walkers, which
+## pass right by the player, step up on PC (they set `crowd_masks`).
+static func level_for(detail: String, o := {}) -> String:
 	var pc := tier() == "pc"
 	match detail:
 		"full":
 			return "_hd" if pc else ""
 		"crowd":
-			return "" if pc else "_crowd"
+			return "" if pc and o.get("crowd_masks", false) else "_crowd"
 	return "" if pc else "_lite"
 
 
@@ -73,7 +76,7 @@ static func heads(body: String) -> Array[Vector3]:
 
 static func build(sex: String, o: Dictionary) -> ArrayMesh:
 	var detail: String = o.get("detail", "lite")
-	var d := data(sex, level_for(detail))
+	var d := data(sex, level_for(detail, o))
 	var hd := heads(sex)
 	var cols: Array = o["cols"]
 	var st := SurfaceTool.new()

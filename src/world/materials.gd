@@ -9,6 +9,7 @@ static var _cutout: ShaderMaterial
 static var _glow: StandardMaterial3D
 static var _actor: ShaderMaterial
 static var _signs: ShaderMaterial
+static var _people: ShaderMaterial
 
 
 static func atlas() -> Texture2D:
@@ -53,6 +54,15 @@ static func actor() -> ShaderMaterial:
 	if _actor == null:
 		_actor = _make("res://src/art/city.gdshader", "actor_atlas")
 	return _actor
+
+
+## Modelled people (PeopleMesh): skin masks, wrap-lit skin, wet eyes, hair
+## sheen, cloth weave from the city atlas. See src/art/people.gdshader.
+static func people() -> ShaderMaterial:
+	if _people == null:
+		_people = _make("res://src/art/people.gdshader", "people")
+		_people.set_shader_parameter("skin_masks", load("res://art/people/skin_masks.png"))
+	return _people
 
 
 static func glow() -> StandardMaterial3D:

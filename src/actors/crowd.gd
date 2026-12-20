@@ -52,6 +52,8 @@ static func build_mesh(body := "male", opts := {}) -> ArrayMesh:
 	var o := Humanoid.outfit(Color(0.56, 0.42, 0.34), top_mark, bot_mark, opts)
 	o["body"] = body
 	o["detail"] = "crowd"
+	# PC tier: walkers get the realistic skin and scalp hair too
+	o["crowd_masks"] = PeopleMesh.tier() == "pc"
 	var src: Array
 	var heads: Array[Vector3] = Humanoid.rest_heads(body)
 	if PeopleMesh.available():
@@ -114,8 +116,12 @@ static func build_mesh(body := "male", opts := {}) -> ArrayMesh:
 	arr[Mesh.ARRAY_TEX_UV] = uvs
 	arr[Mesh.ARRAY_TEX_UV2] = uv2s
 	arr[Mesh.ARRAY_INDEX] = src[Mesh.ARRAY_INDEX]
+	var flags := 0
+	if src.size() > Mesh.ARRAY_CUSTOM0 and src[Mesh.ARRAY_CUSTOM0] != null:
+		arr[Mesh.ARRAY_CUSTOM0] = src[Mesh.ARRAY_CUSTOM0]
+		flags = Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
 	var m := ArrayMesh.new()
-	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, flags)
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://src/actors/crowd.gdshader")
 	var tints := PackedVector3Array()
@@ -127,6 +133,7 @@ static func build_mesh(body := "male", opts := {}) -> ArrayMesh:
 		btints.append(Vector3(c.r, c.g, c.b))
 	mat.set_shader_parameter("tints", tints)
 	mat.set_shader_parameter("bottom_tints", btints)
+	mat.set_shader_parameter("skin_masks", load("res://art/people/skin_masks.png"))
 	m.surface_set_material(0, mat)
 	return m
 

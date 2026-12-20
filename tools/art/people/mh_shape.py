@@ -30,18 +30,44 @@ KEEP = ["body", "helper-hair", "helper-skirt", "helper-l-eye", "helper-r-eye"]
 
 
 def load_obj(path):
-    verts, faces, groups = [], [], []
+    verts, uvs, faces, fuv, groups = [], [], [], [], []
     g = None
     for line in open(path):
         if line.startswith("v "):
             verts.append([float(x) for x in line.split()[1:4]])
+        elif line.startswith("vt "):
+            uvs.append([float(x) for x in line.split()[1:3]])
         elif line.startswith("g "):
             g = line.split()[1]
         elif line.startswith("f "):
-            idx = [int(p.split("/")[0]) - 1 for p in line.split()[1:]]
-            faces.append(idx)
+            ps = [p.split("/") for p in line.split()[1:]]
+            faces.append([int(p[0]) - 1 for p in ps])
+            fuv.append([int(p[1]) - 1 if len(p) > 1 and p[1] else 0 for p in ps])
             groups.append(g)
-    return np.array(verts), faces, groups
+    return np.array(verts), faces, groups, np.array(uvs), fuv
+
+
+# Face shape per body type, so the eight bodies are eight different people
+# rather than one face at eight weights: MakeHuman CC0 detail targets
+# (name, weight). "-incr"/"-decr" pairs: positive weight picks the first name.
+FACES = {
+    "male":         [("nose/nose-scale-horiz-incr", 0.25), ("nose/nose-hump-incr", 0.3), ("chin/chin-prominent-incr", 0.3),
+                     ("mouth/mouth-lowerlip-volume-incr", 0.3), ("eyebrows/eyebrows-trans-down", 0.3), ("cheek/l-cheek-bones-incr", 0.2), ("cheek/r-cheek-bones-incr", 0.2)],
+    "male_thin":    [("nose/nose-scale-vert-incr", 0.45), ("nose/nose-point-width-decr", 0.4), ("chin/chin-width-decr", 0.5),
+                     ("cheek/l-cheek-volume-decr", 0.6), ("cheek/r-cheek-volume-decr", 0.6), ("mouth/mouth-scale-horiz-incr", 0.3)],
+    "male_heavy":   [("nose/nose-flaring-incr", 0.6), ("nose/nose-scale-horiz-incr", 0.5), ("chin/chin-width-incr", 0.6),
+                     ("mouth/mouth-upperlip-volume-incr", 0.4), ("eyes/l-eye-bag-incr", 0.5), ("eyes/r-eye-bag-incr", 0.5)],
+    "male_strong":  [("chin/chin-jaw-drop-incr", 0.3), ("chin/chin-width-incr", 0.4), ("nose/nose-greek-incr", 0.4),
+                     ("eyebrows/eyebrows-angle-down", 0.5), ("mouth/mouth-scale-horiz-decr", 0.2)],
+    "male_old":     [("nose/nose-point-down", 0.6), ("nose/nose-scale-vert-incr", 0.4), ("mouth/mouth-angles-down", 0.6),
+                     ("mouth/mouth-laugh-lines-in", 0.8), ("eyes/l-eye-bag-incr", 0.8), ("eyes/r-eye-bag-incr", 0.8), ("cheek/l-cheek-volume-decr", 0.4), ("cheek/r-cheek-volume-decr", 0.4)],
+    "female":       [("nose/nose-scale-horiz-decr", 0.3), ("nose/nose-point-up", 0.3), ("mouth/mouth-lowerlip-volume-incr", 0.5),
+                     ("mouth/mouth-upperlip-volume-incr", 0.3), ("chin/chin-width-decr", 0.3), ("eyes/l-eye-scale-incr", 0.25), ("eyes/r-eye-scale-incr", 0.25), ("mouth/mouth-angles-up", 0.3)],
+    "female_heavy": [("nose/nose-flaring-incr", 0.4), ("cheek/l-cheek-volume-incr", 0.6), ("cheek/r-cheek-volume-incr", 0.6),
+                     ("chin/chin-width-incr", 0.4), ("mouth/mouth-angles-up", 0.4)],
+    "female_old":   [("nose/nose-point-down", 0.4), ("mouth/mouth-laugh-lines-in", 0.7), ("mouth/mouth-angles-down", 0.3),
+                     ("eyes/l-eye-bag-incr", 0.7), ("eyes/r-eye-bag-incr", 0.7), ("cheek/l-cheek-volume-decr", 0.5), ("cheek/r-cheek-volume-decr", 0.5)],
+}
 
 
 def load_target(path):
@@ -66,7 +92,7 @@ def _levels(x):
 def shape(mh, spec):
     sex, age, weight, muscle, height = spec
     base = os.path.join(mh, "makehuman", "data")
-    v, faces, groups = load_obj(os.path.join(base, "3dobjs", "base.obj"))
+    v, faces, groups, _uv, _fuv = load_obj(os.path.join(base, "3dobjs", "base.obj"))
     v = v.copy()
     tdir = os.path.join(base, "targets", "macrodetails")
     ages = {"young": 1.0 - age, "old": age}
@@ -85,6 +111,8 @@ def shape(mh, spec):
                 add(os.path.join(tdir, "universal-%s-%s-%smuscle-%sweight.target" % (sex, ag, mu, we)), aw * mw * ww)
         hk = "max" if height > 0 else "min"
         add(os.path.join(tdir, "height", "%s-%s-averagemuscle-averageweight-%sheight.target" % (sex, ag, hk)), aw * abs(height))
+    for name, w in FACES.get(spec_name(spec), []):
+        add(os.path.join(base, "targets", name + ".target"), w)
     # joints: centre of each joint-* helper group
     joints = {}
     for gname in set(groups):
@@ -92,6 +120,13 @@ def shape(mh, spec):
             ids = sorted({k for f, g in zip(faces, groups) if g == gname for k in f})
             joints[gname[6:]] = v[ids].mean(0)
     return v, faces, groups, joints
+
+
+def spec_name(spec):
+    for k, s in BODIES.items():
+        if s == spec:
+            return k
+    return ""
 
 
 def to_godot(p):
@@ -111,7 +146,9 @@ def main():
         v[:, 1] -= ground
         for k in jn:
             jn[k] = jn[k] - np.array([0, ground, 0])
+        _, _, _, uvs, fuv = load_obj(os.path.join(mh, "makehuman", "data", "3dobjs", "base.obj"))
         parts = {}
+        uv_tris = []
         for name in KEEP:
             fl = [f for f, g in zip(faces, groups) if g == name]
             ids = sorted({k for f in fl for k in f})
@@ -123,9 +160,18 @@ def main():
                 if len(ff) == 4:
                     tris.append([ff[0], ff[2], ff[3]])
             parts[name] = (v[ids], np.array(tris))
+            if name == "body":
+                # per-corner MakeHuman UVs for the body (skin masks, see face_masks.py)
+                for f, g, fu in zip(faces, groups, fuv):
+                    if g != name:
+                        continue
+                    uv_tris.append([fu[0], fu[1], fu[2]])
+                    if len(fu) == 4:
+                        uv_tris.append([fu[0], fu[2], fu[3]])
         np.savez(os.path.join(out, "%s.npz" % body),
                  **{"%s_v" % k: p[0] for k, p in parts.items()},
                  **{"%s_f" % k: p[1] for k, p in parts.items()},
+                 body_uv=uvs, body_ft=np.array(uv_tris),
                  joint_names=np.array(list(jn.keys())), joint_pos=np.array(list(jn.values())))
         h = parts["body"][0][:, 1].max()
         print(body, "height %.3f m" % h, {k: (len(p[0]), len(p[1])) for k, p in parts.items()})

@@ -16,6 +16,34 @@ const INFLATE := {1: 0.011, 2: 0.007, 4: 0.012}
 static var _data := {}
 
 
+## Graphics tier, "pc" or "mobile": Config.tier when the autoload is up
+## (game), else the platform and a `--tier=` argument (tools run with -s).
+static func tier() -> String:
+	var ml := Engine.get_main_loop()
+	if ml is SceneTree and (ml as SceneTree).root != null:
+		var cfg := (ml as SceneTree).root.get_node_or_null("Config")
+		if cfg != null:
+			return cfg.tier
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--tier="):
+			return a.substr(7)
+	return "mobile" if OS.has_feature("mobile") else "pc"
+
+
+## Mesh file level for an outfit detail on this tier (see build_people.py).
+## Baked city people (StreetPeople: balconies, stalls) always stay at crowd
+## detail: there are up to 140 per cell. Only the moving Crowd walkers, which
+## pass right by the player, step up on PC (they set `crowd_masks`).
+static func level_for(detail: String, o := {}) -> String:
+	var pc := tier() == "pc"
+	match detail:
+		"full":
+			return "_hd" if pc else ""
+		"crowd":
+			return "" if pc and o.get("crowd_masks", false) else "_crowd"
+	return "" if pc else "_lite"
+
+
 static func available() -> bool:
 	return FileAccess.file_exists(DIR + "male.json") and FileAccess.file_exists(DIR + "female.json")
 
@@ -28,6 +56,8 @@ static func data(body: String, level := "") -> Dictionary:
 	if not _data.has(key):
 		var path := DIR + key + ".json"
 		if not FileAccess.file_exists(path):
+			if level == "_hd" and FileAccess.file_exists(DIR + body + ".json"):
+				return data(body)
 			if level != "" and FileAccess.file_exists(DIR + body + ".json"):
 				return data(body)
 			return data("female" if body.begins_with("female") else "male", level) if body.contains("_") else {}
@@ -45,7 +75,8 @@ static func heads(body: String) -> Array[Vector3]:
 
 
 static func build(sex: String, o: Dictionary) -> ArrayMesh:
-	var d := data(sex, {"full": "", "crowd": "_crowd"}.get(o.get("detail", "lite"), "_lite"))
+	var detail: String = o.get("detail", "lite")
+	var d := data(sex, level_for(detail, o))
 	var hd := heads(sex)
 	var cols: Array = o["cols"]
 	var st := SurfaceTool.new()
@@ -59,15 +90,35 @@ static func build(sex: String, o: Dictionary) -> ArrayMesh:
 	var sleeve: String = o.get("sleeves", "short")
 	var kurta: bool = o["kurta"]
 	var hem: float = o.get("hem", 0.6)
-	var ctx := {"o": o, "cols": cols, "hd": hd, "eye_y": eye_y, "waist": waist, "sleeve": sleeve}
+	# realistic skin: the body carries MakeHuman UVs into the shared skin masks
+	# (lips, brows, stubble, cavities); the crowd keeps its flat painted look
+	var masks: bool = d.parts.body.has("uvs") and (detail != "crowd" or o.get("crowd_masks", false))
+	var male := not sex.begins_with("female")
+	var beard: float = o.get("beard", (0.75 if sex == "male_old" else 0.4) if male else 0.0)
+	var lip: float = o.get("lip", 0.0 if male else 0.3)
+	if detail == "full":
+		beard *= 0.6     # heroes: a shave a day or two old, not a mask
+	var hc: Color = cols[3]
+	st.set_custom_format(0, SurfaceTool.CUSTOM_RGBA_FLOAT)
+	st.set_custom_format(1, SurfaceTool.CUSTOM_RGBA8_UNORM)
+	st.set_custom(1, Color(hc.r, hc.g, hc.b, beard))
+	var ctx := {"o": o, "cols": cols, "hd": hd, "eye_y": eye_y, "waist": waist, "sleeve": sleeve,
+		"masks": masks, "lip": lip}
 	_emit(st, d.parts.body, ctx, func(p: Vector3, b: int) -> int: return _region(p, b, ctx))
+	st.set_custom(0, Color(0, 0, 2, 0))
 	_emit(st, d.parts.eye_l, ctx, func(_p: Vector3, _b: int) -> int: return 6)
 	_emit(st, d.parts.eye_r, ctx, func(_p: Vector3, _b: int) -> int: return 6)
 	if o.get("hair_style", "short") != "none":
-		_emit_hair(st, d.parts.hair, ctx, sex)
+		if masks:
+			# realistic tier: hair grows from the scalp of the body itself, so it
+			# hugs the skull with a real hairline; long cuts add the helper below
+			_emit_scalp(st, d.parts.body, ctx, sex)
+		if not masks or (sex.begins_with("female") and o.get("hair_style", "") != "short"):
+			_emit_hair(st, d.parts.hair, ctx, sex)
 	if kurta:
 		_emit_skirt(st, d.parts.skirt, ctx, hem)
 	# bags and long braids reuse the lofted helpers, on the same bones
+	st.set_custom(0, Color(0, 0, 0, 0))
 	var bb := BodyBuilder.new(st, cols)
 	Humanoid._build_extras(bb, o, hd)
 	st.index()
@@ -79,7 +130,8 @@ static func build(sex: String, o: Dictionary) -> ArrayMesh:
 		plain.surface_set_material(0, WorldMaterials.actor())
 		return plain
 	var im := ImporterMesh.new()
-	im.add_surface(Mesh.PRIMITIVE_TRIANGLES, st.commit_to_arrays(), [], {}, WorldMaterials.actor())
+	var fmt := (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT)
+	im.add_surface(Mesh.PRIMITIVE_TRIANGLES, st.commit_to_arrays(), [], {}, WorldMaterials.people(), "", fmt)
 	im.generate_lods(25.0, 60.0, [])
 	return im.get_mesh()
 
@@ -90,6 +142,8 @@ static func _region(p: Vector3, bone: int, ctx: Dictionary) -> int:
 	var o: Dictionary = ctx.o
 	match bone:
 		5:
+			if ctx.get("masks", false):
+				return 0
 			return 7 if p.z < hd[5].z - 0.04 and p.y < ctx.eye_y + 0.05 and p.y > ctx.eye_y - 0.115 else 0
 		4:
 			return 1 if p.y < hd[4].y - 0.025 else 0
@@ -122,6 +176,9 @@ static func _emit(st: SurfaceTool, part: Dictionary, ctx: Dictionary, region: Ca
 	var normals: Array = part.normals
 	var bones: Array = part.bones
 	var weights: Array = part.weights
+	var mh_uv: Array = part.get("uvs", [])
+	var smooth: Array = part.get("smooth", [])
+	var lip: float = ctx.get("lip", 0.0)
 	var face_t := MeshBuilder.encode_tile(o["face"].replace("face_", "face2_"))
 	var tiles := {
 		0: [MeshBuilder.encode_tile("skin"), 0.2],
@@ -142,7 +199,18 @@ static func _emit(st: SurfaceTool, part: Dictionary, ctx: Dictionary, region: Ca
 		for j in bones[k].size():
 			if float(weights[k][j]) > 0.0:
 				bw[int(bones[k][j])] = float(weights[k][j])
-		return [Vector3(v[0], v[1], v[2]), Vector3(n[0], n[1], n[2]), bw, float(INFLATE.get(reg[k], 0.0))]
+		var uvk := Vector2(mh_uv[k][0], 1.0 - float(mh_uv[k][1])) if not mh_uv.is_empty() else Vector2.ZERO
+		var p := Vector3(v[0], v[1], v[2])
+		var nn := Vector3(n[0], n[1], n[2])
+		if not smooth.is_empty() and (reg[k] == 1 or reg[k] == 2):
+			# cloth drapes: pull towards the smoothed body, never sink in
+			var sp := Vector3(smooth[k][0], smooth[k][1], smooth[k][2])
+			var q := p.lerp(sp, 0.7)
+			var sink := (q - p).dot(nn)
+			if sink < -0.014:
+				q += nn * (-0.014 - sink)
+			p = q
+		return [p, nn, bw, float(INFLATE.get(reg[k], 0.0)), uvk]
 	var put := func(r: int, rec: Array) -> void:
 		var p: Vector3 = rec[0]
 		var nn: Vector3 = rec[1]
@@ -165,6 +233,10 @@ static func _emit(st: SurfaceTool, part: Dictionary, ctx: Dictionary, region: Ca
 				uv = Vector2(p.x + p.z, -p.y) / float(tt[1])
 				p += nn * float(rec[3])
 		col.a = 1.0
+		# kind for the people shader: 0 cloth, 1 skin, 2 eye
+		var kind := 1.0 if r == 0 or r == 7 else (2.0 if r == 6 else 0.0)
+		var muv: Vector2 = rec[4] if rec.size() > 4 else Vector2.ZERO
+		st.set_custom(0, Color(muv.x, muv.y, kind, lip))
 		var bi := PackedInt32Array()
 		var bwt := PackedFloat32Array()
 		var bw: Dictionary = rec[2]
@@ -258,7 +330,9 @@ static func _mix(a: Array, b: Array, t: float) -> Array:
 		top[bone] /= maxf(sum, 1e-6)
 	var pa: Vector3 = a[0]
 	var na: Vector3 = a[1]
-	return [pa.lerp(b[0], t), na.lerp(b[1], t).normalized(), top, 0.0]
+	var ua: Vector2 = a[4] if a.size() > 4 else Vector2.ZERO
+	var ub: Vector2 = b[4] if b.size() > 4 else Vector2.ZERO
+	return [pa.lerp(b[0], t), na.lerp(b[1], t).normalized(), top, 0.0, ua.lerp(ub, t)]
 
 
 static func _dominant(bw: Dictionary) -> int:
@@ -279,6 +353,7 @@ static func _emit_hair(st: SurfaceTool, part: Dictionary, ctx: Dictionary, sex: 
 	var col: Color = ctx.cols[3]
 	col.a = 1.0
 	var t2 := MeshBuilder.encode_tile("hair")
+	st.set_custom(0, Color(0, 0, 3, 0))
 	# men show the forehead (side-swept cut); women keep a soft fringe
 	var fringe := 0.04 if long else 0.085
 	var keep_tri := func(tri: Array) -> bool:
@@ -292,34 +367,47 @@ static func _emit_hair(st: SurfaceTool, part: Dictionary, ctx: Dictionary, sex: 
 		# no fringe over the face: nothing in front of the head below the brow
 		if c.z < hd[5].z - 0.02 and c.y < float(ctx.eye_y) + fringe:
 			return false
+		# with scalp hair on top, the helper only adds the length below it
+		if ctx.get("masks", false) and c.y > float(ctx.eye_y) - 0.01 and c.z < hd[5].z + 0.03:
+			return false
 		return any_above
-	for tri in part.tris:
-		if not keep_tri.call(tri):
-			continue
-		for k in [tri[0], tri[2], tri[1]]:
-			var v: Array = part.verts[k]
-			var n: Array = part.normals[k]
-			var nn := Vector3(n[0], n[1], n[2])
-			# volume grows towards the crown so a fuller cut reads as hair, not a cap
-			var lift := float(o.get("hair_volume", 0.0)) * clampf((v[1] - float(ctx.eye_y)) / 0.12, 0.0, 1.0)
-			var p := Vector3(v[0], maxf(v[1], cut), v[2]) + nn * (0.004 + lift)
-			st.set_color(col)
-			st.set_normal(nn)
-			st.set_uv(Vector2(p.x + p.z, -p.y) / 0.08)
-			st.set_uv2(t2)
-			st.set_bones(PackedInt32Array(part.bones[k]))
-			st.set_weights(PackedFloat32Array(part.weights[k]))
-			st.add_vertex(p)
+	# PC heroes get two extra scissored shells over the solid cap: a soft,
+	# uneven silhouette instead of a helmet
+	var layers := 3 if o.get("detail", "") == "full" and tier() == "pc" else 1
+	# the helper cap's normals are not reliable (some face into the skull):
+	# offset along the outward side, measured from the middle of the head
+	var head_c := Vector3(0.0, float(ctx.eye_y) + 0.02, hd[5].z + 0.01)
+	for layer in layers:
+		st.set_custom(0, Color(0, 0, 3, float(layer)))
+		for tri in part.tris:
+			if not keep_tri.call(tri):
+				continue
+			for k in _hair_order(part, tri, head_c):
+				var v: Array = part.verts[k]
+				var n: Array = part.normals[k]
+				var nn := _outward(Vector3(n[0], n[1], n[2]), Vector3(v[0], v[1], v[2]), head_c)
+				# volume grows towards the crown so a fuller cut reads as hair, not a cap
+				var lift := float(o.get("hair_volume", 0.0)) * clampf((v[1] - float(ctx.eye_y)) / 0.12, 0.0, 1.0)
+				var p := Vector3(v[0], maxf(v[1], cut), v[2]) + nn * (0.008 + lift + 0.006 * layer)
+				st.set_color(col)
+				st.set_normal(nn)
+				st.set_uv(Vector2(p.x + p.z, -p.y) / 0.08)
+				st.set_uv2(t2)
+				st.set_bones(PackedInt32Array(part.bones[k]))
+				st.set_weights(PackedFloat32Array(part.weights[k]))
+				st.add_vertex(p)
+	st.set_custom(0, Color(0, 0, 3, 0))
 	# the cap is open underneath; draw it from both sides (not in the far crowd)
 	if o.get("detail", "") == "crowd":
 		return
 	for tri in part.tris:
 		if not keep_tri.call(tri):
 			continue
-		for k in [tri[0], tri[1], tri[2]]:
+		var fo := _hair_order(part, tri, head_c)
+		for k in [fo[0], fo[2], fo[1]]:
 			var v: Array = part.verts[k]
 			var n: Array = part.normals[k]
-			var nn := -Vector3(n[0], n[1], n[2])
+			var nn := -_outward(Vector3(n[0], n[1], n[2]), Vector3(v[0], v[1], v[2]), head_c)
 			st.set_color(col * 0.6)
 			st.set_normal(nn)
 			st.set_uv(Vector2.ZERO)
@@ -329,6 +417,79 @@ static func _emit_hair(st: SurfaceTool, part: Dictionary, ctx: Dictionary, sex: 
 			st.add_vertex(Vector3(v[0], maxf(v[1], cut), v[2]))
 
 
+## Short hair as shells over the body's own scalp triangles (PC heroes get
+## three: solid plus two scissored for a soft edge). The hairline is a height
+## over the brow at the front, dropping to just above the ears at the sides
+## and to the nape at the back.
+static func _emit_scalp(st: SurfaceTool, part: Dictionary, ctx: Dictionary, sex: String) -> void:
+	var hd: Array = ctx.hd
+	var o: Dictionary = ctx.o
+	var eye_y: float = ctx.eye_y
+	var fem := sex.begins_with("female")
+	var c := Vector3(0.0, eye_y + 0.02, hd[5].z + 0.01)
+	var front_h := eye_y + (0.045 if fem else 0.052)
+	var back_h: float = hd[4].y + (0.03 if fem else 0.055)
+	var side_h := eye_y + 0.022
+	var vol: float = o.get("hair_volume", 0.012)
+	var verts: Array = part.verts
+	var n := verts.size()
+	var scalp := PackedByteArray()
+	scalp.resize(n)
+	for i in n:
+		var b := int(part.bones[i][0])
+		if b != 5 and b != 4:
+			continue
+		var p := Vector3(verts[i][0], verts[i][1], verts[i][2])
+		var r := p - c
+		var hfb := lerpf(front_h, back_h, smoothstep(-0.07, 0.05, r.z))
+		# temples recede a little on men
+		if not fem and r.z < -0.04:
+			hfb += 0.012 * smoothstep(0.02, 0.05, absf(r.x))
+		var sf := smoothstep(0.05, 0.075, absf(r.x)) * smoothstep(-0.07, -0.025, r.z)
+		var h := lerpf(hfb, minf(hfb, side_h), sf)
+		scalp[i] = 1 if p.y > h else 0
+	var col: Color = ctx.cols[3]
+	col.a = 1.0
+	var t2 := MeshBuilder.encode_tile("hair")
+	var layers := 3 if o.get("detail", "") == "full" and tier() == "pc" else 1
+	for layer in layers:
+		st.set_custom(0, Color(0, 0, 3, float(layer)))
+		for tri in part.tris:
+			if scalp[tri[0]] == 0 or scalp[tri[1]] == 0 or scalp[tri[2]] == 0:
+				continue
+			for k in [tri[0], tri[2], tri[1]]:
+				var v: Array = verts[k]
+				var nn := Vector3(part.normals[k][0], part.normals[k][1], part.normals[k][2])
+				var t := 0.004 + vol * smoothstep(eye_y + 0.02, eye_y + 0.12, float(v[1])) + 0.0045 * layer
+				var p := Vector3(v[0], v[1], v[2]) + nn * t
+				st.set_color(col)
+				st.set_normal(nn)
+				st.set_uv(Vector2(p.x + p.z, -p.y) / 0.08)
+				st.set_uv2(t2)
+				st.set_bones(PackedInt32Array(part.bones[k]))
+				st.set_weights(PackedFloat32Array(part.weights[k]))
+				st.add_vertex(p)
+	st.set_custom(0, Color(0, 0, 0, 0))
+
+
+## Front-face order for a hair-cap triangle: the helper's winding is mixed,
+## so pick the order whose face points away from the middle of the head.
+static func _hair_order(part: Dictionary, tri: Array, c: Vector3) -> Array:
+	var a := Vector3(part.verts[tri[0]][0], part.verts[tri[0]][1], part.verts[tri[0]][2])
+	var b := Vector3(part.verts[tri[1]][0], part.verts[tri[1]][1], part.verts[tri[1]][2])
+	var d := Vector3(part.verts[tri[2]][0], part.verts[tri[2]][1], part.verts[tri[2]][2])
+	# Godot front faces wind clockwise: for order (a, d, b) the cross product
+	# of the edges points into the surface
+	var g := (d - a).cross(b - a)
+	return [tri[0], tri[2], tri[1]] if g.dot((a + b + d) / 3.0 - c) < 0.0 else [tri[0], tri[1], tri[2]]
+
+
+static func _outward(n: Vector3, p: Vector3, c: Vector3) -> Vector3:
+	var out := (p - c).normalized()
+	n = n if n.dot(out) >= 0.0 else -n
+	return (n + out * 0.5).normalized()
+
+
 static func _emit_skirt(st: SurfaceTool, part: Dictionary, ctx: Dictionary, hem: float) -> void:
 	var o: Dictionary = ctx.o
 	var long := hem < 0.4
@@ -336,6 +497,7 @@ static func _emit_skirt(st: SurfaceTool, part: Dictionary, ctx: Dictionary, hem:
 	var col: Color = ctx.cols[slot]
 	col.a = 1.0
 	var t2 := MeshBuilder.encode_tile(o["bottom_tile"] if long else o["top_tile"])
+	st.set_custom(0, Color(0, 0, 0, 0))
 	for side: float in ([1.0] if o.get("detail", "") == "crowd" else [1.0, -1.0]):
 		for tri in part.tris:
 			var keep := false

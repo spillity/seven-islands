@@ -15,11 +15,13 @@ vec3 srgb_to_linear(vec3 c) {
 	return mix(pow((c + vec3(0.055)) * (1.0 / 1.055), vec3(2.4)), c * (1.0 / 12.92), lessThan(c, vec3(0.04045)));
 }
 
+#ifndef ATLAS_OWN_VERTEX
 void vertex() {
 	COLOR.rgb = srgb_to_linear(COLOR.rgb);
 	vec2 span = floor(UV2 / 64.0);
 	v_tile = vec4(UV2 - span * 64.0, max(span, vec2(1.0)));
 }
+#endif
 
 vec4 atlas_sample(vec2 uv) {
 	vec2 local = clamp(fract(uv), 0.002, 0.998);

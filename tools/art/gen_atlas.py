@@ -413,6 +413,139 @@ for x in range(2, 62, 8):
 d.rectangle([0, 15, 63, 16], fill=(232, 204, 150)); d.rectangle([0, 29, 63, 31], fill=(90, 24, 20))
 place("bus_side", im.convert("RGBA"), 2, 1)
 
+
+# ------------------------------------------------------------------ street kits (StreetKit)
+# Appended after everything else so the rng order, and so every older tile,
+# stays exactly as it was. Ground tiles near-white (tinted per district).
+srng = np.random.default_rng(2611)
+
+
+def snoise(w, h, scale, amp):
+    small = srng.random((max(1, h // scale), max(1, w // scale)))
+    im = Image.fromarray((small * 255).astype(np.uint8)).resize((w, h), Image.BILINEAR)
+    return (np.asarray(im).astype(np.float32) - 128.0) * amp / 128.0
+
+
+def sflat(rgb, amp=0.0, scale=2):
+    a = np.zeros((T, T, 3), np.float32) + np.array(rgb, np.float32)
+    if amp:
+        a += (snoise(T, T, scale, amp) + snoise(T, T, 1, amp * 0.4))[:, :, None]
+    return a
+
+
+# fresh dark tar, fine aggregate
+a = sflat((200, 200, 202), 10, 1)
+place("asphalt_new", to_img(a))
+# old faded tar: lighter, cracks
+a = sflat((242, 240, 236), 16, 3)
+for _ in range(3):
+    x, y = srng.integers(0, T, 2)
+    for k in range(10):
+        a[(y + k) % T, (x + srng.integers(-1, 2) + k // 3) % T] *= 0.7
+place("asphalt_faded", to_img(a))
+# patched tar: rectangles of newer, darker tar with seams
+a = sflat((232, 230, 228), 14, 3)
+for _ in range(3):
+    x, y = srng.integers(0, T - 8, 2); w, h = srng.integers(6, 14, 2)
+    a[y:y + h, x:x + w] *= 0.78
+    a[y:y + h, x:x + 1] *= 0.8; a[y:y + 1, x:x + w] *= 0.8
+place("asphalt_patch", to_img(a))
+# white-topped concrete road: panels with dark joints
+a = sflat((246, 244, 238), 8, 2)
+a[:, 0:1] *= 0.6; a[0:1, :] *= 0.6
+a[srng.integers(4, 28), :] *= 0.9
+place("concrete_road", to_img(a))
+# basalt setts (Fort lanes)
+im = Image.new("RGB", (T, T), (150, 148, 150)); d = ImageDraw.Draw(im)
+for y in range(0, T, 6):
+    off = 3 if (y // 6) % 2 else 0
+    for x in range(-off, T, 7):
+        c = int(srng.integers(178, 222))
+        d.rectangle([x + 1, y + 1, x + 5, y + 4], fill=(c, c - 2, c - 6))
+arr = np.asarray(im).astype(np.float32) + snoise(T, T, 1, 10)[:, :, None]
+place("cobble", to_img(arr))
+# interlocking paver blocks, two greys
+im = Image.new("RGB", (T, T), (150, 146, 140)); d = ImageDraw.Draw(im)
+for y in range(0, T, 8):
+    for x in range(0, T, 8):
+        c = 226 if ((x + y) // 8) % 2 else 200
+        d.polygon([(x + 1, y + 2), (x + 4, y + 1), (x + 7, y + 2), (x + 7, y + 6), (x + 4, y + 7), (x + 1, y + 6)], fill=(c, c - 4, c - 10))
+arr = np.asarray(im).astype(np.float32) + snoise(T, T, 2, 8)[:, :, None]
+place("pavers", to_img(arr))
+# terracotta and cream checker tiles (shop fronts, Girgaon) - own colour
+im = Image.new("RGB", (T, T), (120, 80, 64)); d = ImageDraw.Draw(im)
+for y in range(0, T, 8):
+    for x in range(0, T, 8):
+        col = (176, 84, 58) if ((x + y) // 8) % 2 else (216, 196, 160)
+        d.rectangle([x, y, x + 6, y + 6], fill=col)
+arr = np.asarray(im).astype(np.float32) + snoise(T, T, 2, 10)[:, :, None]
+for _ in range(4):
+    x, y = srng.integers(0, T - 4, 2)
+    arr[y:y + 4, x:x + 4] *= 0.75     # chipped, dirty tiles
+place("tiles_red", to_img(arr))
+# Shahabad stone slabs: big yellow-grey slabs, worn smooth
+im = Image.new("RGB", (T, T), (150, 142, 120)); d = ImageDraw.Draw(im)
+for y in range(0, T, 16):
+    off = 8 if (y // 16) % 2 else 0
+    for x in range(-off, T, 16):
+        c = int(srng.integers(214, 238))
+        d.rectangle([x + 1, y + 1, x + 15, y + 15], fill=(c, c - 6, c - 26))
+arr = np.asarray(im).astype(np.float32) + snoise(T, T, 3, 10)[:, :, None]
+place("shahabad", to_img(arr))
+# plain footpath concrete with joints
+a = sflat((236, 232, 226), 12, 2)
+a[0:1, :] *= 0.72
+a[16:17, :] *= 0.72
+place("concrete_foot", to_img(a))
+# beaten earth (mill district edges)
+a = sflat((214, 190, 160), 22, 3)
+for _ in range(30):
+    x, y = srng.integers(0, T, 2)
+    a[y, x] *= 0.8
+place("mud", to_img(a))
+# kerb paints, own colour, striped along the kerb
+for name, c1, c2 in [("kerb_wb", (232, 230, 222), (30, 30, 30)), ("kerb_rw", (196, 52, 40), (232, 228, 220)),
+                     ("kerb_plain", (176, 170, 160), (164, 158, 150))]:
+    im = Image.new("RGB", (T, T), c1); d = ImageDraw.Draw(im)
+    d.rectangle([16, 0, 31, 31], fill=c2)
+    arr = np.asarray(im).astype(np.float32) + snoise(T, T, 2, 10)[:, :, None]
+    arr[26:, :] *= 0.7     # road grime along the foot
+    place(name, to_img(arr))
+# decals (cutout, alpha-tested): manhole, pothole, oil, paan, puddle, grate
+im = Image.new("RGBA", (T, T), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+d.ellipse([1, 1, 30, 30], fill=(70, 68, 66, 255)); d.ellipse([4, 4, 27, 27], fill=(96, 92, 88, 255))
+for k in range(5, 27, 4):
+    d.line([5, k, 26, k], fill=(70, 66, 62, 255))
+place("manhole", im)
+al = np.zeros((T, T), np.float32)
+yy, xx = np.mgrid[0:T, 0:T]
+r = np.hypot(xx - 15.5, (yy - 15.5) * 1.3) + snoise(T, T, 3, 6)
+al = (r < 13).astype(np.float32) * 255
+a = sflat((60, 56, 52), 18, 2)
+a[r > 10] = (120, 112, 104)
+place("pothole", to_img(a, al))
+r = np.hypot(xx - 15.5, yy - 15.5) + snoise(T, T, 4, 9)
+al = np.clip((14 - r) * 60, 0, 255) * (srng.random((T, T)) < np.clip((14 - r) / 6, 0, 1))
+place("oil_stain", to_img(sflat((40, 38, 40), 6, 2), al))
+al = np.zeros((T, T)); 
+for _ in range(9):
+    cx, cy = srng.integers(6, 26, 2); rr = srng.integers(1, 5)
+    al[np.hypot(xx - cx, yy - cy) < rr] = 255
+place("paan_stain", to_img(sflat((150, 36, 30), 10, 2), al))
+r = np.hypot((xx - 15.5) * 0.8, yy - 15.5) + snoise(T, T, 4, 7)
+al = (r < 13).astype(np.float32) * 255
+a = sflat((120, 112, 118), 6, 3)
+a[(r > 10.5)] *= 0.8
+place("puddle", to_img(a, al))
+im = Image.new("RGBA", (T, T), (26, 24, 22, 255)); d = ImageDraw.Draw(im)
+for x in range(2, T, 4):
+    d.line([x, 2, x, 29], fill=(96, 92, 86, 255), width=2)
+place("grate", im)
+# open gutter: dark wet channel
+a = sflat((70, 66, 60), 14, 2)
+a[:, 0:3] *= 1.6; a[:, 29:] *= 1.6
+place("gutter", to_img(a))
+
 # ------------------------------------------------------------------ write
 os.makedirs(os.path.join(ROOT, "art"), exist_ok=True)
 atlas.save(os.path.join(ROOT, "art", "city_atlas.png"))

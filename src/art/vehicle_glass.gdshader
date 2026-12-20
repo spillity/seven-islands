@@ -1,6 +1,13 @@
 shader_type spatial;
-// Vehicle glass: tinted, see-through head on, reflective at grazing angles.
+// Vehicle glass: tinted and see-through head on, a sharp reflection of the
+// sky and skyline (env_reflect) that takes over at grazing angles, and a film
+// of dust towards the bottom edge on older vehicles.
 render_mode blend_mix, cull_disabled, depth_draw_opaque, diffuse_lambert, specular_schlick_ggx;
+#include "res://src/art/env_reflect.gdshaderinc"
+
+instance uniform float wear = 0.45;
+
+varying vec3 v_obj;
 
 vec3 srgb_to_linear(vec3 c) {
 	return mix(pow((c + vec3(0.055)) * (1.0 / 1.055), vec3(2.4)), c * (1.0 / 12.92), lessThan(c, vec3(0.04045)));
@@ -8,13 +15,21 @@ vec3 srgb_to_linear(vec3 c) {
 
 void vertex() {
 	COLOR.rgb = srgb_to_linear(COLOR.rgb);
+	v_obj = VERTEX;
 }
 
 void fragment() {
-	float f = pow(1.0 - clamp(abs(dot(NORMAL, VIEW)), 0.0, 1.0), 2.5);
-	ALBEDO = COLOR.rgb;
-	ROUGHNESS = 0.08;
-	METALLIC = 0.3;
-	SPECULAR = 0.9;
-	ALPHA = mix(0.32, 0.9, f);
+	float ndv = abs(dot(NORMAL, VIEW));
+	float f = env_fresnel(ndv, 0.05);
+	vec3 n = NORMAL * (FRONT_FACING ? 1.0 : -1.0);
+	vec3 wn = normalize((INV_VIEW_MATRIX * vec4(n, 0.0)).xyz);
+	vec3 wv = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz);
+	vec3 refl = env_sample(reflect(-wv, wn));
+	float dust = clamp(wear, 0.0, 1.0) * 0.35 * (1.0 - smoothstep(0.9, 1.4, v_obj.y));
+	ALBEDO = mix(COLOR.rgb * 0.6, vec3(0.55, 0.48, 0.40), dust);
+	ROUGHNESS = mix(0.06, 0.5, dust);
+	METALLIC = 0.0;
+	SPECULAR = 0.8;
+	EMISSION = refl * mix(0.25, 1.0, f) * (1.0 - dust);
+	ALPHA = clamp(mix(0.38, 0.95, f) + dust, 0.0, 1.0);
 }

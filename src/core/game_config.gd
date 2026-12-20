@@ -23,6 +23,11 @@ var traffic_cars := 15
 var traffic_buses := 2
 var traffic_small := 10           ## bikes and autos
 
+## Graphics tier: "pc" (Forward+ class detail: hero people at full
+## MakeHuman detail, denser streets) or "mobile" (the 4 GB phone budget).
+## Defaults from the platform; `--tier=mobile` previews the phone tier on PC.
+var tier := "mobile" if OS.has_feature("mobile") else "pc"
+
 ## Bench / bot options.
 var scenario := 0                 ## 0 = free play, 1 walk, 2 drive, 3 soak, 4 headroom
 var duration := -1.0              ## seconds; -1 = scenario default
@@ -47,6 +52,7 @@ func parse_args(args: PackedStringArray) -> void:
 			val = a.substr(eq + 1)
 		match key:
 			"--scenario": scenario = int(val)
+			"--tier": tier = val
 			"--duration": duration = float(val)
 			"--bench-out": bench_out = val
 			"--touch": show_touch = true

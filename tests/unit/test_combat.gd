@@ -180,7 +180,7 @@ func test_downed_people_get_up_or_bleed_out():
 	_floor()
 	var rose := 0
 	var bled := 0
-	for k in 6:
+	for k in 12:       # a coin each, seeded by object id: six all fell the same way 1 run in 40
 		var v := Victim.new()
 		v.setup(k)
 		add_child_autofree(v)
@@ -195,7 +195,7 @@ func test_downed_people_get_up_or_bleed_out():
 			bled += 1
 		else:
 			rose += 1
-	assert_eq(rose + bled, 6, "nobody stays downed for ever")
+	assert_eq(rose + bled, 12, "nobody stays downed for ever")
 	assert_gt(rose, 0, "some get up and limp off (GTA 6 style)")
 	assert_gt(bled, 0, "some don't")
 

@@ -31,6 +31,25 @@ func at(x: float, z: float) -> Vector3:
 	return p
 
 
+## The same, but never through a wall: as far that way as there is open ground.
+func reach(from: Vector3, x: float, z: float) -> Vector3:
+	var to := at(x, z)
+	if not is_inside_tree():
+		return to
+	var map := MapData.get_map()
+	var way := to - from
+	var n := maxi(1, ceili(way.length() / 0.4))
+	var good := from
+	var space := get_world_3d().direct_space_state
+	for i in range(1, n + 1):
+		var p := from + way * (float(i) / n)
+		var q := PhysicsRayQueryParameters3D.create(good + Vector3(0, 1.1, 0), p + Vector3(0, 1.1, 0), 1)
+		if (map.in_building(p, 0.55) and not map.in_building(from, 0.55)) or not space.intersect_ray(q).is_empty():
+			return good
+		good = p
+	return to
+
+
 func ground_y(p: Vector3) -> float:
 	if not is_inside_tree():
 		return center.y
@@ -52,7 +71,7 @@ func find(anchor: Vector3, people: int, ignore: Array[RID] = [], prefer := Vecto
 	var rings: Array[float] = [0.0, 1.5, 3.0, 4.5, 6.5, 9.0, 12.0]
 	for r in rings:
 		# far from the marker only if nothing near it works
-		if best > 8.0 - r * 0.5:
+		if best > 10.0 - r * 0.5:
 			break
 		var around := 1 if r == 0.0 else 10
 		for k in around:
@@ -107,6 +126,14 @@ func _score(map: MapData, space: PhysicsDirectSpaceState3D, c: Vector3, ax: Vect
 		q.hit_from_inside = true
 		if space.intersect_ray(q).is_empty():
 			s += v[1]
+	# room to come and go at both ends
+	for x: float in [-4.5, 4.5]:
+		var p: Vector3 = c + ax * x - cs * 0.6
+		if map.in_building(p, 0.6):
+			continue
+		var q := PhysicsRayQueryParameters3D.create(c + eye, p + eye, 1, ignore)
+		if space.intersect_ray(q).is_empty():
+			s += 1.2
 	# something to look at behind them, not a wall at their backs
 	var qb := PhysicsRayQueryParameters3D.create(c + eye, c + eye - cs * 14.0, 1)
 	var hb := space.intersect_ray(qb)
@@ -157,6 +184,7 @@ func bring(who: String, mark = null, from = null, run := false) -> SceneActor:
 		if to.length() > 0.05:
 			a.rotation.y = atan2(-to.x, -to.z)
 		if from != null:
+			a.global_position = reach(at(m.x, m.y), from.x, from.y)
 			a.go(at(m.x, m.y), run)
 	elif mark != null and not a.borrowed:
 		a.go(at(m.x, m.y), run)
@@ -176,7 +204,7 @@ func send_off(who: String, to: Vector2, run := false) -> void:
 		_taken.erase(who)
 		if a.mount:
 			a.sit_on(null)
-		a.go(at(to.x, to.y), run, true)
+		a.go(reach(a.global_position, to.x, to.y), run, true)
 
 
 ## Stand a vehicle on the set. `deg` 0 points along the stage's x.
@@ -189,6 +217,18 @@ func park(name_: String, kind: String, x: float, z: float, deg := 0.0) -> Node3D
 	var m := MeshInstance3D.new()
 	m.mesh = VehicleMeshes.get_mesh(kind, 1)
 	v.add_child(m)
+	var size := VehicleMeshes.size_of(kind)
+	if size.x > 1.2:
+		# big enough to hide someone: the camera has to look round it
+		var solid := StaticBody3D.new()
+		solid.collision_layer = 2
+		solid.collision_mask = 0
+		var cs := CollisionShape3D.new()
+		cs.shape = BoxShape3D.new()
+		(cs.shape as BoxShape3D).size = size
+		cs.position.y = size.y * 0.5
+		solid.add_child(cs)
+		v.add_child(solid)
 	add_child(v)
 	var f := axis.rotated(Vector3.UP, deg_to_rad(deg))
 	v.global_transform = Transform3D(Basis.looking_at(f, Vector3.UP), at(x, z))
@@ -211,8 +251,20 @@ func mount(who: String, name_: String) -> void:
 ## Ride or drive to a place on the set; with `leave` it is gone from there on.
 func drive(name_: String, x: float, z: float, top := 7.0, leave := false) -> void:
 	if vehicles.has(name_):
-		_drives[name_] = [at(x, z), top, leave, 0.0]
 		var v: Node3D = vehicles[name_]
+		var to := at(x, z)
+		if leave:
+			# off down whichever way is open, nearest to the one asked for
+			var way := to - v.global_position
+			var far := 0.0
+			for deg: float in [0.0, 15.0, -15.0, 30.0, -30.0, 45.0, -45.0, 65.0, -65.0, 90.0, -90.0]:
+				var w := center + (v.global_position + way.rotated(Vector3.UP, deg_to_rad(deg)) - center)
+				var e := reach(v.global_position, (w - center).dot(axis), (w - center).dot(cam_side))
+				var d := e.distance_to(v.global_position)
+				if d > far + 1.0:
+					far = d
+					to = e
+		_drives[name_] = [to, top, leave, 0.0]
 		var audio := get_node_or_null("/root/Audio")
 		if audio and v.get_node_or_null("Engine") == null:
 			var two := str(v.get_meta("kind")) in ["motorbike", "bike", "scooter"]

@@ -15,6 +15,10 @@ signal finished(choice: int)
 
 const OFF_MARKS := ["(voice note", "(text", "(call", "(phone", "(missed", "(on a borrowed phone", "(from ", "(in the background"]
 const READ_MARKS := ["(text", "(missed"]
+## What to try, in order, when a shot has no clear view.
+const INSTEAD := {"wide": ["master", "ots", "medium"], "master": ["wide", "ots", "medium"], "two": ["master", "profile", "medium"], "high": ["master"],
+	"ots": ["medium", "close", "profile"], "medium": ["close", "ots", "profile", "two"], "close": ["profile", "ots", "two"], "tight": ["close", "profile", "two"],
+	"low": ["medium", "close", "two"], "three": ["medium", "two"], "full": ["three", "two"], "hands": ["medium", "close"], "profile": ["close", "two"], "back": ["medium"]}
 const SAME_PLACE := 22.0        ## a shot this close to the stage plays on it
 const SKIP_HOLD := 0.7
 const FILL := 2.0              ## soft light from the camera, so faces read at dusk
@@ -332,7 +336,7 @@ func _set_stage(where: Vector3, b: Dictionary) -> void:
 		var who_all := _cast_of(where)
 		var ignore: Array[RID] = []
 		if world:
-			ignore.append(world.player.get_rid())
+			ignore = _see_through()
 		stage.find(where, maxi(2, who_all.size()), ignore)
 		if world:
 			world.clear_set(stage.center)
@@ -467,7 +471,7 @@ func _blocking(n: Dictionary) -> void:
 		var a := stage.get_actor(w)
 		if a:
 			var p: Array = n.go[w]
-			a.go(stage.at(p[0], p[1]), n.get("run", false))
+			a.go(stage.reach(a.global_position, p[0], p[1]), n.get("run", false))
 	for w in n.get("mount", {}):
 		stage.mount(w, n.mount[w])
 	for v in n.get("drive", {}):
@@ -625,15 +629,18 @@ func _cut(kind: String, who: String) -> void:
 	var a := stage.get_actor(who)
 	if a == null and kind not in ["wide", "master", "two", "high"]:
 		kind = "master"
-	_shot = _frame(kind, a)
-	# nowhere to see them from: go in closer rather than film a back or a wall
-	var instead: String = {"wide": "master", "ots": "medium", "medium": "close", "three": "medium", "full": "three", "two": "master"}.get(kind, "")
-	if _clear < -1.2 and instead != "":
-		var was := _clear
-		var first := _shot
-		_shot = _frame(instead, a)
-		if _clear <= was:
-			_shot = first
+	# nowhere to see them from: another set-up rather than film a back or a wall
+	var best := -INF
+	for k: String in [kind] + INSTEAD.get(kind, []):
+		var on := a if a else stage.get_actor(_speaker)
+		if on == null and k not in ["wide", "master", "two", "high"]:
+			continue
+		var f := _frame(k, a if k == kind else on)
+		if _clear > best + 0.5:
+			best = _clear
+			_shot = f
+		if best > -1.2:
+			break
 	_shot["kind"] = kind
 	_shot["who"] = who
 	_shot_t = 0.0
@@ -660,7 +667,7 @@ func _fill_for(a: SceneActor) -> float:
 	if lit:
 		var q := PhysicsRayQueryParameters3D.create(a.head() + to_sun * 0.3, a.head() + to_sun * 60.0, 1)
 		lit = get_world_3d().direct_space_state.intersect_ray(q).is_empty()
-	return FILL * 0.3 if lit else FILL
+	return FILL * 0.1 if lit else FILL
 
 
 ## Camera place, aim point and lens for a shot. Tries the textbook place
@@ -689,7 +696,8 @@ func _frame(kind: String, s: SceneActor) -> Dictionary:
 		return {"pos": _first_clear(spots, ps, [] as Array[SceneActor]), "aim": aim, "fov": fov, "push": 0.035 if kind != "wide" else 0.06}
 	var h := s.head()
 	if s.walking():
-		h += Vector3.ZERO
+		# frame where they are going, and let them walk into the shot
+		h = Vector3(s._path_to.x, s._path_to.y + h.y - s.global_position.y, s._path_to.z)
 	var l := stage.get_actor(_listener if _listener != s.who else _speaker)
 	if l == s:
 		l = null
@@ -698,6 +706,9 @@ func _frame(kind: String, s: SceneActor) -> Dictionary:
 		d = l.head() - h
 		d.y = 0.0
 		d = d.normalized() if d.length() > 0.05 else s.forward()
+	var way := Vector3(s._path_to.x - s.global_position.x, 0.0, s._path_to.z - s.global_position.z)
+	if s.walking() and way.length() > 0.5:
+		d = way.normalized()     # still on the way in: meet them, don't film their back
 	# the camera side of the line between them
 	var side := c - d * c.dot(d)
 	side = side.normalized() if side.length() > 0.05 else c
@@ -777,21 +788,35 @@ func _first_clear(spots: Array, see: Array[SceneActor], over: Array[SceneActor])
 		var s := -0.05 * i
 		for a in see:
 			var h := a.head()
+			if a.walking():
+				h = Vector3(a._path_to.x, a._path_to.y + h.y - a.global_position.y, a._path_to.z)
 			var q := PhysicsRayQueryParameters3D.create(h, p, mask)
 			if world:
-				q.exclude = [world.player.get_rid()]
+				q.exclude = _see_through()
 			if not space.intersect_ray(q).is_empty():
 				s -= 3.0
 			for b in stage.present():
-				if b == a or over.has(b):
+				if b == a:
+					continue
+				if over.has(b):
+					# over a shoulder is fine, through the back of the head is not
+					var nh := b.head()
+					var on_line := Geometry2D.get_closest_point_to_segment(Vector2(nh.x, nh.z), Vector2(h.x, h.z), Vector2(p.x, p.z))
+					if on_line.distance_to(Vector2(nh.x, nh.z)) < 0.24:
+						s -= 1.5
 					continue
 				# a head or a shoulder between the lens and the face, or filling the edge of the frame
 				var bh := b.chest()
 				var near := Geometry2D.get_closest_point_to_segment(Vector2(bh.x, bh.z), Vector2(h.x, h.z), Vector2(p.x, p.z))
-				if see.size() == 1 and near.distance_to(Vector2(bh.x, bh.z)) < 0.36 and near.distance_to(Vector2(h.x, h.z)) > 0.15:
+				if see.size() == 1 and near.distance_to(Vector2(bh.x, bh.z)) < 0.42 and near.distance_to(Vector2(h.x, h.z)) > 0.15:
 					s -= 1.5
+		if MapData.get_map().in_building(p, 0.3):
+			s -= 3.0
 		for b in stage.present():
-			if Vector2(b.head().x - p.x, b.head().z - p.z).length() < 0.33:
+			# nobody up against the lens, nor walking past it on their way in
+			var at_b := Vector2(b.head().x, b.head().z)
+			var to_b := Vector2(b._path_to.x, b._path_to.z) if b.walking() else at_b
+			if Geometry2D.get_closest_point_to_segment(Vector2(p.x, p.z), at_b, to_b).distance_to(Vector2(p.x, p.z)) < 0.6:
 				s -= 2.0
 		if s > -0.05 * i - 0.01:
 			_clear = 0.0
@@ -1002,12 +1027,27 @@ func _take_world(where: Vector3) -> void:
 	if _seated():
 		return
 	_hide(world.player)
+	if _big_ride() and _big_ride().global_position.distance_to(where) < 9.0:
+		_hide(_big_ride())
 	for g in world.giver_npcs:
 		var h: Humanoid = world.giver_npcs[g]
 		if h.visible and h.global_position.distance_to(where) < 40.0:
 			_hide(h)
 	if world.companion:
 		_hide(world.companion.body)
+
+
+## A car or tempo Adi has just pulled up in: too big to film round.
+func _big_ride() -> Vehicle:
+	var v: Vehicle = world.player.in_vehicle
+	return v if v != null and not v.is_two_wheeler() else null
+
+
+func _see_through() -> Array[RID]:
+	var out: Array[RID] = [world.player.get_rid()]
+	if _big_ride():
+		out.append(_big_ride().get_rid())
+	return out
 
 
 func _hide(n: Node3D) -> void:

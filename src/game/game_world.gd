@@ -96,6 +96,7 @@ var pause_menu: PauseMenu      ## Esc on a computer
 var sun: DirectionalLight3D
 static var _window_set := false
 var landmarks: LandmarkLayer
+var reel_site: ReelSite           ## the painted Girgaon lane
 var _landmark_here := ""       ## id of the landmark Adi is at, for the name card
 var _autosave_t := 0.0
 var _failed_reason := ""
@@ -174,6 +175,9 @@ func _ready() -> void:
 	landmarks.month = state.month()
 	landmarks.focus = state.player_pos
 	add_child(landmarks)
+	reel_site = ReelSite.new()
+	add_child(reel_site)
+	reel_site.use_light(sun, (get_node("WorldEnvironment") as WorldEnvironment).environment, (get_node("Grade/GradeRect") as ColorRect).material)
 
 	for spec in PARKED:
 		var v := Vehicle.create(spec[0])
@@ -312,6 +316,8 @@ func _ready() -> void:
 			ts.out = a.substr(16)
 			ts.world = self
 			add_child(ts)
+	if OS.get_cmdline_user_args().has("--fps-log"):
+		add_child(FpsLog.new(self))
 	var scene_bot := false
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--scene="):              # play a mission's scenes only (review films)
@@ -333,11 +339,14 @@ func _ready() -> void:
 		add_child(CrashBot.new(self))
 	elif OS.get_cmdline_user_args().has("--glitch-bot"):  # looks for visible glitches
 		add_child(GlitchBot.new(self))
+	elif Array(OS.get_cmdline_user_args()).any(func(a: String) -> bool: return a.begins_with("--street-film=")):
+		add_child(StreetCam.new(self))
 	elif OS.get_cmdline_user_args().has("--drive-bot"):   # street driving test
 		add_child(DriveBot.new(self, shots_out))
 	elif DisplayServer.get_name() != "headless" and not cfg.is_touch():
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-		if not _window_set and cfg.quality != "" and not autoplay and OS.get_cmdline_user_args().is_empty():
+		if not _window_set and cfg.quality != "" and not autoplay \
+				and Array(OS.get_cmdline_user_args()).all(func(a: String) -> bool: return a == "--fps-log"):
 			_window_set = true
 			PauseMenu.apply_window(cfg)
 	if state.completed.is_empty():
@@ -1845,8 +1854,9 @@ func _crowd_threats(focus: Vector3) -> void:
 			if c.speed > 2.0 and is_instance_valid(c.body) and c.body.visible:
 				var cp := c.body.global_position
 				if cp.distance_to(focus) < 45.0:
-					t.append({"pos": cp, "vel": traffic._fwd(c) * c.speed})
+					t.append({"pos": cp, "vel": traffic._fwd(c) * c.speed, "in_lane": true})
 	crowd.threats = t
+	crowd.adi_on_foot = player.in_vehicle == null and transit.ride.is_empty()
 
 
 ## Landmarks follow the focus; arriving at one shows its (invented) name.
@@ -1854,6 +1864,7 @@ func _landmark_tick(focus: Vector3) -> void:
 	if landmarks == null:
 		return
 	landmarks.focus = focus
+	reel_site.update_focus(focus)
 	landmarks.camera = cam.camera if cam != null else null
 	var near := Landmarks.nearest(focus, 60.0)
 	var id: String = near.get("id", "")

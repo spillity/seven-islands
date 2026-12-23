@@ -87,7 +87,9 @@ func _snap() -> void:
 
 func _begin(k: int) -> void:
 	var m := MissionDefs.by_id(id).duplicate()
-	var s: Dictionary = m.steps[k]
+	var s: Dictionary = m.steps[k].duplicate()
+	s.erase("if_flag")
+	s.erase("unless_flag")
 	var at: Vector3 = m.start
 	for j in range(k - 1, -1, -1):
 		if m.steps[j].has("pos"):

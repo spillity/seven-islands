@@ -372,6 +372,11 @@ func attach_game(w: Node) -> void:
 		crowd.bumped.connect(func(p: Vector3) -> void:
 			sfx("punch_%d" % (_rng.randi() % 3 + 1), p + Vector3(0, 1.0, 0), -4.0)
 			bark("hit", p + Vector3(0, 1.4, 0), 2.0))
+		crowd.jostled.connect(func(p: Vector3) -> void: bark("bump", p + Vector3(0, 1.6, 0), 2.0))
+		crowd.greeted.connect(func(p: Vector3) -> void: bark("greet", p + Vector3(0, 1.6, 0), 12.0))
+	var people = w.get("npcs")
+	if people and people.has_signal("jostled"):
+		people.jostled.connect(func(p: Vector3) -> void: bark("bump", p + Vector3(0, 1.6, 0), 2.0))
 	if w.get("state"):
 		_last_month = int(w.state.month())
 	w.tree_exiting.connect(detach_game)

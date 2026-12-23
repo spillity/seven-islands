@@ -1,5 +1,6 @@
 {
  "_": "Rules for each area of the city: which area a point is in, and what its streets look like. Read by tools/osm/build_map.py (placement, building mix) and src/world/areas.gd (colours, clutter, trees). `seeds` are lat/lon points: a place belongs to the area with the nearest seed. `streets` are OSM street names that pull everything within `reach` game metres into the area. `parent` copies every rule it does not set itself. Mix weights need not add up to 1. Street names here are tool data and are never shown in the game.",
+ "clear": [{"id": "reel_lane", "x": 1640.0, "z": 4310.3, "w": 38.0, "d": 66.0, "yaw": 4.7822}],
  "defaults": {
   "walls": ["#e6ddca"], "trim": ["#f1ebdd"], "wood": ["#5b4130"], "roof": "#a8573c",
   "mix": {"shop_house": 1}, "floors": {},
@@ -121,15 +122,47 @@
 
   {"id": "worli_edge", "trades": ["general", "snacks", "chemist", "garage"], "sea_wall": 1, "kit": "mill", "seeds": [[18.9950, 72.8175], [18.9925, 72.8145], [18.9970, 72.8200]],
    "walls": ["#d6cba4", "#cdc3a0", "#efe8da", "#ecd6cd"], "trim": ["#f3ecdc", "#6d675c"], "wood": ["#55432f"], "roof": "#96503b",
-   "mix": {"chawl": 34, "apartment": 32, "tower": 24, "shop_house": 10}, "back": {"chawl": 70, "apartment": 30},
-   "floors": {"chawl": [4, 4], "apartment": [5, 8], "tower": [30, 50], "shop_house": [2, 3]},
+   "mix": {"chawl_block": 34, "apartment": 32, "tower": 24, "shop_house": 10}, "back": {"chawl_block": 70, "apartment": 30},
+   "floors": {"chawl_block": [4, 4], "apartment": [5, 8], "tower": [30, 50], "shop_house": [2, 3]},
    "w": [16, 26], "d": [12, 16], "join": 0.5, "set": 0.8, "compound": {"apartment": 3.5, "tower": 6.0},
    "laundry": 0.7, "cage": 0.35, "ac": 0.3, "awning": 0.2, "tank": 0.35, "sign": 0.4, "balcony": 0.8, "stain": 0.6,
-   "wires": 0.2, "stalls": 0.4, "stall_kinds": ["chai", "fruit"], "tree": 0.45}
+   "wires": 0.2, "stalls": 0.4, "stall_kinds": ["chai", "fruit"], "tree": 0.45},
+
+  {"id": "worli_seaface", "parent": "worli_edge", "kit": "seafront", "seeds": [[19.0000, 72.8150], [19.0040, 72.8152], [19.0080, 72.8156], [19.0120, 72.8160], [19.0155, 72.8165]],
+   "walls": ["#f1ecdf", "#e9dfc8", "#efd9cf", "#dfe5e2"], "trim": ["#fbf8ef", "#8b98a0"],
+   "mix": {"apartment": 62, "tower": 26, "art_deco": 12}, "back": {"apartment": 80, "chawl_block": 20},
+   "floors": {"apartment": [5, 9], "tower": [28, 46], "art_deco": [4, 5]},
+   "w": [18, 28], "d": [13, 17], "join": 0.25, "set": 1.0, "compound": {"apartment": 4.5, "tower": 6.0, "art_deco": 3.0},
+   "laundry": 0.25, "balcony": 1.0, "stain": 0.35, "wires": 0.05, "stalls": 0.8, "stall_kinds": ["bhel", "chai", "fruit"], "tree": 0.5, "tree_kind": "palm"},
+
+  {"id": "worli_blocks", "parent": "worli_edge", "seeds": [[19.0020, 72.8195], [19.0050, 72.8205], [19.0085, 72.8210], [19.0020, 72.8225]],
+   "mix": {"chawl_block": 86, "tower": 9, "shop_house": 5}, "main": {"chawl_block": 66, "tower": 16, "shop_house": 18}, "back": {"chawl_block": 100},
+   "floors": {"chawl_block": [4, 4], "tower": [38, 52], "shop_house": [2, 2]},
+   "w": [26, 34], "d": [12, 13], "join": 0.1, "set": 1.0, "compound": {"chawl_block": 2.5, "tower": 6.0},
+   "laundry": 1.0, "stain": 1.0, "wires": 0.3, "tree": 0.55},
+
+  {"id": "worli_village", "parent": "worli_edge", "packed": 1, "trades": ["general", "snacks"], "seeds": [[19.0190, 72.8172], [19.0215, 72.8168], [19.0240, 72.8166]],
+   "walls": ["#5fa8c9", "#f0c94e", "#8fcdb0", "#ec8b6e", "#52b5b5"], "trim": ["#f6f1e2", "#2f6fa8"], "wood": ["#2f6fa8", "#a8402f"],
+   "mix": {"koli_house": 100}, "back": {"koli_house": 100}, "floors": {"koli_house": [1, 3]},
+   "w": [6, 9], "d": [6, 9], "join": 0.8, "set": 0.3, "compound": {},
+   "laundry": 0.9, "wires": 1.0, "stalls": 1.2, "stall_mix": {"cart": 6, "stall": 40, "crates": 40, "bin": 8, "dog": 14, "sacks": 6}, "stall_kinds": ["chai", "fruit"], "tree": 0.12, "tree_kind": "palm"},
+
+  {"id": "prabhadevi", "parent": "worli_edge", "seeds": [[19.0110, 72.8270], [19.0160, 72.8285], [19.0070, 72.8290], [19.0215, 72.8310]],
+   "mix": {"apartment": 46, "chawl": 22, "tower": 16, "shop_house": 16}, "back": {"apartment": 60, "chawl": 40},
+   "floors": {"apartment": [4, 7], "chawl": [3, 4], "tower": [26, 44], "shop_house": [2, 3]}, "stalls": 0.8, "sign": 0.6, "awning": 0.4, "tree": 0.5},
+
+  {"id": "dadar", "parent": "worli_edge", "trades": ["general", "snacks", "sweets", "tailor", "chemist"], "seeds": [[19.0180, 72.8420], [19.0230, 72.8400], [19.0190, 72.8520], [19.0120, 72.8430]],
+   "walls": ["#ece2c4", "#f0d9a8", "#e6c9b4", "#cfdcc8"], "trim": ["#f8f3e4", "#8a5a3c"],
+   "mix": {"art_deco": 42, "chawl": 22, "shop_house": 22, "apartment": 14}, "main": {"art_deco": 34, "shop_house": 40, "chawl": 26}, "back": {"apartment": 60, "chawl": 40},
+   "floors": {"art_deco": [3, 4], "chawl": [3, 4], "shop_house": [2, 3], "apartment": [4, 7]}, "w": [12, 20], "join": 0.75,
+   "sign": 0.9, "awning": 0.8, "stalls": 1.5, "stall_kinds": ["fruit", "chai", "sandwich"], "tree": 0.6}
  ],
+  "sea_side": [{"street": "Khan Abdul Gaffar Khan Marg", "south": 18.9990, "north": 19.0158, "walk": 5.0}],
   "specials": [
     {"style": "cottage_lane", "near": [18.9560, 72.8196], "w": 26.0, "d": 30.0, "floors": 2},
     {"style": "theatre", "near": [18.9562, 72.8157], "w": 24.0, "d": 28.0, "floors": 4, "yard": 3.0},
-    {"style": "twin_towers", "near": [18.9716, 72.8130], "w": 56.0, "d": 30.0, "floors": 60, "yard": 4.0}
+    {"style": "twin_towers", "near": [18.9716, 72.8130], "w": 56.0, "d": 30.0, "floors": 60, "yard": 4.0},
+    {"style": "ribbed_tower", "near": [18.9908, 72.8158], "w": 28.0, "d": 28.0, "floors": 24, "yard": 5.0},
+    {"style": "sea_fort", "near": [19.0245, 72.8168], "w": 34.0, "d": 28.0, "floors": 2}
   ]
 }

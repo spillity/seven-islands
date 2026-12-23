@@ -8,7 +8,7 @@ const VERSION := 1
 const DAYS_PER_MONTH := 30
 
 ## Which map the saved positions belong to.
-const MAP_ID := "south_bombay_1"
+const MAP_ID := "south_bombay_2"
 
 var money := 150
 var day := 1                       ## 1 = 1 June; Visarjan is about day 100

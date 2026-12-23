@@ -162,8 +162,12 @@ static func random_drop(from: Vector3, min_d: float, max_d: float, month: int, s
 	var map := MapData.get_map()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
+	# only streets within reach, so a bigger map does not make a find rarer
+	var near := map.edges_in_rect(Rect2(from.x - max_d, from.z - max_d, max_d * 2.0, max_d * 2.0))
+	if near.is_empty():
+		return from
 	for i in 200:
-		var e := rng.randi() % map.edge_count()
+		var e := near[rng.randi() % near.size()]
 		if map.e_rank[e] > 3:
 			continue
 		var s := rng.randf() * map.edge_length(e)

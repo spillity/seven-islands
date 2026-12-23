@@ -22,8 +22,8 @@ const SKIRT := 2.6              ## coast face depth below ground
 const FLOOR_H := BlockGenerator.FLOOR_H
 const QUADS := [Vector2(0, 0), Vector2(100, 0), Vector2(0, 100), Vector2(100, 100)]
 const STYLE_NAMES := ["chawl", "art_deco", "colonial", "shop_house", "mill", "tower", "timber", "office", "apartment", "cottage",
-	"theatre", "twin_towers", "cottage_lane"]
-const SKYLINE_STYLES := ["twin_towers"]   ## seen from across the city, see LandmarkLayer
+	"theatre", "twin_towers", "cottage_lane", "chawl_block", "koli_house", "sea_fort", "ribbed_tower"]
+const SKYLINE_STYLES := ["twin_towers", "ribbed_tower"]   ## seen from across the city, see LandmarkLayer
 const LIFE_PER_BUILDING := 5    ## most baked people one building gets
 const LIFE_PER_CELL := 140     ## most baked people on the buildings of one cell
 
@@ -124,6 +124,9 @@ static func generate(c: Vector2i, world_seed: int) -> Node3D:
 		else:
 			Facades.build(bd, area, brng, s, d, cu, bo, fr, spots)
 		people += StreetLife.dress_building(bd, spots, int(row[7]), props[q], cuts[q], life[q], mini(ceili(per_bd * float(area.people)), LIFE_PER_CELL - people), o)
+		for sp: Dictionary in spots:
+			if sp.k == "shop" and sp.open:
+				st.errands.append(["shop", bd.xf * Vector3(sp.x, 0, 0) + o, bd.xf.basis.z, float(sp.w)])
 		boards[q].append_transformed(bo, bd.xf)
 		fronts[q].append_transformed(fr, bd.xf)
 		shells[q].append_transformed(s, bd.xf)
@@ -150,6 +153,7 @@ static func generate(c: Vector2i, world_seed: int) -> Node3D:
 	_add_collision(root, faces, solids)
 	root.set_meta("buildings", count)
 	root.set_meta("triangles", tris)
+	root.set_meta("errands", st.errands)
 	root.set_meta("life", {"people": people + st.people + on_wall, "stops": bus_stops_in_cell(c).size(), "poles": st.poles,
 		"stalls": st.stalls, "signals": st.signals, "dogs": st.dogs, "pigeons": pigeons,
 		"street_triangles": street_tris + _tri_sum(street), "dress_triangles": dress_tris, "people_triangles": life[0].triangle_count() + life[1].triangle_count() + life[2].triangle_count() + life[3].triangle_count()})
@@ -277,7 +281,10 @@ static func _build_ground(map: MapData, c: Vector2i, o: Vector3, m: MeshBuilder,
 					solids.append([Transform3D(bas, mid + Vector3(0, 0.75, 0) - out * 0.3), Vector3(0.6, 1.5, r)])
 					if walls != null and v == MapData.G.PROM:
 						walls.append([mid, out])
-					if rng.randf() < 0.35:
+					# rocks only in the open sea, not along a drain or a dock
+					var bw := Vector2i(gx0 + ni, gz0 + nj)
+					var dock := bw.x >= 0 and bw.y >= 0 and bw.x < map.gw and bw.y < map.gh and map.ground[bw.y * map.gw + bw.x] == MapData.G.WATER
+					if rng.randf() < 0.35 and not dock:
 						var tp := mid + out * rng.randf_range(1.0, 3.5) + Vector3(0, -1.2, 0)
 						props[q].tile("stone", Vector2(1, 1))
 						props[q].box(tp, Vector3(1.3, 1.1, 1.3), Color(0.70, 0.68, 0.63), Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, rng.randf() * 0.6))

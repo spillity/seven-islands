@@ -270,11 +270,22 @@ tests of a particular model.
 
 ## On-foot movement
 
-- `Gait` computes every walk, run and standing habit from a short list of
-  numbers (`STYLES`, `IDLES`): foot path first, then hips and knees by two-bone
-  IK, then pelvis, chest, arms. A planted foot travels back exactly `stride`
-  metres per loop, so feet do not slide. No animation files, no licences. To add
-  a style, add a line there and list it in `WALKS_FOR` for the bodies it suits.
+- Walks are recorded human strides: `tools/anim/cmu_walks.py` averages the steady
+  strides of CMU motion-capture takes into `data/anim/walks.json` (source and
+  terms in `data/anim/README.md`). `Gait` fits a take to each body by two-bone IK,
+  so a planted foot travels back exactly `stride` metres per loop. `STYLES` names
+  the take plus what is held and how much the body slumps. Only the limp, Adi's
+  jog and run, two crowd runs, the idles and the `do_*` habits are computed. To add a style, add
+  a line there and list it in `WALKS_FOR`. `export_presets.cfg` must include
+  `data/anim/*`.
+- `Footways` holds the shared footpaths: side of the road, corners, crossings,
+  lanes round carts and poles, and errand spots. Cells report shops, stalls and
+  obstacles in their root meta `errands`, so rebake after changing them.
+- `Crowd` and `Npc` people have jobs: walk, go to a spot, do something there
+  (buy, sip, sweep, lean, chat), or be indoors. They react to being bumped, to a
+  raised gun and to Adi passing. `MIX` sets who is about in each district.
+- `StreetCam` films passers-by close up in the real game: `-- --new-game
+  --story-from=a4_visarjan --street-film=DIR --film-places=a,b --film-secs=N`.
 - `Humanoid` turns styles into clips on first use. All moving clips last one
   second and stay in step (`gait` blend space, `sync`); `set_speed` sets the
   `pace` time scale from ground speed over stride length. `set_walk("limp")`
@@ -369,4 +380,14 @@ Kalbadevi or Colaba while driving. The aim is the feel, not a copy.
   calls (PC gate 1M).
 - Look at it: `tools/art/area_views.gd` (`--areas=`, `--type=`, `--special=`).
 - The world is still flat: hills, flyovers and the big rail bridges wait for a
-  height system. Worli proper needs a larger map crop.
+  height system.
+- The map reaches north to all of Worli, Prabhadevi and Dadar (lat 19.02694).
+  z counts from the north edge, so this moved every z by exactly +1600, eight
+  cells. `StoryState.MAP_ID` changed with it: an old save keeps its progress
+  and starts at home. Extra OSM downloads go in `data/osm/<name>_<part>.json.gz`.
+- `sea_side` in `areas.json` puts open sea beside a road (the Worli sea face,
+  without the land reclaimed since). An area with `packed` fills its blocks
+  with small houses drawn in full (the fishing village).
+- A full bake (`--month=12`) is 412 cells and about 1 GB; the June one is
+  about a third of that. Nearly all of it is vertices, already shared and
+  compressed.

@@ -336,7 +336,8 @@ func _ready() -> void:
 		add_child(DriveBot.new(self, shots_out))
 	elif DisplayServer.get_name() != "headless" and not cfg.is_touch():
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-		if not _window_set and cfg.quality != "" and not autoplay and OS.get_cmdline_user_args().is_empty():
+		if not _window_set and cfg.quality != "" and not autoplay \
+				and Array(OS.get_cmdline_user_args()).all(func(a: String) -> bool: return a == "--fps-log"):
 			_window_set = true
 			PauseMenu.apply_window(cfg)
 	if state.completed.is_empty():

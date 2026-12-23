@@ -47,3 +47,10 @@ lights_and_shadows/directional_shadow/soft_shadow_filter_quality.mobile=0
 anti_aliasing/quality/msaa_3d=0
 occlusion_culling/use_occlusion_culling=true
 environment/defaults/default_clear_color=Color(0.85, 0.6, 0.45, 1)
+
+[shader_globals]
+
+leaf_clear={
+"type": "float",
+"value": 0.0
+}

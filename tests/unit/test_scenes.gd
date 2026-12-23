@@ -175,3 +175,16 @@ func test_garden_walls_and_awnings_have_bodies():
 	var rig := ShoulderCamera.new()
 	add_child_autofree(rig)
 	assert_true(rig.arm.collision_mask & CityCell.SHADE_LAYER != 0, "and the camera stays out of awnings")
+
+
+func test_nobody_stands_inside_somebody_else():
+	var stage := SceneStage.new()
+	add_child_autofree(stage)
+	stage.bring("Captain", Vector2(0.6, 0.0))
+	stage.bring("Pandu-kaka", Vector2(0.6, 0.0))
+	assert_gt((stage._taken["Captain"] as Vector2).distance_to(stage._taken["Pandu-kaka"]), 0.44, "the second one stands aside")
+	stage.drop("Pandu-kaka")
+	assert_null(stage.get_actor("Pandu-kaka"))
+	stage.put("Captain", Vector2(-0.6, 0.0))
+	assert_false(stage.get_actor("Captain").walking(), "over a cut nobody walks")
+	stage.clear()

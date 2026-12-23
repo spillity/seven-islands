@@ -38,8 +38,9 @@ static func make(what: String) -> Node3D:
 		"velvet":
 			_box(n, PALM + Vector3(0, -0.03, -0.03), Vector3(0.12, 0.05, 0.1), Color(0.40, 0.05, 0.14), 0.9)
 		"helmet":
-			_ball(n, Vector3(0.0, -0.22, 0.0), Vector3(0.27, 0.27, 0.30), Color(0.72, 0.10, 0.10), 0.25)
-			_box(n, Vector3(0.0, -0.20, -0.135), Vector3(0.19, 0.08, 0.05), Color(0.06, 0.06, 0.08), 0.1)
+			_ball(n, Vector3(0.0, -0.22, 0.0), Vector3(0.23, 0.24, 0.27), Color(0.42, 0.07, 0.07), 0.6)
+			_ball(n, Vector3(0.0, -0.215, -0.022), Vector3(0.215, 0.13, 0.25), Color(0.05, 0.05, 0.07), 0.3)   # visor
+			_box(n, Vector3(0.0, -0.33, 0.01), Vector3(0.17, 0.03, 0.19), Color(0.05, 0.05, 0.06), 0.9)        # open underneath
 		"clipboard":
 			_box(n, PALM + Vector3(0, -0.10, -0.01), Vector3(0.20, 0.28, 0.008), Color(0.42, 0.28, 0.18), 0.8)
 			_box(n, PALM + Vector3(0, -0.105, -0.016), Vector3(0.18, 0.25, 0.004), Color(0.95, 0.94, 0.90), 0.9)

@@ -203,6 +203,10 @@ func free_mark(who: String) -> Vector2:
 func bring(who: String, mark = null, from = null, run := false) -> SceneActor:
 	var a := get_actor(who)
 	var m: Vector2 = mark if mark != null else free_mark(who)
+	for k in 6:
+		if not _taken.keys().any(func(w: String) -> bool: return w != who and get_actor(w) != null and (_taken[w] as Vector2).distance_to(m) < 0.45):
+			break
+		m += Vector2(0.3, -0.45)       # somebody stands there already
 	_taken[who] = m
 	if a == null:
 		a = SceneActor.make(who)
@@ -219,6 +223,26 @@ func bring(who: String, mark = null, from = null, run := false) -> SceneActor:
 	elif mark != null and not a.borrowed:
 		a.go(at(m.x, m.y), run)
 	return a
+
+
+## Move someone to a mark over a cut, without the walk.
+func put(who: String, mark: Vector2) -> void:
+	var a := get_actor(who)
+	if a == null or a.mount:
+		return
+	_taken[who] = mark
+	a.go(reach(center, mark.x, mark.y))
+	a.finish_walk()
+
+
+## Take someone off over a cut.
+func drop(who: String) -> void:
+	var a := get_actor(who)
+	if a:
+		_taken.erase(who)
+		a.sit_on(null)
+		a.gone = true
+		a.visible = false
 
 
 func bring_borrowed(who: String, h: Humanoid) -> SceneActor:

@@ -125,3 +125,53 @@ func test_a_hand_gesture_moves_the_hand_and_then_lets_go():
 	assert_gt(at.y, rest + 0.4, "the right hand goes up")
 	await wait_seconds(2.0)
 	assert_almost_eq(at.y, rest, 0.08, "and comes down")
+
+
+func test_the_camera_knows_about_leaves_and_cloth():
+	var root := Node3D.new()
+	add_child_autofree(root)
+	var hedge := MeshInstance3D.new()
+	hedge.mesh = QuadMesh.new()          # a card of leaves with no collision
+	(hedge.mesh as QuadMesh).size = Vector2(2, 2)
+	hedge.position = Vector3(500, 1, 500)
+	root.add_child(hedge)
+	var far := hedge.duplicate()
+	far.position.x += 60.0
+	root.add_child(far)
+	var stage := SceneStage.new()
+	add_child_autofree(stage)
+	stage.look_round(Vector3(500, 0, 503), [root] as Array[Node])
+	await wait_physics_frames(2)
+	assert_eq(stage._sight.triangles, 2, "only what is near")
+	var q := PhysicsRayQueryParameters3D.create(Vector3(500, 1.5, 503), Vector3(500, 1.5, 497), SceneStage.SOLID)
+	assert_false(stage.get_world_3d().direct_space_state.intersect_ray(q).is_empty(), "leaves are in the way")
+	assert_true(stage.cramped(Vector3(500, 1.5, 500.1)))
+	assert_false(stage.cramped(Vector3(500, 1.5, 503)))
+
+
+func test_marks_stand_outside_garden_walls():
+	var map := MapData.get_map()
+	for m in MissionDefs.all():
+		var p: Vector3 = m.start
+		assert_lt(map.out_of_yard(p).distance_to(p), 1.15, "%s starts on the street side" % m.id)
+
+
+func test_garden_walls_and_awnings_have_bodies():
+	var bd := BlockGenerator.Building.new()
+	bd.xf = Transform3D.IDENTITY
+	bd.width = 16.0
+	bd.depth = 10.0
+	bd.floors = 4
+	bd.style = "tower"
+	bd.yard = 5.0
+	var rng := RandomNumberGenerator.new()
+	var none := MeshBuilder.new()
+	var f := Facade.make(bd, Areas.at(1700, 1900), rng, none, none, none, none, none, [])
+	f.compound(1.6)
+	f.awning(0.0, 2.6, 3.0, 1.5)
+	assert_eq(bd.walls.size(), 2, "either side of the gate")
+	assert_eq(bd.shades.size(), 1)
+	assert_true(Facades.solids(bd).has(bd.walls[0]), "the wall stops people")
+	var rig := ShoulderCamera.new()
+	add_child_autofree(rig)
+	assert_true(rig.arm.collision_mask & CityCell.SHADE_LAYER != 0, "and the camera stays out of awnings")

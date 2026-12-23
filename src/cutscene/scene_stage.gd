@@ -7,7 +7,7 @@ extends Node3D
 ## talking to, z points at the side the camera works from (it never crosses
 ## to the other side, so people keep looking the same way across the cut).
 
-const SOLID := 1 | 2 | 8 | 32        ## walls, traffic, vehicles, props
+const SOLID := 1 | 2 | 8 | 32 | SightWalls.LAYER   ## walls, traffic, vehicles, props, leaves and awnings
 ## Marks in the order people are given them: Adi, the other half of the
 ## conversation, then a loose half circle behind them, open to the camera.
 const MARKS: Array[Vector2] = [Vector2(-0.62, 0.10), Vector2(0.62, 0.0), Vector2(0.12, -0.85), Vector2(1.45, -0.62),
@@ -22,6 +22,7 @@ var _drives := {}                    ## name -> [to, top speed, leaves, speed no
 var seated := false                  ## everyone is borrowed, in or on a vehicle
 var _taken := {}                     ## name -> mark
 var _rng := RandomNumberGenerator.new()
+var _sight: SightWalls
 
 
 ## Stage direction to world.
@@ -43,11 +44,37 @@ func reach(from: Vector3, x: float, z: float) -> Vector3:
 	var space := get_world_3d().direct_space_state
 	for i in range(1, n + 1):
 		var p := from + way * (float(i) / n)
-		var q := PhysicsRayQueryParameters3D.create(good + Vector3(0, 1.1, 0), p + Vector3(0, 1.1, 0), 1)
+		var q := PhysicsRayQueryParameters3D.create(good + Vector3(0, 1.1, 0), p + Vector3(0, 1.1, 0), 1 | SightWalls.LAYER)
 		if (map.in_building(p, 0.55) and not map.in_building(from, 0.55)) or not space.intersect_ray(q).is_empty():
 			return good
 		good = p
 	return to
+
+
+## Learn what stands round a place before working out where to film. `roots`
+## hold the city and its landmarks.
+func look_round(where: Vector3, roots: Array[Node]) -> void:
+	if _sight:
+		_sight.free()
+	var t0 := Time.get_ticks_msec()
+	_sight = SightWalls.round(where, roots)
+	add_child(_sight)
+	_sight.global_transform = Transform3D.IDENTITY
+	if "--shot-log" in OS.get_cmdline_user_args():
+		print("SIGHT %d triangles, %d ms" % [_sight.triangles, Time.get_ticks_msec() - t0])
+
+
+## A spot with leaves, cloth or a wall right up against it.
+func cramped(p: Vector3, r := 0.3) -> bool:
+	if not is_inside_tree():
+		return false
+	var q := PhysicsShapeQueryParameters3D.new()
+	var ball := SphereShape3D.new()
+	ball.radius = r
+	q.shape = ball
+	q.transform.origin = p
+	q.collision_mask = 1 | SightWalls.LAYER
+	return not get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
 
 
 func ground_y(p: Vector3) -> float:
@@ -68,7 +95,7 @@ func find(anchor: Vector3, people: int, ignore: Array[RID] = [], prefer := Vecto
 	var y0 := MapData.KERB_H
 	var sun := Vector3(-0.86, 0, 0.45).normalized()
 	center = Vector3(anchor.x, y0, anchor.z)
-	var rings: Array[float] = [0.0, 1.5, 3.0, 4.5, 6.5, 9.0, 12.0]
+	var rings: Array[float] = [0.0, 1.5, 3.0, 4.5, 6.5, 9.0, 12.0, 16.0]
 	for r in rings:
 		# far from the marker only if nothing near it works
 		if best > 10.0 - r * 0.5:
@@ -116,6 +143,9 @@ func _score(map: MapData, space: PhysicsDirectSpaceState3D, c: Vector3, ax: Vect
 		var q := PhysicsRayQueryParameters3D.create(p + Vector3(0, 2.0, 0), p + Vector3(0, 0.35, 0), SOLID, ignore)
 		if not space.intersect_ray(q).is_empty():
 			s -= 6.0
+	# somebody's front yard: a wall one side, the house the other
+	if map.out_of_yard(c).distance_to(c) > 0.3:
+		s -= 4.0
 	var eye := Vector3(0, 1.5, 0)
 	# room for the camera: straight on, over each shoulder, and the wide
 	for v: Array in [[Vector2(0.0, 3.6), 2.0], [Vector2(-1.5, 1.3), 2.0], [Vector2(1.5, 1.3), 2.0], [Vector2(1.6, 6.5), 1.0]]:
@@ -131,11 +161,11 @@ func _score(map: MapData, space: PhysicsDirectSpaceState3D, c: Vector3, ax: Vect
 		var p: Vector3 = c + ax * x - cs * 0.6
 		if map.in_building(p, 0.6):
 			continue
-		var q := PhysicsRayQueryParameters3D.create(c + eye, p + eye, 1, ignore)
+		var q := PhysicsRayQueryParameters3D.create(c + eye, p + eye, 1 | SightWalls.LAYER, ignore)
 		if space.intersect_ray(q).is_empty():
 			s += 1.2
 	# something to look at behind them, not a wall at their backs
-	var qb := PhysicsRayQueryParameters3D.create(c + eye, c + eye - cs * 14.0, 1)
+	var qb := PhysicsRayQueryParameters3D.create(c + eye, c + eye - cs * 14.0, 1 | SightWalls.LAYER)
 	var hb := space.intersect_ray(qb)
 	s += 1.6 * (1.0 if hb.is_empty() else clampf((hb.position - c).length() / 14.0, 0.0, 1.0))
 	# and light on their faces rather than behind their heads
@@ -331,4 +361,7 @@ func clear() -> void:
 			actors[k].queue_free()
 	actors.clear()
 	_taken.clear()
+	if _sight:
+		_sight.queue_free()
+		_sight = null
 	seated = false

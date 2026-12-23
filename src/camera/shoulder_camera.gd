@@ -51,7 +51,7 @@ func _ready() -> void:
 	add_child(_pivot)
 	arm = SpringArm3D.new()
 	arm.name = "SpringArm3D"
-	arm.collision_mask = 1
+	arm.collision_mask = 1 | CityCell.SHADE_LAYER
 	arm.margin = 0.25
 	var sphere := SphereShape3D.new()
 	sphere.radius = 0.2

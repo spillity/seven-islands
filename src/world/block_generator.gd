@@ -40,6 +40,8 @@ class Building:
 	var yard := 0.0            ## front yard depth behind a compound wall, metres
 	var open_left := false     ## no neighbour against the -X / +X side wall
 	var open_right := false
+	var walls: Array = []      ## garden walls: [centre, size] boxes that stop people and cars
+	var shades: Array = []     ## awnings: [Transform3D, size] boxes only the camera keeps out of
 
 
 static func generate(b: Vector2i, world_seed: int) -> Node3D:

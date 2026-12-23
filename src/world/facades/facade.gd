@@ -322,6 +322,8 @@ func awning(x: float, y: float, width: float, out: float, z := 0.0, col := Color
 	var c := col
 	if c.a == 0.0:
 		c = Palette.TARP if rng.randf() < 0.5 else Areas.shade(Palette.SIGNS[rng.randi() % Palette.SIGNS.size()], 0.9)
+	var slope := Vector3(0, -0.6, out)
+	bd.shades.append([Transform3D(Basis(Vector3.RIGHT, atan2(0.6, out)), Vector3(x, y - 0.2, z + out * 0.5)), Vector3(width, 0.12, slope.length())])
 	detail.tile("tarp", Vector2(1.2, 1.2))
 	# the cloth sags between its ribs and the hem hangs uneven
 	var n := 3
@@ -439,6 +441,7 @@ func compound(height := 1.7, col := Color(0, 0, 0, 0), tile := "plaster", hut :=
 	for seg: Vector2 in [Vector2(-hw, gx - gw * 0.5), Vector2(gx + gw * 0.5, hw)]:
 		if seg.y - seg.x > 0.3:
 			shell.box(Vector3((seg.x + seg.y) * 0.5, height * 0.5, yard - 0.12), Vector3(seg.y - seg.x, height, 0.24), c, Basis.IDENTITY, true)
+			bd.walls.append([Vector3((seg.x + seg.y) * 0.5, height * 0.5, yard - 0.12), Vector3(seg.y - seg.x, height, 0.24)])
 	for s: float in [-1.0, 1.0]:
 		shell.box(Vector3(gx + s * gw * 0.5, height * 0.5 + 0.2, yard - 0.12), Vector3(0.45, height + 0.4, 0.45), trim)
 	shell.tile()

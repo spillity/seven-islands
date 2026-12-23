@@ -91,6 +91,8 @@ var _touch_snap := false
 var _touch_map := false
 var _map_held := false
 var map_screen: MapScreen
+var landmarks: LandmarkLayer
+var _landmark_here := ""       ## id of the landmark Adi is at, for the name card
 var _autosave_t := 0.0
 var _failed_reason := ""
 var _zipzap_seed := 1
@@ -157,6 +159,10 @@ func _ready() -> void:
 	BlockStreamer.update_focus(state.player_pos)
 	BlockStreamer.flush()
 	_build_sea_and_edges()
+	landmarks = LandmarkLayer.new()
+	landmarks.month = state.month()
+	landmarks.focus = state.player_pos
+	add_child(landmarks)
 
 	for spec in PARKED:
 		var v := Vehicle.create(spec[0])
@@ -875,6 +881,7 @@ func take_photo() -> Array[String]:
 
 func _physics_process(delta: float) -> void:
 	var focus := _focus()
+	_landmark_tick(focus)
 	var threats := []
 	for v in vehicles:
 		if v.linear_velocity.length() > 4.0:
@@ -1329,3 +1336,17 @@ func _crowd_threats(focus: Vector3) -> void:
 				if cp.distance_to(focus) < 45.0:
 					t.append({"pos": cp, "vel": traffic._fwd(c) * c.speed})
 	crowd.threats = t
+
+
+## Landmarks follow the focus; arriving at one shows its (invented) name.
+func _landmark_tick(focus: Vector3) -> void:
+	if landmarks == null:
+		return
+	landmarks.focus = focus
+	landmarks.camera = cam.camera if cam != null else null
+	var near := Landmarks.nearest(focus, 60.0)
+	var id: String = near.get("id", "")
+	if id != _landmark_here:
+		_landmark_here = id
+		if id != "" and String(near.name) != "" and hud != null:
+			hud.toast(String(near.name), 3.0)

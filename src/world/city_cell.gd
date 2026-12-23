@@ -95,6 +95,9 @@ static func generate(c: Vector2i, world_seed: int) -> Node3D:
 	var per_bd := clampi(ceili(LIFE_PER_CELL * 1.6 / maxf(1.0, in_cell.size())), 2, LIFE_PER_BUILDING)
 	for bi: int in in_cell:
 		var row: Array = map.buildings[bi]
+		# a landmark stands here: no generated street-front building under it
+		if Landmarks.clears_point(float(row[0]), float(row[1])):
+			continue
 		var bd := _building_of(row, o)
 		var brng := RandomNumberGenerator.new()
 		brng.seed = int(row[7])

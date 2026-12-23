@@ -26,7 +26,7 @@ var ragdoll: Ragdoll
 var life := Life.ALIVE
 var mind := Mind.WALK
 var hp := 100.0
-var kind := "civilian"             ## civilian, goon_melee, goon_gun, cop, encounter
+var kind := "civilian"             ## civilian, goon_melee, goon_gun, constable, cop, encounter
 var armed := ""                    ## gun id a hostile carries ("" = lathi or nothing)
 var variant := 0
 var in_use := false
@@ -37,6 +37,9 @@ var goal := Vector3.ZERO           ## hostile: Adi's position
 var gun_cool := 0.0
 var strike_cool := 0.0
 var sees_target := false
+var pace := 0.0                    ## constable: how fast he runs now (PoliceChase)
+var wind := 0.0                    ## constable: seconds of sprint left; below 0 he gets it back
+var goal_until := 0.0              ## constable: looks somewhere else after this age
 var _downed_t := 0.0
 var _writhe_t := 0.0
 var _getup_t := 0.0
@@ -71,6 +74,10 @@ func setup(v: int, outfit := {}) -> void:
 
 func is_hostile() -> bool:
 	return kind != "civilian"
+
+
+func is_police() -> bool:
+	return kind in ["constable", "cop", "encounter"]
 
 
 func is_alive() -> bool:
@@ -298,6 +305,9 @@ func _hostile_move() -> Vector3:
 	var d := to.length()
 	if d < 0.1:
 		return Vector3.ZERO
+	if kind == "constable":
+		body.set_state("loco")
+		return to / d * (pace if not limping else LIMP) if d > 1.0 else Vector3.ZERO
 	if d > 60.0 and kind.begins_with("goon"):
 		return Vector3.ZERO        # they hold the place, not hunt across the city
 	var dir := to / d

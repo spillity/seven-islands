@@ -299,6 +299,8 @@ func flush() -> void:
 	var guard := 0
 	while (not pending.is_empty() or not _filling.is_empty() or not queued.is_empty()) and guard < 100000:
 		for b in pending.keys():
+			if not pending.has(b):
+				continue             # waiting for another one let this one in
 			var info: Dictionary = pending[b]
 			var ps: PackedScene = ResourceLoader.load_threaded_get(info.path)
 			pending.erase(b)

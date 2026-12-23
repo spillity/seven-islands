@@ -454,7 +454,7 @@ func ride_tick(delta: float, interact: bool) -> void:
 	BlockStreamer.update_focus(rp)
 	game.crowd.update_crowd(delta, rp)
 	game.traffic.focus = rp
-	game.police.target = rp
+	game.tick_wanted(delta, rp, true)
 	if game.runner.is_running():
 		game.runner.tick(delta, rp, "")
 	game.hud.player_pos = rp

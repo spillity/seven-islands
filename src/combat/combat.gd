@@ -391,7 +391,7 @@ func _apply_hit(info: Dictionary, dir: Vector3, dist: float, gun: String) -> voi
 func _crime_for_hit(v: Victim, res: String, was: int) -> void:
 	if res == "":
 		return
-	var cop := v.kind == "cop" or v.kind == "encounter"
+	var cop := v.is_police()
 	if res == "dead" and was != Victim.Life.DEAD:
 		kills += 1
 		if not v.is_hostile():
@@ -480,8 +480,10 @@ func punch() -> void:
 	var was := best.life
 	var res := best.hit(_rng.randf_range(12.0, 20.0), fwd * 45.0 + Vector3.UP * 10.0, "Chest", p)
 	if not best.is_hostile():
-		_crime(1 if res == "hurt" else 2)
+		_crime(1 if res == "hurt" else 2, Heat.STREET_MAX)
 		best.flee_from(p, 10.0)
+	elif best.is_police():
+		_crime(2, Heat.STREET_MAX)
 	_crime_for_hit(best, res if res == "dead" else "", was)
 
 
@@ -537,22 +539,22 @@ func _road_crime(w: Victim, res: String, sp: float) -> void:
 		kills += 1
 		if not w.is_hostile():
 			civ_kills += 1
-		_crime(2)
-	elif w.kind == "cop":
-		_crime(2)
+		_crime(2, Heat.STREET_MAX)
+	elif w.is_police():
+		_crime(2, Heat.STREET_MAX)
 	elif sp > 7.0 and _ran_cool <= 0.0 and not world.runner.is_running():
-		_crime(1)
+		_crime(1, Heat.STREET_MAX)
 		_ran_cool = 6.0
 
 
 # ------------------------------------------------------------------ heat
 
-func _crime(level: int) -> void:
+func _crime(level: int, cap := Heat.MAX, heard := 22.0) -> void:
 	if range_quiet:
 		return
 	if heat_hold:
 		return
-	world.heat.crime(level, Heat.MAX)
+	world.commit_crime(level, cap, heard)
 
 
 ## A shot rang out at `pos`: who heard it, who runs, how wanted Adi is.
@@ -572,7 +574,7 @@ func _gunfire_heard(pos: Vector3, loud: float) -> void:
 		if not u.leaving and u.body.global_position.distance_to(pos) < 100.0:
 			witnesses += 3
 	if witnesses > 0:
-		_crime(2)
+		_crime(2, Heat.MAX, loud)
 	if has_node("/root/Audio") and witnesses > 0:
 		get_node("/root/Audio").bark("panic", pos + Vector3(_rng.randf_range(-6, 6), 0, _rng.randf_range(-6, 6)), 2.5)
 
@@ -590,9 +592,12 @@ func _tick_people(delta: float) -> void:
 		if not v.in_use:
 			continue
 		if v.is_hostile():
-			v.goal = pp
+			if not v.is_police():
+				v.goal = pp
+			elif v.kind != "constable":        # PoliceChase tells the havaldars
+				v.goal = world.police.believed()
 			if do_los and v.is_alive():
-				v.sees_target = _los(v.global_position + Vector3(0, 1.5, 0), pp + Vector3(0, 1.3, 0))
+				v.sees_target = _los(v.global_position + Vector3(0, 1.5, 0), pp + Vector3(0, 1.3, 0)) and (not v.is_police() or world.police.knows())
 		v.tick(delta)
 		if v.is_hostile() and v.is_alive():
 			_hostile_attack(v, pp, delta)
@@ -611,7 +616,7 @@ func _tick_people(delta: float) -> void:
 				if v.ragdoll.mode == Ragdoll.Mode.LIMP:
 					simulating.append(v)
 			_:
-				if (v.kind == "cop" or v.kind == "encounter") and far > 90.0:
+				if v.is_police() and far > 90.0:
 					_retire(v)            # lost him; fresh ones come from nearer by
 				elif not v.is_hostile() and (far > CIV_FAR or (v.age > 25.0 and v.mind == Victim.Mind.WALK)):
 					_retire(v)
@@ -672,8 +677,8 @@ const ENEMY_GUN := {"goon_gun": [10.0, 1.6], "cop": [11.0, 1.4], "encounter": [1
 
 
 func _hostile_attack(v: Victim, pp: Vector3, _delta: float) -> void:
-	if _busy:
-		return
+	if _busy or v.kind == "constable":
+		return                     # he wants to grab Adi, not hurt him
 	var d := v.global_position.distance_to(pp)
 	if v.armed != "":
 		if v.sees_target and d < 30.0 and v.gun_cool <= 0.0:
@@ -729,14 +734,19 @@ func spawn_hostile(kind: String, pos: Vector3, gun := "") -> Victim:
 	return v
 
 
+## The khaki uniform.
+static func cop_outfit(i: int) -> Dictionary:
+	var o := Humanoid.outfit(Humanoid.SKINS[i % Humanoid.SKINS.size()], Color(0.66, 0.56, 0.38), Color(0.62, 0.52, 0.36), {"cap": true})
+	o["cols"][4] = Color(0.12, 0.09, 0.07)
+	o["cols"][5] = Color(0.66, 0.56, 0.38)
+	return o
+
+
 func _hostile_outfit(kind: String, i: int) -> Dictionary:
 	var skin: Color = Humanoid.SKINS[i % Humanoid.SKINS.size()]
 	match kind:
-		"cop":
-			var o := Humanoid.outfit(skin, Color(0.66, 0.56, 0.38), Color(0.62, 0.52, 0.36), {"cap": true})
-			o["cols"][4] = Color(0.12, 0.09, 0.07)
-			o["cols"][5] = Color(0.66, 0.56, 0.38)
-			return o
+		"cop", "constable":
+			return cop_outfit(i % 2)
 		"encounter":
 			return Humanoid.outfit(skin, [Color(0.2, 0.22, 0.26), Color(0.36, 0.3, 0.26), Color(0.9, 0.9, 0.88)][i % 3],
 				Color(0.18, 0.2, 0.28), {"bottom_tile": "denim", "body": "male_strong"})
@@ -755,16 +765,10 @@ func _armed_police(delta: float) -> void:
 	if cops.size() > want:
 		# stood down: they walk off and are gone once out of sight
 		for v: Victim in cops.slice(want):
-			if v.global_position.distance_to(world.player.global_position) > 25.0:
-				_retire(v)
-			else:
-				v.kind = "civilian"
-				v.armed = ""
-				v.body.set_aim("")
-				v.flee_from(world.player.global_position, 30.0)
+			walk_off(v)
 		return
 	_cop_t -= delta
-	if cops.size() >= want or _cop_t > 0.0 or fight_on:
+	if cops.size() >= want or _cop_t > 0.0 or fight_on or not world.police.knows():
 		return
 	_cop_t = 5.0
 	var at := _cop_spawn_point()
@@ -774,6 +778,20 @@ func _armed_police(delta: float) -> void:
 	spawn_hostile(kind, at, "pistol" if kind == "encounter" else "revolver")
 	if lvl >= 5 and cops.is_empty():
 		world.hud.toast("Encounter Squad. They don't do chai-paani.", 3.0)
+
+
+## A cop who is no longer after Adi goes his way, and is gone once out of sight.
+func walk_off(v: Victim) -> void:
+	if not v.is_alive() or v.global_position.distance_to(world.player.global_position) > 25.0:
+		if v.is_alive():
+			_retire(v)
+		return
+	v.kind = "civilian"
+	v.armed = ""
+	v._set_gun_mesh("")
+	v.body.set_aim("")
+	v.mind = Victim.Mind.WALK
+	v.flee_from(world.player.global_position, 30.0)
 
 
 func _cop_spawn_point() -> Vector3:

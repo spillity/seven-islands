@@ -473,3 +473,25 @@ up. Rain is one mesh that wraps round the camera in its shader, the puddles
 and the flood are one sheet of water. Missions ask for it with `weather`;
 outside them July and August have showers. The rain sound and wet footsteps
 read `weather.rain`.
+
+## The police (Dec 23 2026)
+
+- `Heat` (`src/game/heat.gd`, no nodes) holds the level and what the police
+  know: CHASE while a cop sees Adi, SEARCH (a circle round where he was last
+  seen, and the ride he was on) once they lose him. Its clock clears every
+  level at once. All tuning tables are at the top of the file.
+- Report a crime with `GameWorld.commit_crime(level)`, not `heat.crime()`:
+  it decides whether a cop saw it, a passer-by phones it in, or nobody did.
+  Missions that want the police at once still call `heat.crime()`.
+- `GameWorld.tick_wanted()` runs every frame however Adi travels, and tells
+  `PoliceChase` where he is, whether he is in a crowd (`hidden`) or carried
+  (`blind`).
+- `PoliceChase` (`src/traffic/police.gd`) must only use `believed()`, never
+  `target`, unless `knows()`. The jeeps tire the longer they are on his tail
+  (`tiredness()`). The havaldar who gets out is a `Victim` of kind
+  "constable". With `ram` and no `heat` the same class drives Pinto's cars.
+- `PoliceBooths`: roadside chowkis that take half the usual chai-paani.
+- Checks: `-- --new-game --cops-bot [--cops-levels=3 --cops-ways=taxi,foot
+  --cops-runs=N --cops-trace]` drives away with no tricks and reports how
+  often it gets away; `--cops-bot --cops-tricks [--cops-only=booth,crowd]
+  [--shots-out=DIR]` tries every way out once.

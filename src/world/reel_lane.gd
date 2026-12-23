@@ -4,7 +4,9 @@ extends Node3D
 ## its light. Lane space matches tools/art/reel/lane_plan.py: the reel's camera
 ## stands over the origin looking along -Z.
 
-const PIECES := ["street", "chawl", "stall", "bridge", "green", "props"]
+const PIECES := ["street", "chawl", "stall", "bridge", "green", "props", "beyond"]
+## In the map the road is trimmed to the site and the far scenery is the city's own.
+const SITE_PIECES := ["street_site", "chawl", "stall", "bridge", "green", "props"]
 const EYE := Vector3(0, 2.22, 0)
 
 ## Reel frame 1180 x 2300 px, focal length 2000 px, horizon at y 1032.
@@ -12,15 +14,18 @@ const EYE := Vector3(0, 2.22, 0)
 const NEAR := 0.05
 
 
+var in_map := false
+
+
 func _ready() -> void:
 	name = "ReelLane"
-	for p: String in PIECES:
+	for p: String in (SITE_PIECES if in_map else PIECES):
 		PaintedMesh.place(self, p, p.capitalize())
 	# the houses on the camera's side of the lane: they keep the stall in shade
 	var sh := MeshInstance3D.new()
 	sh.name = "ShadeSide"
 	var bm := BoxMesh.new()
-	bm.size = Vector3(70, 19, 1)
+	bm.size = Vector3(30 if in_map else 70, 19, 1)
 	sh.mesh = bm
 	sh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 	sh.position = Vector3(6, 9.5, 9)
@@ -45,7 +50,7 @@ func _haze(pos: Vector3, size: Vector2, col: Color) -> void:
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.albedo_texture = g
-	m.albedo_color = col
+	m.albedo_color = Color(col, col.a * (0.5 if in_map else 1.0))      # walked round, a thick card shows
 	m.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
 	m.disable_receive_shadows = true
 	var q := QuadMesh.new()

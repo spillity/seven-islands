@@ -26,6 +26,10 @@ const FAR := [
 ]
 
 
+var _idle: Array = []      ## [skeleton, head bone, head rotation, chest bone, chest rotation]
+var _t := 0.0
+
+
 func _ready() -> void:
 	name = "LaneCast"
 	for who: String in PLACES:
@@ -35,10 +39,25 @@ func _ready() -> void:
 		p.position = Vector3((d[0] - 590.0) / 2000.0 * d[1], d[2], -d[1])
 		p.rotation.y = d[3] * DEG
 		call("_" + who, p)
+		var sk := p.skeleton
+		var h := sk.find_bone("Head")
+		var n := sk.find_bone("Neck")
+		_idle.append([sk, h, sk.get_bone_pose_rotation(h), n, sk.get_bone_pose_rotation(n)])
 	for f: Array in FAR:
 		_walker("crowd%d" % f[0], f)
 	_bridge_crowd()
 	_vehicles()
+
+
+## Small head movements, so nobody stands like a statue. Hands stay put.
+func _process(dt: float) -> void:
+	_t += dt
+	for i in _idle.size():
+		var d: Array = _idle[i]
+		var a := _t * (0.7 + 0.13 * i) + i * 1.9
+		var turn := Vector3(sin(a * 1.3) * 0.035, sin(a) * sin(a * 0.31) * 0.09, sin(a * 0.7) * 0.025)
+		d[0].set_bone_pose_rotation(d[1], d[2] * Quaternion.from_euler(turn))
+		d[0].set_bone_pose_rotation(d[3], d[4] * Quaternion.from_euler(turn * 0.4))
 
 
 ## Model-space point behind a reel pixel at depth d.

@@ -235,6 +235,13 @@ def chawl():
     for a, b, c in ((3.8, 6.4, (0.36, 0.26, 0.22)), (10.2, 12.8, (0.30, 0.24, 0.24))):
         for y in np.arange(0, 3.4, 0.17):
             wall_box(paint, a, b, y, y + .15, -1.0, -0.94, np.asarray(c) * (0.85 + 0.2 * (int(y / .17) % 2)), None, 3)
+    # plain back and side, only seen from the block behind
+    b0, b1 = fp(0, 0, -9), fp(P.L1, 0, -9)
+    up = V(0, y1, 0)
+    e0, e1 = fp(0, 0, 0), fp(P.L1 + P.L2, 0, 0)
+    for p, q_ in ((b1, b0), (b0, e0), (e1, b1)):
+        w_ = np.linalg.norm(q_ - p)
+        pl.quad([p, q_, q_ + up, p + up], ((0, FACADE_H), (w_, FACADE_H), (w_, 0), (0, 0)), (.62, .56, .52), (6, 5))
     # roof slab, TV mast
     n = [fp(s, y1, -0.05) for s in np.linspace(0, L, 40)]
     ctr = fp(4, y1, -6)
@@ -426,8 +433,12 @@ def stall():
 
 # ----------------------------------------------------------------- street
 
-def street():
-    S = Set("street")
+SITE = (-14.0, 22.0, -50.0, 4.0)                 # lane-space ground the lane fills in the map: x0, x1, z0, z1
+
+
+def street(site=False):
+    """The road, footpath and kerb. `site` trims the road to SITE for the map."""
+    S = Set("street_site" if site else "street")
     k0, k1 = V(-.93, 0, -3.66), V(.44, 0, -4.06)
     d = unit(k1 - k0)                                   # kerb runs right and away
     n = V(d[2], 0, -d[0])
@@ -436,12 +447,16 @@ def street():
     q = lambda a, b, y: o + d * a + n * b + V(0, y, 0)
     tar, pav = S["tar"], S["paving"]
     # tar everywhere, dense near the camera so the shade can sit in it
-    for a0, a1, b0, b1, s in ((-14, 14, -10, 14, 24), (-60, 70, 14, 90, 20), (14, 70, -60, 14, 12), (-60, -14, -60, 14, 10), (-14, 14, -60, -10, 8)):
+    for a0, a1, b0, b1, s in ((-14, 14, -10, 14, 24), (-60, 70, 14, 90, 20), (14, 70, -60, 14, 12), (-60, -14, -60, 14, 10), (-14, 14, -60, -10, 8)) if not site else ():
         c = [q(a0, b0, 0), q(a1, b0, 0), q(a1, b1, 0), q(a0, b1, 0)]
         tar.quad(c, [[a0 / 5, -b0 / 5], [a1 / 5, -b0 / 5], [a1 / 5, -b1 / 5], [a0 / 5, -b1 / 5]], (1, 1, 1), (s, s))
+    if site:
+        x0, x1, z0, z1 = SITE
+        uv = [[(p - o) @ d / 5, -(p - o) @ n / 5] for p in (V(x0, 0, z1), V(x1, 0, z1), V(x1, 0, z0), V(x0, 0, z0))]
+        tar.quad([V(x0, 0, z1), V(x1, 0, z1), V(x1, 0, z0), V(x0, 0, z0)], uv, (1, 1, 1), (28, 40))
     pw, pr = 4.6, 6.0                                    # the stall's footpath island
     a1 = float((CR - o) @ d) + .12                        # it narrows past the stall
-    for x0, x1, dep in ((-14, a1, pw), (a1, pr, .98)):
+    for x0, x1, dep in ((-14 if not site else -11.5, a1, pw), (a1, pr, .98)):
         pav.quad([q(x0, .11, P.KERB), q(x1, .11, P.KERB), q(x1, dep, P.KERB), q(x0, dep, P.KERB)], [[x0 / 3, -.05], [x1 / 3, -.05], [x1 / 3, -dep / 3], [x0 / 3, -dep / 3]], (.62, .66, .58), (40, 16))
     S["paint"].box((q(a1, .98, P.KERB) + q(pr, .98, P.KERB)) / 2, (.05, .02, pr - a1), (.33, .25, .21), basis(d))
     kb = S["kerb"]
@@ -449,7 +464,7 @@ def street():
     px = lambda a: P.CX + P.F * q(a, 0, 0)[0] / -q(a, 0, 0)[2]
     aa = np.linspace(-1, 1, 2001)
     a0 = float(aa[np.argmin([abs(px(a) - 100) for a in aa])])               # a yellow block starts at reel column 100
-    for i in range(int((-14 - a0) / bl), int((pr - a0) / bl)):
+    for i in range(int(((-11.5 if site else -14) - a0) / bl), int((pr - a0) / bl)):
         a, w = a0 + i * bl, bl - .003
         u0 = 0.5 * ((i + 1) % 2)
         uv = [[u0 + .01, .98], [u0 + .49, .98], [u0 + .49, .02], [u0 + .01, .02]]
@@ -578,19 +593,10 @@ def leaves(m, ctr, r, count, size, seed, cols, shell=.55):
         m.add(q, [[0, 2, 1], [0, 3, 2]], np.array([[0, 1], [1, 1], [1, 0], [0, 0]]) * s, c, n=n)
 
 
-def green():
-    S = Set("green")
+def beyond():
+    """What only the reel's own frame needs: trees, palm and towers behind the bridge."""
+    S = Set("beyond")
     lf, bark = S["leaf"], S["paint"]
-    dk, lt = (.055, .068, .030), (.30, .27, .075)
-    # branch over the camera's right shoulder
-    D = 7.0
-    for i, (x, y, rx, ry, k) in enumerate(((760, 110, 70, 50, 70), (725, 215, 22, 30, 16), (860, 60, 190, 90, 260), (1040, 40, 200, 110, 330), (1150, 170, 110, 120, 200), (1000, 180, 150, 60, 170), (790, 170, 60, 60, 60), (930, 240, 70, 50, 70), (1160, 320, 34, 50, 36), (985, 285, 34, 34, 26), (770, 20, 90, 40, 70), (1130, 60, 120, 120, 200))):
-        leaves(lf, at(x, y, D + (i % 3) * .5), (rx / P.F * D, ry / P.F * D, .7), int(k * 5.0), .0195, i, ((.085, .085, .035), (.33, .29, .085)), .1)
-    for pts, r in (([(1300, -60), (1120, 40), (960, 70), (820, 60)], (.05, .012)), ([(1120, 40), (1150, 200), (1165, 330)], (.03, .008)), ([(1000, 60), (960, 160), (930, 240)], (.025, .008))):
-        bark.tube([at(x, y, D + .2) for x, y in pts], np.linspace(*r, len(pts)), (.10, .07, .06), 7)
-    # left tree in front of the chawl
-    for i, (x, y, rx, ry, k) in enumerate(((10, 520, 75, 75, 260), (-10, 610, 60, 50, 140), (38, 585, 34, 40, 80), (-40, 440, 60, 60, 110))):
-        leaves(lf, at(x, y, 13), (rx / P.F * 13, ry / P.F * 13, .8), int(k * 3.2), .055, 30 + i, (dk, (.34, .33, .08)), .2)
     # trees and palm beyond the bridge
     far = ((.085, .10, .07), (.22, .225, .14))
     for i, (x, y, rx, ry, d, k) in enumerate(((735, 640, 95, 80, 62, 520), (700, 700, 70, 60, 60, 240), (800, 650, 40, 50, 64, 140), (1165, 560, 65, 85, 60, 420), (1090, 610, 45, 32, 62, 160), (1200, 640, 70, 60, 60, 160))):
@@ -621,6 +627,25 @@ def green():
         for yy in np.arange(a[1] - 3, a[1] - 26, -3.2):
             for f in np.linspace(.14, .86, 5):
                 tw.box(V(a[0] + w * f, yy, -d + w / 2 + .1), (w * .09, 1.3, .1), np.asarray(c) * .86)
+    S.save(rays=0)
+
+
+def green():
+    S = Set("green")
+    lf, bark = S["leaf"], S["paint"]
+    dk, lt = (.055, .068, .030), (.30, .27, .075)
+    # branch over the camera's right shoulder
+    D = 7.0
+    for i, (x, y, rx, ry, k) in enumerate(((760, 110, 70, 50, 70), (725, 215, 22, 30, 16), (860, 60, 190, 90, 260), (1040, 40, 200, 110, 330), (1150, 170, 110, 120, 200), (1000, 180, 150, 60, 170), (790, 170, 60, 60, 60), (930, 240, 70, 50, 70), (1160, 320, 34, 50, 36), (985, 285, 34, 34, 26), (770, 20, 90, 40, 70), (1130, 60, 120, 120, 200))):
+        leaves(lf, at(x, y, D + (i % 3) * .5), (rx / P.F * D, ry / P.F * D, .7), int(k * 5.0), .0195, i, ((.085, .085, .035), (.33, .29, .085)), .1)
+    for pts, r in (([(1300, -60), (1120, 40), (960, 70), (820, 60)], (.05, .012)), ([(1120, 40), (1150, 200), (1165, 330)], (.03, .008)), ([(1000, 60), (960, 160), (930, 240)], (.025, .008))):
+        bark.tube([at(x, y, D + .2) for x, y in pts], np.linspace(*r, len(pts)), (.10, .07, .06), 7)
+    bark.tube([at(1300, -60, D + .2), V(3.5, 4.6, -7.3), V(3.7, 2.0, -7.3), V(3.75, 0, -7.3)], [.05, .09, .11, .16], (.21, .155, .13), 9)      # its trunk stands right of the frame
+    bark.tube([V(-4.5, 0, -13.2), V(-4.35, 2.6, -13.1), at(-20, 560, 13)], [.14, .11, .06], (.21, .155, .13), 8)
+    # left tree in front of the chawl
+    for i, (x, y, rx, ry, k) in enumerate(((10, 520, 75, 75, 260), (-10, 610, 60, 50, 140), (38, 585, 34, 40, 80), (-40, 440, 60, 60, 110))):
+        leaves(lf, at(x, y, 13), (rx / P.F * 13, ry / P.F * 13, .8), int(k * 3.2), .055, 30 + i, (dk, (.34, .33, .08)), .2)
+    S["paint"].tube([V(-6.35, 0, -20), V(-6.35, 10.2, -20)], [.13, .09], (.20, .15, .13), 8)
     # overhead wires: pole on the left to the chawl and the bridge
     w = S["paint"]
     def wire(a, b, sag, r=.016):
@@ -795,7 +820,7 @@ def main():
     OUT = os.path.join(sys.argv[1], "art", "lane")
     only = sys.argv[2:]
     import json
-    jobs = {"chawl": chawl, "stall": stall, "street": street, "bridge": bridge, "green": green, "props": props}
+    jobs = {"chawl": chawl, "stall": stall, "street": street, "bridge": bridge, "green": green, "beyond": beyond, "street_site": lambda: street(True), "props": props}
     for k, f in jobs.items():
         if only and k not in only:
             continue

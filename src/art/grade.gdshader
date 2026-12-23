@@ -9,8 +9,10 @@ uniform float sat = 1.45;
 uniform float contrast = 0.45;
 uniform vec3 warm = vec3(1.03, 0.99, 0.94);
 uniform float vignette = 0.2;
+uniform float strength = 1.0;                    // LaneLight fades the grade out
 void fragment() {
-	vec3 c = texture(screen_tex, SCREEN_UV).rgb;
+	vec3 src = texture(screen_tex, SCREEN_UV).rgb;
+	vec3 c = src;
 	c = c * warm;
 	c = c / (1.0 + c * 0.18);                    // soft highlight shoulder
 	c = pow(max(c, 0.0), vec3(gamma));
@@ -20,5 +22,5 @@ void fragment() {
 	c = lift + c * (gain - lift);
 	vec2 d = SCREEN_UV - 0.5;
 	c *= 1.0 - vignette * dot(d, d) * 1.6;
-	COLOR = vec4(c, 1.0);
+	COLOR = vec4(mix(src, c, strength), 1.0);
 }

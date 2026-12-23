@@ -316,6 +316,8 @@ func _ready() -> void:
 		add_child(TransitBot.new(self, shots_out))
 	elif OS.get_cmdline_user_args().has("--crash-bot"):   # collision soak
 		add_child(CrashBot.new(self))
+	elif OS.get_cmdline_user_args().has("--glitch-bot"):  # looks for visible glitches
+		add_child(GlitchBot.new(self))
 	elif OS.get_cmdline_user_args().has("--drive-bot"):   # street driving test
 		add_child(DriveBot.new(self, shots_out))
 	elif DisplayServer.get_name() != "headless" and not cfg.is_touch():

@@ -95,6 +95,8 @@ func _begin(k: int) -> void:
 	else:
 		m = MissionDefs.by_id(id).duplicate()
 	var s: Dictionary = m.steps[k].duplicate()
+	for j in k + 1:                     # the sky as it would be by then
+		m["weather"] = m.steps[j].get("weather", m.get("weather", {}))
 	s.erase("if_flag")
 	s.erase("unless_flag")
 	var at: Vector3 = m.start

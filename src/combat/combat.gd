@@ -92,6 +92,11 @@ func setup(w: Node) -> void:
 		v.retire()
 		v.died.connect(_on_died)
 		pool.append(v)
+	# dress the armed police now, not in the middle of a chase
+	for i in 4:
+		Humanoid.mesh_for(_hostile_outfit("encounter", i))
+		if i < 2:
+			Humanoid.mesh_for(_hostile_outfit("cop", i))
 	arsenal.load_dict(w.state.guns)
 	arsenal.changed.connect(_sync_gun)
 	hud = CombatHud.new()
@@ -711,7 +716,9 @@ func damage_player(dmg: float, from: Vector3) -> void:
 ## Spawn a hostile at `pos` (kind goon_melee, goon_gun, cop, encounter).
 func spawn_hostile(kind: String, pos: Vector3, gun := "") -> Victim:
 	var v := Victim.new()
-	v.setup(0, _hostile_outfit(kind, hostiles.size()))
+	var dress := _hostile_outfit(kind, hostiles.size())
+	Humanoid.mesh_for(dress)
+	v.setup(0, dress)
 	add_child(v)
 	var to: Vector3 = world.player.global_position - pos
 	to.y = 0.0

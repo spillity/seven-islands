@@ -11,6 +11,7 @@ const GOON_CAR := "patthar"
 var world: Node3D
 var runner: MissionRunner
 var banter: Banter
+var _waiting: Humanoid           ## who is standing at the next stop
 var game: MiniGame
 var goons: PoliceChase
 var parade: ParadeStage
@@ -75,6 +76,8 @@ func on_step(s: Dictionary) -> void:
 	goons.set_level(int(s.get("pursuit", 0)))
 	if s.has("bring"):
 		_bring(s.bring, s.pos)
+	if s.has("meet"):
+		_wait_there(s.meet, s.pos)
 	if s.type == "tail":
 		_start_tail(s)
 	elif s.type in GAMES:
@@ -85,6 +88,26 @@ func on_step(s: Dictionary) -> void:
 		world.hud.gauge = {}
 	if s.type != "stall" and world.hud.meter_text.begins_with("DELAY"):
 		world.hud.meter_text = ""
+
+
+## "meet": somebody is standing where Adi is heading, looking out for him.
+## They stay until the next one is out, or the mission ends.
+func _wait_there(who: String, at: Vector3) -> void:
+	var before := _waiting
+	_waiting = SceneCast.create(who)
+	_waiting.set_shadows(true)
+	world.add_child(_waiting)
+	var spot := at
+	for a in 8:
+		var p := at + Vector3(sin(a * TAU / 8.0), 0, cos(a * TAU / 8.0)) * 1.6
+		if not MapData.get_map().in_building(p, 0.5) and not MapData.get_map().off_road(at, 0.0) == not MapData.get_map().off_road(p, 0.0):
+			spot = p
+			break
+	var to: Vector3 = world.adi_spot() - spot
+	_waiting.global_transform = Transform3D(Basis.looking_at(Vector3(to.x, 0, to.z).normalized(), Vector3.UP), Vector3(spot.x, Footing.height(world.get_world_3d().direct_space_state, spot + Vector3(0, 0.3, 0)), spot.z))
+	_waiting.acting().act("wave")
+	if before:
+		world.get_tree().create_timer(12.0).timeout.connect(before.queue_free)
 
 
 ## Before every runner.tick.
@@ -119,6 +142,9 @@ func clear() -> void:
 		world.hud.meter_text = ""
 	_close_game()
 	_close_parade()
+	if _waiting:
+		_waiting.queue_free()
+		_waiting = null
 
 
 ## The last thing carried got there: say how much of it did.
@@ -167,6 +193,15 @@ func _get_off() -> void:
 		world.player.exit_vehicle()
 
 
+## A scene that ran into this game puts its own camera and Adi back as it
+## closes; the picture is the game's.
+func take_screen() -> void:
+	if not busy():
+		return
+	_hide_play(true)
+	(game.stage.camera if game else parade.camera).current = true
+
+
 func _hide_play(hidden: bool) -> void:
 	world.player.visible = not hidden
 	world.hud.visible = not hidden
@@ -177,6 +212,8 @@ func _hide_play(hidden: bool) -> void:
 	else:
 		world.cam.camera.current = true
 		world.crowd.keep_out = []
+		for n in world.npcs.npcs:
+			n.visible = true
 
 
 func _open_game(s: Dictionary) -> void:
@@ -205,6 +242,7 @@ func _close_game() -> void:
 		game.close()
 	game.queue_free()
 	game = null
+	world.weather.surge = 0.0
 	_hide_play(false)
 
 
@@ -216,9 +254,15 @@ func _open_parade(s: Dictionary) -> void:
 	_close_parade()
 	_get_off()
 	var p: Dictionary = s.parade
-	parade = ParadeStage.new()
-	world.add_child(parade)
-	if not parade.setup(p.get("kind", "bus"), p.from, p.to, world.state.month(), p.get("who", []), p.get("banner", "")):
+	if p.kind in ["troupe", "wash"]:
+		var troupe := TroupeStage.new()
+		parade = troupe
+		world.add_child(troupe)
+		troupe.gather(p.kind, world.open_ground(p.get("at", world.adi_spot()), 7.0), p.who)
+	else:
+		parade = ParadeStage.new()
+		world.add_child(parade)
+	if not parade is TroupeStage and not parade.setup(p.get("kind", "bus"), p.from, p.to, world.state.month(), p.get("who", []), p.get("banner", "")):
 		parade.queue_free()
 		parade = null
 		return
@@ -247,6 +291,9 @@ func _close_parade() -> void:
 
 
 func _process(_delta: float) -> void:
+	if game:
+		for n in world.npcs.npcs:       # nobody strolls through the picture
+			n.visible = not world.crowd.keep_out.any(func(k: Array) -> bool: return n.global_position.distance_to(k[0]) < k[1])
 	if parade == null:
 		return
 	world.scene_focus = parade.position_now()

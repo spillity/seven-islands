@@ -35,7 +35,10 @@ void fragment() {
 	METALLIC = 0.0;
 	SPECULAR = 0.8;
 	EMISSION = refl * mix(0.25, 1.0, f) * (1.0 - dust);
-	ALPHA = clamp(mix(0.38, 0.95, f) + dust, 0.0, 1.0);
+	// a bus's long windows would show the whole street through it: darker glass
+	float base = COLOR.a < 0.99 ? COLOR.a : 0.38;
+	ALBEDO = mix(ALBEDO, ALBEDO * 0.4, step(0.5, base));
+	ALPHA = clamp(mix(base, 0.95, f) + dust, 0.0, 1.0);
 #ifdef DAMAGED
 	// crazed round the blow, and a jagged hole where it was worst
 	float near = glass_hurt(v_obj);

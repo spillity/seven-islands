@@ -30,6 +30,7 @@ static func _make(shader_path: String, name: String) -> ShaderMaterial:
 static func world() -> ShaderMaterial:
 	if _world == null:
 		_world = _make("res://src/art/city.gdshader", "city_atlas")
+		_world.set_shader_parameter("grime", 0.65)
 	return _world
 
 

@@ -7,6 +7,7 @@ uniform sampler2D atlas : source_color, filter_linear_mipmap, repeat_disable;
 uniform sampler2D strokes : filter_linear_mipmap, repeat_enable, hint_default_white;
 uniform float dab = 0.26;            // strength of the brush dabs
 uniform float dab_scale = 0.55;      // dab tiles per metre
+uniform float grime = 0.0;           // monsoon mould and rain marks on walls
 uniform float grid = 16.0;
 uniform float max_lod = 2.0;
 uniform float texel_per_tile = 32.0;   // stop mips before neighbouring tiles bleed in
@@ -44,6 +45,13 @@ vec3 dabs(vec3 base) {
 	vec2 p = an.y > max(an.x, an.z) ? v_obj.xz : (an.x > an.z ? v_obj.zy : v_obj.xy);
 	vec3 s = texture(strokes, p * dab_scale).rgb;
 	base = dusk_tint(base);
+	if (grime > 0.001 && an.y < 0.5) {
+		// big soft patches, and marks drawn out by the rain
+		float m = texture(strokes, p * 0.045 + 0.37).r * 0.6 + texture(strokes, p * vec2(0.21, 0.035)).g * 0.55;
+		float st = texture(strokes, p * vec2(0.55, 0.045) + 0.11).r;
+		float d = smoothstep(0.58, 0.84, m) * 0.8 + smoothstep(0.60, 0.95, st) * 0.45;
+		base = mix(base, base * vec3(0.40, 0.33, 0.31), clamp(d * grime, 0.0, 0.85));
+	}
 	return base * clamp(1.0 + ((s.r - 0.5) * 0.7 + (s.g - 0.5) * 0.3) * dab * 1.5, 0.3, 1.9);
 }
 #endif

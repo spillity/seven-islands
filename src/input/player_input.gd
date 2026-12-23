@@ -9,6 +9,7 @@ var sprint := false
 var interact := false         ## edge: true for one frame when enter/exit is pressed
 var throttle := 0.0           ## 0..1
 var brake := 0.0              ## 0..1 (also reverse when stopped)
+var handbrake := false        ## held: locks the rear wheels
 var steer := 0.0              ## -1 left .. 1 right
 var horn := false
 ## combat (src/combat/)
@@ -37,6 +38,7 @@ func clear() -> void:
 	throttle = 0.0
 	brake = 0.0
 	steer = 0.0
+	handbrake = false
 	horn = false
 	aim = false
 	fire = false
@@ -54,6 +56,7 @@ func copy_from(o: PlayerInput) -> void:
 	throttle = o.throttle
 	brake = o.brake
 	steer = o.steer
+	handbrake = o.handbrake
 	horn = o.horn
 	aim = o.aim
 	fire = o.fire

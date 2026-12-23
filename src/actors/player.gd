@@ -25,6 +25,7 @@ var aiming := false            ## combat: gun up, walk slower facing the crossha
 
 func _ready() -> void:
 	name = "Player"
+	process_physics_priority = 10    # after the vehicle has moved and leaned this tick
 	collision_layer = 16
 	collision_mask = 1 | 2 | 8 | 32
 	floor_snap_length = 0.3

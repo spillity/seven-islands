@@ -134,6 +134,7 @@ func update(delta: float, input: PlayerInput, busy: bool) -> void:
 	var on_foot: bool = player.in_vehicle == null and not world.transit.riding() and world.ride == null
 	arsenal.tick(delta)
 	_punch_cool = maxf(0.0, _punch_cool - delta)
+	_ran_cool = maxf(0.0, _ran_cool - delta)
 	_hurt_t += delta
 	if _hurt_t > REGEN_DELAY and hp < MAX_HP:
 		hp = minf(MAX_HP, hp + REGEN_RATE * delta)
@@ -459,6 +460,66 @@ func punch() -> void:
 		_crime(1 if res == "hurt" else 2)
 		best.flee_from(p, 10.0)
 	_crime_for_hit(best, res if res == "dead" else "", was)
+
+
+# ------------------------------------------------------------------ road accidents
+
+const HIT_SPEED := 2.2             ## m/s: slower than this they just step aside
+const BODY_KG := 60.0
+var _ran_cool := 0.0
+
+
+## People in the way of vehicle `v` this tick are knocked down; returns how
+## many. `mine`: Adi is driving, so it can be a crime.
+func run_over(v: Vehicle, mine: bool) -> int:
+	var sp := v.linear_velocity.length()
+	if sp < HIT_SPEED:
+		return 0
+	var hit_now: Array[Victim] = []
+	for npc: Npc in world.npcs.npcs:
+		if v.covers(npc.global_position):
+			var xf := npc.global_transform
+			var who: int = npc.get_meta("variant", npc.get_index())
+			world.npcs.retire_npc(npc)
+			hit_now.append(_promote(xf, who))
+	for i: int in world.crowd.near(v.global_position, 7.0):
+		var xf: Transform3D = world.crowd.walker_xf(i)
+		if v.covers(xf.origin, 0.15):
+			world.crowd.remove_walker(i)
+			hit_now.append(_promote(xf, _variant_for(world.crowd.body_of(i))))
+	for w in pool + hostiles:
+		if w.in_use and w.is_alive() and not (w in hit_now) and v.covers(w.global_position, 0.1):
+			hit_now.append(w)
+	var dir := v.linear_velocity / sp
+	for w in hit_now:
+		var side := w.global_position - v.global_position
+		side -= dir * side.dot(dir)
+		side.y = 0.0
+		var push := (dir * sp * 0.75 + side.normalized() * 1.5 + Vector3.UP * minf(sp * 0.16, 2.2)) * BODY_KG * 0.35
+		var res := w.knock_down(clampf((sp - 3.0) * 6.5, 4.0, 130.0), push, v.global_position)
+		if res != "":
+			_sfx("bullet_hit_body" if sp > 9.0 else "punch_2", w.global_position)
+			if res == "dead" and blood:
+				fx.splat(w.global_position + dir * 0.4, 0.4)
+			if mine:
+				_road_crime(w, res, sp)
+			v.lose_momentum(BODY_KG)
+	return hit_now.size()
+
+
+## A knock is an accident; killing someone, or hitting a cop, is not. During
+## a mission a light knock never brings the police.
+func _road_crime(w: Victim, res: String, sp: float) -> void:
+	if res == "dead":
+		kills += 1
+		if not w.is_hostile():
+			civ_kills += 1
+		_crime(2)
+	elif w.kind == "cop":
+		_crime(2)
+	elif sp > 7.0 and _ran_cool <= 0.0 and not world.runner.is_running():
+		_crime(1)
+		_ran_cool = 6.0
 
 
 # ------------------------------------------------------------------ heat

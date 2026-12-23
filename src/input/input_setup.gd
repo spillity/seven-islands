@@ -10,7 +10,7 @@ const ACTIONS := {
 	"sprint": [KEY_SHIFT],
 	"interact": [KEY_F, KEY_E],
 	"horn": [KEY_H],
-	"brake": [KEY_SPACE],
+	"handbrake": [KEY_SPACE],
 	"reload": [KEY_R],
 	"cycle_gun": [KEY_Q],
 	"swap_shoulder": [KEY_X],
@@ -44,7 +44,8 @@ func read_desktop(out: PlayerInput) -> void:
 	out.interact = Input.is_action_just_pressed("interact")
 	out.horn = Input.is_action_pressed("horn")
 	out.throttle = maxf(0.0, v.y)
-	out.brake = maxf(maxf(0.0, -v.y), 1.0 if Input.is_action_pressed("brake") else 0.0)
+	out.brake = maxf(0.0, -v.y)
+	out.handbrake = Input.is_action_pressed("handbrake")
 	out.steer = v.x
 	out.look = _mouse_look
 	_mouse_look = Vector2.ZERO

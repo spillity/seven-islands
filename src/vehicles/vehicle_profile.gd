@@ -33,7 +33,11 @@ extends Resource
 @export var gears := 0                 ## 0 = gearless
 @export var shift_dip := 0.15          ## seconds of reduced thrust per gear change
 @export var lean_max := 30.0           ## two-wheelers: visual lean limit
-@export var lean_rate := 8.0
+@export var lean_rate := 90.0          ## two-wheelers: degrees per second the rider can tip it in
+@export var coast := 0.8               ## m/s² lost off the throttle (engine braking)
+@export var throttle_rate := 4.0       ## how fast the engine answers, per second
+@export var brake_rate := 5.0          ## how fast the brakes bite, per second
+@export var yaw_snap := 4.0            ## how eagerly the body follows the front wheels
 @export var roll_per_g := 0.0          ## visual body roll, degrees per g of cornering
 @export var dive_per_g := 0.0          ## visual pitch under braking / launch, degrees per g
 ## Three-wheelers: an inner wheel lifts past tip_lift m/s² cornering above

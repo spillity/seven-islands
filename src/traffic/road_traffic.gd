@@ -381,6 +381,14 @@ func take(c: Car) -> Dictionary:
 	return out
 
 
+## Sends every vehicle within `r` of `p` round the corner, so a scene can be
+## played there. Only call it on a cut: they go at once.
+func clear_around(p: Vector3, r: float) -> void:
+	for c in cars:
+		if c.body.global_position.distance_to(p) < r:
+			_spawn(c, SPAWN_MIN)
+
+
 func _drive(c: Car, delta: float) -> void:
 	if c.walker and c.driver:
 		c.driver.set_speed(c.speed)

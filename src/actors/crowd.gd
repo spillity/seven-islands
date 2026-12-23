@@ -250,7 +250,15 @@ func instance_total() -> int:
 	return _xfs.size()
 
 
+## Circles nobody is drawn in while a scene is being played: [Vector3, radius].
+var keep_out: Array = []
+
+
 func _xf(i: int, xf: Transform3D) -> void:
+	for k in keep_out:
+		if Vector2(xf.origin.x - k[0].x, xf.origin.z - k[0].z).length_squared() < k[1] * k[1]:
+			xf.origin.y = -50.0
+			break
 	_xfs[i] = xf
 
 

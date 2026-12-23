@@ -52,19 +52,6 @@ const DRIVER := {
 const VICTIM_SHOUTS := ["अबे चोर! पुलिस! पुलिस!", "मेरी गाड़ी! पकड़ो साले को!", "अरे रुक, हरामखोर!"]
 const MAX_BORROWED := 3
 
-const GIVER_LOOKS := {
-	"Aai": [Color(0.5, 0.34, 0.24), Color(0.62, 0.15, 0.3), Color(0.62, 0.15, 0.3), Color(0.08, 0.06, 0.05), Color(0.1, 0.08, 0.06)],
-	"ZipZap": [Color(0.45, 0.3, 0.22), Color(0.95, 0.45, 0.1), Color(0.15, 0.15, 0.2), Color(0.05, 0.05, 0.05), Color(0.1, 0.08, 0.06)],
-	"Pandu-kaka": [Color(0.42, 0.28, 0.2), Color(0.88, 0.85, 0.78), Color(0.88, 0.85, 0.78), Color(0.6, 0.6, 0.58), Color(0.25, 0.2, 0.15)],
-	"Tanvi": [Color(0.52, 0.36, 0.26), Color(0.85, 0.75, 0.25), Color(0.2, 0.25, 0.45), Color(0.05, 0.04, 0.03), Color(0.15, 0.1, 0.08)],
-	"Bhau": [Color(0.4, 0.27, 0.2), Color(0.95, 0.9, 0.8), Color(0.95, 0.9, 0.8), Color(0.05, 0.05, 0.05), Color(0.8, 0.45, 0.1)],
-	"Juhi": [Color(0.55, 0.38, 0.28), Color(0.95, 0.5, 0.15), Color(0.85, 0.8, 0.7), Color(0.05, 0.04, 0.03), Color(0.3, 0.2, 0.15)],
-	"Pinto": [Color(0.5, 0.35, 0.26), Color(0.2, 0.3, 0.7), Color(0.15, 0.15, 0.2), Color(0.06, 0.05, 0.05), Color(0.6, 0.45, 0.2)],
-	"Havaldar Shinde": [Color(0.45, 0.31, 0.23), Color(0.72, 0.62, 0.42), Color(0.72, 0.62, 0.42), Color(0.08, 0.07, 0.06), Color(0.1, 0.08, 0.06)],
-	"Rhea": [Color(0.7, 0.55, 0.45), Color(0.96, 0.85, 0.88), Color(0.9, 0.9, 0.92), Color(0.25, 0.15, 0.1), Color(0.95, 0.95, 0.95)],
-	"Salim-chacha": [Color(0.48, 0.33, 0.25), Color(0.92, 0.92, 0.9), Color(0.3, 0.3, 0.32), Color(0.75, 0.75, 0.72), Color(0.2, 0.15, 0.1)],
-	"Mehta-sir": [Color(0.6, 0.45, 0.36), Color(0.12, 0.12, 0.14), Color(0.35, 0.3, 0.25), Color(0.3, 0.3, 0.3), Color(0.15, 0.1, 0.08)],
-}
 
 var cfg: Node
 var state: StoryState
@@ -271,6 +258,7 @@ func _ready() -> void:
 	ui.add_child(dialogue)
 	dialogue.finished.connect(_on_dialogue_finished)
 	cutscene = CutscenePlayer.new()
+	cutscene.world = self
 	add_child(cutscene)
 	cutscene.finished.connect(_on_cutscene_finished)
 	runner.pay_requested.connect(_on_pay_requested)
@@ -467,13 +455,13 @@ func _place_givers() -> void:
 	var running_giver: String = runner.mission.get("giver", "") if runner.is_running() else ""
 	for m in MissionDefs.available(state):
 		var g: String = m.giver
-		if placed.has(g) or g == running_giver or not GIVER_LOOKS.has(g):
+		if placed.has(g) or g == running_giver:
 			continue
 		placed[g] = true
 		var h: Humanoid = giver_npcs.get(g)
 		if h == null:
 			var outfit = Humanoid.giver_outfit(g)
-			h = Humanoid.create(0, outfit if not outfit.is_empty() else GIVER_LOOKS[g])
+			h = Humanoid.create(0, outfit)
 			h.name = "Giver_" + g
 			add_child(h)
 			giver_npcs[g] = h
@@ -589,14 +577,11 @@ func _on_step_started(s: Dictionary) -> void:
 		"give":
 			combat.give(str(s.gun), int(s.get("rounds", -1)))
 		"talk":
-			dialogue.open(s)
-			_frame_talk(s.get("speaker", ""))
+			_play_scene(s)
 		"rhythm":
 			rhythm.open(s)
 		"cutscene":
-			hud.visible = false
-			touch.visible = false
-			cutscene.play(s.shots, dialogue)
+			_play_scene(s)
 		"escape":
 			combat.release_heat()
 			heat.crime(int(s.level))
@@ -720,26 +705,84 @@ func _on_reel_finished(score: float) -> void:
 		get_tree().create_timer(2.0).timeout.connect(func() -> void: runner.reel_done(score))
 
 
-## Over-the-shoulder framing for a talk: turn Adi to the speaker and put
-## the camera behind him, looking at them.
-func _frame_talk(speaker: String) -> void:
-	var h: Node3D = giver_npcs.get(speaker)
-	if companion and speaker == runner.mission.get("companion", ""):
-		h = companion.body
-	if player.in_vehicle:
+# ------------------------------------------------------------------ scenes
+
+var scene_focus := Vector3.INF     ## the city loads around a scene elsewhere
+
+
+func _play_scene(s: Dictionary) -> void:
+	hud.visible = false
+	touch.visible = false
+	combat.hud.visible = false
+	objective_marker.visible = false
+	cutscene.play(s, dialogue, str(runner.mission.get("id", "")))
+
+
+## Where Adi is, for a scene.
+func adi_spot() -> Vector3:
+	return _focus_adi()
+
+
+func scene_focus_now() -> Vector3:
+	return _focus()
+
+
+## A talk that happens in the saddle: Adi is on a vehicle and the other half
+## is riding with him or sitting in the car he has just caught.
+func seated_talk(s: Dictionary) -> bool:
+	if player.in_vehicle == null:
+		return false
+	var who: String = s.get("speaker", "")
+	return (companion != null and who == runner.mission.get("companion", "")) or chase is CarChase
+
+
+func seated_people(s: Dictionary) -> Dictionary:
+	var out := {"Adi": player.body}
+	var who: String = s.get("speaker", "")
+	if chase is CarChase and who.begins_with("Builder's"):
+		out[who] = (chase as CarChase).driver
+	elif companion:
+		out[str(runner.mission.companion)] = companion.body
+	return out
+
+
+## Nobody walks or drives through the set. Called on a cut.
+func clear_set(center: Vector3) -> void:
+	crowd.keep_out = [[center, 4.2]]
+	traffic.clear_around(center, 16.0)
+
+
+func _keep_set_clear() -> void:
+	var c := get_viewport().get_camera_3d()
+	if cutscene.stage.seated or c == null:
 		return
-	if h == null and chase and speaker.begins_with("Builder's"):
-		h = chase
-	if h == null:
-		return
-	var from := player.global_position
-	var to := h.global_position - from
-	to.y = 0
-	if to.length() < 0.3 or to.length() > 12.0:
-		return
-	player.body.basis = Basis.looking_at(to.normalized(), Vector3.UP)
-	cam.yaw = atan2(-to.x, -to.z) + 0.35
-	cam.pitch = -0.08
+	var from := cutscene.stage.center
+	crowd.keep_out = [[from, 4.2], [c.global_position, 1.6], [c.global_position.lerp(from, 0.5), 1.6]]
+	for n in npcs.npcs:
+		var clear := true
+		for k in crowd.keep_out:
+			clear = clear and n.global_position.distance_to(k[0]) > k[1]
+		n.visible = clear
+
+
+## The set is struck: Adi stands where he stood in the scene if that was
+## here, and play goes on from behind him.
+func after_scene(mark: Vector3, yaw: float) -> void:
+	crowd.keep_out = []
+	for n in npcs.npcs:
+		n.visible = true
+	scene_focus = Vector3.INF
+	hud.visible = true
+	touch.visible = cfg.is_touch()
+	combat.hud.visible = true
+	if player.in_vehicle == null and mark != Vector3.INF and mark.distance_to(player.global_position) < 26.0:
+		player.global_position = mark + Vector3(0, 0.05, 0)
+		player.velocity = Vector3.ZERO
+		player.body.basis = Basis(Vector3.UP, yaw)
+		player.reset_physics_interpolation()
+		cam.yaw = yaw
+		cam.pitch = -0.1
+		cam.snap()
 
 
 func _on_dialogue_finished(choice: int) -> void:
@@ -753,10 +796,11 @@ func _on_dialogue_finished(choice: int) -> void:
 	runner.talk_done(choice)
 
 
-func _on_cutscene_finished() -> void:
-	hud.visible = true
-	touch.visible = cfg.is_touch()
-	runner.cutscene_done()
+func _on_cutscene_finished(choice: int) -> void:
+	if runner.step_type() == "talk":
+		runner.talk_done(choice)
+	else:
+		runner.cutscene_done()
 
 
 func _on_pay_requested(amount: int) -> void:
@@ -848,6 +892,7 @@ func _show_credits() -> void:
 
 
 func _on_mission_failed(m: Dictionary, reason: String) -> void:
+	cutscene.abort()
 	_failed_reason = reason
 	state.money += _paid_in_mission   # a retry asks for the payment again
 	_paid_in_mission = 0
@@ -1050,6 +1095,8 @@ func _process(delta: float) -> void:
 		_tidy_borrowed(focus)
 	BlockStreamer.update_focus(focus)
 	_crowd_threats(focus)
+	if cutscene.active:
+		_keep_set_clear()
 	crowd.update_crowd(delta, focus)
 	transit.update(delta, focus)   # transit
 	if runner.is_running():
@@ -1080,6 +1127,10 @@ var _map_closed_f := -10       ## Esc that closed the map must not also open the
 
 
 func _focus() -> Vector3:
+	return scene_focus if scene_focus != Vector3.INF else _focus_adi()
+
+
+func _focus_adi() -> Vector3:
 	return player.in_vehicle.global_position if player.in_vehicle else player.global_position
 
 
@@ -1135,6 +1186,7 @@ func _physics_process(delta: float) -> void:
 		traffic.sirens.append({"pos": cc.global_position, "fwd": cc.heading()})
 	if chase is CarChase:
 		traffic.obstacles.append({"pos": chase.global_position, "vel": Vector3.ZERO, "radius": 1.4})
+	traffic.obstacles.append_array(cutscene.road_blocks)
 	transit.add_obstacles(traffic.obstacles)   # transit: queue behind buses, wait at crossings
 
 

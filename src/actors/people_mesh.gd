@@ -136,6 +136,49 @@ static func build(sex: String, o: Dictionary) -> ArrayMesh:
 	return im.get_mesh()
 
 
+## How far each vertex goes with the jaw, 0..1: all of the lower lip and the
+## chin, fading out along the jaw line and to nothing on the neck. MakeHuman's
+## face runs down the U axis with the mouth's opening at u = 0.909; the inside
+## of the lower lip is its own patch at u 0.82 to 0.86, v below 0.045.
+static func _jaw_weights(verts: Array, uv: Array, bones: Array) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	out.resize(verts.size())
+	# mouth height and the lip corners, from the vertices on the opening
+	var my := 0.0
+	var mz := 0.0
+	var n := 0
+	for i in verts.size():
+		if absf(uv[i][0] - 0.909) < 0.006 and absf(uv[i][1] - 0.483) < 0.012:
+			my += verts[i][1]
+			mz += verts[i][2]
+			n += 1
+	if n == 0:
+		return out
+	my /= n
+	mz /= n
+	for i in verts.size():
+		var b := int(bones[i][0])
+		if b != 5 and b != 4:
+			continue
+		var u: float = uv[i][0]
+		var v: float = uv[i][1]
+		var inner := u > 0.82 and u < 0.862 and v < 0.05
+		var x := absf(float(verts[i][0]))
+		var dy: float = my - float(verts[i][1])
+		var dz: float = float(verts[i][2]) - mz          # back from the lips
+		if inner:
+			out[i] = 1.0 - smoothstep(0.018, 0.03, x)
+			continue
+		if u < 0.909 or v < 0.2 or dy < -0.004:
+			continue
+		# corners of the mouth stay; the chin moves whole; the cheek line follows less
+		var side := 1.0 - smoothstep(0.016 + clampf(dy, 0.0, 0.03) * 1.1, 0.034 + clampf(dy, 0.0, 0.05) * 0.9, x)
+		var back := 1.0 - smoothstep(0.03, 0.075, dz)
+		var neck := 1.0 - smoothstep(0.055, 0.085, dy)
+		out[i] = side * back * neck
+	return out
+
+
 ## Region slot for a body vertex: 0 skin, 1 top, 2 bottom, 4 shoes; 7 = face.
 static func _region(p: Vector3, bone: int, ctx: Dictionary) -> int:
 	var hd: Array = ctx.hd
@@ -187,6 +230,10 @@ static func _emit(st: SurfaceTool, part: Dictionary, ctx: Dictionary, region: Ca
 		4: [MeshBuilder.encode_tile("cloth"), 0.2],
 	}
 	var white_t := MeshBuilder.encode_tile("white")
+	# lower lip and chin follow the jaw (see `jaw` in people.gdshader)
+	var jaw := PackedFloat32Array()
+	if not mh_uv.is_empty() and o.get("detail", "") == "full":
+		jaw = _jaw_weights(verts, mh_uv, bones)
 	var reg := PackedInt32Array()
 	reg.resize(verts.size())
 	for i in verts.size():
@@ -210,7 +257,7 @@ static func _emit(st: SurfaceTool, part: Dictionary, ctx: Dictionary, region: Ca
 			if sink < -0.014:
 				q += nn * (-0.014 - sink)
 			p = q
-		return [p, nn, bw, float(INFLATE.get(reg[k], 0.0)), uvk]
+		return [p, nn, bw, float(INFLATE.get(reg[k], 0.0)), uvk, jaw[k] if not jaw.is_empty() else 0.0]
 	var put := func(r: int, rec: Array) -> void:
 		var p: Vector3 = rec[0]
 		var nn: Vector3 = rec[1]
@@ -232,7 +279,7 @@ static func _emit(st: SurfaceTool, part: Dictionary, ctx: Dictionary, region: Ca
 				t2 = tt[0]
 				uv = Vector2(p.x + p.z, -p.y) / float(tt[1])
 				p += nn * float(rec[3])
-		col.a = 1.0
+		col.a = 1.0 - (float(rec[5]) if rec.size() > 5 and r == 0 else 0.0)
 		# kind for the people shader: 0 cloth, 1 skin, 2 eye
 		var kind := 1.0 if r == 0 or r == 7 else (2.0 if r == 6 else 0.0)
 		var muv: Vector2 = rec[4] if rec.size() > 4 else Vector2.ZERO
@@ -332,7 +379,7 @@ static func _mix(a: Array, b: Array, t: float) -> Array:
 	var na: Vector3 = a[1]
 	var ua: Vector2 = a[4] if a.size() > 4 else Vector2.ZERO
 	var ub: Vector2 = b[4] if b.size() > 4 else Vector2.ZERO
-	return [pa.lerp(b[0], t), na.lerp(b[1], t).normalized(), top, 0.0, ua.lerp(ub, t)]
+	return [pa.lerp(b[0], t), na.lerp(b[1], t).normalized(), top, 0.0, ua.lerp(ub, t), 0.0]
 
 
 static func _dominant(bw: Dictionary) -> int:

@@ -1,0 +1,172 @@
+class_name SceneStage
+extends Node3D
+## Where a scene happens: finds open ground near a story place with room for
+## everyone and for the camera, keeps the marks, and brings actors on and off.
+##
+## The stage has its own directions: x runs from Adi to the person he is
+## talking to, z points at the side the camera works from (it never crosses
+## to the other side, so people keep looking the same way across the cut).
+
+const SOLID := 1 | 2 | 8 | 32        ## walls, traffic, vehicles, props
+## Marks in the order people are given them: Adi, the other half of the
+## conversation, then a loose half circle behind them, open to the camera.
+const MARKS: Array[Vector2] = [Vector2(-0.62, 0.10), Vector2(0.62, 0.0), Vector2(0.12, -0.85), Vector2(1.45, -0.62),
+	Vector2(-1.38, -0.72), Vector2(0.86, -1.55), Vector2(-0.66, -1.62), Vector2(2.10, -1.35)]
+
+var center := Vector3.ZERO
+var axis := Vector3.RIGHT            ## Adi towards the other person
+var cam_side := Vector3.BACK         ## towards the camera
+var actors := {}                     ## name -> SceneActor
+var seated := false                  ## everyone is borrowed, in or on a vehicle
+var _taken := {}                     ## name -> mark
+var _rng := RandomNumberGenerator.new()
+
+
+## Stage direction to world.
+func at(x: float, z: float) -> Vector3:
+	var p := center + axis * x + cam_side * z
+	p.y = ground_y(p)
+	return p
+
+
+func ground_y(p: Vector3) -> float:
+	if not is_inside_tree():
+		return center.y
+	var q := PhysicsRayQueryParameters3D.create(Vector3(p.x, center.y + 1.6, p.z), Vector3(p.x, center.y - 1.6, p.z), 1)
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	return hit.position.y if not hit.is_empty() else center.y
+
+
+## Pick the ground. `people` is how many must fit; `keep_off` bodies to ignore
+## in the checks (Adi himself).
+func find(anchor: Vector3, people: int, ignore: Array[RID] = [], prefer := Vector3.ZERO) -> void:
+	var map := MapData.get_map()
+	var space := get_world_3d().direct_space_state
+	var n := clampi(people, 2, MARKS.size())
+	var best := -INF
+	var y0 := MapData.KERB_H
+	var sun := Vector3(-0.86, 0, 0.45).normalized()
+	center = Vector3(anchor.x, y0, anchor.z)
+	var rings: Array[float] = [0.0, 1.5, 3.0, 4.5, 6.5, 9.0, 12.0]
+	for r in rings:
+		# far from the marker only if nothing near it works
+		if best > 6.0 - r * 0.5:
+			break
+		var around := 1 if r == 0.0 else 10
+		for k in around:
+			var c := Vector3(anchor.x, y0, anchor.z) + Vector3(cos(TAU * k / around), 0, sin(TAU * k / around)) * r
+			if not map.is_land_at(c) or map.in_building(c, 0.7) or not map.off_road(c, 0.4):
+				continue
+			for a in 12:
+				var ax := Vector3(cos(TAU * a / 12.0), 0, sin(TAU * a / 12.0))
+				var cs := Vector3(-ax.z, 0, ax.x)
+				var score := _score(map, space, c, ax, cs, n, ignore, sun) - r * 0.45
+				if prefer != Vector3.ZERO:
+					score += ax.dot(prefer) * 0.8
+				if score > best:
+					best = score
+					center = c
+					axis = ax
+					cam_side = cs
+	center.y = ground_y(center)
+
+
+func _score(map: MapData, space: PhysicsDirectSpaceState3D, c: Vector3, ax: Vector3, cs: Vector3, n: int, ignore: Array[RID], sun: Vector3) -> float:
+	var s := 0.0
+	for i in n:
+		var p := c + ax * MARKS[i].x + cs * MARKS[i].y
+		if map.in_building(p, 0.35) or not map.is_land_at(p):
+			return -100.0
+		if not map.off_road(p, 0.2):
+			s -= 2.5
+		var q := PhysicsRayQueryParameters3D.create(p + Vector3(0, 2.0, 0), p + Vector3(0, 0.35, 0), SOLID, ignore)
+		if not space.intersect_ray(q).is_empty():
+			s -= 6.0
+	var eye := Vector3(0, 1.5, 0)
+	# room for the camera: straight on, over each shoulder, and the wide
+	for v: Array in [[Vector2(0.0, 3.6), 2.0], [Vector2(-1.5, 1.3), 2.0], [Vector2(1.5, 1.3), 2.0], [Vector2(1.6, 6.5), 1.0]]:
+		var p: Vector3 = c + ax * v[0].x + cs * v[0].y
+		if map.in_building(p, 0.3):
+			continue
+		var q := PhysicsRayQueryParameters3D.create(c + eye, p + eye, SOLID, ignore)
+		q.hit_from_inside = true
+		if space.intersect_ray(q).is_empty():
+			s += v[1]
+	# something to look at behind them, not a wall at their backs
+	var qb := PhysicsRayQueryParameters3D.create(c + eye, c + eye - cs * 14.0, 1)
+	var hb := space.intersect_ray(qb)
+	s += 1.6 * (1.0 if hb.is_empty() else clampf((hb.position - c).length() / 14.0, 0.0, 1.0))
+	# and light on their faces rather than behind their heads
+	return s + cs.dot(sun) * 0.9
+
+
+func get_actor(who: String) -> SceneActor:
+	var a: SceneActor = actors.get(who)
+	return a if a != null and is_instance_valid(a) and not a.gone else null
+
+
+func present() -> Array[SceneActor]:
+	var out: Array[SceneActor] = []
+	for k in actors:
+		var a := get_actor(k)
+		if a:
+			out.append(a)
+	return out
+
+
+func free_mark(who: String) -> Vector2:
+	if _taken.has(who):
+		return _taken[who]
+	var used := _taken.values()
+	if who == "Adi":
+		return MARKS[0]
+	for i in range(1, MARKS.size()):
+		if not used.has(MARKS[i]):
+			return MARKS[i]
+	return Vector2(_rng.randf_range(-2.0, 2.0), -2.2)
+
+
+## Put someone on. `mark` null takes the next free one; `from` (stage metres)
+## has them walk in from there instead of standing there already.
+func bring(who: String, mark = null, from = null, run := false) -> SceneActor:
+	var a := get_actor(who)
+	var m: Vector2 = mark if mark != null else free_mark(who)
+	_taken[who] = m
+	if a == null:
+		a = SceneActor.make(who)
+		add_child(a)
+		actors[who] = a
+		var start: Vector2 = from if from != null else m
+		a.global_position = at(start.x, start.y)
+		var to := center - a.global_position
+		if to.length() > 0.05:
+			a.rotation.y = atan2(-to.x, -to.z)
+		if from != null:
+			a.go(at(m.x, m.y), run)
+	elif mark != null and not a.borrowed:
+		a.go(at(m.x, m.y), run)
+	return a
+
+
+func bring_borrowed(who: String, h: Humanoid) -> SceneActor:
+	var a := SceneActor.borrow(who, h)
+	add_child(a)
+	actors[who] = a
+	return a
+
+
+func send_off(who: String, to: Vector2, run := false) -> void:
+	var a := get_actor(who)
+	if a:
+		_taken.erase(who)
+		a.go(at(to.x, to.y), run, true)
+
+
+func clear() -> void:
+	for k in actors:
+		if is_instance_valid(actors[k]):
+			actors[k].release()
+			actors[k].queue_free()
+	actors.clear()
+	_taken.clear()
+	seated = false

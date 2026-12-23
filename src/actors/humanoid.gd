@@ -87,10 +87,16 @@ static func friend_outfit() -> Dictionary:
 
 ## Mission givers. Colours: skin, top, bottom, hair, shoes, accent (slot 5).
 static func giver_outfit(giver: String) -> Dictionary:
-	var o := _giver_outfit(giver)
-	if not o.is_empty():
+	if giver == "ZipZap":
+		var o := _giver_outfit(giver)
 		o["detail"] = "full"
-	return o
+		return o
+	return SceneCast.outfit(giver)
+
+
+## The first givers' clothes; everyone else is dressed in SceneCast.
+static func giver_outfit_base(giver: String) -> Dictionary:
+	return _giver_outfit(giver)
 
 
 static func _giver_outfit(giver: String) -> Dictionary:
@@ -151,6 +157,7 @@ var _blend := 0.0
 var _pace := 0.0                    ## loops per second
 var _state := "loco"
 var _look: LookModifier
+var _acting: Acting
 
 ## Poses the animation tree can switch to besides walking.
 const STATES := ["loco", "ride", "sit", "drive", "wave", "talk", "ride_bike", "cower", "crouch", "strike"]
@@ -349,6 +356,15 @@ func run_pace() -> float:
 ## whatever they are doing; it eases there. 0 looks ahead again.
 func look(yaw: float, pitch := 0.0) -> void:
 	_look.want = Vector2(clampf(yaw, -1.1, 1.1), clampf(pitch, -0.5, 0.4))
+
+
+## Hand gestures, held poses and lip movement (made the first time it's asked for).
+func acting() -> Acting:
+	if _acting == null:
+		_acting = Acting.new()
+		_acting.body_mesh = skeleton.get_node("Body")
+		skeleton.add_child(_acting)
+	return _acting
 
 
 ## Lean the whole body from the feet (radians): forward/back when speeding up

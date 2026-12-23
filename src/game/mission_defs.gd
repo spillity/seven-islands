@@ -5,7 +5,9 @@ extends RefCounted
 ##   talk     {speaker, lines: [[who, text]...], choices: [{text, flag, rep}]}
 ##   goto     {pos, radius, text, need: "foot"|"vehicle"|"any", vehicle: kind}
 ##   run      goto with a time limit in seconds (fail when it runs out)
-##   chase    {path: [Vector3...], speed, catch, lose, text}
+##   chase    {path: [Vector3...], speed, catch, lose, text}; with car: true
+##            and hold, the player stays within catch metres for hold seconds
+##   reel     {id, name, pos, seconds, pass, text}
 ##   snap     {targets: [{id, name, pos, range}], text}
 ##   rhythm   {bpm, bars, pass, text}
 ## Positions are story places on the real-street map (Places), moved onto
@@ -69,7 +71,9 @@ static func by_id(id: String) -> Dictionary:
 static func available(state: StoryState) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for m in all():
-		if state.is_done(m.id):
+		# a reworked mission ("redo") is offered once more to saves that
+		# finished the old version
+		if state.is_done(m.id) and (not m.has("redo") or state.flags.has(m.redo)):
 			continue
 		if int(m.get("month", 6)) > state.month():
 			continue
@@ -132,21 +136,24 @@ static func tapri_1() -> Dictionary:
 	return {
 		"id": "tapri_1", "title": "Cutting Chai", "strand": "Tapri", "type": "Chase",
 		"giver": "Pandu-kaka", "start": at("tapri"), "reward": 80, "requires": ["home_1"],
+		"redo": "tapri_car",
 		"steps": [
 			{"type": "talk", "speaker": "Pandu-kaka", "lines": [
 				["Pandu-kaka", "Adi! One cutting? On the house, because your face looks like a Monday."],
 				["Adi", "Kaka, who's the guy in the shiny shirt photographing your stall?"],
-				["Pandu-kaka", "Builder's boy. He wants my licence. Forty years this tapri... ARRE! He took it! The licence!"],
+				["Pandu-kaka", "Builder's son. He wants my licence. Forty years this tapri... ARRE! He took it! The licence!"],
+				["Adi", "And he's getting into a very expensive car."],
+				["Pandu-kaka", "My nephew's bike is right there. Go! Sit on his tail till he loses his nerve!"],
 			]},
-			{"type": "chase", "text": "Catch the builder's boy", "speed": 5.0, "catch": 2.2, "lose": 60.0,
-				"path": Places.street_route(at("tapri"), 420.0, 11)},
-			{"type": "talk", "speaker": "Builder's boy", "lines": [
-				["Builder's boy", "OK OK! Take it. I'm just an intern, bro. Unpaid."],
-				["Adi", "Then you're doing a really good job for nobody."],
+			{"type": "chase", "text": "Stay on the builder's son's tail", "car": true, "speed": CarChase.CRUISE, "catch": 14.0, "hold": 5.0, "lose": 220.0,
+				"path": Places.street_route(at("tapri"), 1400.0, 11, 6)},
+			{"type": "talk", "speaker": "Builder's son", "lines": [
+				["Builder's son", "OK OK! Take it! Just don't scratch the car, it's my dad's."],
+				["Adi", "Tell your dad the tapri isn't moving."],
 			]},
 			{"type": "goto", "need": "any", "text": "Return the licence to Pandu-kaka", "pos": at("tapri"), "radius": 4.0},
 			{"type": "talk", "speaker": "Pandu-kaka", "lines": [
-				["Pandu-kaka", "You ran faster than my chai boils. Come every morning. I'll teach you the real recipe."],
+				["Pandu-kaka", "You rode faster than my chai boils. Come every morning. I'll teach you the real recipe."],
 			], "choices": [
 				{"text": "\"Teach me, kaka.\"", "flag": "tapri_apprentice", "rep": "Tapri"},
 				{"text": "\"Just keep the chai coming.\"", "flag": "tapri_regular"},
@@ -156,26 +163,32 @@ static func tapri_1() -> Dictionary:
 
 
 static func creator_1() -> Dictionary:
+	var steps: Array = [
+		{"type": "talk", "speaker": "Tanvi", "lines": [
+			["Tanvi", "Dada. Dada. Dada. I have to make reels before the sun goes, and you're my cameraman."],
+			["Adi", "I'm working."],
+			["Tanvi", "You're sitting on a scooter eating my vada pav. Sea curve, Chowpatty, Pandu-kaka's tapri. You record, I dance. Go!"],
+		]},
+	]
+	for spot in [
+		["sea_curve", "the sea curve", "Here! Sea behind me. Hold the phone steady and keep me in the frame."],
+		["chowpatty", "Chowpatty", "Chowpatty! Sand, sunset and me. Don't you dare cut my head off."],
+		["tapri", "Pandu-kaka's tapri", "Last one. Kaka, watch this!"],
+	]:
+		steps.append({"type": "goto", "need": "vehicle", "text": "Take Tanvi to %s" % spot[1], "pos": at(spot[0]), "radius": 10.0})
+		steps.append({"type": "talk", "speaker": "Tanvi", "lines": [["Tanvi", spot[2]]]})
+		steps.append({"type": "reel", "id": spot[0], "name": str(spot[1]).capitalize() if spot[0] != "tapri" else "The tapri",
+			"text": "Record Tanvi's dance", "pos": at(spot[0]), "seconds": 10.0, "pass": 0.68})
+	steps.append({"type": "goto", "need": "vehicle", "text": "Take Tanvi home", "pos": at("tanvi"), "radius": 9.0})
+	steps.append({"type": "talk", "speaker": "Tanvi", "lines": [
+		["Tanvi", "Okay these are actually good?? You're hired, cameraman."],
+		["Adi", "Do I get paid?"],
+		["Tanvi", "You get to keep the vada pav you stole."],
+	]})
 	return {
-		"id": "creator_1", "title": "Golden Hour Reel", "strand": "Creator", "type": "Snap",
-		"giver": "Tanvi", "start": at("tanvi"), "reward": 60, "requires": ["home_1"],
-		"steps": [
-			{"type": "talk", "speaker": "Tanvi", "lines": [
-				["Tanvi", "Dada. Dada. Dada. I need three shots for my reel before the sun goes."],
-				["Adi", "I'm working."],
-				["Tanvi", "You're sitting on a scooter eating my vada pav. Sea curve, Chowpatty, and Pandu-kaka's tapri. Go!"],
-			]},
-			{"type": "snap", "text": "Take the three shots for Tanvi's reel", "targets": [
-				{"id": "sea_curve", "name": "The sea curve", "pos": sight("sea_curve"), "range": 140.0},
-				{"id": "chowpatty", "name": "Chowpatty beach", "pos": sight("chowpatty"), "range": 90.0},
-				{"id": "tapri", "name": "Pandu-kaka's tapri", "pos": sight("tapri"), "range": 40.0},
-			]},
-			{"type": "goto", "need": "any", "text": "Bring the shots back to Tanvi", "pos": at("tanvi"), "radius": 5.0},
-			{"type": "talk", "speaker": "Tanvi", "lines": [
-				["Tanvi", "Okay these are actually good?? Who taught you framing?"],
-				["Adi", "Three years of delivering to film sets. You pick things up."],
-			]},
-		],
+		"id": "creator_1", "title": "Golden Hour Reels", "strand": "Creator", "type": "Reel",
+		"giver": "Tanvi", "start": at("tanvi"), "reward": 90, "requires": ["home_1"],
+		"companion": "Tanvi", "redo": "reels_ride", "steps": steps,
 	}
 
 

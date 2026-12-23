@@ -128,15 +128,13 @@ func _ready() -> void:
 	var body := MeshInstance3D.new()
 	body.name = "Body"
 	body.mesh = _body_mesh()
-	# modelled bodies sit on y = 0; the rigid body rides this far above the
-	# road (measured per kind, else wheel_r minus the static sag)
-	var sag := G / (_wheels.size() * SPRING_PER_KG)
-	body.position.y = -float(RIDE_HEIGHT.get(kind, profile.wheel_r - sag))
+	# modelled bodies sit on y = 0; the rigid body rides ride_height() above them
+	body.position.y = -ride_height()
 	_shell.add_child(body)
 	if profile.siren:
 		# on the roof of the modelled body (its top), else above the collision box
 		var roof := body.mesh.get_aabb().end.y if body.mesh != null else profile.box.y + 0.62
-		lights = PoliceLights.make(roof - float(RIDE_HEIGHT.get(kind, profile.wheel_r - sag)), -0.2)
+		lights = PoliceLights.make(roof - ride_height(), -0.2)
 		_shell.add_child(lights)
 	_build_wheels()
 	audio = VehicleAudio.new()
@@ -144,6 +142,14 @@ func _ready() -> void:
 	add_child(audio)
 	if lights:
 		lights.on = false
+
+
+## How far the body mesh (origin on the ground) sits below the rigid body.
+func ride_height() -> float:
+	if profile.ride_height >= 0.0:
+		return profile.ride_height
+	var sag := G / (_wheels.size() * SPRING_PER_KG)
+	return float(RIDE_HEIGHT.get(kind, profile.wheel_r - sag))
 
 
 func honk() -> void:

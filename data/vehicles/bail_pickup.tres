@@ -1,0 +1,36 @@
+[gd_resource type="Resource" script_class="VehicleProfile" format=3]
+
+[ext_resource type="Script" path="res://src/vehicles/vehicle_profile.gd" id="1_n7lbn"]
+
+[sub_resource type="Curve" id="Curve_ho5ow"]
+_data = [Vector2(0, 1), 0.0, 0.0, 0, 0, Vector2(0.6, 0.9), 0.0, 0.0, 0, 0, Vector2(1, 0.35), 0.0, 0.0, 0, 0]
+point_count = 3
+
+[resource]
+script = ExtResource("1_n7lbn")
+kind = "bail_pickup"
+label = "Bail Pickup"
+mesh = "bail_pickup_body"
+mass = 1800.0
+top_speed = 24.166666666666664
+accel = 3.2
+reverse = 4.5
+drag = 0.528
+max_steer = 30.0
+grip_cap = 6.2
+wheel_r = 0.36
+rest = 0.522
+box = Vector3(1.634, 1.045, 4.75)
+seat = Vector3(0.38, 0.6582194, -0.65)
+axles = Array[Vector3]([Vector3(0.76, -1.65, 1), Vector3(0.76, 1.35, 0)])
+torque = SubResource("Curve_ho5ow")
+gears = 5
+roll_per_g = 6.0
+dive_per_g = 3.5999999999999996
+horn = "horn_truck"
+camera = "tall"
+steer_ramp = 2.0
+passengers = 1
+role = "goods"
+pose = "drive"
+ride_height = 0.27178057553956836

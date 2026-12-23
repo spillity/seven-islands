@@ -1,0 +1,35 @@
+[gd_resource type="Resource" script_class="VehicleProfile" format=3]
+
+[ext_resource type="Script" path="res://src/vehicles/vehicle_profile.gd" id="1_opa7b"]
+
+[sub_resource type="Curve" id="Curve_afj5a"]
+_data = [Vector2(0, 1), 0.0, -0.6, 1, 1, Vector2(1, 0.4), -0.6, 0.0, 1, 1]
+point_count = 2
+
+[resource]
+script = ExtResource("1_opa7b")
+kind = "dabba"
+label = "Dabba"
+mesh = "dabba_body"
+mass = 850.0
+top_speed = 24.791666666666664
+accel = 4.0
+reverse = 4.5
+drag = 0.5015999999999999
+max_steer = 36.0
+grip_cap = 6.6
+wheel_r = 0.29
+rest = 0.4205
+box = Vector3(1.539, 0.924, 3.42)
+seat = Vector3(0.36, 0.41721943, -0.6)
+axles = Array[Vector3]([Vector3(0.69, -1.1799, 1), Vector3(0.69, 1.2501, 0)])
+torque = SubResource("Curve_afj5a")
+gears = 5
+roll_per_g = 5.0
+dive_per_g = 3.0
+horn = "horn_car"
+steer_ramp = 2.8
+passengers = 3
+role = "car"
+pose = "drive"
+ride_height = 0.20178057553956832

@@ -38,6 +38,12 @@ class Car:
 	var shove := Vector3.ZERO     ## sideways knock still to apply
 	var variant := 0
 	var pull := 0.0               ## 0..1 edged over to the kerb for a siren
+	var driver: Humanoid          ## seated driver or rider, or the man pushing a cart
+	var walker := false           ## the driver walks (handcart, thela)
+	var roster := false           ## kind is re-picked from the roster at each spawn
+	var mesh: MeshInstance3D
+	var shape: BoxShape3D
+	var shape_node: CollisionShape3D
 
 
 var cars: Array[Car] = []
@@ -45,7 +51,9 @@ var focus := Vector3.ZERO
 var view_dir := Vector3.ZERO      ## camera forward (flat); spawns avoid what's in front
 var obstacles: Array = []         ## [{pos, vel, radius}] the player and parked vehicles
 var month := 12
-var allow_autos := true
+var allow_autos := true           ## old fixed mix only: the roster mix has its own rule
+var hour := 18.5                  ## time of day for the roster mix (golden hour by default)
+var drivers := true               ## people at the wheel, on the saddle, behind the carts
 var honked := 0                   ## horn events, for the HUD / audio
 var sirens: Array = []            ## [{pos, fwd}] police with the siren on; traffic ahead pulls over
 var _rng := RandomNumberGenerator.new()
@@ -53,7 +61,13 @@ var _map: MapData
 var _by_body := {}
 
 
-func setup(n_cars: int, n_buses: int, n_small: int, seed_value: int, start_focus: Vector3) -> void:
+## n_cars + n_small slots of roster traffic (data/vehicles/roster.json):
+## each slot picks an archetype for the district and hour where it spawns,
+## so South Bombay fills with kaali-peelis and no autos, Girgaon with
+## two-wheelers and handcarts, the mills with goods trucks. n_buses adds
+## old-style random buses (the game uses the transit timetable instead).
+## With use_roster off the old fixed car / taxi / bike / auto mix is used.
+func setup(n_cars: int, n_buses: int, n_small: int, seed_value: int, start_focus: Vector3, use_roster := true) -> void:
 	name = "Traffic"
 	_map = MapData.get_map()
 	_rng.seed = seed_value
@@ -70,32 +84,130 @@ func setup(n_cars: int, n_buses: int, n_small: int, seed_value: int, start_focus
 		var c := Car.new()
 		c.kind = kinds[i]
 		c.variant = i
-		var size := VehicleMeshes.size_of(c.kind)
-		c.length = size.z
-		match c.kind:
-			"bus": c.max_speed = 9.0
-			"bike": c.max_speed = _rng.randf_range(11.0, 13.5)
-			"auto": c.max_speed = 8.5
-			_: c.max_speed = _rng.randf_range(10.0, 13.0)
+		c.roster = use_roster and kinds[i] != "bus"
 		c.body = AnimatableBody3D.new()
-		c.body.name = "%s_%d" % [c.kind, i]
+		c.body.name = "traffic_%d" % i
 		c.body.sync_to_physics = true
 		c.body.collision_layer = 2
 		c.body.collision_mask = 0
-		var cs := CollisionShape3D.new()
-		var box := BoxShape3D.new()
-		box.size = size
-		cs.shape = box
-		cs.position.y = size.y * 0.5
-		c.body.add_child(cs)
-		var mi := MeshInstance3D.new()
-		mi.mesh = VehicleMeshes.get_mesh(c.kind, i)
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if c.kind == "bus" else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		c.body.add_child(mi)
+		c.shape_node = CollisionShape3D.new()
+		c.shape = BoxShape3D.new()
+		c.shape_node.shape = c.shape
+		c.body.add_child(c.shape_node)
+		c.mesh = MeshInstance3D.new()
+		c.body.add_child(c.mesh)
 		add_child(c.body)
 		cars.append(c)
 		_by_body[c.body] = c
+		_dress(c, c.kind)
 		_spawn(c, 25.0, false)
+
+
+## Puts a kind's mesh, collision box, cruising speed and driver on a slot.
+func _dress(c: Car, kind: String) -> void:
+	var same := kind == c.kind and c.mesh.mesh != null
+	c.kind = kind
+	var size := VehicleMeshes.size_of(kind)
+	c.length = size.z
+	c.shape.size = size
+	c.shape_node.position.y = size.y * 0.5
+	c.max_speed = cruise_speed(kind, _rng)
+	if same:
+		return
+	c.mesh.mesh = VehicleMeshes.get_mesh(kind, c.variant)
+	var big := size.z > 6.0
+	c.mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if big else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if c.driver:
+		c.driver.queue_free()
+		c.driver = null
+	if drivers:
+		_seat_driver(c)
+
+
+## City cruising speed (m/s) for a kind: nobody does the profile's top
+## speed on these streets.
+static func cruise_speed(kind: String, rng: RandomNumberGenerator) -> float:
+	match kind:
+		"bus", "sbt_single", "sbt_thanda": return 9.0
+		"bike": return rng.randf_range(11.0, 13.5)
+		"auto": return 8.5
+		"car": return rng.randf_range(10.0, 13.0)
+	var e := VehicleRoster.entry(kind)
+	match str(e.get("class", "car")):
+		"handcart": return rng.randf_range(1.0, 1.4)
+		"thela": return rng.randf_range(0.8, 1.1)
+		"cycle": return rng.randf_range(4.0, 5.5)
+		"trike": return rng.randf_range(2.8, 3.6)
+		"moped": return rng.randf_range(8.0, 9.5)
+		"scooter": return rng.randf_range(10.0, 12.0)
+		"bike": return rng.randf_range(11.0, 14.0) * (1.15 if kind == "naag" else 1.0)
+		"goods3w", "auto": return rng.randf_range(7.5, 8.5)
+		"truck": return rng.randf_range(7.0, 9.0) if float(e.dims.L) > 6.0 else rng.randf_range(9.0, 11.0)
+		"bus": return 9.0
+		"van": return rng.randf_range(9.0, 11.0)
+	return rng.randf_range(10.0, 13.0) * (1.08 if e.get("role", "") == "luxury" else 1.0)
+
+
+## Kerb-lane kinds: slow or narrow things that keep to the left edge.
+static func kerb_kind(kind: String) -> bool:
+	if kind in ["bus", "auto"]:
+		return true
+	return str(VehicleRoster.entry(kind).get("class", "")) in ["handcart", "thela", "cycle", "trike", "goods3w", "bus",
+		"moped"]
+
+
+## Pedal and push carts only go where there is a lane to pass them.
+func _edge_fits(kind: String, e: int) -> bool:
+	var e_r := VehicleRoster.entry(kind)
+	var cls := str(e_r.get("class", ""))
+	if cls in ["handcart", "thela", "cycle", "trike"] and lanes_of(e) < 2:
+		return false
+	if (cls == "bus" or kind == "bus" or float(e_r.get("dims", {}).get("L", 0.0)) > 7.0) and _map.e_rank[e] > 1:
+		return false
+	return true
+
+
+func _seat_driver(c: Car) -> void:
+	var h := Humanoid.create(c.variant * 7 + 3)
+	var seat := driver_seat(c.kind)
+	var cls := str(VehicleRoster.entry(c.kind).get("class", ""))
+	c.walker = cls in ["handcart", "thela"]
+	h.position = Vector3(seat.x, seat.y - (0.0 if c.walker else h.seat_height()), seat.z)
+	if cls == "thela":
+		pass        # pushed from behind, facing the way it goes
+	h.set_state("loco" if c.walker else driver_pose(c.kind))
+	c.body.add_child(h)
+	c.driver = h
+
+
+## Where a traffic driver's hips go, in model space (origin on the ground).
+static func driver_seat(kind: String) -> Vector3:
+	var e := VehicleRoster.entry(kind)
+	if e.has("seat"):
+		return Vector3(e.seat[0], e.seat[1], e.seat[2])
+	var id: String = VehicleRoster.LEGACY.get(kind, kind)
+	var path := "res://data/vehicles/%s.tres" % id
+	if ResourceLoader.exists(path):
+		var p := VehicleProfile.for_kind(id)
+		var n := 0
+		for a in p.axles:
+			n += 1 if a.x < 0.01 else 2
+		var ride := float(Vehicle.RIDE_HEIGHT.get(id, p.wheel_r - Vehicle.G / (maxi(n, 1) * Vehicle.SPRING_PER_KG)))
+		return p.seat + Vector3(0, ride, 0)
+	return Vector3(0.36, 0.6, 0.0)
+
+
+static func driver_pose(kind: String) -> String:
+	var id: String = VehicleRoster.LEGACY.get(kind, kind)
+	match id:
+		"motorbike": return "ride_bike"
+		"scooter", "auto": return "ride"
+	var path := "res://data/vehicles/%s.tres" % id
+	if ResourceLoader.exists(path):
+		var p := VehicleProfile.for_kind(id)
+		if p.pose != "":
+			return p.pose
+	return "drive"
 
 
 func lanes_of(e: int) -> int:
@@ -105,7 +217,7 @@ func lanes_of(e: int) -> int:
 func _edge_ok(c: Car, e: int) -> bool:
 	if _map.e_rank[e] > 3:
 		return false
-	if c.kind == "bus" and _map.e_rank[e] > 1:
+	if (c.kind == "bus" or c.length > 7.0) and _map.e_rank[e] > 1:
 		return false
 	var mid := _map.edge_point(e, _map.edge_length(e) * 0.5)
 	return _map.district_open(mid, month) and _map.is_land_at(mid)
@@ -127,8 +239,17 @@ func _spawn(c: Car, min_r: float, hide := true) -> void:
 		if L < 12.0 and attempt < 39:
 			continue
 		var dir := 1 if _map.e_oneway[e] or _rng.randf() < 0.5 else -1
+		var kind := c.kind
+		if c.roster:
+			var district := str(_map.district_at(_map.edge_point(e, L * 0.5)).id)
+			for k in 4:
+				kind = VehicleRoster.pick(district, hour, _rng)
+				if _edge_fits(kind, e):
+					break
+			if not _edge_fits(kind, e):
+				kind = "hatch"
 		var lane := _rng.randi() % lanes_of(e)
-		if c.kind == "bus" or c.kind == "auto":
+		if kerb_kind(kind):
 			lane = 0
 		var s := _rng.randf_range(6.0, maxf(6.5, L - 6.0))
 		var p := _map.lane_point(e, dir, lane, s)
@@ -142,6 +263,8 @@ func _spawn(c: Car, min_r: float, hide := true) -> void:
 				continue
 		if not _clear_at(p, c, 10.0) and attempt < 39:
 			continue
+		if kind != c.kind or c.mesh.mesh == null:
+			_dress(c, kind)
 		c.e = e
 		c.dir = dir
 		c.lane = lane
@@ -215,7 +338,7 @@ func nearest_car(p: Vector3, r: float) -> Car:
 	var best: Car = null
 	var bd := r
 	for c in cars:
-		if c.kind == "bus" or not c.body.visible:
+		if c.kind == "bus" or not c.body.visible or (VehicleRoster.has(c.kind) and not VehicleRoster.drivable(c.kind)):
 			continue
 		var d := c.body.global_position.distance_to(p)
 		if d < bd:
@@ -244,6 +367,8 @@ func take(c: Car) -> Dictionary:
 
 
 func _drive(c: Car, delta: float) -> void:
+	if c.walker and c.driver:
+		c.driver.set_speed(c.speed)
 	if c.hit_t > 0.0:
 		c.hit_t -= delta
 		c.speed = 0.0

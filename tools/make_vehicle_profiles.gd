@@ -1,7 +1,10 @@
 extends SceneTree
 ## Writes data/vehicles/<kind>.tres, one VehicleProfile per drivable vehicle.
 ## Numbers for the first five match the old Vehicle.SPECS so they drive the
-## same; the Rikku auto and Pankhudi taxi follow the vehicles plan doc.
+## same; the Rikku auto and Pankhudi taxi follow the vehicles plan doc. The
+## rest of the 50 (data/vehicles/roster.json) are built from their size and
+## class plus the FEEL table: each gets its own top speed, pull, weight,
+## grip, body roll, gearbox, steering weight, horn and camera.
 ##   godot --headless --path . -s res://tools/make_vehicle_profiles.gd
 
 func _linear(a: float, b: float) -> Curve:
@@ -26,6 +29,136 @@ func _make(d: Dictionary) -> VehicleProfile:
 		else:
 			p.set(k, d[k])
 	return p
+
+
+## Per vehicle character: [top km/h, accel m/s², mass kg, grip cap, roll °/g,
+## gears, horn, camera, steer_ramp, torque shape]. Torque shapes: "peaky"
+## (pulls hard up high), "flat" (diesel or electric, strong from rest),
+## "lazy" (old or loaded, fades early), "even".
+const FEEL := {
+	"hawa_plus": [62, 5.0, 200, 6.0, 0, 0, "horn_scooter", "bike", 4.0, "even"],
+	"chaska": [66, 5.4, 205, 6.1, 0, 0, "horn_scooter", "bike", 3.9, "even"],
+	"phurti": [74, 6.2, 200, 6.4, 0, 0, "horn_scooter", "bike", 4.4, "peaky"],
+	"chingari": [72, 6.6, 210, 6.2, 0, 0, "horn_scooter", "bike", 4.0, "flat"],
+	"daudh_lite": [80, 5.4, 215, 5.8, 0, 4, "horn_bike", "bike", 3.5, "even"],
+	"toofan": [112, 7.0, 240, 6.4, 0, 5, "horn_bike", "bike", 3.6, "peaky"],
+	"bijli": [115, 7.4, 235, 6.6, 0, 5, "horn_bike", "bike", 4.2, "peaky"],
+	"garjana": [110, 5.8, 290, 6.0, 0, 5, "horn_bike", "bike", 2.8, "flat"],
+	"naag": [135, 8.6, 250, 6.8, 0, 6, "horn_bike", "bike", 4.0, "peaky"],
+	"kaka_moped": [52, 3.2, 170, 5.4, 0, 0, "horn_scooter", "bike", 3.2, "lazy"],
+	"cycle": [24, 1.6, 95, 5.0, 0, 0, "bell", "bike", 3.4, "pedal"],
+	"cargo_trike": [16, 0.9, 260, 4.6, 7, 0, "bell", "auto", 2.4, "pedal"],
+	"bail_3w": [45, 1.8, 650, 5.8, 7, 4, "horn_auto", "auto", 2.8, "lazy"],
+	"peeli_gilli": [115, 3.4, 900, 6.5, 5.0, 5, "horn_taxi", "car", 2.6, "lazy"],
+	"thanda_cab": [140, 3.6, 1280, 6.8, 5.0, 5, "horn_taxi", "car", 2.3, "even"],
+	"bulao_sedan": [135, 4.1, 1000, 7.0, 3.5, 5, "horn_car", "car", 2.6, "even"],
+	"bulao_xl": [140, 3.7, 1250, 6.8, 5.0, 5, "horn_car", "car", 2.3, "even"],
+	"chhotu": [110, 3.8, 700, 6.6, 4.5, 4, "horn_small", "car", 3.0, "peaky"],
+	"dabba": [125, 4.0, 850, 6.6, 5.0, 5, "horn_car", "car", 2.8, "even"],
+	"shaan": [145, 4.6, 960, 7.0, 3.5, 5, "horn_car", "car", 2.6, "even"],
+	"shaan_royale": [165, 5.0, 1150, 7.4, 3.0, 6, "horn_car", "car", 2.4, "even"],
+	"lamba": [150, 4.0, 1200, 6.8, 5.0, 5, "horn_car", "car", 2.3, "even"],
+	"raja": [160, 4.2, 1700, 6.6, 5.5, 6, "horn_car", "tall", 2.0, "flat"],
+	"pahadi": [150, 4.4, 1900, 6.2, 7.0, 6, "horn_air", "tall", 1.9, "flat"],
+	"chabi": [160, 5.0, 1250, 7.2, 4.0, 6, "horn_car", "car", 2.6, "even"],
+	"shehzada": [175, 5.4, 1350, 7.4, 3.8, 6, "horn_car", "car", 2.5, "even"],
+	"patthar": [150, 4.8, 1600, 6.0, 7.5, 6, "horn_air", "tall", 2.8, "flat"],
+	"bada_sahab": [220, 7.0, 1750, 8.0, 2.2, 8, "horn_car", "car", 2.4, "flat"],
+	"nawab": [190, 5.6, 2200, 7.0, 4.5, 6, "horn_air", "tall", 2.0, "flat"],
+	"dibba_van": [105, 3.0, 950, 5.8, 6.5, 5, "horn_small", "tall", 2.6, "lazy"],
+	"purana_sahab": [115, 2.8, 1150, 6.0, 5.5, 4, "horn_taxi", "car", 1.8, "lazy"],
+	"yatri": [110, 2.8, 2600, 6.0, 6.0, 5, "horn_truck", "tall", 1.8, "flat"],
+	"bail_pickup": [120, 3.2, 1800, 6.2, 6.0, 5, "horn_truck", "tall", 2.0, "flat"],
+	"bail_bada": [90, 2.2, 3800, 5.8, 6.5, 5, "horn_truck", "tall", 1.6, "flat"],
+	"paani_tanker": [80, 2.1, 7000, 5.4, 7.0, 5, "horn_air", "tall", 1.5, "flat"],
+	"hathi": [80, 1.9, 9000, 5.0, 6.0, 5, "horn_air", "tall", 1.4, "flat"],
+	"safai_truck": [70, 1.9, 8500, 5.0, 6.0, 5, "horn_air", "tall", 1.4, "flat"],
+}
+
+
+## Spec-sheet top speed (km/h) -> game top speed: the map is half scale and
+## the streets are city streets, so fast cars are compressed toward the
+## city's pace (the hand-tuned seven top out at 50 to 95 km/h). Order is kept:
+## a Bada Sahab is still the fastest car on Marine Drive.
+static func game_top(kmh: float) -> float:
+	return kmh if kmh <= 60.0 else 60.0 + (kmh - 60.0) * 0.45
+
+
+func _torque(shape: String) -> Curve:
+	match shape:
+		"peaky": return _curve([Vector2(0, 0.75), Vector2(0.55, 1.0), Vector2(1, 0.45)])
+		"flat": return _curve([Vector2(0, 1.0), Vector2(0.6, 0.9), Vector2(1, 0.35)])
+		"lazy": return _curve([Vector2(0, 0.95), Vector2(0.45, 0.75), Vector2(1, 0.25)])
+		"pedal": return _curve([Vector2(0, 1.0), Vector2(0.5, 0.6), Vector2(1, 0.1)])
+	return _linear(1.0, 0.4)
+
+
+## Profiles for every drivable roster vehicle not hand-tuned above.
+func _roster_profiles(legacy: Dictionary) -> Array:
+	var d = JSON.parse_string(FileAccess.get_file_as_string("res://data/vehicles/roster.json"))
+	var out := []
+	for e in d.vehicles:
+		var id: String = e.id
+		if legacy.has(id) or not e.get("drivable", true):
+			continue
+		if not FEEL.has(id):
+			push_error("make_vehicle_profiles: no FEEL row for %s" % id)
+			continue
+		var f: Array = FEEL[id]
+		var dm: Dictionary = e.dims
+		var r := float(dm.r)
+		var wb := float(dm.wb)
+		var tr := float(dm.track)
+		var cls: String = e["class"]
+		var two := cls in ["scooter", "bike", "moped", "cycle"]
+		var three := cls in ["trike", "goods3w"]
+		var axles: Array[Vector3] = []
+		if two:
+			axles = [Vector3(0.22, -wb * 0.5, 1), Vector3(0.22, wb * 0.5, 0)]
+		elif three:
+			var zf := -wb * 0.6 if cls == "trike" else -1.35
+			var zr := wb * 0.4 if cls == "trike" else 0.85
+			axles = [Vector3(0.0, zf, 1), Vector3(tr, zr, 0)]
+		elif cls == "truck":
+			var wf := -float(dm.L) * 0.5 + (0.85 if id == "bail_pickup" else 0.75)
+			axles = [Vector3(tr, wf, 1), Vector3(tr, wf + wb, 0)]
+		else:
+			var shift := (float(dm.L) - wb) * (0.06 if id in ["shaan", "bulao_sedan", "shaan_royale", "bada_sahab", "purana_sahab"] else 0.03)
+			axles = [Vector3(tr, -wb * 0.5 + shift, 1), Vector3(tr, wb * 0.5 + shift, 0)]
+		var n_wheels := 2 if two else (3 if three else 4)
+		var ride := (r - 9.81 / (n_wheels * 27.8)) if not two else 0.14 + (r - 0.23) * 0.6
+		var st: Array = e.get("seat", [0.36, 0.6, 0.0])
+		var top := game_top(float(f[0])) / 3.6
+		var heavy := float(f[2]) > 2500.0
+		var p := {
+			"kind": id, "label": e.name, "mesh": id + "_body", "mass": float(f[2]), "top_speed": top,
+			"accel": float(f[1]), "brake": 9.0 if two else (5.5 if heavy else 7.8), "reverse": 2.0 if two else 4.5,
+			"drag": 0.08 if two else clampf(0.3 + float(dm.H) * 0.12, 0.35, 0.75),
+			"max_steer": 34.0 if two else (36.0 if float(dm.L) < 4.0 else (30.0 if not heavy else 28.0)),
+			"min_steer": 8.0 if two else 7.0, "steer_rate": 2.4 if not heavy else 1.7, "grip_cap": float(f[3]),
+			"wheel_r": r, "rest": clampf(r * 1.45, 0.3, 0.6),
+			"box": Vector3(float(dm.W) * 0.95, minf(float(dm.H) * 0.55, 1.6), float(dm.L) * 0.95),
+			"seat": Vector3(st[0], float(st[1]) - ride, st[2]), "two_wheeler": two, "axles": axles,
+			"torque": _torque(str(f[9])), "gears": int(f[5]), "shift_dip": 0.25 if heavy else 0.15,
+			"roll_per_g": float(f[4]), "dive_per_g": 0.0 if two else float(f[4]) * 0.6,
+			"lean_max": 22.0 if cls == "cycle" else 30.0, "lean_rate": 6.0 if id == "garjana" else 8.0,
+			"horn": f[6], "camera": f[7], "steer_ramp": float(f[8]), "lane_assist": heavy,
+			"passengers": 1 if two else (0 if cls == "trike" else (1 if cls in ["truck", "goods3w"] else 3)),
+			"role": e.role, "pose": _pose(cls), "ride_height": ride,
+		}
+		if three:
+			p.tip_lift = 4.0 if cls == "trike" else 4.6
+			p.tip_over = 4.8 if cls == "trike" else 5.6
+			p.tip_speed = 3.0 if cls == "trike" else 7.0
+		out.append(p)
+	return out
+
+
+func _pose(cls: String) -> String:
+	match cls:
+		"scooter", "moped", "goods3w": return "ride"
+		"bike", "cycle", "trike": return "ride_bike"
+	return "drive"
 
 
 func _init() -> void:
@@ -71,6 +204,11 @@ func _init() -> void:
 			"axles": [Vector3(0.72, -1.3, 1), Vector3(0.72, 1.3, 0)], "torque": _curve([Vector2(0, 1.0), Vector2(0.5, 0.85), Vector2(1, 0.4)]),
 			"gears": 5, "shift_dip": 0.15, "roll_per_g": 3.5, "dive_per_g": 2.0, "horn": "horn_air", "siren": true, "passengers": 3},
 	]
+	var legacy := {}
+	for d in all:
+		legacy[d.kind] = true
+	for d in _roster_profiles(legacy):
+		all.append(d)
 	for d in all:
 		var p := _make(d)
 		var path := "res://data/vehicles/%s.tres" % d.kind

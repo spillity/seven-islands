@@ -1,0 +1,36 @@
+[gd_resource type="Resource" script_class="VehicleProfile" format=3]
+
+[ext_resource type="Script" path="res://src/vehicles/vehicle_profile.gd" id="1_sm2j4"]
+
+[sub_resource type="Curve" id="Curve_8jt3e"]
+_data = [Vector2(0, 1), 0.0, -0.6, 1, 1, Vector2(1, 0.4), -0.6, 0.0, 1, 1]
+point_count = 2
+
+[resource]
+script = ExtResource("1_sm2j4")
+kind = "hawa_plus"
+label = "Hawa Plus"
+mesh = "hawa_plus_body"
+mass = 200.0
+top_speed = 16.916666666666664
+accel = 5.0
+brake = 9.0
+reverse = 2.0
+drag = 0.08
+max_steer = 34.0
+min_steer = 8.0
+grip_cap = 6.0
+wheel_r = 0.24
+rest = 0.348
+box = Vector3(0.665, 0.638, 1.7575)
+seat = Vector3(0, 0.724, 0.184)
+two_wheeler = true
+axles = Array[Vector3]([Vector3(0.22, -0.635, 1), Vector3(0.22, 0.635, 0)])
+torque = SubResource("Curve_8jt3e")
+horn = "horn_scooter"
+camera = "bike"
+steer_ramp = 4.0
+passengers = 1
+role = "scooter"
+pose = "ride"
+ride_height = 0.146

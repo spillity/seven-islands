@@ -1,0 +1,33 @@
+[gd_resource type="Resource" script_class="VehicleProfile" format=3]
+
+[ext_resource type="Script" path="res://src/vehicles/vehicle_profile.gd" id="1_f32m1"]
+
+[sub_resource type="Curve" id="Curve_wtntx"]
+_data = [Vector2(0, 1), 0.0, -0.6, 1, 1, Vector2(1, 0.4), -0.6, 0.0, 1, 1]
+point_count = 2
+
+[resource]
+script = ExtResource("1_f32m1")
+kind = "shaan"
+label = "Shaan"
+mesh = "shaan_body"
+mass = 960.0
+top_speed = 27.291666666666664
+accel = 4.6
+reverse = 4.5
+drag = 0.48
+max_steer = 30.0
+wheel_r = 0.3
+rest = 0.435
+box = Vector3(1.615, 0.825, 3.8)
+seat = Vector3(0.36, 0.37621942, -0.45)
+axles = Array[Vector3]([Vector3(0.73, -1.132, 1), Vector3(0.73, 1.318, 0)])
+torque = SubResource("Curve_wtntx")
+gears = 5
+roll_per_g = 3.5
+dive_per_g = 2.1
+horn = "horn_car"
+passengers = 3
+role = "car"
+pose = "drive"
+ride_height = 0.21178057553956833

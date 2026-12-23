@@ -30,6 +30,9 @@ const TEMPO_COLS := [Color(0.22, 0.42, 0.62), Color(0.86, 0.84, 0.8), Color(0.3,
 ## hubcap for the taxi and the tempo, wire spokes for the motorbike, alloy
 ## for the rest.
 static func wheel_kind(vehicle_kind: String) -> String:
+	var rw := str(VehicleRoster.entry(vehicle_kind).get("wheel", ""))
+	if rw != "":
+		return rw
 	match vehicle_kind:
 		"taxi", "tempo": return "wheel_steel"
 		"motorbike": return "wheel_spoke"
@@ -59,8 +62,15 @@ static func get_mesh(kind: String, variant := 0) -> ArrayMesh:
 	return _cache[key]
 
 
+## Roster vehicles coloured by the hand-tuned table below (they predate the roster).
+const HAND_COLOURED := ["taxi", "hatch", "bus", "auto", "police_jeep", "scooter", "motorbike", "tempo"]
+
+
 ## Colour of one material of a modelled vehicle, per kind and variant.
 static func _colour(kind: String, mat: String, v: int) -> Color:
+	var owner := VehicleRoster.owner_of(kind)
+	if owner != "" and not HAND_COLOURED.has(owner):
+		return _roster_colour(owner, mat, v)
 	match mat:
 		"paint":
 			match kind:
@@ -68,17 +78,17 @@ static func _colour(kind: String, mat: String, v: int) -> Color:
 				"bus": return Color(0.74, 0.13, 0.10)
 				"police_jeep", "police_jeep_body": return Color(0.90, 0.90, 0.88) if v % 2 == 0 else Color(0.14, 0.2, 0.36)
 				"auto", "auto_body": return Color(0.13, 0.42, 0.22)
-				"scooter_body", "motorbike", "motorbike_body", "bike": return SCOOTER_COLS[v % SCOOTER_COLS.size()]
-				"tempo_body": return TEMPO_COLS[v % TEMPO_COLS.size()]
+				"scooter", "scooter_body", "motorbike", "motorbike_body", "bike": return SCOOTER_COLS[v % SCOOTER_COLS.size()]
+				"tempo", "tempo_body": return TEMPO_COLS[v % TEMPO_COLS.size()]
 				_: return CAR_COLS[v % CAR_COLS.size()]
 		"paint2":
 			match kind:
 				"taxi", "taxi_body", "auto", "auto_body": return Color(0.98, 0.76, 0.10)
-				"tempo_body": return Color(0.36, 0.30, 0.22)
+				"tempo", "tempo_body": return Color(0.36, 0.30, 0.22)
 				"bus": return Color(0.95, 0.88, 0.70)
 				"police_jeep", "police_jeep_body": return Color(0.16, 0.26, 0.6) if v % 2 == 0 else Color(0.9, 0.9, 0.88)
 				_: return Color(0.85, 0.85, 0.82)
-		"canopy": return Palette.TARP if kind == "tempo_body" else Color(0.07, 0.07, 0.08)
+		"canopy": return Palette.TARP if kind in ["tempo", "tempo_body"] else Color(0.07, 0.07, 0.08)
 		"glass": return Color(0.42, 0.52, 0.58)
 		"chrome": return CHROME
 		"light": return Color(1.0, 0.97, 0.86)
@@ -94,7 +104,7 @@ static func _colour(kind: String, mat: String, v: int) -> Color:
 			match kind:
 				"taxi", "taxi_body": return Color(0.62, 0.52, 0.40)
 				"bus": return Color(0.78, 0.76, 0.66)
-				"police_jeep", "police_jeep_body", "tempo_body": return Color(0.30, 0.30, 0.28)
+				"police_jeep", "police_jeep_body", "tempo", "tempo_body": return Color(0.30, 0.30, 0.28)
 				_: return Color(0.46, 0.44, 0.42)
 		"dash": return Color(0.16, 0.15, 0.15)
 		"trim": return Color(0.22, 0.22, 0.23)
@@ -103,12 +113,12 @@ static func _colour(kind: String, mat: String, v: int) -> Color:
 		"tyre": return Color(0.07, 0.07, 0.07)
 		"rim":
 			match kind:
-				"taxi", "taxi_body", "auto", "auto_body", "tempo_body": return Color(0.12, 0.12, 0.12)
+				"taxi", "taxi_body", "auto", "auto_body", "tempo", "tempo_body": return Color(0.12, 0.12, 0.12)
 				"bus": return Color(0.64, 0.12, 0.10)
 				"police_jeep", "police_jeep_body": return Color(0.86, 0.86, 0.84)
 				_: return Color(0.62, 0.62, 0.64)
 		"metal": return Color(0.46, 0.46, 0.48)
-		"plate": return Color(0.98, 0.82, 0.2) if kind in ["taxi", "taxi_body", "auto", "auto_body", "tempo_body", "bus"] else Color(0.93, 0.92, 0.88)
+		"plate": return Color(0.98, 0.82, 0.2) if kind in ["taxi", "taxi_body", "auto", "auto_body", "tempo", "tempo_body", "bus"] else Color(0.93, 0.92, 0.88)
 		"decal_dark": return Color(0.04, 0.04, 0.05)
 		"decal_white": return Color(0.95, 0.94, 0.9)
 		"decal_red": return Color(0.8, 0.1, 0.08)
@@ -120,6 +130,49 @@ static func _colour(kind: String, mat: String, v: int) -> Color:
 		"rope": return Color(0.78, 0.68, 0.48)
 		"cng": return Color(0.9, 0.9, 0.86)
 	return Color(0.10, 0.10, 0.10)   # dark trim
+
+
+## Colours for the roster's newer vehicles: paint from the archetype's
+## palette, the second paint per livery, plates by registration type.
+static func _roster_colour(id: String, mat: String, v: int) -> Color:
+	var e := VehicleRoster.entry(id)
+	var p := VehicleRoster.paint(id, v)
+	match mat:
+		"paint": return p
+		"paint2":
+			var p2 = e.get("paint2", null)
+			if p2 is Array:
+				var c: Array = p2[posmod(v, p2.size())] if p2[0] is Array else p2
+				return Color(c[0], c[1], c[2])
+			if VehicleRoster.role(id) == "taxi" and e.paint == "kaali_peeli":
+				return Color(0.98, 0.76, 0.10)
+			# two-tone roofs: dark over light paint, white over dark
+			return Color(0.08, 0.08, 0.09) if p.get_luminance() > 0.45 else Color(0.9, 0.9, 0.88)
+		"plate": return VehicleRoster.plate_colour(id)
+		"glass":
+			return Color(0.2, 0.25, 0.28) if e.get("tint", false) else Color(0.42, 0.52, 0.58)
+		"canopy":
+			var cc = e.get("canopy", null)
+			return Color(cc[0], cc[1], cc[2]) if cc is Array else Color(0.07, 0.07, 0.08)
+		"seat":
+			match VehicleRoster.role(id):
+				"luxury": return Color(0.62, 0.5, 0.38)
+				"bus": return Color(0.22, 0.36, 0.52)
+				"taxi", "cab": return Color(0.12, 0.1, 0.09)
+		"interior":
+			match VehicleRoster.role(id):
+				"luxury": return Color(0.7, 0.62, 0.52)
+				"bus": return Color(0.78, 0.76, 0.66)
+				"goods", "truck": return Color(0.3, 0.3, 0.28)
+		"rim":
+			match str(e.get("wheel", "wheel")):
+				"wheel_steel": return Color(0.14, 0.14, 0.15)
+				"wheel_spoke": return Color(0.7, 0.7, 0.72)
+			return Color(0.62, 0.62, 0.64)
+		"wood":
+			var wc = e.get("wood", null)
+			return Color(wc[0], wc[1], wc[2]) if wc is Array else Color(0.5, 0.34, 0.2)
+	return _colour("hatch", mat, v)
 
 
 ## Surface finish of a material: x roughness, y metallic, z emission, w rim.
@@ -155,12 +208,9 @@ static func _materials() -> void:
 ## colour), or null when the model file is missing. Surface 0 is the opaque
 ## body, surface 1 (when there is glass) the see-through windows.
 static func _modelled(kind: String, v: int) -> ArrayMesh:
-	if not MODELLED.has(kind):
+	if not MODELLED.has(kind) and VehicleRoster.owner_of(kind) == "":
 		return null
-	var path: String = MODEL_DIR + MODELLED[kind] + ".json"
-	if not FileAccess.file_exists(path):
-		return null
-	var d = JSON.parse_string(FileAccess.get_file_as_string(path))
+	var d = load_model(MODELLED.get(kind, kind))
 	if d == null:
 		return null
 	_materials()
@@ -201,14 +251,38 @@ static func _modelled(kind: String, v: int) -> ArrayMesh:
 	return mesh
 
 
+## A model's parts as written by build_vehicles.py: art/vehicles/<name>.json.gz
+## (gzip, the default) or a plain .json. Null when there is none.
+static func load_model(model: String) -> Variant:
+	var gz := MODEL_DIR + model + ".json.gz"
+	var text := ""
+	if FileAccess.file_exists(gz):
+		var raw := FileAccess.get_file_as_bytes(gz)
+		text = raw.decompress_dynamic(64 * 1024 * 1024, FileAccess.COMPRESSION_GZIP).get_string_from_utf8()
+	elif FileAccess.file_exists(MODEL_DIR + model + ".json"):
+		text = FileAccess.get_file_as_string(MODEL_DIR + model + ".json")
+	else:
+		return null
+	return JSON.parse_string(text)
+
+
+## True when a model file exists for this kind (modelled, not code-built).
+static func has_model(kind: String) -> bool:
+	var m: String = MODELLED.get(kind, kind)
+	return FileAccess.file_exists(MODEL_DIR + m + ".json.gz") or FileAccess.file_exists(MODEL_DIR + m + ".json")
+
+
 ## Size (x width, y height, z length) for collision boxes.
 static func size_of(kind: String) -> Vector3:
+	var owner := VehicleRoster.owner_of(kind)
+	if owner != "" and not HAND_COLOURED.has(owner):
+		return VehicleRoster.size_of(owner)
 	match kind:
 		"bus": return Vector3(2.5, 4.3, 10.5)
-		"bike", "motorbike_body": return Vector3(0.7, 1.4, 1.9)
-		"scooter_body": return Vector3(0.7, 1.3, 1.7)
+		"bike", "motorbike", "motorbike_body": return Vector3(0.7, 1.4, 1.9)
+		"scooter", "scooter_body": return Vector3(0.7, 1.3, 1.7)
 		"auto": return Vector3(1.4, 1.8, 2.7)
-		"tempo_body": return Vector3(1.7, 2.3, 4.4)
+		"tempo", "tempo_body": return Vector3(1.7, 2.3, 4.4)
 		"hatch_body": return Vector3(1.65, 1.5, 3.7)
 		_: return Vector3(1.7, 1.5, 4.0)
 

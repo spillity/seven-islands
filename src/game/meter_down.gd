@@ -71,7 +71,7 @@ func meter_text() -> String:
 ## Every frame. `v` is what Adi drives (null on foot); `allowed` is false in
 ## missions or while wanted.
 func update(delta: float, v: Vehicle, allowed: bool) -> void:
-	var driving_fare := v != null and (v.kind == "auto" or v.kind == "taxi")
+	var driving_fare := v != null and VehicleRoster.role(v.kind) in ["auto", "taxi"]
 	if state == State.RIDE and not driving_fare:
 		_say("Abe, beech raste mein?! Paisa nahi milega.")
 		_end_passenger(false)
@@ -80,7 +80,7 @@ func update(delta: float, v: Vehicle, allowed: bool) -> void:
 		if state != State.RIDE:
 			_stop()
 		return
-	kind = v.kind
+	kind = VehicleRoster.role(v.kind)
 	var p := v.global_position
 	var slow := absf(v.speed()) < STOP_SPEED
 	match state:

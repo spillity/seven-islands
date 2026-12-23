@@ -26,6 +26,18 @@ def tone(freqs, dur, buzz=0.3, vib=0.0, vib_hz=6.0):
     return out
 
 
+def bell(dur):
+    """A struck steel bell: inharmonic partials, fast attack, long ring."""
+    n = int(dur * RATE)
+    parts = [(2350, 1.0), (3410, 0.6), (5120, 0.35), (6900, 0.2)]
+    out = []
+    for i in range(n):
+        t = i / RATE
+        s = sum(a * math.sin(2 * math.pi * f * t) * math.exp(-t * (6 + f / 900)) for f, a in parts)
+        out.append(s * min(1.0, i / (0.002 * RATE)))
+    return out
+
+
 def silence(dur):
     return [0.0] * int(dur * RATE)
 
@@ -58,6 +70,9 @@ def main():
     write("horn_truck", tune)
     # deep air horn for buses and the SUV
     write("horn_air", tone([185, 233, 277], 0.7, 0.5))
+    # tiny car: one thin beep pair; cycles: a thumb bell, two struck rings
+    write("horn_small", tone([620, 740], 0.12, 0.3) + silence(0.05) + tone([620, 740], 0.2, 0.3))
+    write("bell", bell(0.45) + bell(0.6), 0.6)
     # two-tone police siren, one loopable cycle (hi-lo)
     write("siren", tone([960], 0.5, 0.15, 0.01) + tone([720], 0.5, 0.15, 0.01), 0.55)
 

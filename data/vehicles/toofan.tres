@@ -1,0 +1,37 @@
+[gd_resource type="Resource" script_class="VehicleProfile" format=3]
+
+[ext_resource type="Script" path="res://src/vehicles/vehicle_profile.gd" id="1_5r1nv"]
+
+[sub_resource type="Curve" id="Curve_ivbdg"]
+_data = [Vector2(0, 0.75), 0.0, 0.0, 0, 0, Vector2(0.55, 1), 0.0, 0.0, 0, 0, Vector2(1, 0.45), 0.0, 0.0, 0, 0]
+point_count = 3
+
+[resource]
+script = ExtResource("1_5r1nv")
+kind = "toofan"
+label = "Toofan 150"
+mesh = "toofan_body"
+mass = 240.0
+top_speed = 23.166666666666668
+accel = 7.0
+brake = 9.0
+reverse = 2.0
+drag = 0.08
+max_steer = 34.0
+min_steer = 8.0
+grip_cap = 6.4
+wheel_r = 0.31
+rest = 0.4495
+box = Vector3(0.7125, 0.616, 1.9475)
+seat = Vector3(0, 0.721, 0.097)
+two_wheeler = true
+axles = Array[Vector3]([Vector3(0.22, -0.68, 1), Vector3(0.22, 0.68, 0)])
+torque = SubResource("Curve_ivbdg")
+gears = 5
+horn = "horn_bike"
+camera = "bike"
+steer_ramp = 3.6
+passengers = 1
+role = "bike"
+pose = "ride_bike"
+ride_height = 0.188

@@ -33,15 +33,22 @@ const PARKED := [
 	["auto", "tapri", 14.0, 0.0],
 ]
 
-## Traffic kind -> the drivable profile that stands in for it.
-const TRAFFIC_DRIVE := {"car": "hatch", "taxi": "taxi", "bike": "motorbike", "auto": "auto"}
-const BORROW_FEE := {"bike": 100, "auto": 150, "taxi": 200, "car": 250}
+## Borrow fee and the driver's first line, by roster role.
+const BORROW_FEE := {"bike": 100, "scooter": 100, "cycle": 30, "auto": 150, "taxi": 200, "cab": 250, "car": 250,
+	"luxury": 800, "goods": 300, "truck": 500}
 const DRIVER := {
 	"bike": ["Biker", "क्या हुआ भाई? जल्दी बोल।"],
+	"scooter": ["Scooterwali", "हाँ? क्या चाहिए? मुझे देर हो रही है।"],
+	"cycle": ["Dabbawala", "अरे बाबा, डब्बे लेट हो जाएंगे!"],
 	"auto": ["Rikshawala", "कहाँ जाना है? मीटर से चलेगा, हाँ।"],
 	"taxi": ["Taxiwala", "बोलो साहब, किधर चलना है?"],
+	"cab": ["Cab driver", "OTP बोलो सर... अरे, आप तो मेरी बुकिंग नहीं हो।"],
 	"car": ["Driver", "क्या है? हटो सामने से!"],
+	"luxury": ["Chauffeur", "साहब की गाड़ी है, हाथ मत लगाना!"],
+	"goods": ["Tempowala", "माल की डिलीवरी है, टाइम नहीं है।"],
+	"truck": ["Truckwala", "ऊपर मत चढ़, नीचे बात कर!"],
 }
+
 const VICTIM_SHOUTS := ["अबे चोर! पुलिस! पुलिस!", "मेरी गाड़ी! पकड़ो साले को!", "अरे रुक, हरामखोर!"]
 const MAX_BORROWED := 3
 
@@ -176,8 +183,8 @@ func _ready() -> void:
 
 	traffic = RoadTraffic.new()
 	traffic.month = state.month()
-	# real autos stop at Bandra; Aarsh asked for them anyway (playtest, Dec 18 2026)
-	traffic.allow_autos = true
+	# the roster's mix: no autos south of Bandra and Sion (real rule, Aarsh
+	# approved it with the top-50 research, Dec 20 2026); they come with the suburbs
 	add_child(traffic)
 	# transit: scheduled SBT buses replace the random traffic buses
 	traffic.setup(cfg.traffic_cars, 0, cfg.traffic_small, 99, state.player_pos)
@@ -259,6 +266,12 @@ func _ready() -> void:
 		bot = StoryBot.new(self, shots_out)
 		add_child(bot)
 		rhythm.autoplay = true
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--traffic-shots="):      # roster traffic review renders
+			var ts := TrafficShots.new()
+			ts.out = a.substr(16)
+			ts.world = self
+			add_child(ts)
 	if OS.get_cmdline_user_args().has("--transit-bot"):   # transit: ride test
 		add_child(TransitBot.new(self, shots_out))
 	elif DisplayServer.get_name() != "headless" and not cfg.is_touch():
@@ -965,17 +978,18 @@ func _toggle_vehicle() -> void:
 ## pay to borrow it, or pull them out and take it (that's a crime).
 func _talk_to_driver(c: RoadTraffic.Car) -> void:
 	traffic.hold(c, 60.0)
-	var who: Array = DRIVER.get(c.kind, DRIVER.car)
-	var fee: int = BORROW_FEE.get(c.kind, 200)
+	var role := VehicleRoster.role(c.kind)
+	var who: Array = DRIVER.get(role, DRIVER.car)
+	var fee: int = BORROW_FEE.get(role, 200)
 	var ids: Array[String] = []
 	var choices: Array = []
 	if state.money >= fee:
 		ids.append("pay")
 		choices.append({"text": "Pay ₹%d to borrow it" % fee})
 	var hail_to := Vector3.ZERO
-	if (c.kind == "auto" or c.kind == "taxi") and hud.has_objective:
+	if role in ["auto", "taxi"] and hud.has_objective:
 		hail_to = hud.objective_pos
-		var est := Fares.for_game_m(c.kind, player.global_position.distance_to(hail_to) * 1.3)
+		var est := Fares.for_game_m(role, player.global_position.distance_to(hail_to) * 1.3)
 		if state.money >= est:
 			ids.append("hail")
 			choices.append({"text": "Meter down: take me to the marker (about ₹%d)" % est})
@@ -1010,7 +1024,7 @@ func _talk_to_driver(c: RoadTraffic.Car) -> void:
 ## in the same frame, already moving at its speed.
 func _swap_into(c: RoadTraffic.Car, stolen: bool) -> void:
 	var info := traffic.take(c)
-	var kind: String = TRAFFIC_DRIVE.get(info.kind, "hatch")
+	var kind := VehicleRoster.drive_kind(info.kind)
 	var v := _add_borrowed(kind, info.variant, info.xform)
 	v.stolen = stolen
 	player.enter(v)

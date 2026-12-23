@@ -44,7 +44,8 @@ func _init(g: Node) -> void:
 
 func _physics_process(delta: float) -> void:
 	_t -= delta
-	_slowest = maxf(_slowest, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0)
+	if _t < 1.3 and _t > 0.1:      # not the jump to the next street
+		_slowest = maxf(_slowest, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0)
 	if game.crashes.is_adi_down() and _up:
 		_thrown += 1
 	_up = not game.crashes.is_adi_down()
@@ -91,8 +92,6 @@ func _next() -> void:
 		dir = lane.dir * (1.0 if _rng.randf() < 0.5 else -1.0)
 	var xf := Transform3D(Basis.looking_at(dir, Vector3.UP), at - dir * 7.0 + Vector3(0, 0.3, 0))
 	_v = game._add_borrowed(kind, _n, xf)
-	if _n == 1:
-		_slowest = 0.0             # not the loading
 	_v.crashed.connect(func(_s: float, _o: Node) -> void:
 		_crashes += 1
 		_seen[_what] = int(_seen.get(_what, 0)) + 1)

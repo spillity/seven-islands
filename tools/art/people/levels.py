@@ -62,6 +62,8 @@ class Part:
         n = np.einsum("nk,nkd->nd", w, self.n[i]); L = np.linalg.norm(n, axis=1, keepdims=True)
         n = np.where(L > .3, n / np.maximum(L, 1e-9), n0)
         r = self.rest[i[np.arange(len(p)), cost.argmin(1)]] if self.kind == EYE else np.einsum("nk,nkd->nd", w, self.rest[i])
+        if self.kind != EYE:                                  # the two lips never share their pull
+            r[:, 3] = self.rest[i[np.arange(len(p)), cost.argmin(1)], 3]
         uv = self.uv[i[np.arange(len(p)), cost.argmin(1)]]
         if self.kind == EYE:
             uv = np.einsum("nk,nkd->nd", w, self.uv[i])
@@ -105,7 +107,8 @@ def seen(lay, parts, rays=14, dist=.55):
 
 
 def lighter(lay, parts, budgets, small):
-    """[[(part, v, n, uv, rest, t)] per budget], coarser and coarser."""
+    """[[(part, v, n, uv, rest, t)] per budget], coarser and coarser. The first
+    is still for people who talk: it keeps the mouth and what is inside it."""
     pre = []
     total = sum(len(p.t) for p in parts)
     first = budgets[0] * 3.2
@@ -116,10 +119,14 @@ def lighter(lay, parts, budgets, small):
         pre.append((v, t, w))
     open_ = seen(lay, pre)
     out = []
-    for lv, (budget, little) in enumerate(zip(budgets, small)):
+    for k, (budget, little) in enumerate(zip(budgets, small)):
+        lv = max(k - 1, 0)
         keep = []
         for p, (v, t, w), o in zip(parts, pre, open_):
-            t = t[wider(t, o > (.03 if lv == 0 else .16), len(v), 2 - lv)]
+            show = o > (.03 if lv == 0 else .16)
+            if k == 0 and p.kind == SKIN:
+                show |= w[t].mean(1).argmax(1) == B.HEAD
+            t = t[wider(t, show, len(v), 2 - lv)]
             if not len(t):
                 keep.append(None); continue
             use, inv = np.unique(t, return_inverse=True)
@@ -129,10 +136,10 @@ def lighter(lay, parts, budgets, small):
             keep.append((v, t, w))
         # skin splits into the face, which gets more, and the rest
         jobs = []
-        for p, k in zip(parts, keep):
-            if k is None:
+        for p, got in zip(parts, keep):
+            if got is None:
                 continue
-            v, t, w = k
+            v, t, w = got
             if p.kind == SKIN and len(t) > 300:
                 head = w[t].mean(1).argmax(1) == B.HEAD
                 for m, s in ((wider(t, head, len(v), 1), 2.6 if lv == 0 else 1.5), (wider(t, ~head, len(v), 1), .8)):

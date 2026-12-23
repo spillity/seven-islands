@@ -26,7 +26,7 @@ from dress import ACCENT, B, BOTTOM, FIXED, HAIR, KINDS, SHOES, TOP, W1, V  # no
 from levels import Part, lighter  # noqa: E402
 from paintkit import b64  # noqa: E402
 
-MID, FAR = 4200, 620            # triangles in the crowd, close by and further off
+STREET, MID, FAR = 9000, 4200, 620            # triangles from 4 m on, and in the crowd close by and further off
 GAIN = .70          # vertex colours are stored at this strength so folds can go brighter than 1
 
 # ---------------------------------------------------------------- clothes
@@ -63,7 +63,7 @@ LOOSE = pants("cloth", .075, knee=.086, foot=.080, crease=False, ease=.018)     
 SHORTS = pants("cloth", .47, knee=.090, foot=.094, crease=False)
 LUNGI = [(BOTTOM, "skirt", dict(hem=.13, kind="lungi", mat="plaid"))]
 LUNGI_UP = [(BOTTOM, "skirt", dict(hem=.42, kind="lungi", mat="plaid"))]
-DHOTI = [(BOTTOM, "skirt", dict(hem=.20, kind="lungi", ease=.024))]
+DHOTI = [(BOTTOM, "skirt", dict(hem=.20, kind="lungi", ease=.008))]
 
 # ---------------------------------------------------------------- faces
 SOFT = {"mouth-corner-puller": .22, "eye-left-closure": .04, "eye-right-closure": .04}
@@ -144,7 +144,7 @@ L[m + ".runner"] = P(m, tee(sleeve=.45), SHORTS, "sneaker", "crop", face(SOFT, "
 L[m + ".lad"] = P(m, shirt(mat="cloth", hem=.80), JEANS, "sandals", "quiff", face(GRIN, "narrow", "lips"), locks=26, volume=.028, stubble=.35)
 m = "male_old"
 L[m + ".topi"] = P(m, kurta(hem=.50), SLIM, "sandals", "side", face(SOFT, "hook", "bags"), [(ACCENT, "cap", dict(col=W1))], moustache=1.3)
-L[m + ".dhoti"] = P(m, kurta(False, .66), DHOTI, "sandals", "fringe", face(WEARY, "gaunt"), [TOWEL], leg=.23, moustache=1.2, stubble=.5)
+L[m + ".dhoti"] = P(m, kurta(False, .66, ease=.040), DHOTI, "sandals", "fringe", face(WEARY, "gaunt"), [TOWEL], leg=.23, moustache=1.2, stubble=.5)
 L[m + ".pensioner"] = P(m, shirt(True), pants(), "sandals", "fringe", face(SOFT, "hook", "bags"), glasses=True)
 L[m + ".walker"] = P(m, tee(hem=.80), pants(crease=False), "sneaker", "side", face(SOFT, "long", "bags"), [(ACCENT, "peak_cap", {})], moustache=1.0)
 L[m + ".kurta_cap"] = P(m, kurta(hem=.46), SLIM, "sandals", "crop", face(SOFT, "long", "hook"), [(ACCENT, "skullcap", {})], beard=1.8)
@@ -188,8 +188,8 @@ L["tanvi"] = P("female", tee(hem=.86, ease=.012, taper=.30), JEANS, "sneaker", "
 L["bhau"] = P("male", kurta(hem=.50), SLIM, "sandals", "side", face(GRIN, "square", "broad"), [STOLE], moustache=1.4, stubble=.6, locks=8)
 L["zipzap"] = P("male", tee(), pants(), "sneaker", "crop", face(SOFT, "narrow"), [CAP, BACKPACK], stubble=.5)
 L["rider"] = P("male", tee(), JEANS, "sneaker", "quiff", face(SOFT, "square"), [BACKPACK], locks=16, volume=.02, stubble=.7)
-L["pinto"] = P(THIN, dict(on=[(FIXED, "tee", dict(col=V(.085, .075, .085), hem=.90, sleeve=0, ease=.012))], sleeve=1.92, neck=.045), pants(), "shoe", "side", face(GRIN, "hook", "narrow"), [(FIXED, "chain", {}), (TOP, "coat", {})], moustache=.75, volume=.018, stubble=.4)
-L["raju"] = P(STRONG, dict(on=[(FIXED, "tee", dict(sleeve=0, hem=.90)), (TOP, "coat", dict(hem=.86, lapel=False, ease=.030)), (TOP, "collar", dict(col=W1 * .9, gap=.34))], sleeve=1.92, neck=.040), JEANS, "sneaker", "crop", face(HARD, "square", "broad"), stubble=1.0, moustache=1.0)
+L["pinto"] = P(THIN, dict(on=[(TOP, "coat", {}), (FIXED, "undertee", dict(col=V(.085, .075, .085), front=True))], sleeve=1.92, neck=.045), pants(), "shoe", "side", face(GRIN, "hook", "narrow"), [(FIXED, "chain", {})], moustache=.75, volume=.018, stubble=.4)
+L["raju"] = P(STRONG, dict(on=[(TOP, "coat", dict(hem=.86, lapel=False, ease=.030)), (TOP, "collar", dict(col=W1 * .9, gap=.34)), (FIXED, "undertee", {})], sleeve=1.92, neck=.040), JEANS, "sneaker", "crop", face(HARD, "square", "broad"), stubble=1.0, moustache=1.0)
 L["shinde"] = P(FAT, shirt(True), pants(), "shoe", "crop", face(HARD, "jowl", "bags"), [STIFF_CAP], moustache=1.5, stubble=.5)
 L["constable"] = P("male", shirt(True), pants(), "shoe", "crop", face(HARD, "long", "brow"), [STIFF_CAP], moustache=1.1, stubble=.4)
 L["rhea"] = P("female", tee(hem=.88, sleeve=.5, ease=.011, taper=.4), pants(crease=False, hem=.09), "sneaker", "loose", face(GRIN, "heart", "lips"), **FEM_ON)
@@ -333,9 +333,9 @@ def build(name, mh, out):
     for q in full:
         if q.kind == KINDS.index("skin") and q.slot == D.SKIN and cloth:
             sink(q, cloth, p.hd[B.NECK][1] + .02)
-    light = lighter(p.lay, full, (MID, FAR), (.035, .12))
+    light = lighter(p.lay, full, (STREET, MID, FAR), (0, .035, .12))
     d = {"body": s["body"], "heads": p.hd.tolist(),
-         "parts": [x for q in full for x in whole(q)], "mid": [pack(*r) for r in light[0]], "far": [pack(*r) for r in light[1]]}
+         "parts": [x for q in full for x in whole(q)], "street": [pack(*r) for r in light[0]], "mid": [pack(*r) for r in light[1]], "far": [pack(*r) for r in light[2]]}
     with gzip.open(os.path.join(out, name + ".pmesh.gz"), "wb", 4) as f:
         f.write(json.dumps(d).encode())
     return "%-28s %6d triangles" % (name, tris)

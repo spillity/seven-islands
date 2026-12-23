@@ -11,8 +11,10 @@ const SRC := "res://build/people/"
 const OUT := "res://art/people/"
 ## Triangles of each level. Coarser and coarser pieces are taken, always the one
 ## whose shape suffers least, until the level fits.
-const NEAR := [15000, 7500]           ## street
-const NEAR_STORY := [20000, 9500]     ## Adi and everybody with a close-up
+## (Only for this first level: any coarser and the engine's own simplifying
+## tears clothes open. The rest come ready from levels.py.)
+const NEAR := 18000           ## street
+const NEAR_STORY := 20000     ## Adi and everybody with a close-up
 ## Metres of error at which the renderer steps down to levels 1, 2 and 3.
 const STEP := [0.0045, 0.011, 0.03]
 const KEYS := [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_COLOR, Mesh.ARRAY_BONES, Mesh.ARRAY_WEIGHTS, Mesh.ARRAY_CUSTOM0]
@@ -62,28 +64,26 @@ func _bake(n: String) -> void:
 	var heads: Array[Vector3] = []
 	for h: Array in d.heads:
 		heads.append(Vector3(h[0], h[1], h[2]))
-	var want := NEAR if "." in n else NEAR_STORY
-	var a0: Array = pick.call(want[0])
-	var a1: Array = pick.call(want[1])
-	var near := _join(im, [a0, a1])
+	var near := _join(im, [pick.call(NEAR if "." in n else NEAR_STORY)])
+	var street := _join(_plain(d.street), [])
 	var mid := _join(_plain(d.mid), [])
 	var far := _join(_plain(d.far), [])
 	# the crowd's lighter copies end the hero's own chain of levels
 	var all: Array = near[0]
-	var lods := {STEP[0]: near[1][1]}
-	for k in 2:
-		var l: Array = [mid, far][k]
+	var lods := {}
+	for k in 3:
+		var l: Array = [street, mid, far][k]
 		var base: int = all[Mesh.ARRAY_VERTEX].size()
 		for key: int in KEYS:
 			all[key].append_array(l[0][key])
 		var idx := PackedInt32Array()
 		for q: int in l[1][0]:
 			idx.append(base + q)
-		lods[STEP[k + 1]] = idx
+		lods[STEP[k]] = idx
 	_save(n, all, near[1][0], lods, heads, d.body)
 	_save(n + "_mid", _for_crowd(mid[0]), mid[1][0], {}, heads, d.body)
 	_save(n + "_far", _for_crowd(far[0]), far[1][0], {}, heads, d.body)
-	print("%-28s %6d near (%d)  %5d mid  %4d far" % [n, near[1][0].size() / 3, near[1][1].size() / 3, mid[1][0].size() / 3, far[1][0].size() / 3])
+	print("%-28s %6d near  %5d street  %5d mid  %4d far" % [n, near[1][0].size() / 3, street[1][0].size() / 3, mid[1][0].size() / 3, far[1][0].size() / 3])
 
 
 func _plain(parts: Array) -> ImporterMesh:

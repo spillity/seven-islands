@@ -5,6 +5,7 @@ extends SceneTree
 
 var _f := 0
 var _out := "/tmp/looks.png"
+var _dist := 0.0
 var _zoom := 1.0
 
 
@@ -32,6 +33,8 @@ func _init() -> void:
 			face = true
 		elif a.begins_with("--zoom="):
 			_zoom = float(a.substr(7))
+		elif a.begins_with("--dist="):         # seen by the game's own kind of camera, this far off
+			_dist = float(a.substr(7))
 		elif a.begins_with("--level="):
 			level = a.substr(8)
 		elif a.begins_with("--views="):
@@ -88,11 +91,17 @@ func _init() -> void:
 			if face:
 				mi.position.y = 1.62 - (mi.mesh.get_meta("heads")[5] as Vector3).y - 0.07
 			mi.rotation.y = PI + views[j]
+			if _dist <= 0.0:
+				mi.lod_bias = 100.0             # the full model, however small the picture
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	var cam := Camera3D.new()
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
 	cam.size = (0.42 if face else 1.98) / _zoom
 	cam.position = Vector3(0, (1.60 if _zoom < 3.0 else 1.555) if face else 0.92, 5)
+	if _dist > 0.0:
+		cam.projection = Camera3D.PROJECTION_PERSPECTIVE
+		cam.fov = 65.0
+		cam.position = Vector3(0, 1.6, _dist)
 	root.add_child(cam)
 	cam.current = true
 

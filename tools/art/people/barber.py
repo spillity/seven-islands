@@ -351,7 +351,7 @@ class Barber:
     def skullcap(self):
         """Crocheted cap: close round the head, a soft flat crown."""
         sk = self.skull(); ey, top = self.eye_y, sk["top"]
-        off = .0075 + self.s.get("volume", .010)
+        off = .0105 + self.s.get("volume", .010)
         nz = vnoise(self.seed + 60)
 
         def field(p):

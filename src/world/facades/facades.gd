@@ -26,3 +26,13 @@ static func far(bd: BlockGenerator.Building, area: Dictionary, m: MeshBuilder) -
 	rng.seed = bd.seed_v
 	var none := MeshBuilder.new()
 	_type(bd.style).far(Facade.make(bd, area, rng, m, none, none, none, none, []))
+
+
+## What stops people and cars: [centre in the building's frame, size] boxes.
+## The whole block, unless the type has its own `solids(bd)`.
+static func solids(bd: BlockGenerator.Building) -> Array:
+	var t := _type(bd.style)
+	if t.has_method("solids"):
+		return t.solids(bd)
+	var h := bd.floors * BlockGenerator.FLOOR_H
+	return [[Vector3(0, h * 0.5, -bd.depth * 0.5), Vector3(bd.width, h, bd.depth)]]

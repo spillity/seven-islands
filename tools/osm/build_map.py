@@ -40,7 +40,8 @@ CLASSES = {"sea": 0, "land": 1, "sand": 2, "grass": 3, "rail": 4, "water": 5, "p
 FOOT = 2.6                  # footpath width each side of a road
 # story districts by latitude band, north to south (month the district opens)
 DISTRICTS = [("mill", 9, 18.968, 90.0), ("girgaon", 6, 18.942, 18.968), ("fort", 7, 18.925, 18.942), ("colaba", 8, 0.0, 18.925)]
-STYLES = ["chawl", "art_deco", "colonial", "shop_house", "mill", "tower", "timber", "office", "apartment", "cottage"]
+STYLES = ["chawl", "art_deco", "colonial", "shop_house", "mill", "tower", "timber", "office", "apartment", "cottage",
+          "theatre", "twin_towers", "cottage_lane"]
 AREAS = os.path.join(ROOT, "data", "map", "areas.json")   # what each area looks like
 AREA_RES = 20.0             # game metres per area grid square
 
@@ -434,7 +435,7 @@ def main():
     a[prom] = CLASSES["prom"]
 
     areas, area_grid = load_areas(size, P, out_edges, streets)
-    buildings = place_buildings(a, out_edges, areas, area_grid)
+    buildings = place_buildings(a, out_edges, areas, area_grid, load_specials(P))
     print("buildings", len(buildings), file=sys.stderr)
 
     # ------------------------------------------------------------- rail
@@ -681,6 +682,14 @@ def part_roads(nodes, edges):
         ed["pts"][0], ed["pts"][-1] = list(nodes[ed["a"]]), list(nodes[ed["b"]])
 
 
+def load_specials(P):
+    """The one-off buildings of areas.json with `near` in game metres."""
+    out = []
+    for sp in json.load(open(AREAS)).get("specials", []):
+        out.append(dict(sp, near=P({"lat": sp["near"][0], "lon": sp["near"][1]})))
+    return out
+
+
 def load_areas(size, P, edges, streets):
     """The area rules with defaults and parents filled in, and the grid that
     says which area each AREA_RES square is in: the nearest seed, then the
@@ -736,14 +745,14 @@ def pick(rnd, weights):
     return next(iter(weights))
 
 
-def place_buildings(a, edges, areas, area_grid):
+def place_buildings(a, edges, areas, area_grid, specials=()):
     """Street-front buildings along every road side, major roads first, each
     from its own area's rules (areas.json).
 
     Returns [x, z, yaw, width, depth, floors, style, seed, set]: front-centre,
     yaw so local +Z faces the street, and `set`, the metres of front yard
     between the building and its compound wall (0: the front is on the
-    footpath). Neighbours in a joined row share their corners, so an old
+    footpath, -1: it stands behind the front row, so only its outline is drawn). Neighbours in a joined row share their corners, so an old
     street is one unbroken wall that bends with the road.
     """
     import random
@@ -760,8 +769,31 @@ def place_buildings(a, edges, areas, area_grid):
         g[:, :-1] |= near_sea[:, 1:]
         near_sea = g
     free &= ~near_sea
+    # The 2 m ground is too coarse to keep a wall off the footpath round a
+    # corner or on the inside of a bend, so walls are checked at 0.5 m too.
+    fine = 0.5
+    paved = Image.new("L", (int(W * GROUND_RES / fine), int(H * GROUND_RES / fine)), 0)
+    pd = ImageDraw.Draw(paved)
+    for ed in edges:
+        r = (ed["w"] * 0.5 + FOOT - 0.35) / fine
+        pl = [(x / fine, z / fine) for x, z in ed["pts"]]
+        pd.line(pl, fill=1, width=max(1, int(round(r * 2))))
+        for x, z in pl:
+            pd.ellipse((x - r, z - r, x + r, z + r), fill=1)
+    paved = np.asarray(paved)
     rnd = random.Random(71995)
     out = []
+
+    def on_path(cx, cz, ux, uz, w, d):
+        nx, nz = uz, -ux
+        rim = [(-w / 2 + w * i / 12, v) for i in range(13) for v in (0.0, d)]
+        rim += [(u, d * i / 12) for i in range(13) for u in (-w / 2, w / 2)]
+        for u, v in rim:
+            gx = int((cx + ux * u + nx * v) / fine)
+            gz = int((cz + uz * u + nz * v) / fine)
+            if 0 <= gx < paved.shape[1] and 0 <= gz < paved.shape[0] and paved[gz, gx]:
+                return True
+        return False
 
     def area_at(x, z):
         gx = min(max(int(x / AREA_RES), 0), area_grid.shape[1] - 1)
@@ -788,12 +820,42 @@ def place_buildings(a, edges, areas, area_grid):
                 if not (0 <= gx < W and 0 <= gz < H) or not free[gz, gx] or occ[gz, gx]:
                     return None
                 cells.append((gz, gx))
-        return cells
+        return None if on_path(cx, cz, ux, uz, w, d) else cells
 
     def add(cx, cz, yaw, w, d, style, ar, set_back):
         lo, hi = ar["floors"].get(style, (2, 4))
         out.append([round(cx, 2), round(cz, 2), round(yaw, 4), round(w, 2), round(d, 2), rnd.randint(lo, hi),
                     STYLES.index(style), rnd.randrange(1 << 30), round(set_back, 2)])
+
+    # one-off buildings first: the free frontage nearest to the real place
+    for sp in specials:
+        sx, sz = sp["near"]
+        best = None
+        for ed in edges:
+            for (ax, az), (bx, bz) in zip(ed["pts"], ed["pts"][1:]):
+                seg = math.dist((ax, az), (bx, bz))
+                if seg < 1.0 or min(math.dist((ax, az), (sx, sz)), math.dist((bx, bz), (sx, sz))) > 400.0:
+                    continue
+                ux, uz = (bx - ax) / seg, (bz - az) / seg
+                for side in (1, -1):
+                    nx, nz = uz * side, -ux * side
+                    back = ed["w"] * 0.5 + FOOT + sp.get("yard", 0.0) + 0.2
+                    for k in range(int(seg / 4.0) + 1):
+                        cx, cz = ax + ux * k * 4.0 + nx * back, az + uz * k * 4.0 + nz * back
+                        far = math.dist((cx, cz), (sx, sz))
+                        if best is not None and far >= best[0]:
+                            continue
+                        got = ok_rect(cx, cz, -nz, nx, sp["w"], sp["d"])
+                        if got:
+                            best = (far, cx, cz, math.atan2(-nx, -nz), got)
+        if best is None:
+            raise SystemExit("no room for %s" % sp["style"])
+        far, cx, cz, yaw, got = best
+        for c in got:
+            occ[c] = True
+        out.append([round(cx, 2), round(cz, 2), round(yaw, 4), sp["w"], sp["d"], sp["floors"],
+                    STYLES.index(sp["style"]), rnd.randrange(1 << 30), sp.get("yard", 0.0)])
+        print("special %-13s (%.0f, %.0f), %.0f m from the real place" % (sp["style"], cx, cz, far))
 
     order = sorted(range(len(edges)), key=lambda i: (ROAD[edges[i]["cls"]][2], -plen(edges[i]["pts"])))
     for ei in order:
@@ -897,7 +959,7 @@ def place_buildings(a, edges, areas, area_grid):
                 if got:
                     for c in got:
                         occ[c] = True
-                    add(fx, fz, yaw, w, d, pick(rnd, ar.get("back", ar["mix"])), ar, 0.0)
+                    add(fx, fz, yaw, w, d, pick(rnd, ar.get("back", ar["mix"])), ar, -1.0)
                     break
     return out
 

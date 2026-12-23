@@ -21,7 +21,9 @@ const DISC_Y := 0.035           ## junction discs, over every road surface
 const SKIRT := 2.6              ## coast face depth below ground
 const FLOOR_H := BlockGenerator.FLOOR_H
 const QUADS := [Vector2(0, 0), Vector2(100, 0), Vector2(0, 100), Vector2(100, 100)]
-const STYLE_NAMES := ["chawl", "art_deco", "colonial", "shop_house", "mill", "tower", "timber", "office", "apartment", "cottage"]
+const STYLE_NAMES := ["chawl", "art_deco", "colonial", "shop_house", "mill", "tower", "timber", "office", "apartment", "cottage",
+	"theatre", "twin_towers", "cottage_lane"]
+const SKYLINE_STYLES := ["twin_towers"]   ## seen from across the city, see LandmarkLayer
 const LIFE_PER_BUILDING := 5    ## most baked people one building gets
 const LIFE_PER_CELL := 140     ## most baked people on the buildings of one cell
 
@@ -117,15 +119,18 @@ static func generate(c: Vector2i, world_seed: int) -> Node3D:
 		var fr := MeshBuilder.new()
 		var spots := []
 		var area := Areas.at(float(row[0]), float(row[1]))
-		Facades.build(bd, area, brng, s, d, cu, bo, fr, spots)
+		if bd.yard < 0.0:
+			Facades.far(bd, area, s)      # behind the front row: outline and painted windows
+		else:
+			Facades.build(bd, area, brng, s, d, cu, bo, fr, spots)
 		people += StreetLife.dress_building(bd, spots, int(row[7]), props[q], cuts[q], life[q], mini(ceili(per_bd * float(area.people)), LIFE_PER_CELL - people), o)
 		boards[q].append_transformed(bo, bd.xf)
 		fronts[q].append_transformed(fr, bd.xf)
 		shells[q].append_transformed(s, bd.xf)
 		details[q].append_transformed(d, bd.xf)
 		cuts[q].append_transformed(cu, bd.xf)
-		var h := bd.floors * FLOOR_H
-		solids.append([Transform3D(bd.xf.basis, bd.xf * Vector3(0, h * 0.5, -bd.depth * 0.5)), Vector3(bd.width, h, bd.depth)])
+		for box: Array in Facades.solids(bd):
+			solids.append([Transform3D(bd.xf.basis, bd.xf * (box[0] as Vector3)), box[1]])
 		count += 1
 	var dress_tris := _tri_sum(props) + _tri_sum(cuts) - t_dress
 	var tris := ground.triangle_count()

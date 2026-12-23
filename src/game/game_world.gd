@@ -312,7 +312,16 @@ func _ready() -> void:
 			ts.out = a.substr(16)
 			ts.world = self
 			add_child(ts)
-	if OS.get_cmdline_user_args().has("--transit-bot"):   # transit: ride test
+	var scene_bot := false
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--scene="):              # play a mission's scenes only (review films)
+			var sb := SceneBot.parse(a.substr(8))
+			sb.world = self
+			add_child(sb)
+			scene_bot = true
+	if scene_bot:
+		pass
+	elif OS.get_cmdline_user_args().has("--transit-bot"):   # transit: ride test
 		add_child(TransitBot.new(self, shots_out))
 	elif OS.get_cmdline_user_args().has("--crash-bot"):   # collision soak
 		add_child(CrashBot.new(self))

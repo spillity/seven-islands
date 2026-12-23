@@ -77,6 +77,8 @@ var chase: Node3D                  ## ChaseRunner on foot, or CarChase
 var companion: Companion           ## someone riding along for this mission
 var reel: ReelOverlay
 var bot: StoryBot
+var moments: MomentDirector          ## one-minute surprises between missions
+var extras: StoryPlay                ## banter, loads, tails, goon cars, hands-on games, parades
 var autoplay := false
 var story_mode := false            ## --story: the bot plays the whole story, across month reloads
 var story_from := ""               ## --story-from=ID (testing): start a new game with every earlier mission done
@@ -288,6 +290,14 @@ func _ready() -> void:
 	reel = ReelOverlay.new()
 	ui.add_child(reel)
 	reel.finished.connect(_on_reel_finished)
+	extras = StoryPlay.new()
+	add_child(extras)
+	extras.setup(self, ui)
+	extras.autoplay = autoplay
+	moments = MomentDirector.new()
+	moments.world = self
+	moments.enabled = not autoplay
+	add_child(moments)
 	ui.add_child(pause_menu)          # on top of everything
 
 	objective_marker = WorldMarker.make(GameHud.TEAL, true, 2.2)
@@ -327,6 +337,12 @@ func _ready() -> void:
 			var sb := SceneBot.parse(a.substr(8))
 			sb.world = self
 			add_child(sb)
+			scene_bot = true
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--try="):                # look at single mission steps
+			var tb := TryBot.parse(a.substr(6), OS.get_cmdline_user_args())
+			tb.world = self
+			add_child(tb)
 			scene_bot = true
 	if scene_bot:
 		pass
@@ -522,6 +538,8 @@ func _refresh_givers() -> void:
 		if state.is_done("home_1"):
 			_add_giver_marker("zipzap", MissionDefs.zipzap_delivery(0).start + Vector3(0, 0, 8), GameHud.TEAL)
 			list.append({"pos": MissionDefs.zipzap_delivery(0).start, "title": "ZipZap"})
+	if moments:
+		moments.mark()
 	hud.givers = list
 
 
@@ -556,13 +574,18 @@ func nearest_giver_any(pos: Vector3) -> Dictionary:
 
 func start_mission(id: String) -> void:
 	var m: Dictionary
-	if id == "zipzap":
+	if id == "moment":
+		m = moments.take()
+	elif id == "zipzap":
 		_zipzap_seed += 1
 		m = MissionDefs.zipzap_delivery(_zipzap_seed + state.deliveries * 7)
 	else:
 		m = MissionDefs.by_id(id)
-	if m.is_empty():
-		return
+	if not m.is_empty():
+		start_mission_data(m)
+
+
+func start_mission_data(m: Dictionary) -> void:
 	for k in giver_markers:
 		giver_markers[k].queue_free()
 	giver_markers.clear()
@@ -578,12 +601,15 @@ func _on_objective(text: String, pos: Vector3, has_pos: bool) -> void:
 	hud.objective_text = text
 	hud.has_objective = has_pos
 	hud.objective_pos = pos
-	objective_marker.visible = has_pos and runner.step_type() != "chase"
+	objective_marker.visible = has_pos and not runner.step_type() in ["chase", "tail"]
 	if has_pos:
 		objective_marker.global_position = Vector3(pos.x, CityLayout.KERB_H, pos.z)
 
 
 func _on_step_started(s: Dictionary) -> void:
+	if s.type != "tail" and chase is TailTarget:
+		_drop_chase()
+	extras.on_step(s)
 	hud.timer = -1.0 if s.type != "run" else s.time
 	touch.snap_mode = s.type == "snap"
 	touch.queue_redraw()
@@ -621,7 +647,7 @@ func _on_step_started(s: Dictionary) -> void:
 				add_child(runner_npc)
 				runner_npc.setup(s.path, s.speed, player)
 				runner_npc.reached_end.connect(func(): runner.chase_at_end = true)
-	if s.type != "chase" and chase:
+	if not s.type in ["chase", "tail"] and chase:
 		if chase is CarChase:
 			(chase as CarChase).stop()     # he stays put for the talking
 		else:
@@ -839,16 +865,22 @@ func _on_pay_requested(amount: int) -> void:
 
 func _on_rhythm_finished(score: float) -> void:
 	hud.toast("Beat: %d%%" % int(score * 100), 2.5)
+	extras.rhythm_closed()
 	runner.rhythm_done(score)
 
 
 func _on_mission_completed(m: Dictionary) -> void:
 	for f in runner.flags:
 		state.flags[f] = true
+	for f in m.get("sets", []):
+		state.flags[f] = true
 	for r in runner.reps:
 		state.add_rep(r, 1)
 	var reward: int = m.get("reward", 0)
-	if m.get("side", false):
+	if m.has("moment"):
+		state.flags["moment_" + m.moment] = true
+		state.money += reward
+	elif m.get("side", false):
 		state.deliveries += 1
 		state.money += reward
 	else:
@@ -867,6 +899,7 @@ func _on_mission_completed(m: Dictionary) -> void:
 	touch.snap_mode = false
 	_drop_chase()
 	_drop_companion()
+	extras.clear()
 	if m.has("redo"):
 		state.flags[m.redo] = true
 	runner.abort()
@@ -916,16 +949,21 @@ func _show_credits() -> void:
 
 func _on_mission_failed(m: Dictionary, reason: String) -> void:
 	cutscene.abort()
+	extras.clear()
 	_failed_reason = reason
 	state.money += _paid_in_mission   # a retry asks for the payment again
 	_paid_in_mission = 0
 	_owed = 0
+	if m.has("moment"):               # no second tries: the street has moved on
+		_drop_mission(reason)
+		hud.toast(reason, 4.0)
+		return
 	hud.toast("Mission failed: " + reason, 4.0)
 	hud.timer = -1.0
 	_drop_chase()
 	# put Adi back where the failed step makes sense, then retry that step
 	var s := runner.step()
-	if s.type == "chase":
+	if s.type in ["chase", "tail"]:
 		var start: Vector3 = s.path[0]
 		if s.has("car") and player.in_vehicle:
 			var ahead: Vector3 = s.path[mini(3, s.path.size() - 1)] - start
@@ -934,9 +972,7 @@ func _on_mission_failed(m: Dictionary, reason: String) -> void:
 			BlockStreamer.update_focus(start)
 		else:
 			_teleport(start + Vector3(-4, 0.2, 0))
-	runner.state = MissionRunner.State.RUNNING
-	runner.step_index -= 1
-	runner.call("_next")
+	runner.retry()
 
 
 ## A hard knock with the player aboard: camera shake, and a hard enough hit
@@ -945,6 +981,7 @@ func _on_vehicle_crashed(strength: float, other: Node, v: Vehicle) -> void:
 	if player.in_vehicle != v:
 		return
 	cam.bump(strength)
+	runner.jolt(strength)
 	if police.is_police(other):
 		heat.crime(2)
 		hud.toast("तेरी तो! You rammed the police.", 2.5)
@@ -1069,7 +1106,7 @@ func _process(delta: float) -> void:
 	_gather_input(delta)
 	_update_navigation(delta)
 	_update_map_screen(delta)
-	var busy := dialogue.is_open() or rhythm.visible or reel.active or map_screen.visible or cutscene.active
+	var busy := dialogue.is_open() or rhythm.visible or reel.active or map_screen.visible or cutscene.active or extras.busy()
 	if busy:
 		input.move = Vector2.ZERO
 		input.throttle = 0.0
@@ -1123,7 +1160,7 @@ func _process(delta: float) -> void:
 	cam.target = player.in_vehicle if driving else player
 	if crashes.is_adi_down():
 		cam.target = crashes.eye()
-	if not reel.active:
+	if not reel.active and not extras.busy():
 		cam.update_camera(delta, input.look)
 	player.camera_yaw = cam.yaw
 	combat.update(delta, input, busy)
@@ -1140,6 +1177,7 @@ func _process(delta: float) -> void:
 	meter.update(delta, player.in_vehicle, not runner.is_running() and heat.level == 0)
 	deliveries.update(delta, player.in_vehicle, not runner.is_running() and heat.level == 0)
 	_meter_hud()
+	moments.tick(delta, focus)
 	if Engine.get_process_frames() % 30 == 0:
 		_tidy_borrowed(focus)
 	BlockStreamer.update_focus(focus)
@@ -1154,6 +1192,7 @@ func _process(delta: float) -> void:
 			if chase is CarChase and driving:
 				(chase as CarChase).player_ready = true
 		runner.heat_level = heat.level
+		extras.feed(focus)
 		runner.tick(delta, focus, player.in_vehicle.kind if driving else "")
 	elif _meter_obj:
 		hud.has_objective = true
@@ -1222,6 +1261,7 @@ func _physics_process(delta: float) -> void:
 	traffic.view_dir = Vector3(vf.x, 0, vf.z).normalized()
 	traffic.obstacles.clear()
 	traffic.sirens = police.siren_list()
+	traffic.sirens.append_array(extras.goons.siren_list())
 	if player.in_vehicle and player.in_vehicle.siren:
 		var pv := player.in_vehicle
 		traffic.sirens.append({"pos": pv.global_position, "fwd": -pv.global_transform.basis.z})
@@ -1259,7 +1299,7 @@ func _gather_input(_delta: float) -> void:
 	if bot:
 		bot.step(input)
 		return
-	if has_node("DriveBot") or has_node("CrashFilm"):
+	if has_node("DriveBot") or has_node("CrashFilm") or has_node("TryBot"):
 		return                  # it sets the controls itself
 	var keep_interact := input.interact
 	InputSetup.read_desktop(input)
@@ -1277,7 +1317,7 @@ func _update_map_screen(delta: float) -> void:
 	_touch_map = false
 	if map_screen.visible and Input.is_physical_key_pressed(KEY_ESCAPE):
 		toggle = true
-	if toggle and not dialogue.is_open() and not rhythm.visible and not reel.active:
+	if toggle and not dialogue.is_open() and not rhythm.visible and not reel.active and not extras.busy():
 		if map_screen.visible:
 			map_screen.close()
 			_map_closed_f = Engine.get_process_frames()
@@ -1592,7 +1632,8 @@ func _job_target() -> Vector3:
 
 ## Meter Down borrows the objective card and compass while no mission runs.
 func _meter_hud() -> void:
-	hud.meter_text = meter.meter_text()
+	if not runner.is_running():
+		hud.meter_text = meter.meter_text()
 	if runner.is_running():
 		_meter_obj = false
 		return
@@ -1708,6 +1749,7 @@ func _drop_mission(reason: String) -> void:
 	_paid_in_mission = 0
 	_owed = 0
 	runner.abort()
+	extras.clear()
 	combat.end_fight(false)
 	combat.release_heat()
 	combat.clear_targets()
@@ -1765,7 +1807,7 @@ func _update_hud(driving: bool, focus: Vector3) -> void:
 	if not dialogue.is_open() and not rhythm.visible:
 		var gid := _nearest_giver(focus) if not runner.is_running() else ""
 		if gid != "":
-			var title: String = "ZipZap orders" if gid == "zipzap" else MissionDefs.by_id(gid).title
+			var title: String = "ZipZap orders" if gid == "zipzap" else (str(moments.offer.title) if gid == "moment" else str(MissionDefs.by_id(gid).title))
 			prompt = "E  ·  Start: " + title
 			can = true
 			label = "START"
@@ -1844,7 +1886,7 @@ func _crowd_threats(focus: Vector3) -> void:
 		if is_instance_valid(v) and v.linear_velocity.length() > 2.0 and v.global_position.distance_to(focus) < 80.0:
 			t.append({"pos": v.global_position, "vel": v.linear_velocity})
 	if police:
-		for u in police.units:
+		for u: PoliceChase.Unit in police.units + extras.goons.units:
 			if is_instance_valid(u.body) and u.speed > 2.0:
 				t.append({"pos": u.body.global_position, "vel": u.heading * u.speed})
 	if traffic:

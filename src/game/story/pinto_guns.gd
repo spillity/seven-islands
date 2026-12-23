@@ -108,7 +108,7 @@ static func mill_compound() -> Dictionary:
 	return {
 		"id": "a4_mill", "title": "Mill Compound", "strand": "Fixer", "type": "Shootout",
 		"giver": "Pinto", "start": Places._street_point(MapData.get_map(), MissionDefs.at("mills", 18.0, -14.0)), "reward": 9000,
-		"month": 9, "requires": ["a3_katta", "a3_cost"],
+		"month": 9, "requires": ["a3_katta", "a3_cost"], "until": "a4_bus",
 		"steps": [
 			{"type": "talk", "speaker": "Pinto", "lines": [
 				["Pinto", "Big setting. Biggest. The builder who wants Pandu-kaka's tapri? His crew has sat down in the old mill compound."],

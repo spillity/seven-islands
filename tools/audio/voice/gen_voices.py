@@ -42,6 +42,14 @@ CAST = {
     "Raju": ([("hm_psi", 0.8), ("am_onyx", 0.2)], -2.5, 1.0, ""),
     "Builder's son": ([("hm_psi", 0.6), ("am_puck", 0.4)], 1.0, 1.15, ""),
     "Radio": ("hm_psi", 1.0, 1.15, "radio"),
+    "Runaway Bride": ([("hf_alpha", 0.6), ("hf_beta", 0.4)], 0.5, 1.2, ""),
+    "Doorman": ([("hm_omega", 0.6), ("bm_george", 0.4)], -2.0, 0.9, ""),
+    "Red File Man": ([("hm_omega", 0.8), ("am_onyx", 0.2)], -1.5, 1.0, ""),
+    "Dhobi-mama": ([("hm_omega", 0.85), ("am_fenrir", 0.15)], -2.0, 1.05, ""),
+    "Kit Man": ([("hm_psi", 0.55), ("bm_george", 0.45)], 1.5, 1.05, ""),
+    "Captain": ([("bm_george", 0.6), ("hm_omega", 0.4)], -1.0, 0.98, ""),
+    "Team Manager": ([("bm_george", 0.5), ("hm_psi", 0.5)], 1.0, 1.12, ""),
+    "Crowd": ("hm_omega", -1.0, 1.0, "crowd"),
     # one-offs and crowd voices
     "street_m1": ("hm_omega", 0.5, 1.05, ""),
     "street_m2": ("hm_psi", -1.5, 1.0, ""),
@@ -190,6 +198,19 @@ def synth(text, voice):
     return np.concatenate(audio), 24000
 
 
+def many(samples, sr):
+    """One voice made into a street full of them: copies at other pitches, a little late."""
+    rng = np.random.default_rng(len(samples))
+    out = np.zeros(int(len(samples) * 1.25) + sr // 3, np.float32)
+    for i in range(14):
+        rate = rng.uniform(0.86, 1.32)
+        n = int(len(samples) / rate)
+        c = np.interp(np.arange(n) * rate, np.arange(len(samples)), samples).astype(np.float32)
+        at = int(rng.uniform(0.0, 0.16) * sr)
+        out[at:at + n] += c[: len(out) - at] * rng.uniform(0.5, 1.0)
+    return out / max(1e-6, float(np.abs(out).max())) * 0.8
+
+
 def finish(samples, sr, voice, out_path, thought=False):
     _, semis, _, fx = voice
     # trim leading/trailing silence
@@ -197,6 +218,8 @@ def finish(samples, sr, voice, out_path, thought=False):
     idx = np.where(a > 0.01)[0]
     if len(idx):
         samples = samples[max(0, idx[0] - 240): idx[-1] + 2400]
+    if fx == "crowd":
+        samples = many(samples, sr)
     import soundfile as sf
     with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as tf:
         sf.write(tf.name, samples, sr)

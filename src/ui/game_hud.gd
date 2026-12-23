@@ -38,6 +38,7 @@ var big_title := ""                ## month cards and the end title
 var big_sub := ""
 var big_t := 0.0
 var meter_text := ""               ## running fare, while a meter is on
+var gauge := {}                    ## {label, value 0..1, bad}: a bar under the objective
 var heat := 0                      ## wanted level 0-5 (4 and 5 only from guns)
 var heat_cool := 0.0               ## 0-1, how close the level is to dropping
 var key_hints := false             ## desktop: show "M  Map" under the minimap
@@ -101,6 +102,15 @@ func _draw() -> void:
 		draw_rect(Rect2(r.position, Vector2(5 * u, h)), TEAL)
 		for i in lines.size():
 			_text(r.position + Vector2(18 * u, (30 + 26 * i) * u), lines[i], int(20 * u))
+		if not gauge.is_empty():
+			var g := Rect2(r.position + Vector2(0, h + 8 * u), Vector2(w * 0.62, 34 * u))
+			var val := clampf(float(gauge.value), 0.0, 1.0)
+			draw_rect(g, INK)
+			_text(g.position + Vector2(12 * u, 23 * u), gauge.label, int(16 * u))
+			var track := Rect2(g.position + Vector2(130 * u, 12 * u), Vector2(g.size.x - 144 * u, 10 * u))
+			draw_rect(track, Color(0, 0, 0, 0.5))
+			draw_rect(Rect2(track.position, Vector2(track.size.x * val, track.size.y)),
+				Color(0.95, 0.35, 0.2) if val > 0.65 else (Color(0.95, 0.68, 0.25) if gauge.get("bad", true) else TEAL))
 	# money and calendar
 	var cal := "Day %d  ·  %s" % [day, _date_label()]
 	_draw_right(Vector2(vs.x - (2 * MAP_R + 40) * u, 34 * u), "₹ %d" % money, int(26 * u))

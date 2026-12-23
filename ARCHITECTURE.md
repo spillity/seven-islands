@@ -104,8 +104,8 @@ unchanged.
   body visually. `Taxi` is the taxi tuning, kept for the bench.
 - Missions are data (`MissionDefs`) played by `MissionRunner`, which has no
   nodes: the world feeds it positions and answers its signals (dialogue,
-  chase runner, rhythm game, photos). Step types: talk, goto, run (timed),
-  chase, snap, rhythm. `StoryState` is the save file (user://save.json).
+  chase runner, rhythm game, photos). Step types: STORY.md, "Mission data
+  format". `StoryState` is the save file (user://save.json).
 - UI: `GameHud` (objective, money, calendar, timer, compass, minimap),
   `DialogueBox`, `RhythmOverlay`, `TouchControls` (adds SNAP and START).
 - `StoryBot` (`--autoplay`) rides the scooter on real physics, then plays
@@ -114,6 +114,17 @@ unchanged.
 - The generator builds the coast, beach, maidans and rail from `MapLayout`;
   the game only adds the far ocean plane and invisible district walls.
 
+
+### Things to do in missions (story v3)
+
+`StoryPlay` (`world.extras`) owns everything that happens while Adi is doing
+something: `Banter` subtitles, loads, goon cars (a `PoliceChase` with `ram`),
+`TailTarget`, the parades (`ParadeStage`) and the hands-on games. A game is a
+`MiniGame` (src/ui/games/): it builds a little set (`PlaySet`) at the real
+spot, takes the camera and the keys, and reports a score from 0 to 1 through
+`finished`; `_auto()` plays it for the bots. The rules live in `MissionRunner`
+(suspicion, spill, clock), without nodes, so tests/unit/test_story_play.gd
+covers them. `MomentDirector` (`world.moments`) offers the street moments.
 
 ## Real-street map (Dec 18 2026)
 

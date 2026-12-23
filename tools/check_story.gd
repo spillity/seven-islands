@@ -17,9 +17,14 @@ const STEP_FIELDS := {
 	"give": ["gun", "text"],
 	"shoot": ["targets", "text"],
 	"fight": ["enemies", "text"],
+	"tail": ["path", "who", "text"],
+	"stall": ["minutes", "spots", "text"],
+	"sneak": ["who", "item", "text"],
+	"serve": ["orders", "seconds", "text"],
+	"haul": ["what", "seconds", "text"],
 }
 const ENEMIES := ["goon_melee", "goon_gun", "cop", "encounter"]
-const VEHICLES := ["scooter", "motorbike", "taxi", "hatch", "tempo", "auto", "police_jeep"]
+const VEHICLES := ["scooter", "motorbike", "taxi", "hatch", "tempo", "auto", "police_jeep", "team_bus"]
 
 var errors := 0
 
@@ -80,7 +85,7 @@ func _initialize() -> void:
 				_err(sw, "unknown vehicle " + str(s.vehicle))
 			if s.has("pos") and not mp.district_open(s.pos, int(m.get("month", 6))):
 				_err(sw, "pos in a closed district for month %d" % int(m.get("month", 6)))
-			if t == "chase":
+			if t in ["chase", "tail"]:
 				var closed := 0
 				for cp in s.path:
 					if not mp.district_open(cp, int(m.get("month", 6))):
@@ -90,10 +95,26 @@ func _initialize() -> void:
 				var plen := 0.0
 				for pi in range(1, s.path.size()):
 					plen += s.path[pi].distance_to(s.path[pi - 1])
-				if plen < 150.0:
+				if plen < (110.0 if s.type == "tail" else 150.0):
 					_err(sw, "chase path is only %.0f m long" % plen)
-			if t == "talk" or t == "cutscene":
-				var lines: Array = s.get("lines", [])
+			if s.has("bring") and s.bring != s.get("vehicle", ""):
+				_err(sw, "brings a vehicle the step does not ask for")
+			if t == "talk" and s.has("timer"):
+				var ways := 0
+				for c in s.get("choices", []):
+					if float(c.get("sus", 0.0)) <= 0.1:
+						ways += 1
+				if ways != 1:
+					_err(sw, "a bluff needs exactly one safe answer, has %d" % ways)
+			for sp in s.get("spots", []):
+				if not mp.district_open(sp.pos, int(m.get("month", 6))):
+					_err(sw, "sight in a closed district: " + sp.name)
+			if t == "talk" or t == "cutscene" or s.has("banter") or s.has("spots"):
+				var lines: Array = s.get("lines", []) + s.get("banter", [])
+				for sp in s.get("spots", []):
+					lines = lines + sp.lines
+				for c in s.get("choices", []):
+					lines = lines + c.get("then", [])
 				if t == "cutscene":
 					for sh in s.shots:
 						for k in ["cam", "look"]:

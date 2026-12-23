@@ -14,6 +14,7 @@ const BIKE := {"length": 3.6, "height": 1.45, "side": 0.0, "pitch": -0.1}
 ## tempo high and far back so you can see over it.
 const AUTO := {"length": 4.2, "height": 1.75, "side": 0.0, "pitch": -0.13}
 const TALL := {"length": 6.6, "height": 2.7, "side": 0.0, "pitch": -0.2}
+const BUS := {"length": 9.5, "height": 4.0, "side": 0.0, "pitch": -0.17}
 const AIM := {"length": 1.25, "height": 1.58, "side": 0.62, "pitch": -0.05}   ## gun up, over the right shoulder
 const AIM_FOV := 42.0
 const FOV := 56.0
@@ -124,6 +125,7 @@ func _profile() -> Dictionary:
 		match vehicle_cam:
 			"auto": return AUTO
 			"tall": return TALL
+			"bus": return BUS
 		return CAR
 	return FOOT
 

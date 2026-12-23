@@ -22,7 +22,7 @@ static func _run_time(a: Vector3, b: Vector3) -> float:
 static func full_setting() -> Dictionary:
 	var start := MissionDefs.at("fort_fountain")
 	return {
-		"id": "a2_pinto", "title": "Full Setting", "strand": "Fixer", "type": "Talk",
+		"id": "a2_pinto", "title": "Full Setting", "strand": "Fixer", "type": "Tail",
 		"giver": "Pinto", "start": start, "reward": 1500,
 		"month": 7, "requires": ["a1_seacurve"],
 		"steps": [
@@ -56,7 +56,20 @@ static func full_setting() -> Dictionary:
 				["Adi", "(It's a lot of money for not having done anything. That's... probably fine.)"],
 				["Pinto", "Now go. Rain is good for business. I'll call you. Don't save my number as Pinto. Save it as 'Plumber'."],
 			]},
-			{"type": "goto", "need": "foot", "text": "Shelter from the rain under the arcade", "pos": MissionDefs.at("fort_fountain", 30.0, -20.0), "radius": 6.0},
+			{"type": "talk", "speaker": "Pinto", "lines": [
+				["Pinto", "First errand, right now. See that man? Red file under his arm. Walk behind him. Not with him. Behind."],
+				["Adi", "That's it? You're paying me to go for a walk?"],
+				["Pinto", "I'm paying you to come back and say one address. If he sees you, you're a boy looking at pigeons."],
+			]},
+			{"type": "tail", "who": "Red File Man", "text": "Follow the man with the red file. Not too close", "near": 6.5, "far": 55.0,
+				"path": Places.walk_route(start, 135.0, 5, 7), "spotted": "He clutched the file and ran into a bank. Try again, more pigeon."},
+			{"type": "talk", "speaker": "Builder's son", "lines": [
+				["Builder's son", "You're late. Dad hates late. Is it all there?"],
+				["Red File Man", "Seventeen names, sir. Two more this week. When they can't pay, they sign the door over. Very smooth."],
+				["Builder's son", "Good. Dad wants the whole building before Diwali. Not most of it. All of it."],
+				["Adi", "(The builder's son. The one with the red car. Which building? Seventeen names of what?)"],
+				["Adi", "(Pinto only wanted an address. I'll give him the address. I'll keep the rest.)"],
+			]},
 			{"type": "talk", "speaker": "Juhi", "lines": [
 				["Juhi", "(voice note) Adi! Where are you? Never mind, listen. I got you a day as a background extra. Azad Maidan. Mehta-sir's shoot."],
 				["Juhi", "(voice note) It pays! Not much! But food! Also please don't wave at the camera. Everyone waves at the camera."],
@@ -84,7 +97,12 @@ static func monsoon_surge() -> Dictionary:
 				["Adi", "The app has promised the customer that I can outrun water. Great. Great company."],
 			]},
 			{"type": "goto", "need": "vehicle", "text": "Get on a bike or scooter (any traffic two-wheeler will do)", "pos": hub, "radius": 14.0},
-			{"type": "run", "need": "vehicle", "text": "Deliver the bhutta to the office by the Oval before it goes soggy", "pos": drop1, "radius": 8.0, "time": _run_time(hub, drop1)},
+			{"type": "run", "need": "vehicle", "text": "Deliver the bhutta to the office by the Oval before it goes soggy", "pos": drop1, "radius": 8.0, "time": _run_time(hub, drop1),
+				"banter": [
+					["ZipZap", "Rider, you have stopped smiling. Smiling improves ratings."],
+					["Adi", "There is a fish on the road. An actual fish."],
+					["ZipZap", "Fish are not part of this order."],
+				]},
 			{"type": "talk", "speaker": "Peon", "lines": [
 				["Peon", "Sir, sir, wait. The umbrella. You brought the umbrella in the rain. Without an umbrella?"],
 				["Adi", "It was for the customer! It's not mine to open!"],
@@ -94,7 +112,8 @@ static func monsoon_surge() -> Dictionary:
 				["ZipZap", "BACK-TO-BACK BONUS UNLOCKED! Order: 1 cutting chai, 1 phone charger, 'please hurry, meeting'. Nariman Point, 21st floor."],
 				["Adi", "Nariman Point in this rain. The sea's going to be in the lobby."],
 			]},
-			{"type": "run", "need": "vehicle", "text": "Race the rain to Nariman Point", "pos": drop2, "radius": 9.0, "time": _run_time(drop1, drop2)},
+			{"type": "run", "need": "vehicle", "text": "Race the rain to Nariman Point", "pos": drop2, "radius": 9.0, "time": _run_time(drop1, drop2) + 15.0,
+				"load": {"name": "cutting chai", "meter": "SPILLED", "fragile": 1.0, "tip": 60, "lost": "The chai is in your shoe. The kitchen is making another. Go again."}},
 			{"type": "cutscene", "shots": [
 				{"cam": MissionDefs.cam("nariman_point", -22.0, 8.0, 4.0), "look": MissionDefs.sight("nariman_point"), "time": 3.0, "lines": [
 					["Adi", "(Delivered. Charger, chai, both dry. I am the only dry thing on this whole island.)"],
@@ -126,6 +145,7 @@ static func monsoon_surge() -> Dictionary:
 
 static func background_artist() -> Dictionary:
 	var start := MissionDefs.at("azad_maidan")
+	var corner := MissionDefs.at("fort_fountain", -10.0, 8.0)
 	return {
 		"id": "a2_extra", "title": "Background Artist", "strand": "Extra", "type": "Shoot",
 		"giver": "Mehta-sir", "start": start, "reward": 350,
@@ -164,7 +184,8 @@ static func background_artist() -> Dictionary:
 				["Juhi", "Adi. You're a delivery rider. There's a tapri by the Terminus. Ninety seconds. Save my career."],
 			]},
 			{"type": "run", "need": "any", "text": "Fetch the chai kettle from the Terminus", "pos": MissionDefs.at("the_terminus", 8.0, 6.0), "radius": 6.0, "time": _run_time(start, MissionDefs.at("the_terminus", 8.0, 6.0)) + 10.0},
-			{"type": "run", "need": "any", "text": "Get the chai back to the set while it's hot", "pos": MissionDefs.at("azad_maidan", 4.0, -2.0), "radius": 5.0, "time": _run_time(start, MissionDefs.at("the_terminus", 8.0, 6.0)) + 10.0},
+			{"type": "run", "need": "any", "text": "Get the chai back to the set while it's hot", "pos": MissionDefs.at("azad_maidan", 4.0, -2.0), "radius": 5.0, "time": _run_time(start, MissionDefs.at("the_terminus", 8.0, 6.0)) + 20.0,
+				"load": {"name": "adrak chai", "meter": "SPILLED", "fragile": 0.9, "tip": 50, "lost": "Forty people watched the kettle roll away. Fill it again."}},
 			{"type": "cutscene", "shots": [
 				{"cam": MissionDefs.cam("azad_maidan", -6.0, 5.0, 2.2), "look": MissionDefs.at("azad_maidan", 4.0, -2.0) + Vector3(0, 1.5, 0), "lines": [
 					["Mehta-sir", "...Who brought this. Who brought adrak chai, in a kettle, in the rain, in under two minutes?"],
@@ -178,6 +199,18 @@ static func background_artist() -> Dictionary:
 				]},
 			]},
 			{"type": "talk", "speaker": "Juhi", "lines": [
+				["Juhi", "Don't sit down. The stunt double has looked at the wet road and remembered he has a family."],
+				["Mehta-sir", "Office Man Two! You ride for a living. The hero races to the hospital. Bus stop, corner, gate. One take. Don't die, I have no insurance."],
+				["Adi", "Do I still say 'Hmm'?"],
+				["Mehta-sir", "Say it with your EYES."],
+			]},
+			{"type": "goto", "need": "vehicle", "vehicle": "motorbike", "bring": "motorbike", "text": "Get on the hero's motorbike", "pos": MissionDefs.at("azad_maidan", 8.0, -4.0), "radius": 14.0},
+			{"type": "run", "need": "vehicle", "vehicle": "motorbike", "text": "ACTION! Take it flat out to the far corner", "pos": corner, "radius": 9.0, "time": _run_time(start, corner) - 9.0,
+				"banter": [["Mehta-sir", "(megaphone) FASTER! Your wife is having TWINS!"], ["Adi", "I'm twenty-one!"]]},
+			{"type": "run", "need": "vehicle", "vehicle": "motorbike", "text": "Back past the camera to the gate. Don't look at it", "pos": MissionDefs.at("azad_maidan", 4.0, -2.0), "radius": 9.0, "time": _run_time(start, corner) - 9.0,
+				"banter": [["Mehta-sir", "(megaphone) CRY! The hero is CRYING!"], ["Adi", "It's rain, sir!"], ["Mehta-sir", "(megaphone) EVEN BETTER!"]]},
+			{"type": "talk", "speaker": "Juhi", "lines": [
+				["Mehta-sir", "Cut. Print. I am not crying. It is the generator smoke."],
 				["Juhi", "You know you saved the whole schedule, right? Mehta-sir asked my name. My NAME, Adi."],
 				["Adi", "So now you're Assistant Director Juhi?"],
 				["Juhi", "Now I'm 'chai girl's friend'. But it's a start. Hey... what was that guy in the shiny blazer doing by the gate?"],
@@ -215,7 +248,12 @@ static func tarpaulin_run() -> Dictionary:
 				["Builder's boy", "(on the phone, across the road) Yes sir, he's taking the tempo now. Yes sir, the tapri. Yes, tonight."],
 				["Adi", "(The unpaid intern again. With a new shiny shirt. Interesting.)"],
 			]},
-			{"type": "run", "need": "vehicle", "vehicle": "tempo", "text": "Drive the tarps to Pandu-kaka before the downpour", "pos": tapri, "radius": 10.0, "time": _run_time(hub, tapri) + 20.0},
+			{"type": "run", "need": "vehicle", "vehicle": "tempo", "text": "Drive the tarps to Pandu-kaka before the downpour", "pos": tapri, "radius": 10.0, "time": _run_time(hub, tapri) + 20.0,
+				"banter": [
+					["Pandu-kaka", "(call) Adi, one drop fell on my nose. ONE. Where are you?"],
+					["Adi", "Kaka, a tempo is not a scooter that ate well. A tempo is a building that walks."],
+					["Pandu-kaka", "(call) Then walk it FASTER!"],
+				]},
 			{"type": "cutscene", "shots": [
 				{"cam": MissionDefs.cam("tapri", -12.0, 10.0, 5.0), "look": MissionDefs.sight("tapri"), "time": 3.0, "lines": [
 					["Pandu-kaka", "Tie it there! No, THERE. The bamboo, Adi, the bamboo! Not my head!"],
@@ -225,13 +263,16 @@ static func tarpaulin_run() -> Dictionary:
 					["Pandu-kaka", "Builder's men. They come to measure my spot every week. Like a tailor making a coffin."],
 				]},
 			]},
-			{"type": "snap", "text": "Photograph the builder's men and their survey board (proof for Kaka's licence case)", "targets": [
-				{"id": "builder_men", "name": "The builder's men measuring", "pos": MissionDefs.at("tapri", 20.0, -14.0) + Vector3(0, 1.6, 0), "range": 35.0},
-				{"id": "survey_board", "name": "The 'Proposed Luxury Towers' board", "pos": MissionDefs.at("tapri", 32.0, -6.0) + Vector3(0, 2.2, 0), "range": 40.0},
-			]},
 			{"type": "talk", "speaker": "Pandu-kaka", "lines": [
-				["Pandu-kaka", "Photos. Good. My nephew's friend is a clerk in the ward office. He loves photos. Paperwork loves photos."],
-				["Pandu-kaka", "Now sit. The rain is here. Cutting chai and bun maska. The tempo can drip for ten minutes."],
+				["Pandu-kaka", "Let them measure. Here comes the rain... and here comes the whole road, running to the only dry roof on it. Ours."],
+				["Pandu-kaka", "Adi! Wash your hands. I pour, you make. Forty wet people, two hands, one rule: nobody waits."],
+			]},
+			{"type": "serve", "text": "Everyone is under Kaka's new tarp. Make each cup the way they ask", "pos": tapri, "orders": 9, "seconds": 15.0, "pass": 0.55,
+				"who": ["Uncle", "Rider", "Auntie", "Banker", "Constable", "Peon", "Old Lady", "Fruitwala", "Builder's man"], "fail": "Three people went across the road to a coffee machine. Kaka is not looking at you. Again."},
+			{"type": "talk", "speaker": "Pandu-kaka", "lines": [
+				["Pandu-kaka", "Did you see? The last cup went to the man with the measuring tape. He drank it. He said, 'Boss, this is good.' He rolled up his tape."],
+				["Adi", "So chai solves everything?"],
+				["Pandu-kaka", "Chai solves until Monday. On Monday he'll be back. Sit. Your bun maska is getting cold."],
 				["Adi", "Kaka... if someone offered you money to make the builder problem go away, would you take it?"],
 				["Pandu-kaka", "Beta, money that comes fast always leaves faster. And it takes something with it when it goes."],
 			], "choices": [
@@ -281,15 +322,34 @@ static func sona_lane_switch() -> Dictionary:
 			{"type": "talk", "speaker": "Jeweller", "lines": [
 				["Jeweller", "Come, come, beta. Sit. Water? Chai? You are looking for...?"],
 				["Adi", "Gold chain, uncle. For my... wedding. My own wedding. Which is happening. To a girl."],
-				["Jeweller", "Congratulations! What does she like? Simple, heavy, temple design, modern?"],
+			]},
+			{"type": "talk", "speaker": "Jeweller", "timer": 9.0, "spotted": "\"Beta, I have sold to nine thousand grooms. You are not one.\" Go out, breathe, come in again.", "lines": [
+				["Jeweller", "Congratulations! When is the date?"],
 			], "choices": [
-				{"text": "\"Something heavy. Her mother is very... heavy-duty.\"", "flag": "sona_mother_bit"},
-				{"text": "\"Can you show me the ones in the back cupboard?\"", "flag": "sona_back_cupboard"},
-				{"text": "\"Uncle, is that a cricket score? Who's batting?\"", "flag": "sona_cricket"},
+				{"text": "\"The auspicious one, uncle. The pandit is still fighting my mother about it.\"", "sus": 0.0, "then": [["Jeweller", "Ha! The mother always wins. Good, good."]]},
+				{"text": "\"Tomorrow.\"", "sus": 0.45, "then": [["Jeweller", "Tomorrow! And you come today? ...In those shoes?"]]},
+				{"text": "\"Umm. Which dates are free?\"", "sus": 0.6, "then": [["Jeweller", "Free? Beta, it's a wedding, not a dentist."]]},
+			]},
+			{"type": "talk", "speaker": "Jeweller", "timer": 8.0, "spotted": "\"Beta, I have sold to nine thousand grooms. You are not one.\" Go out, breathe, come in again.", "lines": [
+				["Jeweller", "And what does she like? Simple, heavy, temple design, modern?"],
+			], "choices": [
+				{"text": "\"Modern. No, simple. No, all of them?\"", "sus": 0.45, "then": [["Jeweller", "All of them. Hm. Have you met this girl?"]]},
+				{"text": "\"Heavy. Her mother is very... heavy-duty.\"", "flag": "sona_mother_bit", "sus": 0.0, "then": [["Jeweller", "Ahh, I understand completely. I also have a mother-in-law."]]},
+				{"text": "\"Uncle, is that the cricket? Who's batting?\"", "flag": "sona_cricket", "sus": 0.25, "then": [["Jeweller", "Rain has stopped play. Nobody is batting. Focus, beta."]]},
+			]},
+			{"type": "talk", "speaker": "Jeweller", "timer": 7.0, "spotted": "\"Beta, I have sold to nine thousand grooms. You are not one.\" Go out, breathe, come in again.", "lines": [
+				["Jeweller", "And what is her good name?"],
+			], "choices": [
+				{"text": "\"Shree... Jewellers. Shreeja! Shreeja.\"", "sus": 0.55, "then": [["Jeweller", "Shreeja. The same as my signboard. What a coincidence."]]},
+				{"text": "\"I get too shy to say it in front of gold, uncle.\"", "flag": "sona_shy", "sus": 0.0, "then": [["Jeweller", "Arre, look at him! Red like a tomato! In my time also we were like this."]]},
+				{"text": "\"Why, do you know her father?\"", "sus": 0.4, "then": [["Jeweller", "I know every father, beta. That is my business."]]},
 			]},
 			{"type": "talk", "speaker": "Jeweller", "lines": [
-				["Jeweller", "Ahh, I understand completely. Wait, wait. The best pieces I keep at the back. One minute."],
+				["Jeweller", "Wait, wait. The best pieces I keep at the back. One minute."],
 				["Adi", "(He's turned around. The velvet box is right there. My hand is sweating like it's doing a ZipZap surge shift.)"],
+			]},
+			{"type": "sneak", "who": "Jeweller", "item": "velvet", "pos": shop, "seconds": 5.0, "nerve": 0.35, "text": "Hold SPACE to reach for the box. Let go before he turns round", "fail": "\"Beta, why is your hand in my counter?\" You drop a coin and look for it. Try again."},
+			{"type": "talk", "speaker": "Jeweller", "lines": [
 				["Adi", "(Swap. Done. Oh god. Done.)"],
 				["Jeweller", "Here! Twenty-two carat, look at the shine. Beta? Why are you standing up?"],
 				["Adi", "I just remembered... she's allergic. To gold. Very rare condition. Bye, uncle!"],

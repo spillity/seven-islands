@@ -228,6 +228,22 @@ def splash(big):
     S.save(D, "splash_big" if big else "splash_small", y, SR, -13 if big else -15, fout=0.2)
 
 
+def wash(slap):
+    """The dhobi's stone: wet cloth slapped on it, then dipped in the tank."""
+    n = N(0.5 if slap else 0.6)
+    t = S.secs(n, SR)
+    if slap:
+        y = thump(n, 190, 70, 0.05) * 1.3
+        y += S.bp(S.white(n, R), 700, 6500, SR) * np.exp(-t / 0.022) * 1.6
+        y += S.bp(S.white(n, R), 1800, 7000, SR) * np.minimum(1, t / 0.02) * np.exp(-t / 0.09) * 0.35
+        y += bubbles(n, 10, 1500, 4000, 0.10, 0.05) * 0.35
+    else:
+        y = thump(n, 120, 55, 0.06) * 0.7
+        y += S.bp(S.white(n, R), 300, 3200, SR) * np.minimum(1, t / 0.03) * np.exp(-t / 0.13) * 0.9
+        y += bubbles(n, 40, 350, 1500, 0.12, 0.03) * 0.9
+    S.save(D, "wash_slap" if slap else "wash_dip", y, SR, -12 if slap else -14, fout=0.1)
+
+
 # ------------------------------------------------------------------ bodies
 def footsteps():
     for i in range(4):
@@ -503,6 +519,8 @@ def main():
     gear_clunk()
     splash(False)
     splash(True)
+    wash(True)
+    wash(False)
     footsteps()
     punches()
     whoosh()

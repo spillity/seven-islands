@@ -37,6 +37,7 @@ var _adi: Ragdoll
 var _adi_up := false
 var _eye: Node3D
 var _police_t := 0.0
+var _goon_t := 0.0
 var _ghosts: Array = []          ## [body, ticks] recycled traffic bodies still in flight
 
 
@@ -90,6 +91,15 @@ func _loosen(me: Vehicle, other: Node, closing: float) -> Vehicle:
 		if own and closing >= LOOSE_AT and _drivable(kind) and _room():
 			return _take_car(c, kind)
 		world.traffic.on_hit(other, me._hit_v, closing)
+	elif _goon(other) != null:
+		# one of Pinto's cars: knocked clear, or a car stopped across his nose
+		# would hold even a bus
+		var g := _goon(other)
+		var kind := VehicleRoster.drive_kind(world.extras.goons.car)
+		var bump := closing * me.mass / (me.mass + VehicleProfile.for_kind(kind).mass)
+		if bump > 1.5 and _room():
+			return _take_goon(g, kind)
+		g.speed = 0.0
 	elif world.police.is_police(other):
 		for u: PoliceChase.Unit in world.police.units:
 			if u.body == other:
@@ -153,6 +163,23 @@ func _take_jeep(u: PoliceChase.Unit) -> Vehicle:
 	v.set_meta("police", true)
 	v.set_siren(true)
 	_police_t = 12.0                 # another one is sent
+	return v
+
+
+func _goon(body: Node) -> PoliceChase.Unit:
+	for u: PoliceChase.Unit in world.extras.goons.units:
+		if u.body == body:
+			return u
+	return null
+
+
+func _take_goon(u: PoliceChase.Unit, kind: String) -> Vehicle:
+	var w := Wreck.new()
+	w.kind = world.extras.goons.car
+	var v := Vehicle.create(kind, 0)
+	v.rail_speed = u.heading * u.speed
+	_place(w, v, world.extras.goons.take(u))
+	_goon_t = 10.0                   # Pinto has more cars
 	return v
 
 
@@ -233,6 +260,10 @@ func _physics_process(delta: float) -> void:
 		_police_t -= delta
 		if _police_t <= 0.0:
 			world.police.set_level(world.heat.level)
+	if _goon_t > 0.0:
+		_goon_t -= delta
+		if _goon_t <= 0.0:
+			world.extras.goons.set_level(world.extras.goons._wanted)
 	var here: Vector3 = world.player.global_position
 	for w: Wreck in wrecks.duplicate():
 		var v := w.v

@@ -12,7 +12,7 @@ const BLACK := Color(0.12, 0.12, 0.14)
 const GREY_HAIR := Color(0.66, 0.65, 0.62)
 
 ## Speakers who are never in the street: an app or a radio.
-const MACHINES := ["ZipZap", "Radio"]
+const MACHINES := ["ZipZap", "Radio", "Crowd"]
 
 static var _outfits := {}
 
@@ -98,6 +98,24 @@ static func _dress(who: String) -> Dictionary:
 			return _o(S3, Color(0.86, 0.88, 0.88), Color(0.36, 0.33, 0.30), {"body": "male_heavy", "face": "face_mo"})
 		"Rider":
 			return _o(S2, Color(0.95, 0.46, 0.12), Color(0.16, 0.16, 0.2), {"backpack": true, "beard": 0.5}, BLACK, BLACK, Color(0.95, 0.46, 0.12))
+		"Tourist girl":
+			return _o(S3, Color(0.96, 0.78, 0.30), Color(0.30, 0.42, 0.62), {"body": "female", "face": "face_f", "bottom_tile": "denim", "tote": true, "lip": 0.6})
+		"Red File Man":     # Pinto's clerk: nervous, buttoned up, a red file under his arm
+			return _o(S3, Color(0.90, 0.88, 0.76), Color(0.33, 0.28, 0.24), {"body": "male_thin", "sleeves": "long", "face": "face_mo", "hair_volume": 0.012})
+		"Runaway Bride":    # red wedding outfit, gold sash
+			return _o(S3, Color(0.78, 0.07, 0.12), Color(0.78, 0.07, 0.12), {"body": "female", "face": "face_f", "kurta": true, "hem": 0.1, "sash": true, "bun": true, "lip": 0.9},
+				BLACK, Color(0.9, 0.7, 0.2), Color(0.98, 0.76, 0.22))
+		"Doorman":          # the hotel's white coat, red band and cap
+			return _o(S2, Color(0.94, 0.93, 0.89), Color(0.94, 0.93, 0.89), {"body": "male_heavy", "sleeves": "long", "kurta": true, "hem": 0.42, "sash": true, "cap": true, "face": "face_mo", "beard": 0.9},
+				Color(0.2, 0.18, 0.17), BLACK, Color(0.66, 0.08, 0.10))
+		"Kit Man":          # the visitors' kit man: team green tracksuit
+			return _o(S3, Color(0.09, 0.36, 0.25), Color(0.10, 0.12, 0.14), {"body": "male_heavy", "sleeves": "long", "cap": true, "beard": 0.5}, BLACK, Color(0.92, 0.92, 0.9), Color(0.09, 0.36, 0.25))
+		"Dhobi-mama":       # runs the open-air laundry: vest, lungi, forearms
+			return _o(S4, Color(0.92, 0.92, 0.90), Color(0.22, 0.40, 0.58), {"body": "male_strong", "sleeves": "none", "bottom_tile": "plaid", "kurta": true, "hem": 0.12, "face": "face_mo"}, GREY_HAIR)
+		"Captain":          # the visitors' captain, dressed as a wedding band
+			return _o(S3, Color(0.72, 0.09, 0.11), Color(0.93, 0.92, 0.88), {"body": "male_strong", "sleeves": "long", "kurta": true, "hem": 0.55, "sash": true, "beard": 0.8}, BLACK, BLACK, Color(0.98, 0.76, 0.20))
+		"Team Manager":     # the same, one size too small, with the hat
+			return _o(S1, Color(0.72, 0.09, 0.11), Color(0.93, 0.92, 0.88), {"body": "male_heavy", "sleeves": "long", "kurta": true, "hem": 0.55, "sash": true, "cap": true, "face": "face_mo"}, GREY_HAIR, BLACK, Color(0.98, 0.76, 0.20))
 		"Aai":          # Adi's mum: maroon saree, hair pinned up and going grey
 			var o := Humanoid.giver_outfit_base("Aai")
 			o["body"] = "female_heavy"

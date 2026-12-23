@@ -39,19 +39,26 @@ static func last_pankhudi() -> Dictionary:
 			]},
 			{"type": "run", "need": "vehicle", "vehicle": "taxi", "text": "Fare 1: drop the aunty at the waterfront",
 				"pos": MissionDefs.at("waterfront_palace", 0.0, 10.0), "radius": 14.0, "time": 95.0},
-			{"type": "talk", "speaker": "Banker", "lines": [
+			{"type": "talk", "speaker": "Runaway Bride", "lines": [
 				["Foreigner Aunty", "Lovely! Keep the change. What is 'change' in Hindi?"],
 				["Adi", "छुट्टा. And thank you, it's literally the first tip I've had this month."],
-				["Banker", "Taxi! Taxi! Nariman Point, my meeting started four minutes ago, I am already a disgrace."],
-				["Adi", "Sir, sit, sit. Seatbelt is decorative but please use it."],
-				["Banker", "In my office the lift has a playlist. And I miss these. The old taxis. Real seats. Real springs."],
-				["Adi", "Real springs, sir. You'll feel every single one."],
+				["Runaway Bride", "TAXI! Go. Go go go. Nariman Point, the registrar's office. My wedding is in five minutes."],
+				["Adi", "Congratulations, madam! Why are you climbing in through the window?"],
+				["Runaway Bride", "Because my uncles are at the door. They have a different groom. I have the correct one. DRIVE!"],
 			]},
-			{"type": "run", "need": "vehicle", "vehicle": "taxi", "text": "Fare 2: get the banker to Nariman Point",
-				"pos": MissionDefs.at("nariman_point", 0.0, 0.0), "radius": 15.0, "time": 105.0},
+			{"type": "run", "need": "vehicle", "vehicle": "taxi", "text": "Fare 2: get the bride to her own wedding. Her uncles are behind you",
+				"pos": MissionDefs.at("nariman_point", 0.0, 0.0), "radius": 15.0, "time": 125.0, "pursuit": 2, "late": "The registrar went for lunch. In Bombay, that's until Tuesday. Again!",
+				"boxed": "The uncles boxed you in and gave you a lecture on family values. Again!",
+				"banter": [
+					["Runaway Bride", "That's Bunty-uncle! He's bumping us! He gave me a toaster last week!"],
+					["Adi", "Madam, hold the toaster memories and hold the seat!"],
+					["Runaway Bride", "Left! No, the other left! Oh, I love this taxi!"],
+					["Adi", "Sixty years old and she's outrunning an SUV. Did you hear that, Salim-chacha? SIXTY!"],
+				]},
 			{"type": "talk", "speaker": "Old Lady", "lines": [
-				["Banker", "Six minutes late. In banking time that is a promotion. Thank you!"],
-				["Old Lady", "बेटा, Causeway. Salim's stand. Is this Salim's taxi? It smells like Salim's taxi."],
+				["Runaway Bride", "He's there! With the garlands! Upside down, but he's there! Bhaiya, you are invited to everything I ever do!"],
+				["Adi", "Go, go! Sign first, cry later!"],
+				["Old Lady", "What a lovely girl. Beta, Causeway. Salim's stand. Is this Salim's taxi? It smells like Salim's taxi."],
 				["Adi", "Agarbatti and old leather? Yes, aunty. He's resting his knee."],
 				["Old Lady", "Forty years he drove me to the market on Tuesdays. Tell him Kamala sent you."],
 			]},
@@ -74,7 +81,7 @@ static func last_pankhudi() -> Dictionary:
 
 static func raw_local() -> Dictionary:
 	return {
-		"id": "a3_rhea", "title": "Raw Local", "strand": "Creator", "type": "Snap",
+		"id": "a3_rhea", "title": "Raw Local", "strand": "Creator", "type": "Dares",
 		"giver": "Rhea", "start": MissionDefs.at("waterfront_palace", -8.0, 6.0), "reward": 250,
 		"month": 8, "requires": ["a2_sona"],
 		"steps": [
@@ -86,15 +93,54 @@ static func raw_local() -> Dictionary:
 				["Adi", "What does the vibe pay?"],
 				["Rhea", "Exposure! And two-fifty. Okay three hundred. Okay two-fifty, my manager's watching."],
 			]},
-			{"type": "snap", "text": "Shoot Rhea's 'raw local' reel: three Colaba shots", "targets": [
-				{"id": "causeway", "name": "Causeway stalls (very 'authentic')", "pos": MissionDefs.sight("colaba_causeway"), "range": 90.0},
-				{"id": "waterfront", "name": "The waterfront, golden hour", "pos": MissionDefs.sight("waterfront_palace"), "range": 140.0},
-				{"id": "tip", "name": "The sea at the tip (\"healing\")", "pos": MissionDefs.sight("colaba_tip"), "range": 120.0},
-			]},
-			{"type": "goto", "need": "any", "text": "Bring the footage back to Rhea at the waterfront",
-				"pos": MissionDefs.at("waterfront_palace", -8.0, 6.0), "radius": 6.0},
 			{"type": "talk", "speaker": "Rhea", "lines": [
-				["Rhea", "Okay these are... actually good? Like annoyingly good? Now say the line. Look into the lens."],
+				["Rhea", "So we're live. Like, right now. Nine thousand people. They vote on what you do. Say hi!"],
+				["Adi", "Hi. What do you mean, 'on what I do'?"],
+				["Rhea", "Dare one! 'Carry twelve cutting chais down the Causeway. Running.' Eighty-eight percent said yes!"],
+				["Adi", "Who are the twelve percent? I want to marry them."],
+			]},
+			{"type": "run", "need": "foot", "text": "DARE 1: run the tray of chai to the Causeway stalls. Smooth, no sudden stops", "pos": MissionDefs.at("colaba_causeway", 4.0, 0.0), "radius": 7.0, "time": 110.0,
+				"load": {"name": "chai tray", "meter": "SPILLED", "fragile": 0.7, "tip": 80, "lost": "Twelve glasses. Zero chai. The comments are only crying-laughing faces. Again!"},
+				"banter": [
+					["Rhea", "(on the live) Guys, he's doing it! He's actually doing it! Forty rupees on the pigeon!"],
+					["Adi", "Side! Side please! Hot chai! Side!"],
+					["Rhea", "(on the live) Someone in Nagpur says your elbows are wrong!"],
+				]},
+			{"type": "talk", "speaker": "Rhea", "lines": [
+				["Rhea", "Thirty thousand watching! Dare two: 'Local King versus the Causeway drummers.' These boys drum for tourists all day. Keep up or buy them lunch."],
+				["Adi", "Bhau, forgive me. I'm about to use your dhol for the internet."],
+			]},
+			{"type": "rhythm", "text": "DARE 2: keep up with the Causeway drummers", "title": "Street battle", "labels": ["DHUM", "TAK"], "bpm": 112.0, "bars": 8, "pass": 0.58, "fail": "The drummers are ordering lunch. On you. Again!"},
+			{"type": "talk", "speaker": "Rhea", "lines": [
+				["Rhea", "A HUNDRED thousand! Okay, last one. Top comment. 'Walk into the Raj Mahal Palace like you own it.'"],
+				["Adi", "I once delivered a sandwich there. They made me use the lift for vegetables."],
+			]},
+			{"type": "goto", "need": "any", "text": "DARE 3: walk up to the doorman of the Raj Mahal Palace", "pos": MissionDefs.at("waterfront_palace", -2.0, 4.0), "radius": 6.0},
+			{"type": "talk", "speaker": "Doorman", "timer": 8.0, "spotted": "\"The vegetable lift is on the left, sir.\" A hundred thousand people saw that. Again!", "lines": [
+				["Doorman", "Good evening, sir. Are you... staying with us?"],
+			], "choices": [
+				{"text": "\"Staying? I'm deciding whether to buy.\"", "sus": 0.1, "then": [["Doorman", "To buy. Of course, sir. The... whole hotel, sir?"]]},
+				{"text": "\"Yes. No. Is there a right answer?\"", "sus": 0.5, "then": [["Doorman", "There is, sir. That was not it."]]},
+				{"text": "\"I'm with ZipZap.\"", "sus": 0.7, "then": [["Doorman", "Ah."]]},
+			]},
+			{"type": "talk", "speaker": "Doorman", "timer": 8.0, "spotted": "\"The vegetable lift is on the left, sir.\" A hundred thousand people saw that. Again!", "lines": [
+				["Doorman", "And your car, sir? I did not see it arrive."],
+			], "choices": [
+				{"text": "\"It's a scooter.\"", "sus": 0.5, "then": [["Doorman", "How... modern, sir."]]},
+				{"text": "\"I sent it back. It was the wrong shade of black.\"", "sus": 0.0, "then": [["Doorman", "It happens so often, sir. Please accept my sympathy."]]},
+				{"text": "\"Which car? Who said car?\"", "sus": 0.45, "then": [["Doorman", "Nobody, sir. Nobody said car."]]},
+			]},
+			{"type": "talk", "speaker": "Doorman", "timer": 7.0, "spotted": "\"The vegetable lift is on the left, sir.\" A hundred thousand people saw that. Again!", "lines": [
+				["Doorman", "And the name, sir, for the register?"],
+			], "choices": [
+				{"text": "\"Rider number 4471.\"", "sus": 0.5, "then": [["Doorman", "Four thousand... how many of you ARE there?"]]},
+				{"text": "\"If you have to ask, I'm at the wrong hotel.\"", "flag": "hotel_king", "sus": 0.0, "then": [["Doorman", "Forgive me, sir. This way, sir. Mind the step, sir. WELCOME, sir!"]]},
+				{"text": "\"Raja. King Raja. The First.\"", "sus": 0.35, "then": [["Doorman", "King King the First. ...Welcome, Your Majesty."]]},
+			]},
+			{"type": "talk", "speaker": "Rhea", "lines": [
+				["Rhea", "He BOWED. The doorman BOWED! Two hundred thousand people just screamed in, like, eleven languages!"],
+				["Adi", "I sat on a sofa that costs more than my building. For nine seconds. Then a man offered me a cold towel and I said thank you too many times."],
+				["Rhea", "Now say the closing line. Look into the lens."],
 				["Adi", "\"This is my Bombay, and it doesn't care about your filter.\" Who wrote this?"],
 				["Rhea", "ChatSomething. Posted. Captioned: 'my raw local king 👑'. Hashtag humble."],
 				["Adi", "Please don't call me a king. My mother reads Instagram. She'll want rent."],
@@ -144,7 +190,12 @@ static func dock_pass() -> Dictionary:
 			{"type": "goto", "need": "vehicle", "vehicle": "tempo", "text": "Take the ZipZap tempo at the Girgaon hub (Pinto's 'cartridges' are in the back)",
 				"pos": _lane("zipzap_hub", 15.0, 0.0), "radius": 9.0},
 			{"type": "goto", "need": "vehicle", "vehicle": "tempo", "text": "Drive the tempo down to Colaba",
-				"pos": MissionDefs.at("colaba_causeway", 0.0, 20.0), "radius": 24.0},
+				"pos": MissionDefs.at("colaba_causeway", 0.0, 20.0), "radius": 24.0,
+				"banter": [
+					["Adi", "(Printer cartridges. They're ticking. No, that's the indicator.)"],
+					["Pinto", "(call) Adi-boss! Drive normally! What is this 'normally' face I can feel from here?"],
+					["Adi", "(Every signal is green tonight. That has never happened to me. Even the city wants me to do something stupid.)"],
+				]},
 			{"type": "cutscene", "shots": [
 				{"cam": MissionDefs.cam("colaba_causeway", 12.0, 30.0, 3.0), "look": MissionDefs.at("colaba_causeway", 0.0, 20.0), "lines": [
 					["Havaldar Shinde", "ए, tempo! Side me lo. Side me. Haan, you. Engine off."],
@@ -247,12 +298,17 @@ static func pani_raat() -> Dictionary:
 			{"type": "talk", "speaker": "Aai", "if_flag": "flood_rescue", "lines": [
 				["Aai", "You came! Good. Carry Joshi-aaji up to the third floor. She weighs less than her opinions."],
 				["Adi", "Aaji, hold my neck. Not that hard. Aaji, I need that to breathe."],
-				["Tanvi", "Dada, the Shindes' fridge is at the bottom of the stairs, it's blocking everything!"],
-				["Adi", "Okay, push on three. One, two— why is a fridge this heavy, what do they keep in it?!"],
+				["Tanvi", "Dada, the Shindes' fridge is at the bottom of the stairs, it's blocking everything! I've tied a rope on it!"],
+				["Adi", "Okay, on three. One, two... why is a fridge this heavy, what do they keep in it?!"],
+			]},
+			{"type": "haul", "if_flag": "flood_rescue", "what": "fridge", "who": "Tanvi", "pos": MissionDefs.at("adi_chawl", 0.0, 0.0), "seconds": 45.0, "flood": true, "text": "Pull the fridge off the stairs: A and D in turn. Hold SPACE when the water surges", "fail": "The rope burned through your hands and the fridge slid back. Again, together!"},
+			{"type": "talk", "speaker": "Aai", "if_flag": "flood_rescue", "lines": [
+				["Tanvi", "It's OUT! Everybody down, everybody up, I don't know, everybody MOVE!"],
 				["Aai", "Go to Pandu-kaka. We're fine. GO."],
 			]},
 			{"type": "run", "need": "any", "if_flag": "flood_rescue", "text": "Get to Pandu-kaka's tapri before the stove goes under",
-				"pos": MissionDefs.at("tapri", 0.0, 0.0), "radius": 6.0, "time": 70.0},
+				"pos": MissionDefs.at("tapri", 0.0, 0.0), "radius": 6.0, "time": 70.0,
+				"banter": [["Radio", "Trains have stopped. The Bhuleshwar underpass is closed. If you can hear this, help the person next to you."]]},
 			{"type": "talk", "speaker": "Pandu-kaka", "if_flag": "flood_rescue", "lines": [
 				["Pandu-kaka", "Adi! The stove! Not me, the stove! I can swim, the stove can't!"],
 				["Adi", "Kaka, you're seventy! Stove on my head, you on my arm. Walk."],
@@ -260,10 +316,18 @@ static func pani_raat() -> Dictionary:
 				["Adi", "Nobody gets it tonight. Market next, the hall is full of people."],
 			]},
 			{"type": "run", "need": "any", "if_flag": "flood_rescue", "text": "People are stuck at the market hall: get there",
-				"pos": MissionDefs.at("market_hall", 0.0, 0.0), "radius": 10.0, "time": 160.0},
+				"pos": MissionDefs.at("market_hall", 0.0, 0.0), "radius": 10.0, "time": 160.0,
+				"banter": [
+					["Rider", "(call) Bhai, the whole riders' group is out. Tell us where!"],
+					["Adi", "Market hall! Bring rope! Bring anything that floats!"],
+				]},
 			{"type": "talk", "speaker": "Fruitwala", "if_flag": "flood_rescue", "lines": [
 				["Fruitwala", "Bhai! The back door is jammed, kids are inside, the water's at my knees!"],
-				["Adi", "Everybody, rope line! Hold the person in front! Like a Visarjan procession but wetter!"],
+				["Adi", "Give me the rope. Kids, stand back from the door! Bhai, on my count!"],
+			]},
+			{"type": "haul", "if_flag": "flood_rescue", "what": "door", "who": "Fruitwala", "pos": MissionDefs.at("market_hall", 0.0, 0.0), "seconds": 40.0, "flood": true, "text": "Pull the jammed door open: A and D in turn. Hold SPACE when the water surges", "fail": "It slammed shut again. The kids are shouting your name. Again!"},
+			{"type": "talk", "speaker": "Fruitwala", "if_flag": "flood_rescue", "lines": [
+				["Adi", "It's open! Everybody, rope line! Hold the person in front! Like a Visarjan procession but wetter!"],
 				["Fruitwala", "Last one out! That's everybody. You're the reel boy, na? Raw king?"],
 				["Adi", "Tonight I'm just wet."],
 				["Juhi", "(missed call x 11) (text) They wrapped without a runner. Mehta-sir asked who I trusted. I said you."],
@@ -276,6 +340,10 @@ static func pani_raat() -> Dictionary:
 			{"type": "talk", "speaker": "Watchman", "if_flag": "flood_ledger", "lines": [
 				["Watchman", "Kaun hai? Office band hai! The water is in the lift, saab is in Lonavala!"],
 				["Adi", "Plumber. Emergency. Saab said to check the... red pipe."],
+				["Watchman", "Plumber! Finally! I called three days ago. Check, check. I'm watching the match."],
+			]},
+			{"type": "sneak", "if_flag": "flood_ledger", "who": "Watchman", "item": "ledger", "pos": MissionDefs.at("grant_road", 8.0, 4.0), "seconds": 6.0, "nerve": 0.5, "text": "Hold SPACE to slide the red ledger out. Let go before he looks up", "fail": "\"That is not a pipe.\" You tap the wall and say 'hmm' until he sits down. Try again."},
+			{"type": "talk", "speaker": "Watchman", "if_flag": "flood_ledger", "lines": [
 				["Watchman", "Red pipe? ...Bhai, that's a book. You're holding a red book."],
 				["Adi", "Very old pipe. Bye!"],
 				["Watchman", "CHOR! CHOR! Police! The reel boy is stealing!"],
@@ -334,6 +402,8 @@ static func someone_pays() -> Dictionary:
 				["Pinto", "And you? Your sister's debt is gone. Smile! September is coming. Ganpati is coming. Big things."],
 				["Adi", "Don't call me boss."],
 				["Pinto", "Okay, partner."],
+				["Adi", "(He forgot one thing. I took a photo of page forty-one. For Kaka. I only looked at Kaka's name.)"],
+				["Adi", "(There's a list under it. Shanti Niwas. Nineteen doors. Ours is number nineteen.)"],
 			]},
 			# Rescue: everyone is alive and dry, but Juhi lost her film job.
 			{"type": "cutscene", "if_flag": "flood_rescue", "shots": [
@@ -357,6 +427,19 @@ static func someone_pays() -> Dictionary:
 				["Juhi", "You can't say yes to everything. Then nothing you say means anything."],
 				["Adi", "...Then I'll say this one properly. I'm sorry. I'll help you get back on a set. Whatever it takes."],
 				["Juhi", "Don't promise. Just show up. Once. Before Visarjan."],
+			]},
+			{"type": "talk", "speaker": "Havaldar Shinde", "if_flag": "flood_rescue", "lines": [
+				["Havaldar Shinde", "Aditya. Something came floating down Grant Road that night. A red book. My constable was going to dry his socks on it."],
+				["Havaldar Shinde", "The builder's ledger. Look here, page forty-one. A list. Shanti Niwas, nineteen doors. That's your building, no?"],
+				["Adi", "That's everybody. Joshi-kaka. The Shindes. Us. Why are we in the builder's book?"],
+			]},
+			{"type": "talk", "speaker": "Tanvi", "lines": [
+				["Tanvi", "Dada, I asked around the building. Quietly. All nineteen took a loan from KhataKhat. Every single one thought they were the only one."],
+				["Adi", "And everyone who can't pay by Visarjan signs over their door. That's what the man with the red file was selling."],
+				["Tanvi", "It was never a loan. It's a trap with a nice logo. So I looked up who owns the app. It took me four hours and a lot of biscuits."],
+				["Tanvi", "KhataKhat Finserve. One director. Look at the name, dada."],
+				["Adi", "...P. Pinto."],
+				["Adi", "He sent Raju. Then he came with an umbrella to save me from Raju. I've been working off a debt for the man who made it."],
 			]},
 			{"type": "talk", "speaker": "Aai", "lines": [
 				["Aai", "(call) Adi. Ganpati is in two weeks. Bappa is coming whether you are ready or not."],

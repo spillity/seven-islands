@@ -31,8 +31,22 @@ var global_flags := {}             ## flags from earlier missions (StoryState.fl
 var heat_level := 0                ## the world's wanted level, for escape steps
 var shot := {}                     ## shoot step: target id -> true
 var fight_left := 0                ## fight step: goons still standing (set by Combat)
+var velocity := Vector3.ZERO       ## how Adi (or what he drives) moves, set by the world
+var watched := false               ## tail step: the man in front is looking back
+var spill := 0.0                   ## 0..1 of what he carries is lost (steps with "load")
+var suspicion := 0.0               ## 0..1: tail, stall and timed talks. At 1 the game is up
+var clock := 0.0                   ## stall step: minutes wasted so far
+var spots_seen := {}               ## stall step: sights already shown
+var _smooth_v := Vector3.ZERO
+var _still := 0.0
+var _trail: Array = []             ## stall step: [seconds, position] behind the bus
+var _trail_t := 0.0
+var _talk_from := -1               ## first of the timed talks in a row, to start again from
+var _aside := {}                   ## a talk step played before the next one (a choice's "then")
 var _escape_t := 0.0
 var _fight_shown := -1
+
+signal said(line: Array)           ## a line spoken while playing goes on (stall sights)
 
 
 func start(m: Dictionary) -> void:
@@ -43,6 +57,9 @@ func start(m: Dictionary) -> void:
 	shot.clear()
 	flags.clear()
 	reps.clear()
+	suspicion = 0.0
+	_talk_from = -1
+	_aside = {}
 	_next()
 
 
@@ -51,6 +68,8 @@ func is_running() -> bool:
 
 
 func step() -> Dictionary:
+	if not _aside.is_empty():
+		return _aside
 	if step_index < 0 or step_index >= mission.get("steps", []).size():
 		return {}
 	return mission.steps[step_index]
@@ -75,6 +94,7 @@ func _step_on(s: Dictionary) -> bool:
 
 
 func _next() -> void:
+	_aside = {}
 	step_index += 1
 	while step_index < mission.steps.size() and not _step_on(mission.steps[step_index]):
 		step_index += 1
@@ -83,7 +103,27 @@ func _next() -> void:
 		completed.emit(mission.duplicate())
 		return
 	var s := step()
+	spill = 0.0
+	_smooth_v = velocity
+	if s.type == "talk" and s.has("timer"):
+		if _talk_from < 0:
+			_talk_from = step_index
+			suspicion = 0.0
+	else:
+		_talk_from = -1
+		if s.type in ["tail", "stall"]:
+			suspicion = 0.0
 	match s.type:
+		"tail":
+			chase_at_end = false
+			chase_pos = s.path[0]
+			_still = 0.0
+		"stall":
+			clock = 0.0
+			spots_seen.clear()
+			_trail.clear()
+			_trail_t = 0.0
+			_still = 0.0
 		"run":
 			time_left = s.time
 			timer_changed.emit(time_left)
@@ -116,8 +156,11 @@ func _emit_objective() -> void:
 	match s.type:
 		"goto", "run":
 			objective.emit(s.text, s.pos, true)
-		"chase":
+		"chase", "tail":
 			objective.emit(s.text, chase_pos, true)
+		"stall":
+			var sp := next_spot(Vector3.INF)
+			objective.emit(s.text, sp.get("pos", Vector3.ZERO), not sp.is_empty())
 		"shoot":
 			objective.emit("%s (%d/%d)" % [s.text, shot.size(), s.targets.size()], _next_shoot_pos(), true)
 		"fight":
@@ -181,7 +224,11 @@ func tick(delta: float, focus: Vector3, vehicle_kind: String) -> void:
 				time_left -= delta
 				timer_changed.emit(time_left)
 				if time_left <= 0.0:
-					_fail("Too late. The customer cancelled.")
+					_fail(s.get("late", "Too late. The customer cancelled."))
+					return
+			if s.has("load"):
+				_tick_load(delta, s)
+				if state != State.RUNNING:
 					return
 			if _need_ok(s, vehicle_kind) and _flat_dist(focus, s.pos) <= s.radius:
 				_next()
@@ -197,6 +244,10 @@ func tick(delta: float, focus: Vector3, vehicle_kind: String) -> void:
 				_fail("He got away.")
 			else:
 				objective.emit(s.text, chase_pos, true)
+		"tail":
+			_tick_tail(delta, _flat_dist(focus, chase_pos), s)
+		"stall":
+			_tick_stall(delta, focus, s)
 		"escape":
 			_escape_t += delta
 			if _escape_t > 1.0 and heat_level == 0:
@@ -219,6 +270,121 @@ func _tick_car(delta: float, d: float, s: Dictionary) -> void:
 		var bars := int(round(rattle / s.hold * 10.0))
 		var tip := "H to honk" if d <= s.catch else "get closer"
 		objective.emit("%s  [%s%s]  %s" % [s.text, "|".repeat(bars), ".".repeat(10 - bars), tip], chase_pos, true)
+
+
+const LOAD_EASY := 3.2              ## m/s2 a careful rider stays under
+
+## Something that spills or breaks: every hard brake, launch and corner costs
+## a little, a knock costs a lot. `load` is {name, fragile, lost}.
+func _tick_load(delta: float, s: Dictionary) -> void:
+	var was := _smooth_v
+	_smooth_v = _smooth_v.lerp(velocity, clampf(delta * 6.0, 0.0, 1.0))
+	var a := Vector2(_smooth_v.x - was.x, _smooth_v.z - was.z).length() / maxf(delta, 0.001)
+	if a > LOAD_EASY:
+		spill += minf(a - LOAD_EASY, 6.0) * 0.045 * float(s.load.get("fragile", 1.0)) * delta
+	if spill >= 1.0:
+		_fail(s.load.get("lost", "It's all over the road."))
+
+
+## A crash, felt by whatever is being carried and by passengers.
+func jolt(strength: float) -> void:
+	if state != State.RUNNING:
+		return
+	var s := step()
+	if s.has("load") and strength > 2.0:
+		spill += clampf(strength * 0.05, 0.08, 0.45) * float(s.load.get("fragile", 1.0))
+	elif s.type == "stall":
+		suspicion += clampf(strength * 0.02, 0.05, 0.2)
+
+
+## Following someone who must not notice: too close is suspicious, moving while
+## he looks back is worse, too far loses him. Done where his walk ends.
+func _tick_tail(delta: float, d: float, s: Dictionary) -> void:
+	var near: float = s.get("near", 7.0)
+	var speed := Vector2(velocity.x, velocity.z).length()
+	var up := 0.0
+	if watched and speed > 0.6 and d < 34.0:
+		up = 0.75
+	elif d < near:
+		up = 0.55
+	elif watched and d < near * 1.6:
+		up = 0.3
+	suspicion = clampf(suspicion + (up if up > 0.0 else -0.12) * delta, 0.0, 1.0)
+	if suspicion >= 1.0:
+		_fail(s.get("spotted", "He saw you."))
+	elif d > float(s.get("far", 55.0)):
+		_fail("You lost him in the crowd.")
+	elif chase_at_end:
+		_next()
+	else:
+		objective.emit("STAND STILL. He's looking." if watched else s.text, chase_pos, true)
+
+
+const MIN_PER_S := 0.32             ## stall step: minutes lost per second of driving about
+
+## Wasting the passengers' time without them noticing: the clock runs while the
+## bus moves, sights buy goodwill, standing still or passing the same corner
+## twice makes them look up.
+func _tick_stall(delta: float, focus: Vector3, s: Dictionary) -> void:
+	var speed := Vector2(velocity.x, velocity.z).length()
+	_trail_t += delta
+	_still = _still + delta if speed < 1.5 else 0.0
+	var up := -0.012
+	var why := ""
+	if speed > 3.0:
+		clock += MIN_PER_S * delta
+	if _still > 4.0:
+		up = 0.07
+		why = "They're looking at their watches. Move!"
+	else:
+		for k in _trail:
+			if _trail_t - k[0] > 25.0 and _flat_dist(focus, k[1]) < 14.0:
+				up = 0.06
+				why = "\"Didn't we pass this already?\" Turn off!"
+				break
+	if _trail.is_empty() or _flat_dist(focus, _trail[-1][1]) > 12.0:
+		_trail.append([_trail_t, focus])
+	suspicion = clampf(suspicion + up * delta, 0.0, 1.0)
+	for sp in s.get("spots", []):
+		if not spots_seen.has(sp.name) and _flat_dist(focus, sp.pos) < 26.0:
+			spots_seen[sp.name] = true
+			clock += float(sp.get("minutes", 6.0))
+			suspicion = maxf(0.0, suspicion - 0.4)
+			for l in sp.get("lines", []):
+				said.emit(l)
+	if suspicion >= 1.0:
+		_fail(s.get("spotted", "They've called another bus."))
+		return
+	if clock >= float(s.minutes):
+		_next()
+		return
+	var to := next_spot(focus)
+	var label := why if why != "" else "%s  Next sight: %s" % [s.text, to.get("name", "anywhere, just keep moving")]
+	objective.emit(label, to.get("pos", Vector3.ZERO), not to.is_empty())
+
+
+## The nearest sight not shown yet, or {}.
+func next_spot(from: Vector3) -> Dictionary:
+	var best := {}
+	var best_d := INF
+	for sp in step().get("spots", []):
+		if spots_seen.has(sp.name):
+			continue
+		var d := _flat_dist(from, sp.pos) if from != Vector3.INF else 0.0
+		if d < best_d:
+			best_d = d
+			best = sp
+	return best
+
+
+## A hands-on step (sneak, serve, haul) ended with this score, 0..1.
+func game_done(score: float) -> void:
+	if state != State.RUNNING or not step_type() in ["sneak", "serve", "haul"]:
+		return
+	if score >= step().get("pass", 0.6):
+		_next()
+	else:
+		_fail(step().get("fail", "Not quite. Again."))
 
 
 ## A horn blast right behind him shakes him more.
@@ -264,6 +430,9 @@ func talk_done(choice := -1) -> void:
 	if state != State.RUNNING or step_type() != "talk":
 		return
 	var s := step()
+	if not _aside.is_empty():
+		_next()
+		return
 	var choices: Array = s.get("choices", [])
 	if choice >= 0 and choice < choices.size():
 		var c: Dictionary = choices[choice]
@@ -271,6 +440,27 @@ func talk_done(choice := -1) -> void:
 			flags[c.flag] = true
 		if c.has("rep"):
 			reps.append(c.rep)
+		suspicion = clampf(suspicion + float(c.get("sus", 0.0)), 0.0, 1.0)
+		if s.has("timer") and suspicion >= 1.0:
+			_fail(s.get("spotted", "Your story fell apart. Start it again."))
+			return
+		if c.has("then"):
+			# somebody answers what was picked before the mission moves on
+			_aside = {"type": "talk", "speaker": s.get("speaker", ""), "lines": c.then}
+			step_started.emit(_aside)
+			return
+	_next()
+
+
+## The step to go back to after a failure: a timed talk starts over from its
+## first question, everything else from the step itself.
+func retry() -> void:
+	state = State.RUNNING
+	_aside = {}
+	if _talk_from >= 0 and mission.steps[step_index].type == "talk":
+		step_index = _talk_from
+		_talk_from = -1
+	step_index -= 1
 	_next()
 
 
@@ -307,7 +497,7 @@ func rhythm_done(score: float) -> void:
 	if score >= step().get("pass", 0.6):
 		_next()
 	else:
-		_fail("The troupe lost the beat. Bhau sighs.")
+		_fail(step().get("fail", "The troupe lost the beat. Bhau sighs."))
 
 
 func _fail(reason: String) -> void:
@@ -318,4 +508,5 @@ func _fail(reason: String) -> void:
 func abort() -> void:
 	state = State.IDLE
 	mission = {}
+	_aside = {}
 	step_index = -1

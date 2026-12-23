@@ -16,6 +16,8 @@ extends RefCounted
 ## Budget: about 900 triangles for a normal building, 1500 for a big one.
 
 ## Sun and rain on the shop boards.
+## Painted bands the boards hang on.
+const BAND_WEAR := [Color(0.52, 0.16, 0.13), Color(0.66, 0.43, 0.14), Color(0.34, 0.20, 0.32), Color(0.20, 0.30, 0.34)]
 const SIGN_WEAR := [Color(0.95, 0.90, 0.84), Color(0.84, 0.76, 0.70), Color(0.90, 0.78, 0.66), Color(0.78, 0.72, 0.74)]
 const FLOOR_H := BlockGenerator.FLOOR_H
 const WHITE := Color(0.96, 0.96, 0.96)
@@ -91,6 +93,48 @@ func body(front := "bay_plain", y0 := 0.0, y1 := -1.0, inset := 0.0, side := "")
 	shell.tile(front, Vector2(bay_w, FLOOR_H), Vector2(w * 0.5, 0), false, true, side if side != "" else "side_%d" % (hash(bd.seed_v) % 3))
 	shell.box(Vector3(0, (y0 + top) * 0.5, -d * 0.5), Vector3(w - inset * 2.0, top - y0, d - inset * 2.0), wall, Basis.IDENTITY, y0 < 1.0)
 	shell.tile()
+	if y0 < 1.0 and inset == 0.0:
+		dress_sides(top)
+
+
+## Slab lines, a pipe and air conditioners on the side walls that stand free.
+func dress_sides(top: float) -> void:
+	if bd.open_left:
+		_side_wall(-1.0, top)
+	if bd.open_right:
+		_side_wall(1.0, top)
+
+
+## What gives a bare side wall some depth: slab lines, a drain pipe and a few
+## air conditioners with their rust. Picks by seed, so `rng` stays in step.
+func _side_wall(side: float, top: float) -> void:
+	var x := side * w * 0.5
+	var pick := hash(bd.seed_v * 7 + int(side))
+	detail.tile("plaster", Vector2(2, 2))
+	for fl in range(1, ceili(top / FLOOR_H - 0.1)):
+		# only the edge and the top show from the street and the roofs
+		var ya := fl * FLOOR_H - 0.07
+		var a := Vector3(x + side * 0.2, ya, 0.0 if side > 0.0 else -d)
+		var b := Vector3(x + side * 0.2, ya, -d if side > 0.0 else 0.0)
+		var up := Vector3(0, 0.14, 0)
+		var back := Vector3(-side * 0.2, 0, 0)
+		detail.face(a, b, b + up, a + up, Areas.shade(wall, 0.80))
+		detail.face(a + back, b + back, b, a, Areas.shade(wall, 0.42))
+	detail.tile()
+	var pz := -d * (0.12 if pick % 2 == 0 else 0.86)
+	detail.box(Vector3(x + side * 0.14, top * 0.5, pz), Vector3(0.13, top, 0.13), Color(0.20, 0.18, 0.17))
+	for k in 1 + (pick >> 3) % 2:
+		var fl := 1 + (pick >> (5 + k * 3)) % maxi(1, floors - 1)
+		var z := -d * (0.28 + 0.22 * k)
+		if fl * FLOOR_H + 1.0 > top:
+			continue
+		var y := fl * FLOOR_H + 0.62
+		detail.tile("ac", Vector2.ONE, Vector2.ZERO, true, false)
+		detail.box(Vector3(x + side * 0.24, y, z), Vector3(0.48, 0.55, 0.8), Color(0.86, 0.82, 0.76))
+		detail.tile()
+		var rz := Vector3(0, 0, -0.15 * side)
+		var rust := Vector3(x + side * 0.02, y - 1.7, z + 0.1)
+		detail.face(rust - rz * 0.4, rust + rz * 0.4, rust + rz + Vector3(0, 1.45, 0), rust - rz + Vector3(0, 1.45, 0), Areas.shade(wall, 0.55))
 
 
 ## A flat box on the front: a ledge, a slab, a pilaster. x, y are its centre,
@@ -198,6 +242,14 @@ func laundry(x: float, y: float, z: float, length: float) -> void:
 ## over each, awnings by the area's `awning`. `z` stands the fronts out.
 func shops(open_share := 0.6, z := 0.0, from_bay := 0, to_bay := -1) -> void:
 	var last := bays if to_bay < 0 else to_bay
+	# the board band: bare worn paint wherever no shop has hung its sign
+	if last > from_bay and float(ar.get("sign", 0.0)) > 0.3:
+		var x0 := bay_x(from_bay) - bay_w * 0.5
+		var x1 := bay_x(last - 1) + bay_w * 0.5
+		detail.tile("plaster", Vector2(1.5, 1.0))
+		var zf := z + 0.13
+		detail.face(Vector3(x0, 2.64, zf), Vector3(x1, 2.64, zf), Vector3(x1, 3.6, zf), Vector3(x0, 3.6, zf), BAND_WEAR[absi(hash(bd.seed_v + 5)) % BAND_WEAR.size()])
+		detail.tile()
 	for i in range(from_bay, last):
 		var cx := bay_x(i)
 		var open := rng.randf() < open_share
@@ -210,7 +262,7 @@ func shops(open_share := 0.6, z := 0.0, from_bay := 0, to_bay := -1) -> void:
 		detail.tile()
 		spots.append({"k": "shop", "x": cx, "w": bay_w, "open": open})
 		if chance("sign"):
-			sign_board(cx, 2.65, bay_w - 0.25, z + 0.12)
+			sign_board(cx, 2.65, bay_w - 0.06, z + 0.12)
 			if ar.get("sign_stack", 0) and rng.randf() < 0.6:
 				sign_board(cx + rng.randf_range(-0.2, 0.2), 3.65, bay_w * 0.75, z + 0.2)
 		if open and chance("awning"):

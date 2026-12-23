@@ -327,7 +327,7 @@ for k in range(2):
         for x in range(0, T, 2):
             dd = (((x - 15) ** 2 + (y - 15) ** 2) ** 0.5) / 16
             if r.random() > dd * 1.3 - 0.62 and r.random() < 0.97:
-                shade = 0.54 + 0.66 * r.random() ** 1.6 * (1 - y / T) + 0.1
+                shade = 0.64 + 0.70 * r.random() ** 1.6 * (1 - y / T) + 0.1
                 base = np.array([[112, 116, 50], [80, 98, 46]][k], np.float32)
                 col[y:y + 2, x:x + 2] = np.clip(base * shade, 0, 255)
                 al[y:y + 2, x:x + 2] = 255

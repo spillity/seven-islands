@@ -87,13 +87,14 @@ static func _rain(m: MeshBuilder, cut: MeshBuilder, rng: RandomNumberGenerator) 
 	m.tile()
 	var c := Vector3(lean.x, 5.6, lean.z)
 	var r := Vector3(rng.randf_range(4.3, 4.9), 2.0, rng.randf_range(4.1, 4.6))
-	_dome(cut, c, r, 32, 2.6, rng)
+	_dome(cut, c, r, 34, 3.1, rng)
+	_heart(cut, c, r, turn)
 	# a skirt of lower clumps under the rim
 	for k in 8:
 		var a := turn + k * TAU / 8.0 + rng.randf_range(-0.2, 0.2)
 		var dir := Vector3(cos(a), 0, sin(a))
 		var q := c + dir * r.x * rng.randf_range(0.62, 0.86) + Vector3(0, rng.randf_range(-0.35, 0.2), 0)
-		_card(cut, q, (dir + Vector3(0, 0.25, 0)).normalized(), rng.randf_range(1.8, 2.3), _leaf_tint(rng) * 0.88, rng)
+		_card(cut, q, (dir + Vector3(0, 0.25, 0)).normalized(), rng.randf_range(2.3, 2.9), _leaf_tint(rng) * 0.80, rng)
 
 
 ## Coconut palm: a slender curved trunk and a head of drooping fronds.
@@ -130,7 +131,7 @@ static func _palm(m: MeshBuilder, cut: MeshBuilder, rng: RandomNumberGenerator) 
 		var tint := Color(1, 1, 1) * rng.randf_range(0.82, 1.0)
 		if k % 3 == 1:
 			tint = Color(1.0, 0.92, 0.6)
-		_frond(cut, base, mid, tip, roll, 1.6, tint)
+		_frond(cut, base, mid, tip, roll, 1.6, tint * Color(0.80, 0.74, 0.72))
 	cut.tile()
 
 
@@ -152,7 +153,8 @@ static func _peepal(m: MeshBuilder, cut: MeshBuilder, rng: RandomNumberGenerator
 		_limb(m, Vector3(0, 2.9, 0), dir * 2.0 + Vector3(0, 5.6 + (k % 2) * 0.8, 0), 0.2, 0.06, col, 4)
 	m.tile()
 	var c := Vector3(0, 6.6, 0)
-	_dome(cut, c, Vector3(3.3, 3.4, 3.3), 30, 2.3, rng)
+	_dome(cut, c, Vector3(3.5, 3.5, 3.5), 34, 2.8, rng)
+	_heart(cut, c, Vector3(3.5, 3.5, 3.5), turn)
 	# underside and heart of the crown, so it reads solid
 	for k in 10:
 		var a := turn + k * TAU / 10.0
@@ -176,7 +178,8 @@ static func _gulmohar(m: MeshBuilder, cut: MeshBuilder, rng: RandomNumberGenerat
 	m.tile()
 	var c := Vector3(fork.x, 4.5, fork.z)
 	var r := Vector3(4.0, 1.7, 3.8)
-	_dome(cut, c, r, 26, 2.2, rng, Color(1.0, 0.28, 0.12), 0.45)
+	_dome(cut, c, r, 32, 2.5, rng, Color(1.0, 0.28, 0.12), 0.45)
+	_heart(cut, c, r, turn)
 	# blossom clusters: small bright flecks over the top and rim
 	cut.tile()
 	for k in 56:
@@ -212,6 +215,20 @@ static func _dome(cut: MeshBuilder, c: Vector3, r: Vector3, n: int, s: float, rn
 		if rng.randf() < share:
 			tint = accent
 		_card(cut, q, out, s * rng.randf_range(0.85, 1.2), tint, rng)
+
+
+## The dark inside of a crown, so no sky shows through its middle.
+static func _heart(cut: MeshBuilder, c: Vector3, r: Vector3, turn: float) -> void:
+	var dark := Color(0.46, 0.50, 0.46)
+	for k in 5:
+		var a := turn + k * TAU / 5.0
+		var out := Vector3(cos(a), 0.0, sin(a))
+		var x := Vector3(-out.z, 0, out.x) * r.x * 0.62
+		var y := Vector3(0, r.y * 0.72, 0)
+		var q := c + out * r.x * 0.34 - Vector3(0, r.y * 0.12, 0)
+		cut.tile("leaves_%d" % (k % 2), Vector2(1.0, 1.0), Vector2.ZERO, true)
+		cut.face(q - x - y, q + x - y, q + x + y, q - x + y, dark)
+	cut.tile()
 
 
 ## One square leaf card centred at q, its front to `out`.

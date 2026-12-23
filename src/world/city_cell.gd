@@ -25,7 +25,7 @@ const STYLE_NAMES := ["chawl", "art_deco", "colonial", "shop_house", "mill", "to
 	"theatre", "twin_towers", "cottage_lane", "chawl_block", "koli_house", "sea_fort", "ribbed_tower", "plaster_chawl"]
 const SKYLINE_STYLES := ["twin_towers", "ribbed_tower"]   ## seen from across the city, see LandmarkLayer
 const LIFE_PER_BUILDING := 5    ## most baked people one building gets
-const LIFE_PER_CELL := 140     ## most baked people on the buildings of one cell
+const LIFE_PER_CELL := 135     ## most baked people on the buildings of one cell
 
 static var _ground_style := {
 	MapData.G.LAND: ["dust", 3.0, Color(0.74, 0.68, 0.62)], MapData.G.ROAD: ["dust", 3.0, Color(0.74, 0.68, 0.62)],
@@ -109,6 +109,9 @@ static func generate(c: Vector2i, world_seed: int) -> Node3D:
 		if Landmarks.clears_point(float(row[0]), float(row[1])) or Areas.is_clear(float(row[0]), float(row[1]), 4.0):
 			continue
 		var bd := _building_of(row, o)
+		if bd.yard >= 0.0:
+			bd.open_left = _side_open(map, c, bi, -1.0)
+			bd.open_right = _side_open(map, c, bi, 1.0)
 		var brng := RandomNumberGenerator.new()
 		brng.seed = int(row[7])
 		var q := _quad_of(bd.xf.origin)
@@ -171,6 +174,22 @@ static func _tri_sum(mbs: Array[MeshBuilder]) -> int:
 	for m in mbs:
 		n += m.triangle_count()
 	return n
+
+
+## True when no building of this cell stands close to a side wall near the
+## street, so the wall can be seen and is worth dressing.
+static func _side_open(map: MapData, c: Vector2i, bi: int, side: float) -> bool:
+	var row: Array = map.buildings[bi]
+	var back := minf(4.0, float(row[4]) * 0.5)
+	var at := Vector2(row[0], row[1]) + Vector2(side * (float(row[3]) * 0.5 + 1.2), -back).rotated(-float(row[2]))
+	for i in map.buildings_in_cell(c):
+		if i == bi:
+			continue
+		var b: Array = map.buildings[i]
+		var q := (at - Vector2(b[0], b[1])).rotated(b[2])
+		if absf(q.x) < float(b[3]) * 0.5 + 0.4 and q.y < 0.4 and q.y > -float(b[4]) - 0.4:
+			return false
+	return true
 
 
 static func _building_of(row: Array, o: Vector3) -> BlockGenerator.Building:

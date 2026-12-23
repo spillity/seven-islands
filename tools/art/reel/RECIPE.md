@@ -46,9 +46,11 @@ Needs numpy, scipy, Pillow, scikit-image, and a MakeHuman checkout for people.
 - **Buildings**: `src/world/facades/plaster_chawl.gd` is the lane's chawl for any street.
 - **Stalls**: `vada_pav` and `chai` in `AreaProps`, at most one hot stall every few shops.
 - **Clothes**: `Humanoid.TOPS` and `BOTTOMS`.
-- A separate agent scored the streets 6 of 10 against the lane. Still open, most important first:
-  a dense hanging tree crown like the lane's, a continuous band of big worn shop boards, relief on
-  exposed side walls, a painted sky for high views.
+- **Trees**: big leaf cards round a dark heart (`AreaProps._heart`).
+- **Bare side walls**: `Facade.dress_sides`, only where `CityCell._side_open` finds no neighbour.
+- A separate agent scored the streets 5.5 to 6 of 10 against the lane over four rounds; the last
+  round did not move the score. What is left needs new hand-made parts, not more tuning: recessed
+  windows and hanging cloth on plain blocks, deep shop fronts, dark paved roads in Kalbadevi.
 
 ## Known gaps to the reel
 Faces and hands are plainer, the tarp is rounder, leaves are squarer, the counter reads less like

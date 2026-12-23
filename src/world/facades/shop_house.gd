@@ -9,7 +9,7 @@ static func build(f: Facade) -> void:
 	_shape(f)
 	var fh := Facade.FLOOR_H
 	f.shops(0.6)
-	f.ledge(0, 3.75 if f.ar.get("sign_stack", 0) else 3.3, f.w, 0.14, 0.7, Areas.shade(f.wall, 0.85))
+	f.ledge(0, 3.75 if f.ar.get("sign_stack", 0) else 3.68, f.w, 0.14, 0.7, Areas.shade(f.wall, 0.85))
 	var win: String = ["win_slide", "win_deco", "win_slide", "win_%d" % (hash(f.bd.seed_v) % 4)][hash(f.bd.seed_v + 2) % 4]
 	for fl in range(1, f.floors):
 		var y := fl * fh

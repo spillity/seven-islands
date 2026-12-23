@@ -115,7 +115,9 @@ func test_every_placed_person_has_a_pose_file_and_skeleton():
 func test_every_cast_file_is_skinned_within_20_bones():
 	for n in _mesh_names(PaintedPerson.CAST):
 		var m := PaintedMesh.build(n)
-		if not n.ends_with("_far"):
+		if n.contains("/crowd") and not n.ends_with("_far") and not n.ends_with("_mid"):
+			assert_true(ResourceLoader.exists(PaintedMesh.DIR + n + "_mid.res"), n + " middle body")
+		if not n.ends_with("_far") and not n.ends_with("_mid"):      # lighter copies of a body
 			assert_true(m.has_meta("heads"), n + " has heads")
 			assert_eq(m.get_meta("heads", []).size(), 20, n + " heads")
 			assert_true(ResourceLoader.exists(PaintedMesh.DIR + n + "_far.res"), n + " far body")

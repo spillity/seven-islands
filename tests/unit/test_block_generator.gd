@@ -65,3 +65,19 @@ func test_roads_skip_open_sea():
 	# the road on x = 200 between two sea lots in Girgaon does not exist
 	assert_false(BlockGenerator._seg(Vector2i(1, 6), 1, 0.0, 0.0))
 	assert_true(BlockGenerator._seg(Vector2i(1, 6), 1, 100.0, 0.0), "coast road exists")
+
+
+func test_only_faces_against_a_wall_are_dropped():
+	var wall := MeshBuilder.new()
+	wall.box(Vector3(0, 5, -5), Vector3(10, 10, 10), Color.WHITE)
+	var m := MeshBuilder.new()
+	m.box(Vector3(0, 5, 0.03), Vector3(2, 2, 0.06), Color.WHITE)       # a window on the wall
+	m.drop_hidden(wall)
+	assert_eq(m.triangle_count(), 8, "the back of the frame goes")
+	m = MeshBuilder.new()
+	m.box(Vector3(0, 5, 1.0), Vector3(2, 2, 0.06), Color.WHITE)        # stands clear of it
+	m.box(Vector3(5, 5, 0.03), Vector3(2, 2, 0.06), Color.WHITE)       # hangs over the corner
+	m.box(Vector3(0, 5, 0.3), Vector3(2, 2, 0.6), Color.WHITE, Basis(Vector3.UP, 0.4))
+	var before := m.triangle_count()
+	m.drop_hidden(wall)
+	assert_eq(m.triangle_count(), before, "nothing else does")

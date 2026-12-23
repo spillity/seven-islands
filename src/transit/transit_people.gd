@@ -48,6 +48,7 @@ func _person() -> Person:
 		return null
 	var p := Person.new()
 	p.h = Humanoid.create(_rng.randi() % Humanoid.VARIANTS)
+	p.h.lighten_far()
 	p.h.name = "Commuter_%d" % people.size()
 	add_child(p.h)
 	p.h.visible = false

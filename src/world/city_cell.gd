@@ -131,6 +131,8 @@ static func generate(c: Vector2i, world_seed: int) -> Node3D:
 			Facades.far(bd, area, s)      # behind the front row: outline and painted windows
 		else:
 			Facades.build(bd, area, brng, s, d, cu, bo, fr, spots)
+			for m: MeshBuilder in [d, bo, fr]:
+				m.drop_hidden(s)
 		people += StreetLife.dress_building(bd, spots, int(row[7]), props[q], cuts[q], life[q], mini(ceili(per_bd * float(area.people)), LIFE_PER_CELL - people), o)
 		for sp: Dictionary in spots:
 			if sp.k == "shop" and sp.open:

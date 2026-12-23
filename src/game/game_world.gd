@@ -322,6 +322,8 @@ func _ready() -> void:
 			ts.out = a.substr(16)
 			ts.world = self
 			add_child(ts)
+	if OS.get_cmdline_user_args().has("--fps-log"):
+		add_child(FpsLog.new(self))
 	if OS.get_cmdline_user_args().has("--transit-bot"):   # transit: ride test
 		add_child(TransitBot.new(self, shots_out))
 	elif OS.get_cmdline_user_args().has("--crash-bot"):   # collision soak

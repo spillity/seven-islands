@@ -31,14 +31,24 @@ func setup(points: Array, who: String, follower: Node3D) -> void:
 	body = SceneCast.create(who)
 	body.set_shadows(true)
 	add_child(body)
+	if who == "Red File Man":
+		var f := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(0.05, 0.32, 0.25)
+		f.mesh = bm
+		var m := StandardMaterial3D.new()
+		m.albedo_color = Color(0.85, 0.06, 0.05)
+		f.material_override = m
+		f.position = Vector3(-0.27, 1.05, -0.05)
+		body.add_child(f)
 	_mark = Label3D.new()
 	_mark.font = UiFonts.main()
 	_mark.font_size = 96
 	_mark.outline_size = 24
-	_mark.pixel_size = 0.006
+	_mark.pixel_size = 0.010
 	_mark.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_mark.no_depth_test = true
-	_mark.position.y = 2.25
+	_mark.position.y = 2.4
 	add_child(_mark)
 	position = path[0]
 

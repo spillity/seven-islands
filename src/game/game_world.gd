@@ -77,6 +77,7 @@ var chase: Node3D                  ## ChaseRunner on foot, or CarChase
 var companion: Companion           ## someone riding along for this mission
 var reel: ReelOverlay
 var bot: StoryBot
+var moments: MomentDirector          ## one-minute surprises between missions
 var extras: StoryPlay                ## banter, loads, tails, goon cars, hands-on games, parades
 var autoplay := false
 var story_mode := false            ## --story: the bot plays the whole story, across month reloads
@@ -285,6 +286,10 @@ func _ready() -> void:
 	add_child(extras)
 	extras.setup(self, ui)
 	extras.autoplay = autoplay
+	moments = MomentDirector.new()
+	moments.world = self
+	moments.enabled = not autoplay
+	add_child(moments)
 	ui.add_child(pause_menu)          # on top of everything
 
 	objective_marker = WorldMarker.make(GameHud.TEAL, true, 2.2)
@@ -523,6 +528,8 @@ func _refresh_givers() -> void:
 		if state.is_done("home_1"):
 			_add_giver_marker("zipzap", MissionDefs.zipzap_delivery(0).start + Vector3(0, 0, 8), GameHud.TEAL)
 			list.append({"pos": MissionDefs.zipzap_delivery(0).start, "title": "ZipZap"})
+	if moments:
+		moments.mark()
 	hud.givers = list
 
 
@@ -557,7 +564,9 @@ func nearest_giver_any(pos: Vector3) -> Dictionary:
 
 func start_mission(id: String) -> void:
 	var m: Dictionary
-	if id == "zipzap":
+	if id == "moment":
+		m = moments.take()
+	elif id == "zipzap":
 		_zipzap_seed += 1
 		m = MissionDefs.zipzap_delivery(_zipzap_seed + state.deliveries * 7)
 	else:
@@ -858,7 +867,10 @@ func _on_mission_completed(m: Dictionary) -> void:
 	for r in runner.reps:
 		state.add_rep(r, 1)
 	var reward: int = m.get("reward", 0)
-	if m.get("side", false):
+	if m.has("moment"):
+		state.flags["moment_" + m.moment] = true
+		state.money += reward
+	elif m.get("side", false):
 		state.deliveries += 1
 		state.money += reward
 	else:
@@ -932,6 +944,10 @@ func _on_mission_failed(m: Dictionary, reason: String) -> void:
 	state.money += _paid_in_mission   # a retry asks for the payment again
 	_paid_in_mission = 0
 	_owed = 0
+	if m.has("moment"):               # no second tries: the street has moved on
+		_drop_mission(reason)
+		hud.toast(reason, 4.0)
+		return
 	hud.toast("Mission failed: " + reason, 4.0)
 	hud.timer = -1.0
 	_drop_chase()
@@ -1144,6 +1160,7 @@ func _process(delta: float) -> void:
 	meter.update(delta, player.in_vehicle, not runner.is_running() and heat.level == 0)
 	deliveries.update(delta, player.in_vehicle, not runner.is_running() and heat.level == 0)
 	_meter_hud()
+	moments.tick(delta, focus)
 	if Engine.get_process_frames() % 30 == 0:
 		_tidy_borrowed(focus)
 	BlockStreamer.update_focus(focus)
@@ -1265,7 +1282,7 @@ func _gather_input(_delta: float) -> void:
 	if bot:
 		bot.step(input)
 		return
-	if has_node("DriveBot"):
+	if has_node("DriveBot") or has_node("TryBot"):
 		return                  # it sets the controls itself
 	var keep_interact := input.interact
 	InputSetup.read_desktop(input)
@@ -1767,7 +1784,7 @@ func _update_hud(driving: bool, focus: Vector3) -> void:
 	if not dialogue.is_open() and not rhythm.visible:
 		var gid := _nearest_giver(focus) if not runner.is_running() else ""
 		if gid != "":
-			var title: String = "ZipZap orders" if gid == "zipzap" else MissionDefs.by_id(gid).title
+			var title: String = "ZipZap orders" if gid == "zipzap" else (str(moments.offer.title) if gid == "moment" else str(MissionDefs.by_id(gid).title))
 			prompt = "E  ·  Start: " + title
 			can = true
 			label = "START"

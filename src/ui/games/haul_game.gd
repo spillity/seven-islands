@@ -2,7 +2,7 @@ class_name HaulGame
 extends MiniGame
 ## Pull something heavy on a rope: A and D in turn, hand over hand. Too fast
 ## and the rope burns through his hands; when the water surges, hold SPACE and
-## dig in. Step: {load: "fridge"|"auto"|"door"|"cart", seconds, pulls, flood}.
+## dig in. Step: {what: "fridge"|"auto"|"door"|"cart", seconds, pulls, flood}.
 
 var progress := 0.0
 var strain := 0.0
@@ -39,7 +39,7 @@ func _begin() -> void:
 	_helper.acting().pose = "carry"
 	_load = Node3D.new()
 	stage.add_child(_load)
-	match str(step.get("load", "fridge")):
+	match str(step.get("what", "fridge")):
 		"fridge":
 			stage.box(Vector3(0, 0.72, 0), Vector3(0.66, 1.44, 0.62), Color(0.62, 0.74, 0.76), _load, 0.35)
 			stage.box(Vector3(0, 1.02, -0.315), Vector3(0.64, 0.015, 0.02), Color(0.2, 0.22, 0.24), _load)
@@ -47,7 +47,7 @@ func _begin() -> void:
 			_load.rotation_degrees.z = 9
 		"auto", "cart":
 			var mi := MeshInstance3D.new()
-			mi.mesh = VehicleMeshes.get_mesh("auto" if step.load == "auto" else "tempo", 0)
+			mi.mesh = VehicleMeshes.get_mesh("auto" if step.what == "auto" else "tempo", 0)
 			mi.rotation.y = -PI * 0.5
 			mi.position.x = -mi.mesh.get_aabb().size.z * 0.5
 			_load.add_child(mi)
@@ -77,7 +77,7 @@ func _tick(delta: float) -> void:
 	left -= delta
 	_pull = maxf(0.0, _pull - delta * 3.5)
 	strain = maxf(0.0, strain - delta * 0.42)
-	if step.get("flood", true) or step.get("load", "") == "auto":
+	if step.get("flood", true) or step.get("what", "") == "auto":
 		if surge > 0.0:
 			surge -= delta
 			if not held.has(KEY_SPACE):

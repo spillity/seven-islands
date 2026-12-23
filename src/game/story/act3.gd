@@ -301,7 +301,7 @@ static func pani_raat() -> Dictionary:
 				["Tanvi", "Dada, the Shindes' fridge is at the bottom of the stairs, it's blocking everything! I've tied a rope on it!"],
 				["Adi", "Okay, on three. One, two... why is a fridge this heavy, what do they keep in it?!"],
 			]},
-			{"type": "haul", "if_flag": "flood_rescue", "load": "fridge", "who": "Tanvi", "pos": MissionDefs.at("adi_chawl", 0.0, 0.0), "seconds": 45.0, "flood": true, "text": "Pull the fridge off the stairs: A and D in turn. Hold SPACE when the water surges", "fail": "The rope burned through your hands and the fridge slid back. Again, together!"},
+			{"type": "haul", "if_flag": "flood_rescue", "what": "fridge", "who": "Tanvi", "pos": MissionDefs.at("adi_chawl", 0.0, 0.0), "seconds": 45.0, "flood": true, "text": "Pull the fridge off the stairs: A and D in turn. Hold SPACE when the water surges", "fail": "The rope burned through your hands and the fridge slid back. Again, together!"},
 			{"type": "talk", "speaker": "Aai", "if_flag": "flood_rescue", "lines": [
 				["Tanvi", "It's OUT! Everybody down, everybody up, I don't know, everybody MOVE!"],
 				["Aai", "Go to Pandu-kaka. We're fine. GO."],
@@ -325,7 +325,7 @@ static func pani_raat() -> Dictionary:
 				["Fruitwala", "Bhai! The back door is jammed, kids are inside, the water's at my knees!"],
 				["Adi", "Give me the rope. Kids, stand back from the door! Bhai, on my count!"],
 			]},
-			{"type": "haul", "if_flag": "flood_rescue", "load": "door", "who": "Fruitwala", "pos": MissionDefs.at("market_hall", 0.0, 0.0), "seconds": 40.0, "flood": true, "text": "Pull the jammed door open: A and D in turn. Hold SPACE when the water surges", "fail": "It slammed shut again. The kids are shouting your name. Again!"},
+			{"type": "haul", "if_flag": "flood_rescue", "what": "door", "who": "Fruitwala", "pos": MissionDefs.at("market_hall", 0.0, 0.0), "seconds": 40.0, "flood": true, "text": "Pull the jammed door open: A and D in turn. Hold SPACE when the water surges", "fail": "It slammed shut again. The kids are shouting your name. Again!"},
 			{"type": "talk", "speaker": "Fruitwala", "if_flag": "flood_rescue", "lines": [
 				["Adi", "It's open! Everybody, rope line! Hold the person in front! Like a Visarjan procession but wetter!"],
 				["Fruitwala", "Last one out! That's everybody. You're the reel boy, na? Raw king?"],

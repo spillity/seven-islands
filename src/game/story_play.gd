@@ -15,6 +15,7 @@ var game: MiniGame
 var goons: PoliceChase
 var parade: ParadeStage
 var autoplay := false
+var shoves := 0                   ## times Pinto's cars have hit him in this step
 var _load := {}                   ## the load being carried, to grade on arrival
 var _spill := 0.0
 var _said_for := {}
@@ -34,7 +35,25 @@ func setup(w: Node3D, ui: CanvasLayer) -> void:
 	w.add_child(goons)
 	goons.name = "Goons"
 	goons.caught.connect(func() -> void: runner.fail_now(runner.step().get("boxed", "They boxed you in. Keep moving.")))
+	goons.rammed.connect(_on_rammed)
 	runner.said.connect(func(line: Array) -> void: banter.cut_in(line))
+
+
+## A shove from one of Pinto's cars: knocks him off his line and shakes what
+## he carries, but never stops him dead.
+func _on_rammed(dir: Vector3) -> void:
+	var v: Vehicle = world.player.in_vehicle
+	if v == null:
+		return
+	shoves += 1
+	var side := v.global_basis.x * (1.0 if v.global_basis.x.dot(dir) >= 0.0 else -1.0)
+	v.linear_velocity += (dir * 1.4 + side * 1.6)
+	v.angular_velocity.y += (0.45 if shoves % 2 == 0 else -0.45)
+	world.cam.bump(6.0)
+	runner.jolt(3.0)
+	var audio := get_node_or_null("/root/Audio")
+	if audio:
+		audio.sfx("crash_light", null, 0.0)
 
 
 func busy() -> bool:
@@ -46,6 +65,7 @@ func busy() -> bool:
 func on_step(s: Dictionary) -> void:
 	_grade_load()
 	_load = s.get("load", {})
+	shoves = 0
 	_spill = 0.0
 	if s.type in ["talk", "cutscene"]:
 		banter.stop()
@@ -72,12 +92,14 @@ func feed(focus: Vector3) -> void:
 	var v: Vehicle = world.player.in_vehicle
 	runner.velocity = v.linear_velocity if v else world.player.velocity
 	goons.target = focus
+	goons.target_len = v.profile.box.z if v else 1.0
 	goons.target_speed = Vector2(runner.velocity.x, runner.velocity.z).length()
 	goons.view_dir = world.traffic.view_dir
 	if world.chase is TailTarget:
 		runner.watched = (world.chase as TailTarget).watching
 	var s := runner.step()
 	var hud: GameHud = world.hud
+	banter.lift = 104.0 if hud.prompt != "" else 0.0
 	if not _load.is_empty():
 		_spill = runner.spill
 		hud.gauge = {"label": _load.get("meter", "SPILLED"), "value": runner.spill}
@@ -207,6 +229,8 @@ func _open_parade(s: Dictionary) -> void:
 	BlockStreamer.flush()
 	parade.camera.current = true
 	if s.has("banter"):
+		banter.lift = 0.0
+		banter.centre = 0.40       # beside the drum lanes
 		banter.play(s.banter, 3.0)
 
 
@@ -215,6 +239,7 @@ func _close_parade() -> void:
 		return
 	parade.queue_free()
 	parade = null
+	banter.centre = 0.5
 	world.scene_focus = Vector3.INF
 	_hide_play(false)
 	BlockStreamer.update_focus(world.adi_spot())

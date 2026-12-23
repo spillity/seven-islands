@@ -42,6 +42,9 @@ static func wheel_kind(vehicle_kind: String) -> String:
 static func get_mesh(kind: String, variant := 0) -> ArrayMesh:
 	var key := "%s_%d" % [kind, variant]
 	if not _cache.has(key):
+		if kind == "team_bus":       # the city single-decker, two windows shorter
+			_cache[key] = shorten(get_mesh("sbt_single", variant), TEAM_BUS_CUT)
+			return _cache[key]
 		var modelled := _modelled(kind, variant)
 		if modelled != null:
 			_cache[key] = modelled
@@ -60,6 +63,23 @@ static func get_mesh(kind: String, variant := 0) -> ArrayMesh:
 			"tempo_body": _tempo(mb, variant)
 		_cache[key] = mb.build(WorldMaterials.world())
 	return _cache[key]
+
+
+const TEAM_BUS_CUT := 2.8           ## metres taken out of the middle
+
+## A mesh with `cut` metres of its middle folded away (wheels and ends keep
+## their shape).
+static func shorten(src: ArrayMesh, cut: float) -> ArrayMesh:
+	var out := ArrayMesh.new()
+	for k in src.get_surface_count():
+		var arr := src.surface_get_arrays(k)
+		var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		for i in v.size():
+			v[i].z = signf(v[i].z) * maxf(absf(v[i].z) - cut * 0.5, 0.0)
+		arr[Mesh.ARRAY_VERTEX] = v
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+		out.surface_set_material(k, src.surface_get_material(k))
+	return out
 
 
 ## Roster vehicles coloured by the hand-tuned table below (they predate the roster).

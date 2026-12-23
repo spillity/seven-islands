@@ -128,8 +128,8 @@ static func kit_bag() -> Dictionary:
 				["Dhobi-mama", "Stone eleven! Where is stone eleven going? Why is stone eleven RUNNING?"],
 			]},
 			{"type": "goto", "need": "vehicle", "vehicle": "tempo", "bring": "tempo", "text": "Jump in the laundry tempo", "pos": ghat, "radius": 16.0},
-			{"type": "run", "need": "vehicle", "vehicle": "tempo", "text": "The whites are wet and hanging in the back. Get them to Aai before Pinto's men 'help'", "pos": home, "radius": 12.0, "time": _time(ghat, home, 7.0, 45.0), "pursuit": 1,
-				"load": {"name": "visitors' whites", "meter": "MUDDY", "fragile": 0.55, "tip": 200, "lost": "Eleven white shirts, one brown puddle. Back to stone eleven. Again!"},
+			{"type": "run", "need": "vehicle", "vehicle": "tempo", "text": "The whites are wet and hanging in the back. Get them to Aai before Pinto's men 'help'", "pos": home, "radius": 12.0, "time": _time(ghat, home, 9.0, 45.0), "pursuit": 1,
+				"load": {"name": "visitors' whites", "meter": "MUDDY", "fragile": 0.35, "tip": 200, "lost": "Eleven white shirts, one brown puddle. Back to stone eleven. Again!"},
 				"late": "Pinto's men got to the bag first. Again!", "boxed": "Pinto's men took the bag \"for safe keeping\". Again!",
 				"banter": [
 					["Pinto", "(call) Partner! Is it lost? Tell me it is lost. I sent my boys to collect it from you, so it is DOUBLE lost."],
@@ -216,7 +216,7 @@ static func wrong_bus() -> Dictionary:
 				["Adi", "It's more of a suggestion, sir. Ten-minute promise!"],
 				["Captain", "Boys! Seat belts! And somebody hold that trumpet!"],
 			]},
-			{"type": "run", "need": "vehicle", "vehicle": "team_bus", "text": "TEN-MINUTE PROMISE: get the visitors to Sagar Stadium. Pinto's cars will try to stop you", "pos": gate, "radius": 17.0, "time": 170.0, "pursuit": 3,
+			{"type": "run", "need": "vehicle", "vehicle": "team_bus", "text": "TEN-MINUTE PROMISE: get the visitors to Sagar Stadium. Pinto's cars will try to stop you", "pos": gate, "radius": 17.0, "time": 180.0, "pursuit": 3,
 				"late": "Six thirty-one. Forfeit. Pinto is dancing. Again!", "boxed": "Pinto's cars boxed the bus in. Six-thirty came and went. Again!",
 				"banter": [
 					["Pinto", "(call) Partner, my men say the bus is going TOWARDS the stadium. Tell me you are lost."],
@@ -304,7 +304,7 @@ static func open_top() -> Dictionary:
 				["Aai", "I ironed your teal shirt. Don't argue. Go up. Hold the railing. Smile like a human."],
 			]},
 			{"type": "rhythm", "text": "OPEN TOP: play the dhol for the whole city", "title": "Mumbai!", "bpm": 108.0, "bars": 18, "pass": 0.4, "fail": "Even the crowd wants you to have another go. From the top!",
-				"parade": {"kind": "bus", "from": MissionDefs.at("nariman_point"), "to": MissionDefs.at("chowpatty"), "banner": "DUS MINUTE!  ·  THANK YOU, ADI",
+				"parade": {"kind": "bus", "from": MissionDefs.at("sea_flat"), "to": MissionDefs.at("chowpatty"), "banner": "DUS MINUTE!  ·  THANK YOU, ADI",
 					"who": ["Adi", "Juhi", "Captain", "Tanvi", "Pandu-kaka", "Team Manager", "Rider", "Dhobi-mama"]},
 				"banter": [
 					["Crowd", "Dus minute! Dus minute! Dus minute!"],

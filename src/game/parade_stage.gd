@@ -336,6 +336,7 @@ func _place(_delta: float) -> void:
 			var fm := frame(_s + m[1])
 			h.global_transform = Transform3D(fm.basis, fm.origin + fm.basis.x * m[2])
 			h.set_speed(SPEED * 0.5)
+			h.acting().pose = "drum_a" if int(beat * 2.0 + i % 2) % 2 == 0 else "drum_b"
 	if camera == null:
 		return
 	# cut round the float
@@ -356,8 +357,8 @@ func _place(_delta: float) -> void:
 				from = Vector3(3.8, 1.5, -6.0 - u * 2.0)
 				to = Vector3(0, 1.1, -6.0)
 		2:
-			from = Vector3(-4.3, 1.75, -9.5 + u * 3.0)
-			to = Vector3(0.2, top, ahead + 0.5)
+			from = Vector3(-3.1, 3.5 if kind == "bus" else 1.9, -9.0 + u * 3.0)
+			to = Vector3(0.2, top - 0.3, ahead + 0.8)
 		_:
 			from = Vector3(6.0 - u * 3.0, 8.4, -15.0)
 			to = Vector3(0, 1.6, 2.0)

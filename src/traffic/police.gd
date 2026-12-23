@@ -18,6 +18,7 @@ const LEAVE_AFTER := 12.0
 const MAX_JEEPS := 4             ## heat 5 (Encounter Squad) adds armed men, not a fifth jeep
 
 signal caught
+signal rammed(heading: Vector3)     ## a car with `ram` has just hit him
 
 ## Pinto's men drive the same way in their own cars, without lights: while he
 ## moves they ram and drop back, once he stops they box him in (StoryPlay).
@@ -41,6 +42,7 @@ class Unit:
 var units: Array[Unit] = []
 var target := Vector3.ZERO       ## Adi (or his vehicle)
 var target_speed := 0.0
+var target_len := 2.0            ## of what he drives, for ramming
 var view_dir := Vector3.ZERO
 var month := 12
 var seen := false                ## some jeep can see him this frame
@@ -242,30 +244,32 @@ func _physics_process(delta: float) -> void:
 				u.wi += 1
 			goal = u.path[u.wi] if u.wi < u.path.size() else target
 		var want := SPEED if d > 30.0 else clampf((d - 5.0) * 0.8, 0.0, SPEED)
-		if ram and target_speed > 2.0:
-			want = _ram_speed(u, d, delta)
+		if ram:
+			# room to turn round in when he has stopped
+			want = _ram_speed(u, d, delta) if target_speed > 2.5 else (SPEED if d > 30.0 else clampf((d - 10.0 - target_len * 0.5) * 0.8, 0.0, SPEED))
 		_drive(u, delta, goal, want)
-		if d < CATCH_R and u.speed < 1.0:
+		if d < (14.0 if ram else CATCH_R) and u.speed < 1.0:
 			near_stopped = true
 	if check_rays:
 		_was_seen = seen
 	if near_stopped and target_speed < 2.0 and _wanted > 0:
 		_catch_t += delta
-		if _catch_t >= (3.5 if ram else CATCH_HOLD):
+		if _catch_t >= (8.0 if ram else CATCH_HOLD):
 			_catch_t = 0.0
 			caught.emit()
 	else:
 		_catch_t = maxf(0.0, _catch_t - delta)
 
 
-## Quick when far, a shove a few m/s faster than him when near, then a few
-## seconds of dropping back so he gets a chance to swing away.
+## Quick when far, a few m/s faster than him when near until it touches, then
+## some seconds of dropping back so he gets a chance to swing away.
 func _ram_speed(u: Unit, d: float, delta: float) -> float:
 	u.back_off = maxf(0.0, u.back_off - delta)
 	if u.back_off > 0.0:
 		return target_speed * 0.55
-	if d < 6.5:
-		u.back_off = 3.5
+	if d < target_len * 0.5 + 2.9:
+		u.back_off = 4.5
+		rammed.emit(u.heading)
 	return minf(target_speed + 4.5, SPEED * 1.35) if d < 40.0 else SPEED * 1.35
 
 

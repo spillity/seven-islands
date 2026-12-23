@@ -14,7 +14,7 @@ extends RefCounted
 ##   tail     {who, path, text, near, far, spotted}: follow without being seen
 ##   stall    {minutes, spots: [{name, pos, minutes, lines}], text, spotted}
 ##   sneak    {who, item, text}, serve {orders, seconds, who, text} and
-##   haul     {load, seconds, text}: the hands-on games in src/ui/games/
+##   haul     {what, seconds, text}: the hands-on games in src/ui/games/
 ## goto and run also take banter: [[who, text]...] (said on the way),
 ## load: {name, meter, fragile, tip, lost} (it spills) and pursuit: n (cars
 ## that ram). A talk with timer: seconds is a bluff: choices carry sus (0..1)

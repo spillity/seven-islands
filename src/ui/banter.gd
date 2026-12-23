@@ -7,6 +7,8 @@ var queue: Array = []
 var _line: Array = []
 var _left := 0.0
 var _gap := 0.0
+var lift := 0.0                 ## pixels (at 720p) to stay clear of the prompt
+var centre := 0.5
 var _font: Font
 
 
@@ -69,11 +71,11 @@ func _draw() -> void:
 	var vs := get_viewport_rect().size
 	var u := minf(vs.x / 1280.0, vs.y / 720.0)
 	var fs := int(22 * u)
-	var w := 820.0 * u
+	var w := (820.0 if centre == 0.5 else 640.0) * u
 	var txt := String(_line[1])
 	var size := _font.get_multiline_string_size(txt, HORIZONTAL_ALIGNMENT_CENTER, w, fs)
-	var top := vs.y - 40.0 * u - size.y
-	var x := (vs.x - w) * 0.5
+	var top := vs.y - (40.0 + lift) * u - size.y
+	var x := vs.x * centre - w * 0.5
 	var shade := Color(0.04, 0.03, 0.02, 0.85)
 	var col := GameHud.TEAL if _line[0] == "Adi" else Color(0.98, 0.68, 0.34)
 	draw_string_outline(_font, Vector2(x, top - 5 * u), _line[0], HORIZONTAL_ALIGNMENT_CENTER, w, int(15 * u), int(6 * u), shade)

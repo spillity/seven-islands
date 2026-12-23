@@ -21,7 +21,7 @@ const STEP_FIELDS := {
 	"stall": ["minutes", "spots", "text"],
 	"sneak": ["who", "item", "text"],
 	"serve": ["orders", "seconds", "text"],
-	"haul": ["load", "seconds", "text"],
+	"haul": ["what", "seconds", "text"],
 }
 const ENEMIES := ["goon_melee", "goon_gun", "cop", "encounter"]
 const VEHICLES := ["scooter", "motorbike", "taxi", "hatch", "tempo", "auto", "police_jeep", "team_bus"]

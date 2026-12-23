@@ -30,8 +30,8 @@ func _ready() -> void:
 	sh.rotation_degrees.y = 41.0
 	add_child(sh)
 	add_child(LaneCast.new())
-	_haze(at(280, 1130, 11.5), Vector2(6.6, 2.6), Color(0.52, 0.37, 0.33, 0.55))
-	_haze(at(200, 1140, 7.6), Vector2(3.2, 1.6), Color(0.66, 0.50, 0.42, 0.22))
+	_haze(at(280, 1130, 11.5), Vector2(6.6, 2.6), Color(0.36, 0.31, 0.33, 0.66))
+	_haze(at(200, 1140, 7.6), Vector2(3.2, 1.6), Color(0.50, 0.41, 0.39, 0.20))
 
 
 ## Cooking smoke and street dust: a soft-edged card facing the camera.

@@ -20,9 +20,9 @@ float vn(vec2 p) {
 void sky() {
 	float el = asin(clamp(EYEDIR.y, -1.0, 1.0));
 	float az = atan(EYEDIR.x, -EYEDIR.z);
-	vec3 c = mix(low, mid, smoothstep(0.06, 0.20, el));
-	c = mix(c, upper, smoothstep(0.18, 0.36, el));
-	c = mix(c, top, smoothstep(0.34, 0.62, el));
+	vec3 c = mix(low, mid, smoothstep(0.17, 0.30, el));
+	c = mix(c, upper, smoothstep(0.28, 0.42, el));
+	c = mix(c, top, smoothstep(0.40, 0.58, el));
 	vec2 uv = vec2(az * 3.4, (el - 0.33 * az) * 15.0);
 	float n = vn(uv * 1.3 + 3.0) * 0.55 + vn(uv * 3.1 + 9.0) * 0.3 + vn(uv * 7.0) * 0.15;
 	float m = smoothstep(0.60, 0.74, n) * smoothstep(0.10, 0.2, el) * (1.0 - smoothstep(0.42, 0.7, el));

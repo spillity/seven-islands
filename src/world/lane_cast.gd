@@ -8,14 +8,14 @@ const DEG := PI / 180.0
 
 ## who, reel column, metres from the camera, ground height, yaw
 const PLACES := {
-	"adi": [352, 4.22, 0.15, -82.0],
-	"friend": [684, 4.52, 0.15, 134.0],
+	"adi": [330, 4.22, 0.15, -82.0],
+	"friend": [684, 4.62, 0.15, 134.0],
 	"cook": [192, 6.22, 0.33, -150.0],
 	"chai": [505, 6.62, 0.36, -156.0],
 	"auntie": [-58, 4.75, 0.15, -78.0],
 	"clerk_a": [826, 10.4, 0.0, -60.0],
 	"clerk_b": [958, 8.85, 0.0, -64.0],
-	"yellow": [1182, 5.0, 0.0, -100.0],
+	"yellow": [1200, 5.0, 0.0, -100.0],
 }
 
 ## Far walkers: crowd mesh, column, depth, yaw, stride phase
@@ -54,13 +54,13 @@ func _dir(p: Node3D, x: float, y: float, z: float) -> Vector3:
 
 func _adi(p: PaintedPerson) -> void:
 	p.pose({"_pos": Vector3(0, -0.012, 0), "Spine": Vector3(-3, 0, 1), "Chest": Vector3(-3, -6, 0), "Neck": Vector3(-6, 4, 0), "Head": Vector3(-3, 6, 0),
-		"L_UpperLeg": Vector3(5, 0, 2), "L_LowerLeg": Vector3(-6, 0, 0), "R_UpperLeg": Vector3(-5, 0, -3), "R_LowerLeg": Vector3(-3, 0, 0), "R_Foot": Vector3(6, 0, 0)})
-	p.reach("L", _px(p, 436, 1398, 4.02), _px(p, 380, 1560, 4.0), _dir(p, 0.75, 0.6, -0.1), _dir(p, -0.1, 0.2, -0.9))
-	p.reach("R", _px(p, 446, 1356, 4.42), _px(p, 440, 1560, 4.6), _dir(p, 0.45, 0.85, 0), _dir(p, -0.7, 0.2, 0.6))
+		"L_UpperLeg": Vector3(-8, 0, 3), "L_LowerLeg": Vector3(-4, 0, 0), "R_UpperLeg": Vector3(10, 0, -3), "R_LowerLeg": Vector3(-3, 0, 0), "R_Foot": Vector3(6, 0, 0)})
+	p.reach("L", _px(p, 448, 1402, 4.02), _px(p, 380, 1560, 4.0), _dir(p, 0.75, 0.6, -0.1), _dir(p, -0.1, 0.2, -0.9))
+	p.reach("R", _px(p, 452, 1350, 4.42), _px(p, 440, 1560, 4.6), _dir(p, 0.45, 0.85, 0), _dir(p, -0.7, 0.2, 0.6))
 
 
 func _friend(p: PaintedPerson) -> void:
-	p.pose({"Spine": Vector3(5, 0, 0), "Chest": Vector3(4, 0, 0), "Neck": Vector3(6, 0, 0), "Head": Vector3(8, 0, 4),
+	p.pose({"Spine": Vector3(5, 0, 0), "Chest": Vector3(4, 0, 0), "Neck": Vector3(6, 0, 0), "Head": Vector3(8, -18, 4),
 		"L_UpperLeg": Vector3(-3, 0, 3), "R_UpperLeg": Vector3(6, 0, -2), "R_LowerLeg": Vector3(-5, 0, 0)})
 	p.reach("L", _px(p, 682, 1396, 4.32), _px(p, 540, 1520, 4.3), _dir(p, -0.35, 0.85, 0.1), _dir(p, -0.2, 0.2, 0.95))
 	p.reach("R", _px(p, 756, 1436, 4.24), _px(p, 850, 1580, 4.5), _dir(p, -0.85, 0.3, 0.3), _dir(p, -0.3, 0.1, -0.9))
@@ -74,7 +74,7 @@ func _cook(p: PaintedPerson) -> void:
 
 func _chai(p: PaintedPerson) -> void:
 	p.pose({"Spine": Vector3(-3, 0, -3), "Chest": Vector3(-3, 0, -4), "Neck": Vector3(-6, 0, 0), "Head": Vector3(-12, 4, -6)})
-	p.reach("L", _px(p, 534, 1036, 6.02), _px(p, 430, 1050, 6.3), _dir(p, 0.75, 0.5, 0.3), _dir(p, 0.3, -0.5, 0.8))
+	p.reach("L", _px(p, 532, 1026, 6.05), _px(p, 430, 1050, 6.3), _dir(p, 0.75, 0.5, 0.3), _dir(p, 0.3, -0.5, 0.8))
 	p.reach("R", _px(p, 590, 1290, 6.0), _px(p, 640, 1230, 6.4), _dir(p, 0.3, -0.6, 0.7), _dir(p, -0.8, -0.2, 0))
 
 
@@ -135,18 +135,26 @@ func _bridge_crowd() -> void:
 
 func _vehicles() -> void:
 	# the red double-decker crossing behind, and the taxi after it
-	_vehicle("bus", Vector3(4.95, 0, -30.2), 40.5)
-	_vehicle("taxi", Vector3(6.35, 0, -17.9), -75.0)
+	var bus := _vehicle("bus", Vector3(4.78, 0, -29.1), 40.5)
+	for deck: float in [0.30, 2.05]:
+		for i in 14:
+			var p := MeshInstance3D.new()
+			p.mesh = PaintedPerson.mesh_of("crowd%d" % ((i * 7 + int(deck)) % 6))
+			p.position = Vector3(-0.75 if i % 2 else 0.75, deck, -3.9 + i * 0.58)
+			bus.add_child(p)
+	_vehicle("taxi", Vector3(5.95, 0, -17.6), -106.0)
 
 
-func _vehicle(kind: String, at: Vector3, yaw: float) -> void:
+func _vehicle(kind: String, at: Vector3, yaw: float) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.name = kind.capitalize()
 	mi.mesh = VehicleMeshes.get_mesh(kind)
 	# the game's own vehicle finish, with its paint lifted for the lane's light
 	var m: ShaderMaterial = mi.mesh.surface_get_material(0).duplicate()
 	m.set_shader_parameter("lift", 0.85)
+	m.set_shader_parameter("coat", 0.35)
 	mi.set_surface_override_material(0, m)
 	mi.position = at
 	mi.rotation.y = yaw * DEG
 	add_child(mi)
+	return mi

@@ -174,14 +174,15 @@ def steel():
     g = grain(h, w, 50, 11000, (8, 70), 0.85)
     n = noise(h, w, (3, 12), 51)
     im = mix(np.ones((h, w, 3), np.float32) * rgb(62, 48, 46), rgb(104, 82, 74), n)
-    col = gaussian_filter(np.random.default_rng(54).random((1, w)), (0, 1.1), mode='wrap')
-    im *= (0.90 + 0.20 * g)[..., None] * (0.55 + 0.9 * col)[..., None]      # upright brushing
+    col = gaussian_filter(np.random.default_rng(54).random((1, w)), (0, 2.2), mode='wrap')
+    col = .5 + (col - .5) * 2.2
+    im *= (0.90 + 0.20 * g)[..., None] * (0.82 + 0.36 * col)[..., None]      # upright brushing
     glow = np.zeros((h, w), np.float32)
     rng = np.random.default_rng(52)
     yy, xx = np.mgrid[0:h, 0:w]
     for cx, cy, rx, ry, a in ((320, 215, 46, 120, .9), (370, 330, 30, 90, .5), (715, 200, 30, 130, .8), (735, 330, 24, 80, .5), (930, 170, 26, 100, .4), (520, 330, 40, 90, .22), (60, 200, 40, 100, .5)):
         glow = np.maximum(glow, a * np.exp(-(((xx - cx) / rx) ** 2 + ((yy - cy) / ry) ** 2)))
-    glow = np.clip(glow * (0.55 + 0.5 * grain(h, w, 53, 5000, (10, 60), 0.9) + 1.4 * (col - .5)), 0, 1)
+    glow = np.clip(glow * (0.55 + 0.5 * grain(h, w, 53, 5000, (10, 60), 0.9) + .8 * (col - .5)), 0, 1)
     im = mix(im, rgb(232, 172, 112), glow * 0.75)
     im = mix(im, rgb(30, 22, 24), np.clip((yy / h - 0.72) * 2.2, 0, 0.75))
     for x in (235, 560):

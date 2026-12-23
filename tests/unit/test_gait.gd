@@ -220,3 +220,90 @@ func test_adi_jumps_from_standing_and_running():
 	p.jump()
 	await wait_physics_frames(3)
 	assert_lt(p.global_position.y, 1.0, "no second jump in the air")
+
+
+func _slab(at: Vector3, size: Vector3) -> void:
+	var b := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	cs.shape = BoxShape3D.new()
+	(cs.shape as BoxShape3D).size = size
+	b.add_child(cs)
+	b.position = at
+	add_child_autofree(b)
+
+
+func test_adi_walks_up_kerbs_and_stairs_without_jumping():
+	# the footpath starts at z = -2 and is as high as the city's kerbs
+	_slab(Vector3(0, MapData.KERB_H * 0.5, -52), Vector3(100, MapData.KERB_H, 100))
+	var p := _adi()
+	for run in [false, true]:
+		for deg in [0, 30, 60, 75]:
+			p.global_position = Vector3(0, 0.0, -1.0)
+			p.velocity = Vector3.ZERO
+			p.input.move = Vector2.ZERO
+			await wait_physics_frames(6)
+			var a := deg_to_rad(deg)
+			p.input.move = Vector2(sin(a), cos(a))
+			p.input.sprint = run
+			var flew := false
+			var drawn := p.body.global_position.y
+			var hop := 0.0
+			var still := 0
+			var tick := Engine.get_physics_frames()
+			for i in 90:
+				await wait_physics_frames(1)
+				var ticks := maxi(1, Engine.get_physics_frames() - tick)
+				tick += ticks
+				flew = flew or not p.on_ground()
+				hop = maxf(hop, absf(p.body.global_position.y - drawn) / ticks)
+				drawn = p.body.global_position.y
+				still += int(i > 15 and p.velocity.length() < 1.0)
+			var what := "%s, %d degrees off square" % ["running" if run else "walking", deg]
+			assert_almost_eq(p.global_position.y, MapData.KERB_H, 0.03, "on the footpath, " + what)
+			assert_almost_eq(p.body.position.y, 0.0, 0.001, "the body caught up, " + what)
+			assert_false(flew, "feet never leave the ground, " + what)
+			assert_eq(still, 0, "never held up, " + what)
+			assert_lt(hop, 0.1, "drawn as a step, not a jump of the picture, " + what)
+
+
+func test_adi_climbs_stairs_but_not_walls():
+	for i in 4:
+		_slab(Vector3(0, 0.1 * (i + 1), -12.0 - 0.35 * i), Vector3(4, 0.2 * (i + 1), 20))
+	_slab(Vector3(20, 0.25, -12), Vector3(4, 0.5, 20))              # knee-high wall
+	_slab(Vector3(30, 0.075, -12), Vector3(4, 0.15, 20))            # a wall right on the kerb
+	_slab(Vector3(30, 1.0, -12.05), Vector3(4, 2.0, 20))
+	var p := _adi()
+	for want in [[0.0, 0.8], [20.0, 0.0], [30.0, 0.0]]:
+		p.global_position = Vector3(want[0], 0, -1.0)
+		p.input.move = Vector2.ZERO
+		await wait_physics_frames(6)
+		p.input.move = Vector2(0, 1)
+		var top := 0.0
+		for i in 90:
+			await wait_physics_frames(1)
+			top = maxf(top, p.global_position.y)
+		assert_almost_eq(top, want[1], 0.03, "at x %d" % want[0])
+
+
+func test_adi_can_stop_turn_back_or_jump_at_a_kerb():
+	_slab(Vector3(0, MapData.KERB_H * 0.5, -52), Vector3(100, MapData.KERB_H, 100))
+	var p := _adi()
+	for what in ["stop", "back", "jump"]:
+		p.global_position = Vector3(0, 0, -1.0)
+		p.input.move = Vector2.ZERO
+		await wait_physics_frames(6)
+		p.input.move = Vector2(0, 1)
+		for i in 60:
+			await wait_physics_frames(1)
+			if p.global_position.y > 0.1:
+				break
+		p.input.move = Vector2(0, -1) if what == "back" else Vector2.ZERO
+		p.input.jump = what == "jump"
+		var top := 0.0
+		for i in 45:
+			await wait_physics_frames(1)
+			top = maxf(top, p.global_position.y)
+		assert_almost_eq(p.global_position.y, 0.0 if what == "back" else MapData.KERB_H, 0.03, what)
+		assert_true(p.is_on_floor(), what + ": stands on something")
+		if what == "jump":
+			assert_gt(top, 0.8, "the jump still works half way up")

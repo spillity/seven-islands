@@ -624,7 +624,7 @@ func _footsteps(delta: float, player: Node) -> void:
 		return
 	var body := player as CharacterBody3D
 	var sp := Vector2(body.velocity.x, body.velocity.z).length()
-	var down := body.is_on_floor()
+	var down := (player as Player).on_ground() if player is Player else body.is_on_floor()
 	var thud := down and _air_t > 0.2             # both feet at once after a jump
 	_air_t = 0.0 if down else _air_t + delta
 	if not down or (sp < 0.6 and not thud):

@@ -17,6 +17,9 @@ const BRAKE := 13.0             ## m/s2 letting go of the stick
 const TURN_WALK := 11.0         ## rad/s on the spot or walking
 const TURN_RUN := 6.0           ## rad/s flat out
 
+const STEP := 0.3               ## m, the highest kerb or stair he walks up without a jump
+const STEP_ON := 1.2            ## m/s he at least keeps moving onto it
+
 signal landed(speed: float)        ## back on the ground, falling this fast
 
 var input := PlayerInput.new()
@@ -28,6 +31,8 @@ var _jump_t := 0.0              ## a press waits this long for his feet to touch
 var _ground_t := 0.0            ## and still counts this long after running off a kerb
 var _air_t := 0.0
 var _fall := 0.0                ## how fast he was dropping last tick
+var _step := Vector3.ZERO       ## the way onto the kerb he is stepping up; zero when he isn't
+var _step_t := 0.0
 var aiming := false            ## combat: gun up, walk slower facing the crosshair
 
 
@@ -66,7 +71,7 @@ func _physics_process(delta: float) -> void:
 	if input.jump:
 		input.jump = false
 		jump()
-	var grounded := is_on_floor()
+	var grounded := on_ground()
 	var m := input.move
 	var basis_yaw := Basis(Vector3.UP, camera_yaw)
 	var wish := basis_yaw * Vector3(m.x, 0, -m.y)
@@ -100,14 +105,22 @@ func _physics_process(delta: float) -> void:
 		hv = Vector3(-sin(yaw), 0, -cos(yaw)) * speed
 	velocity.x = hv.x
 	velocity.z = hv.z
+	if _step != Vector3.ZERO:
+		_keep_stepping(hv, delta)
+	elif grounded:
+		_step_up(hv * delta)
 	_jump_t -= delta
 	_ground_t = 0.1 if grounded else _ground_t - delta
 	if _jump_t > 0.0 and _ground_t > 0.0:
 		_jump_t = 0.0
 		_ground_t = 0.0
+		_step = Vector3.ZERO
 		velocity.y = JUMP
 		floor_snap_length = 0.0
 		body.jumper().take_off(clampf((hv.length() - 1.0) / 3.5, 0.0, 1.0) if not aiming else 0.0)
+	elif _step != Vector3.ZERO:
+		velocity.y = 0.0
+		floor_snap_length = 0.0
 	elif grounded:
 		velocity.y = -0.5
 	else:
@@ -115,6 +128,7 @@ func _physics_process(delta: float) -> void:
 	_fall = -velocity.y
 	move_and_slide()
 	_in_air(delta)
+	body.position.y = move_toward(body.position.y, 0.0, clampf(hv.length() * 0.5, 1.0, 2.4) * delta)
 	var flat := Vector3(velocity.x, 0, velocity.z)
 	if aiming:
 		body.basis = body.basis.slerp(Basis(Vector3.UP, camera_yaw), 0.4).orthonormalized()
@@ -131,14 +145,73 @@ func _physics_process(delta: float) -> void:
 	body.look(look * 0.7 if sp > 0.3 else 0.0)
 
 
+## Feet on something, or half way up a kerb.
+func on_ground() -> bool:
+	return is_on_floor() or _step != Vector3.ZERO
+
+
+## Done with any kerb at once: for when something else takes him over.
+func settle() -> void:
+	_step = Vector3.ZERO
+	body.position.y = 0.0
+
+
+## The round foot of his capsule meets a kerb as if it were a wall. If what
+## stops this tick's motion is a low edge with room to stand on top, go up to
+## its height; the body follows smoothly (see body.position.y above).
+func _step_up(motion: Vector3) -> void:
+	var hit := KinematicCollision3D.new()
+	if motion.length() < 0.005 or not test_move(global_transform, motion, hit):
+		return
+	if not hit.get_collider() is StaticBody3D or hit.get_angle() <= floor_max_angle:
+		return
+	var onto := -hit.get_normal()
+	onto.y = 0.0
+	if onto.length() < 0.1 or motion.dot(onto) <= 0.0:
+		return
+	onto = onto.normalized()
+	# how high is the top, just past the edge?
+	var feet := global_position.y
+	var edge := hit.get_position() + onto * 0.04
+	var ray := PhysicsRayQueryParameters3D.create(
+			Vector3(edge.x, feet + STEP + 0.02, edge.z), Vector3(edge.x, feet + 0.02, edge.z), collision_mask, [get_rid()])
+	var top := get_world_3d().direct_space_state.intersect_ray(ray)
+	if top.is_empty() or top.normal.angle_to(Vector3.UP) > floor_max_angle:
+		return
+	var rise: float = top.position.y - feet + 0.01
+	if test_move(global_transform, Vector3.UP * rise):
+		return
+	if test_move(global_transform.translated(Vector3.UP * rise), onto * 0.3):
+		return                                     # a wall right behind the edge
+	global_position.y += rise
+	body.position.y -= rise
+	_step = onto
+	_step_t = 0.5
+
+
+## Up at the height of the kerb: carry on until he stands over it.
+func _keep_stepping(hv: Vector3, delta: float) -> void:
+	_step_t -= delta
+	var at := global_position
+	var ray := PhysicsRayQueryParameters3D.create(at + Vector3(0, 0.1, 0), at - Vector3(0, 0.06, 0), collision_mask, [get_rid()])
+	if _step_t <= 0.0 or hv.dot(_step) < -0.1 or not get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
+		_step = Vector3.ZERO
+		floor_snap_length = 0.3
+		return
+	var on := hv.dot(_step)
+	if on < STEP_ON:
+		velocity += _step * (STEP_ON - on)
+
+
 ## Poses for being off the ground, and the landing.
 func _in_air(delta: float) -> void:
-	if is_on_floor():
+	if on_ground():
 		if _air_t > 0.0 and body.jumper().airborne:
 			body.jumper().touch_down(_fall)
 			landed.emit(_fall)
 		_air_t = 0.0
-		floor_snap_length = 0.3
+		if _step == Vector3.ZERO:
+			floor_snap_length = 0.3
 		return
 	_air_t += delta
 	var j := body.jumper()
@@ -155,6 +228,7 @@ func enter(v: Vehicle) -> void:
 		body.jumper().touch_down(0.0)
 	v.set_occupied(true)
 	visible = true
+	settle()
 	body.basis = Basis.IDENTITY     # sit facing the way the vehicle points, not the way he walked up
 	body.set_speed(0.0)
 	body.lean(0.0, 0.0)

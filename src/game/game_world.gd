@@ -1650,6 +1650,7 @@ func _start_ride(c: RoadTraffic.Car, to: Vector3) -> void:
 	player.collision_layer = 0
 	player.collision_mask = 0
 	player.set_physics_process(false)
+	player.settle()
 	player.velocity = Vector3.ZERO
 	hud.toast(["चलो, मीटर डाउन।", "बैठो। रास्ता मुझे पता है।"][_hail_rng.randi() % 2], 2.5)
 

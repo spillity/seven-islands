@@ -81,6 +81,9 @@ var rhythm: RhythmOverlay
 var input := PlayerInput.new()
 var runner := MissionRunner.new()
 var objective_marker: WorldMarker
+var waypoint_marker: WorldMarker
+var nav := Navigator.new()          ## GPS line to the objective
+var waypoint_nav := Navigator.new() ## GPS line to the player's waypoint
 var giver_markers := {}            ## mission id -> WorldMarker
 var giver_npcs := {}               ## name -> Humanoid
 var chase: ChaseRunner
@@ -284,6 +287,11 @@ func _ready() -> void:
 	objective_marker = WorldMarker.make(GameHud.TEAL, true, 2.2)
 	add_child(objective_marker)
 	objective_marker.visible = false
+	waypoint_marker = WorldMarker.make(GameHud.WAYPOINT, true, 1.8)
+	add_child(waypoint_marker)
+	waypoint_marker.visible = false
+	map_screen.waypoint_changed.connect(_on_waypoint)
+	Navigator.gap_links(MapData.get_map())   # once, now, not mid-ride
 	runner.objective.connect(_on_objective)
 	runner.timer_changed.connect(func(t): hud.timer = maxf(t, 0.0))
 	runner.step_started.connect(_on_step_started)
@@ -833,6 +841,7 @@ func _process(delta: float) -> void:
 	if _quitting:
 		return
 	_gather_input(delta)
+	_update_navigation(delta)
 	_update_map_screen(delta)
 	var busy := dialogue.is_open() or rhythm.visible or map_screen.visible or cutscene.active
 	if busy:
@@ -1011,13 +1020,68 @@ func _update_map_screen(delta: float) -> void:
 			map_screen.objective_text = hud.objective_text
 			map_screen.givers = hud.givers
 			map_screen.month = state.month()
+			map_screen.has_waypoint = hud.has_waypoint
+			map_screen.waypoint_pos = hud.waypoint_pos
 			map_screen.open()
 			if has_node("/root/Audio"):
 				get_node("/root/Audio").ui("open")
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	if map_screen.visible:
 		map_screen.player_pos = _focus()
+		map_screen.route = hud.route
+		map_screen.waypoint_route = hud.waypoint_route
 		map_screen.tick(delta)
+
+
+# ------------------------------------------------------------------ waypoint and GPS
+
+const ARRIVE_M := 12.0        ## the waypoint clears when Adi gets this close
+const COMPASS_AHEAD := 30.0
+
+
+func _on_waypoint(p: Variant) -> void:
+	waypoint_nav.clear()
+	hud.has_waypoint = p != null
+	waypoint_marker.visible = p != null
+	if p != null:
+		hud.waypoint_pos = p
+		waypoint_marker.global_position = Vector3(p.x, CityLayout.KERB_H, p.z)
+	else:
+		hud.waypoint_route = PackedVector2Array()
+	_update_navigation(0.0)
+	map_screen.route = hud.route
+	map_screen.waypoint_route = hud.waypoint_route
+
+
+## Routes follow where the HUD says Adi is (on foot, driving, in a hailed
+## auto or on a bus alike).
+func _update_navigation(delta: float) -> void:
+	var at := hud.player_pos
+	if at == Vector3.ZERO:
+		at = _focus()
+	var driving := player.in_vehicle != null or ride != null
+	var month := state.month()
+	if hud.has_waypoint and Vector2(at.x - hud.waypoint_pos.x, at.z - hud.waypoint_pos.z).length() < ARRIVE_M:
+		hud.has_waypoint = false
+		hud.waypoint_route = PackedVector2Array()
+		map_screen.has_waypoint = false
+		waypoint_marker.visible = false
+		waypoint_nav.clear()
+		hud.toast("Reached your waypoint.", 2.0)
+	if hud.has_objective:
+		nav.update(at, hud.objective_pos, driving, month, delta)
+		hud.route = nav.path
+	else:
+		nav.clear()
+		hud.route = nav.path
+	var lead := nav
+	if hud.has_waypoint:
+		waypoint_nav.update(at, hud.waypoint_pos, driving, month, delta)
+		hud.waypoint_route = waypoint_nav.path
+		lead = waypoint_nav
+	if hud.has_objective or hud.has_waypoint:
+		hud.compass_to = lead.ahead(COMPASS_AHEAD)
+		hud.compass_dist = lead.remaining()
 
 
 func _toggle_vehicle() -> void:
@@ -1219,6 +1283,7 @@ func _ride_tick() -> void:
 		touch.enter_label = "SKIP"
 		touch.queue_redraw()
 	hud.player_pos = rp
+	hud.camera_yaw = cam.yaw
 	input.clear_edges()
 
 

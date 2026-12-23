@@ -1,0 +1,456 @@
+class_name Crashes
+extends Node3D
+## Crashes in the game world. Traffic and police run on rails; the moment one
+## is hit hard it comes off them: a real Vehicle with the same body, colour
+## and driver takes its place in the same frame, so it is shoved, spun and
+## dented by its weight. Afterwards a driver whose car still runs pulls back
+## into the traffic; wrecks stay until nobody is looking.
+##
+## Also here: Adi and other riders thrown from their bikes, what a crash does
+## to Adi's health, and glass, sparks and scrape sounds.
+
+const LOOSE_AT := 3.5            ## m/s closing speed that knocks a car off its rails
+const THROWN_AT := 7.0           ## m/s of sudden change that unseats a rider
+const HURT_AT := 9.0             ## m/s before it costs Adi health
+const FLOOR_HP := 15.0           ## a crash alone never puts him in hospital
+const REJOIN_AFTER := 4.0
+const REJOIN_FOR := 14.0         ## seconds a driver tries to get back in lane
+const STAY := 45.0               ## a wreck stays at least this long unless far away
+const SEEN_R := 70.0
+
+class Wreck:
+	var v: Vehicle
+	var kind := ""                ## traffic's name for it, and its colour, to go back as
+	var variant := 0
+	var driver: Humanoid
+	var police := false
+	var age := 0.0
+	var trying := 0.0             ## seconds spent getting back in lane
+
+
+var world: Node
+var fx: CrashFx
+var wrecks: Array[Wreck] = []
+var max_wrecks := 7
+var adi_down := 0.0              ## seconds until Adi is back on his feet, 0 = up
+var _adi: Ragdoll
+var _adi_up := false
+var _eye: Node3D
+var _police_t := 0.0
+
+
+func setup(w: Node) -> void:
+	world = w
+	name = "Crashes"
+	if OS.has_feature("mobile") or w.cfg.smart_npcs <= 10:
+		max_wrecks = 3
+	fx = CrashFx.new()
+	add_child(fx)
+	_eye = Node3D.new()
+	_eye.top_level = true
+	add_child(_eye)
+	_warm_up.call_deferred()
+
+
+## Compiles the damaged-vehicle shaders now, out of sight, so the first crash
+## does not stutter.
+func _warm_up() -> void:
+	if DisplayServer.get_name() == "headless" or world.cam == null:
+		return
+	var mi := MeshInstance3D.new()
+	mi.mesh = VehicleMeshes.get_mesh("hatch", 0)
+	world.cam.camera.add_child(mi)
+	mi.position = Vector3(0, 0, -100)
+	mi.scale = Vector3.ONE * 0.001
+	VehicleDamage.of(mi).hit(mi.global_position, Vector3.BACK, 10.0)
+	await get_tree().create_timer(0.5).timeout
+	if is_instance_valid(mi):
+		mi.queue_free()
+
+
+## Every drivable Vehicle in the world goes through here once.
+func watch(v: Vehicle) -> void:
+	v.stand_in = _loosen
+	v.struck.connect(_on_struck.bind(v))
+	v.scraped.connect(_on_scraped.bind(v))
+
+
+# ------------------------------------------------------------------ off the rails
+
+## `me` ran into something on rails. Returns the loose Vehicle now standing
+## in its place, or null when it is too heavy, too gently hit, or there are
+## too many wrecks already (then it is only knocked and dented).
+func _loosen(me: Vehicle, other: Node, closing: float) -> Vehicle:
+	var c: RoadTraffic.Car = world.traffic._by_body.get(other)
+	if c != null:
+		var kind := VehicleRoster.drive_kind(c.kind)
+		# handcarts and the like have no physics of their own: only shoved
+		var own := kind == VehicleRoster.LEGACY.get(c.kind, c.kind)
+		if own and closing >= LOOSE_AT and _drivable(kind) and _room():
+			return _take_car(c, kind)
+		world.traffic.on_hit(other, me._hit_v, closing)
+	elif world.police.is_police(other):
+		for u: PoliceChase.Unit in world.police.units:
+			if u.body == other:
+				var share := me.mass / (me.mass + VehicleProfile.for_kind("police_jeep").mass)
+				if closing * share > 4.0 and _room():
+					return _take_jeep(u)
+				u.speed = 0.0
+	_dent(other, me, closing)
+	return null
+
+
+static func _drivable(kind: String) -> bool:
+	return ResourceLoader.exists("res://data/vehicles/%s.tres" % kind)
+
+
+func _room() -> bool:
+	if wrecks.size() < max_wrecks:
+		return true
+	for w in wrecks:
+		if not _seen(w.v.global_position):
+			_remove(w)
+			return true
+	return false
+
+
+func _take_car(c: RoadTraffic.Car, kind: String) -> Vehicle:
+	var w := Wreck.new()
+	w.kind = c.kind
+	w.variant = c.variant
+	w.driver = c.driver
+	var v := Vehicle.create(kind, c.variant)
+	v.skin = c.mesh.mesh
+	v.rail_speed = -c.body.global_transform.basis.z * c.speed
+	var old := VehicleDamage.existing(c.mesh)
+	_place(w, v, c.body.global_transform)
+	if old != null:
+		old.copy_to(v.body_mesh)
+	if w.driver != null:
+		c.body.remove_child(w.driver)
+		v._shell.add_child(w.driver)
+		w.driver.position.y -= v.ride_height()
+		w.driver.reset_physics_interpolation()
+	VehicleDamage.clean(c.mesh)
+	c.driver = null
+	c.mesh.mesh = null               # traffic dresses the slot afresh
+	world.traffic.take(c)
+	return v
+
+
+func _take_jeep(u: PoliceChase.Unit) -> Vehicle:
+	var w := Wreck.new()
+	w.police = true
+	w.kind = "police_jeep"
+	var v := Vehicle.create("police_jeep", 0)
+	v.rail_speed = u.heading * u.speed
+	_place(w, v, world.police.take(u))
+	v.set_meta("police", true)
+	v.set_siren(true)
+	_police_t = 12.0                 # another one is sent
+	return v
+
+
+func _place(w: Wreck, v: Vehicle, xf: Transform3D) -> void:
+	w.v = v
+	world.add_child(v)
+	v.global_transform = Transform3D(xf.basis.orthonormalized(), xf.origin + Vector3(0, v.ride_height(), 0))
+	v.reset_physics_interpolation()
+	v.crashed.connect(world._on_vehicle_crashed.bind(v))
+	watch(v)
+	world.vehicles.append(v)
+	wrecks.append(w)
+
+
+## Something that stays on its rails still shows the blow.
+func _dent(other: Node, me: Vehicle, closing: float) -> void:
+	var mi := VehicleDamage.body_of(other)
+	if mi == null or closing < 2.5:
+		return
+	var hit := me._touch()
+	if not hit.is_empty():
+		VehicleDamage.of(mi).hit(hit.at, -hit.normal, closing * 0.7, hit.spread)
+
+
+# ------------------------------------------------------------------ afterwards
+
+func wreck_of(v: Vehicle) -> Wreck:
+	for w in wrecks:
+		if w.v == v:
+			return w
+	return null
+
+
+## Adi is getting in: whoever is at the wheel is pulled out and runs, and the
+## vehicle is no longer the crash's business. Returns true if there was one.
+func claim(v: Vehicle) -> bool:
+	var w := wreck_of(v)
+	if w == null:
+		return false
+	wrecks.erase(w)
+	v.input.clear()
+	v.borrowed = true                # tidied like any other borrowed vehicle
+	v.stolen = true
+	v.wear_own_body()
+	var had := w.driver != null
+	if had:
+		_put_out(w, false)
+	return had
+
+
+## The driver leaves the vehicle: thrown off a bike, or out of the door.
+func _put_out(w: Wreck, thrown: bool, push := Vector3.ZERO, dmg := 0.0) -> void:
+	var v := w.v
+	var variant := w.variant * 7 + 3       # as RoadTraffic dresses its drivers
+	w.driver.queue_free()
+	w.driver = null
+	var at := v.global_position + (Vector3.ZERO if thrown else v.global_transform.basis.x * 1.7)
+	var who: Victim = world.combat._promote(Transform3D(Basis(Vector3.UP, v.global_rotation.y), at), posmod(variant, Humanoid.VARIANTS))
+	if thrown:
+		who.global_position.y = v.global_position.y + 0.35
+		who.velocity = push
+		who.knock_down(dmg, push * 8.0 + Vector3.UP * 25.0, v.global_position)
+	else:
+		who.flee_from(world.player.global_position, 10.0)
+
+
+func _physics_process(delta: float) -> void:
+	if world == null:
+		return
+	_tick_adi(delta)
+	if _police_t > 0.0:
+		_police_t -= delta
+		if _police_t <= 0.0:
+			world.police.set_level(world.heat.level)
+	var here: Vector3 = world.player.global_position
+	for w: Wreck in wrecks.duplicate():
+		var v := w.v
+		if not is_instance_valid(v) or v == world.player.in_vehicle:
+			wrecks.erase(w)
+			continue
+		w.age += delta
+		var d := v.global_position.distance_to(here)
+		if d > 200.0 or v.global_position.y < -3.0 or (w.age > STAY and not _seen(v.global_position)):
+			_remove(w)
+			continue
+		if w.police:
+			if world.heat.level == 0:
+				v.set_siren(false)
+			continue
+		if w.driver != null and w.age > REJOIN_AFTER and not v.tipped_over and VehicleDamage.of(v.body_mesh).health > VehicleDamage.STEAM:
+			_back_to_lane(w, delta)
+
+
+func _seen(p: Vector3) -> bool:
+	var to: Vector3 = p - world.cam.camera.global_position
+	return to.length() < 12.0 or (to.length() < SEEN_R and to.normalized().dot(-world.cam.camera.global_transform.basis.z) > 0.35)
+
+
+func _remove(w: Wreck) -> void:
+	wrecks.erase(w)
+	if is_instance_valid(w.v):
+		world.vehicles.erase(w.v)
+		w.v.queue_free()
+
+
+## The driver shakes his fist and drives on: steers for the lane ahead, and
+## once he is in it the car goes back on its rails with its dents.
+func _back_to_lane(w: Wreck, delta: float) -> void:
+	var v := w.v
+	if w.trying >= REJOIN_FOR:
+		if v.occupied:
+			v.set_occupied(false)
+		return
+	w.trying += delta
+	var fwd := -v.global_transform.basis.z
+	fwd.y = 0.0
+	fwd = fwd.normalized()
+	var map := MapData.get_map()
+	var road := map.nearest_road(v.global_position, 40.0)
+	if road.is_empty():
+		w.trying = REJOIN_FOR
+		return
+	var dir := 1 if map.e_oneway[road.e] or fwd.dot(road.dir) >= 0.0 else -1
+	var way: Vector3 = road.dir * dir
+	var side := Vector3.INF
+	for k in map.e_way[road.e]:
+		var to: Vector3 = map.lane_point(road.e, dir, k, road.s) - v.global_position
+		if to.length() < side.length():
+			side = to
+	side.y = 0.0
+	if world.traffic.has_method("rejoin") and side.length() < 1.2 and fwd.dot(way) > cos(deg_to_rad(18.0)):
+		var c: RoadTraffic.Car = world.traffic.call("rejoin", w.kind, w.variant,
+			Transform3D(v.global_transform.basis, v.global_position - Vector3(0, v.ride_height(), 0)))
+		if c != null:
+			VehicleDamage.of(v.body_mesh).copy_to(c.mesh)
+			_remove(w)
+			return
+	if not v.occupied:
+		v.set_occupied(true)
+	var goal := (side + way * 7.0).normalized()
+	var ang := fwd.signed_angle_to(goal, Vector3.UP)
+	var back := absf(ang) > 1.3 and fmod(w.trying, 4.0) < 1.8     # a three-point turn
+	var slow := _blocked(v, fwd if not back else -fwd)
+	v.input.steer = clampf(-ang * 1.4, -1.0, 1.0) * (-1.0 if back else 1.0)
+	v.input.throttle = 0.0 if back or slow or v.speed() > 4.0 else 0.45
+	v.input.brake = 1.0 if (back and not slow) or (slow and v.speed() > 0.6) else 0.0
+
+
+## Something within a few metres of the bumper.
+func _blocked(v: Vehicle, way: Vector3) -> bool:
+	var from := v.global_position + Vector3(0, 0.7, 0)
+	var q := PhysicsRayQueryParameters3D.create(from, from + way * (v.profile.box.z * 0.5 + 2.5), 1 | 2 | 8 | 16 | 32, [v.get_rid()])
+	return not get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+
+
+# ------------------------------------------------------------------ the blow itself
+
+func _on_struck(at: Vector3, normal: Vector3, speed: float, _other: Node, v: Vehicle) -> void:
+	if at.distance_to(world.cam.global_position) < 90.0:
+		fx.crash(at, normal, speed, v.global_position.y - v.ride_height(), not v.is_two_wheeler() or speed > 8.0)
+		if speed > 8.0:
+			_sfx("glass_break", at)
+	var push := v._hit_v if v._hit_v.length() > v.linear_velocity.length() else v.linear_velocity
+	if v == world.player.in_vehicle:
+		if speed > HURT_AT:
+			var top: float = world.combat.hp - FLOOR_HP
+			if top > 0.0:
+				world.combat.damage_player(minf(top, (speed - HURT_AT) * (4.0 if v.is_two_wheeler() else 2.2)), at)
+		return
+	var w := wreck_of(v)
+	if w != null and w.driver != null and v.is_two_wheeler() and speed > 3.5:
+		_put_out(w, true, push * 0.8, clampf((speed - 3.0) * 6.0, 4.0, 95.0))
+
+
+func _on_scraped(at: Vector3, normal: Vector3, speed: float, v: Vehicle) -> void:
+	if at.distance_to(world.cam.global_position) > 60.0:
+		return
+	fx.scrape(at, normal)
+	if v == world.player.in_vehicle:
+		_sfx("crash_metal_scrape", at, linear_to_db(clampf(speed / 14.0, 0.2, 0.8)))
+	if speed > 7.0 and not v.is_two_wheeler():
+		v.mark(at, -normal * 0.4, 2.6)
+
+
+func _sfx(id: String, at: Vector3, db := 0.0) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var s := VehicleAudio.stream(id)
+	if s == null:
+		return
+	for c in get_children():
+		if c is AudioStreamPlayer3D and c.stream == s and c.playing and c.get_playback_position() < 0.3:
+			return
+	var p := AudioStreamPlayer3D.new()
+	p.stream = s
+	p.volume_db = db
+	p.unit_size = 7.0
+	p.max_distance = 90.0
+	p.bus = "SFX" if AudioServer.get_bus_index("SFX") >= 0 else "Master"
+	p.pitch_scale = randf_range(0.93, 1.07)
+	add_child(p)
+	p.global_position = at
+	p.finished.connect(p.queue_free)
+	p.play()
+
+
+# ------------------------------------------------------------------ Adi comes off
+
+## Throws Adi from what he is riding at the speed he was going. He tumbles,
+## lies there a moment and gets up; the bike lies where it fell.
+func throw_adi(v: Vehicle) -> void:
+	var player: Player = world.player
+	var vel := v._hit_v * 0.75 + Vector3.UP * 2.2
+	var seat := player.global_transform
+	player.exit_vehicle()
+	v.topple(v.global_transform.basis.x if randf() < 0.5 else -v.global_transform.basis.x)
+	if _adi == null:
+		player.body.anim_tree.active = false
+		player.body.skeleton.reset_bone_poses()
+		_adi = Ragdoll.build(player.body)
+	player.global_position = seat.origin + Vector3(0, 0.15, 0)
+	player.body.global_basis = Basis(Vector3.UP, v.global_rotation.y)
+	player.reset_physics_interpolation()
+	player.set_physics_process(false)
+	player.collision_layer = 0
+	player.collision_mask = 0
+	player.velocity = Vector3.ZERO
+	player.body.anim_tree.active = false
+	for b in _adi.bones:
+		b.add_collision_exception_with(v)
+	_adi.fall(vel, Vector3.UP * 20.0, "Chest")
+	_eye.global_position = player.global_position
+	_eye.reset_physics_interpolation()
+	adi_down = 4.5
+	_adi_up = false
+
+
+## What the camera follows while he is down.
+func eye() -> Node3D:
+	return _eye
+
+
+func is_adi_down() -> bool:
+	return adi_down > 0.0
+
+
+func _tick_adi(delta: float) -> void:
+	if adi_down <= 0.0:
+		return
+	var player: Player = world.player
+	if player.in_vehicle != null or world.cutscene.active:
+		_stand(player, false)         # moved on by a mission, a teleport or a bot
+		return
+	adi_down -= delta
+	if not _adi_up:
+		var hips := _adi.hips_position()
+		var ground := _ground_under(hips)
+		_eye.global_position = Vector3(hips.x, lerpf(_eye.global_position.y, ground, 0.2), hips.z)
+		if hips.y < ground - 3.0 or not hips.is_finite():
+			_stand(player, false)
+			return
+		if _adi.still_time() > 0.5 or adi_down < 1.2:
+			_adi_up = true
+			adi_down = 1.1
+			player.global_position = _clear_spot(Vector3(hips.x, ground + 0.05, hips.z))
+			player.reset_physics_interpolation()
+			player.body.anim_tree.active = true
+			player.body.set_state("crouch")
+			_adi.recover(0.6)
+	elif adi_down <= 0.0:
+		_stand(player, true)
+
+
+func _stand(player: Player, smooth: bool) -> void:
+	adi_down = 0.0
+	if not smooth:
+		_adi._stop()
+	player.body.anim_tree.active = true
+	player.set_physics_process(true)
+	if player.in_vehicle == null:
+		player.body.set_state("loco")
+		player.collision_layer = 16
+		player.collision_mask = 1 | 2 | 8 | 32
+
+
+func _ground_under(p: Vector3) -> float:
+	var q := PhysicsRayQueryParameters3D.create(p + Vector3(0, 0.6, 0), p + Vector3(0, -6.0, 0), 1)
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	return hit.position.y if not hit.is_empty() else world.player.global_position.y
+
+
+## The nearest place a standing man fits: he may have slid under a car.
+func _clear_spot(p: Vector3) -> Vector3:
+	var cap := CapsuleShape3D.new()
+	cap.radius = 0.32
+	cap.height = 1.6
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = cap
+	q.collision_mask = 1 | 2 | 8
+	for r: float in [0.0, 0.8, 1.6, 2.6]:
+		for k in (1 if r == 0.0 else 8):
+			var at := p + Vector3(cos(k * PI / 4.0), 0, sin(k * PI / 4.0)) * r
+			q.transform = Transform3D(Basis.IDENTITY, at + Vector3(0, 1.0, 0))
+			if get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty():
+				return at
+	return p

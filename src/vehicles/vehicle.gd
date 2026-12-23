@@ -27,7 +27,14 @@ const G := 9.8
 const REVERSE_PULL := 1.6     ## m/s² backing up
 const HANDBRAKE := 4.0        ## m/s² of drag from locked rear wheels
 
+const CRASH_MIN := 3.0        ## m/s of sudden change that counts as a crash
+const TOPPLE := 6.0           ## m/s of sideways knock that puts a three-wheeler over
+
 signal crashed(strength: float, other: Node)
+## Every blow with its place: at and normal (pointing at this vehicle) in
+## world space, speed = how hard for this vehicle's bodywork.
+signal struck(at: Vector3, normal: Vector3, speed: float, other: Node)
+signal scraped(at: Vector3, normal: Vector3, speed: float)
 signal tipped
 
 var kind := "taxi"
@@ -74,6 +81,18 @@ var _roll := 0.0
 var _dive := 0.0
 var _prev_fwd := 0.0
 var _tip_axis := Vector3.ZERO
+var body_mesh: MeshInstance3D
+var skin: Mesh                   ## set before adding: wear this mesh, wheels and all (a traffic car's own)
+## Asked for a loose Vehicle when this one hits something on rails:
+## func(me: Vehicle, other: Node, closing: float) -> Vehicle or null.
+var stand_in := Callable()
+var rail_speed := Vector3.ZERO   ## stand-ins: how fast it was going on its rails
+var fallen := false              ## a bike lying on its side until someone picks it up
+var _hit_w := Vector3.ZERO
+var _prev_w := Vector3.ZERO
+var _loose := 0.0                ## seconds the tyres are still skipping after a blow
+var _scrape_t := 0.0
+var _bent := 0.0                 ## a front wheel knocked out of true, + = right
 
 
 static func create(vehicle_kind: String, mesh_variant := 0) -> Vehicle:
@@ -137,7 +156,8 @@ func _ready() -> void:
 	body_node.add_child(_shell)
 	var body := MeshInstance3D.new()
 	body.name = "Body"
-	body.mesh = _body_mesh()
+	body.mesh = skin if skin != null else _body_mesh()
+	body_mesh = body
 	# modelled bodies sit on y = 0; the rigid body rides ride_height() above them
 	body.position.y = -ride_height()
 	_shell.add_child(body)
@@ -226,7 +246,7 @@ func _build_wheels() -> void:
 		mi.mesh = wheel_mesh
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		# two wheelers draw one wheel per axle, on the centre line
-		mi.visible = not profile.mesh_has_wheels and (not spec.two_wheeler or i % 2 == 0)
+		mi.visible = skin == null and not profile.mesh_has_wheels and (not spec.two_wheeler or i % 2 == 0)
 		body_node.add_child(mi)
 		_wheel_nodes.append(mi)
 
@@ -268,6 +288,8 @@ func set_occupied(on: bool) -> void:
 	_still_t = 0.0
 	if on:
 		freeze = false
+		if fallen:
+			_set_upright()
 	input.clear()
 	_pull = 0.0
 	_bite = 0.0
@@ -303,6 +325,10 @@ func _physics_process(delta: float) -> void:
 	var brake_f: float = spec.brake * m
 	_pull = _ease(_pull, input.throttle if occupied else 0.0, profile.throttle_rate * delta)
 	_bite = _ease(_bite, input.brake if occupied else 0.0, profile.brake_rate * delta)
+	if body_mesh.get_child_count() > 0:
+		engine *= power()
+	_loose = maxf(0.0, _loose - delta)
+	var skip := clampf(_loose * 2.0, 0.0, 1.0)       # tyres skipping sideways after a blow
 	var throttle := _pull
 	var brake := _bite
 	var pulled := input.handbrake and occupied
@@ -323,7 +349,7 @@ func _physics_process(delta: float) -> void:
 	else:
 		var want := -steer_in * max_angle
 		var rate := STEER_OUT if absf(want) < absf(steer_angle) or signf(want) != signf(steer_angle) else profile.steer_rate
-		steer_angle = move_toward(steer_angle, want, rate * delta)
+		steer_angle = move_toward(steer_angle, want + _bent * 0.02, rate * delta)
 	var spring := SPRING_PER_KG * m
 	var damper := DAMPER_PER_KG * m
 	var grip := GRIP_PER_KG * m
@@ -358,6 +384,7 @@ func _physics_process(delta: float) -> void:
 		var lat_v := point_vel.dot(w_right)
 		# the handbrake locks the rear wheels: they slide instead of tracking
 		var hold := 1.0 - 0.75 * handbrake if not is_front else 1.0
+		hold *= 1.0 - 0.75 * skip
 		var f_lat := clampf(-lat_v * grip * hold, -FRICTION * fz * hold, FRICTION * fz * hold)
 		force += w_right * f_lat
 		var long_v := point_vel.dot(w_fwd)
@@ -389,11 +416,11 @@ func _physics_process(delta: float) -> void:
 		# front wheel angle asks for, so the vehicle goes where it points
 		var right := xf.basis.x
 		var slide := linear_velocity.dot(right)
-		apply_central_force(-right * slide * m * GRIP_ASSIST * (1.0 - 0.9 * handbrake))
+		apply_central_force(-right * slide * m * GRIP_ASSIST * (1.0 - 0.9 * handbrake) * (1.0 - skip))
 		var want_yaw := v_fwd * tan(steer_angle) / (2.0 * float(spec.half_base))
 		want_yaw *= 1.0 + 0.9 * handbrake         # the tail comes round
 		var yaw_err := want_yaw - angular_velocity.dot(up)
-		apply_torque(up * yaw_err * m * float(spec.half_base) * float(spec.half_base) * profile.yaw_snap)
+		apply_torque(up * yaw_err * m * float(spec.half_base) * float(spec.half_base) * profile.yaw_snap * (1.0 - 0.92 * skip))
 	var corner := v_fwd * angular_velocity.dot(up)     # sideways accel, + turning left
 	if spec.two_wheeler:
 		body_node.basis = Basis(Vector3.FORWARD, lean)
@@ -491,15 +518,42 @@ func _tip_check(delta: float, corner: float, v_fwd: float) -> void:
 
 
 ## On its side: roll over to ~75 degrees, scrape to a stop, then after a
-## moment it is set back on its wheels (the driver rocks it upright).
+## moment it is set back on its wheels (the driver rocks it upright). A bike
+## stays down until somebody picks it up.
 func _while_tipped(delta: float) -> void:
 	_down_t += delta
 	var roll := global_transform.basis.y.angle_to(Vector3.UP)
-	angular_velocity = _tip_axis * 3.5 if roll < 1.3 else Vector3.ZERO
+	var spin := angular_velocity.y * exp(-2.0 * delta) if fallen else 0.0
+	angular_velocity = (_tip_axis * 3.5 if roll < (1.3 if not fallen else 1.4) else Vector3.ZERO) + Vector3.UP * spin
+	if fallen:
+		_tip_axis = _tip_axis.rotated(Vector3.UP, spin * delta)
 	var flat := Vector3(linear_velocity.x, 0, linear_velocity.z)
 	linear_velocity -= flat * minf(1.0, 2.5 * delta)
+	if fallen:
+		linear_velocity -= flat.limit_length(3.0 * delta)
+		if _down_t > 1.0 and flat.length() < 0.3 and absf(spin) < 0.2 and absf(linear_velocity.y) < 0.3:
+			linear_velocity = Vector3.ZERO
+			angular_velocity = Vector3.ZERO
+			freeze = true
+		return
 	if _down_t > RIGHT_AFTER and flat.length() < 2.0:
 		_set_upright()
+
+
+## Knocked over toward `side` (world): a bike lies there, a three-wheeler is
+## rocked back up after a moment.
+func topple(side: Vector3) -> void:
+	if tipped_over:
+		return
+	tipped_over = true
+	fallen = is_two_wheeler()
+	wheel_lifted = false
+	_down_t = 0.0
+	_lock_roll(false)
+	var f := -global_transform.basis.z
+	var right := global_transform.basis.x
+	_tip_axis = f * (1.0 if side.dot(right) >= 0.0 else -1.0)
+	tipped.emit()
 
 
 func _set_upright() -> void:
@@ -510,39 +564,174 @@ func _set_upright() -> void:
 		f.y = 0.0
 	place(global_position + Vector3(0, 0.3, 0), f.normalized())
 	tipped_over = false
+	fallen = false
 	_tip_t = 0.0
 	_lock_roll(true)
 
 
-## A sudden loss of speed against something solid is a crash. Emits once per
-## hit with the speed lost in m/s.
+## Engine power left after damage, 1 = all of it.
+func power() -> float:
+	var d := VehicleDamage.existing(body_mesh)
+	return d.power() if d != null else 1.0
+
+
+## The first solid thing touching the bodywork (never the road under it):
+## {at, normal, other, vel, spread}, or empty.
+func _touch() -> Dictionary:
+	var st := PhysicsServer3D.body_get_direct_state(get_rid())
+	if st == null:
+		return {}
+	var out := {}
+	var n := 0
+	var lo := Vector3.ZERO
+	for i in st.get_contact_count():
+		var nor := st.get_contact_local_normal(i)
+		if absf(nor.y) > 0.7:
+			continue
+		var at := st.get_contact_local_position(i)
+		var other := st.get_contact_collider_object(i) as Node
+		if other == null or (n > 0 and other != out.other):
+			continue
+		if n == 0:
+			nor.y = 0.0
+			nor = nor.normalized()
+			if nor.dot(global_position - at) < 0.0:
+				nor = -nor
+			var vel := st.get_contact_collider_velocity_at_position(i)
+			out = {"at": at, "normal": nor, "other": other, "vel": Vector3(vel.x, 0, vel.z).limit_length(30.0), "spread": Vector3.ZERO}
+			lo = at
+		else:
+			out.at += at
+			var half := (at - lo) * 0.5
+			half.y = 0.0
+			if half.length() > (out.spread as Vector3).length():
+				out.spread = half
+		n += 1
+	if n > 1:
+		out.at /= float(n)
+	return out
+
+
+## A sudden change of speed against something solid is a crash. Emits once
+## per hit with the speed lost in m/s. What it hit moves too: another loose
+## vehicle through the physics engine, a parked one or a car on rails through
+## CrashMath, since the engine treats those as walls.
 func _crash_check(delta: float) -> void:
 	_crash_cool = maxf(0.0, _crash_cool - delta)
-	var v := linear_velocity
-	var lost := _prev_v.length() - v.length()
-	var dv := (_prev_v - v).length()
+	_scrape_t = maxf(0.0, _scrape_t - delta)
 	_hit_v = _prev_v
-	_prev_v = v
-	if _crash_cool > 0.0 or dv < 4.0 or lost < 2.5:
+	_hit_w = _prev_w
+	_prev_v = linear_velocity
+	_prev_w = angular_velocity
+	var change := _hit_v - linear_velocity
+	change.y = 0.0
+	if change.length() < CRASH_MIN or _crash_cool > 0.0:
+		if _scrape_t <= 0.0 and linear_velocity.length() > 4.0 and get_contact_count() > 0:
+			var rub := _touch()
+			if not rub.is_empty():
+				var along := (linear_velocity - (rub.vel as Vector3)).slide(rub.normal).length()
+				if along > 4.0:
+					_scrape_t = 0.25
+					scraped.emit(rub.at, rub.normal, along)
 		return
-	var other: Node = null
-	for b in get_colliding_bodies():
-		other = b
-		break
-	if other == null:
+	var hit := _touch()
+	if hit.is_empty():
 		return
-	_crash_cool = 0.8
-	var v2 := other as Vehicle
-	if v2 != null and v2.freeze and not v2.occupied:
-		# a parked one is shoved along by the hit, not a concrete block
-		var share := mass / (mass + v2.mass)
-		var before := _hit_v
-		v2.freeze = false
-		v2._still_t = 0.0
-		v2.linear_velocity = before * share * 0.7
-		linear_velocity = before * share * 0.5
-		_prev_v = linear_velocity
-	crashed.emit(dv, other)
+	_crash_cool = 0.35
+	var other: Node = hit.other
+	var o := other as Vehicle
+	var their_v: Vector3 = hit.vel if o == null else o._hit_v
+	var closing := maxf(0.0, -(_hit_v - their_v).dot(hit.normal))
+	var speed := change.length()
+	if o == null and stand_in.is_valid():
+		o = stand_in.call(self, other, closing)
+		if o != null:
+			_exchange(o, o.rail_speed, 0.0, hit)
+			o.rail_speed = Vector3.ZERO
+	elif o != null and o.freeze and not o.occupied:
+		o.freeze = false
+		o._still_t = 0.0
+		_exchange(o, Vector3.ZERO, 0.0, hit)
+	change = _hit_v - linear_velocity
+	change.y = 0.0
+	# the bodywork feels the meeting speed, not only this one's share of it
+	speed = maxf(change.length(), closing * 0.45)
+	_shaken(change)
+	struck.emit(hit.at, hit.normal, speed, other)
+	mark(hit.at, -change if change.length() > 0.5 else hit.normal, speed, hit.spread)
+	crashed.emit(speed, other)
+
+
+## Shares out the momentum of a hit on `o`, which was moving at `v`.
+func _exchange(o: Vehicle, v: Vector3, w: float, hit: Dictionary) -> void:
+	var at: Vector3 = hit.at
+	var res := CrashMath.exchange(mass, CrashMath.yaw_inertia(mass, profile.box), _hit_v, _hit_w.y, at - global_position,
+		o.mass, CrashMath.yaw_inertia(o.mass, o.profile.box), v, w, at - o.global_position, hit.normal)
+	linear_velocity = Vector3(res[0].x, linear_velocity.y, res[0].z)
+	angular_velocity.y = clampf(res[1], -5.0, 5.0)
+	o.linear_velocity = Vector3(res[2].x, 0.4, res[2].z)
+	o.angular_velocity.y = clampf(res[3], -5.0, 5.0)
+	_prev_v = linear_velocity
+	_prev_w = angular_velocity
+	o._prev_v = o.linear_velocity       # it has had its hit
+	o._prev_w = o.angular_velocity
+	o._crash_cool = 0.35
+	var gain: Vector3 = v - o.linear_velocity
+	gain.y = 0.0
+	var closing := maxf(0.0, -(_hit_v - v).dot(hit.normal))
+	var speed := maxf(gain.length(), closing * 0.45)
+	o._shaken(gain)
+	o.mark(at, -hit.normal, speed, hit.spread)
+	o.struck.emit(at, -hit.normal, speed, self)
+
+
+## The tyres let go for a moment and light things go over.
+func _shaken(change: Vector3) -> void:
+	var hard := change.length()
+	if hard < CRASH_MIN:
+		return
+	_loose = maxf(_loose, clampf(hard * 0.09, 0.2, 1.3))
+	var right := global_transform.basis.x
+	if is_two_wheeler():
+		if not occupied and hard > 3.5:
+			topple(-change)
+	elif is_three_wheeler() and absf(change.dot(right)) > TOPPLE:
+		topple(-change)
+
+
+## Dents the bodywork: a blow of `speed` at `at` that pushed along `dir`.
+func mark(at: Vector3, dir: Vector3, speed: float, spread := Vector3.ZERO) -> void:
+	if speed < 2.5:
+		return
+	var fresh := VehicleDamage.existing(body_mesh) == null
+	var d := VehicleDamage.of(body_mesh)
+	if fresh:
+		d.small = is_two_wheeler()
+	d.hit(at, dir, speed, spread)
+	if speed > 9.0 and not is_two_wheeler():
+		var p := global_transform.affine_inverse() * at
+		if p.z < -0.6 and absf(p.x) > profile.box.x * 0.22:
+			_bent = signf(p.x)
+
+
+## Good as new.
+func repair() -> void:
+	VehicleDamage.clean(body_mesh)
+	_bent = 0.0
+
+
+## A traffic car's own mesh has its wheels painted on; to be driven it needs
+## the body with wheels that turn.
+func wear_own_body() -> void:
+	if skin == null:
+		return
+	skin = null
+	body_mesh.mesh = _body_mesh()
+	var d := VehicleDamage.existing(body_mesh)
+	if d != null:
+		d.mesh_changed()
+	for i in _wheel_nodes.size():
+		_wheel_nodes[i].visible = not profile.mesh_has_wheels and (not spec.two_wheeler or i % 2 == 0)
 
 
 func _update_wheels(delta: float, v_fwd: float) -> void:
@@ -554,6 +743,8 @@ func _update_wheels(delta: float, v_fwd: float) -> void:
 		var y: float = mount.y - (spec.rest - _compress[i])
 		var x := mount.x if not spec.two_wheeler else 0.0
 		var b := Basis(Vector3.UP, steer_angle if is_front else 0.0) * Basis(Vector3.RIGHT, -_wheel_spin) * _wheel_axis
+		if _bent != 0.0 and is_front and signf(x) == _bent:
+			b = Basis(Vector3.UP, 0.1 * _bent) * Basis(Vector3.FORWARD, 0.2 * _bent) * b
 		b = b.scaled_local(_wheel_scale) if _wheel_axis == Basis.IDENTITY else b.scaled_local(Vector3(_wheel_scale.y, _wheel_scale.x, _wheel_scale.z))
 		_wheel_nodes[i].transform = Transform3D(b, Vector3(x, y, mount.z))
 
@@ -569,6 +760,7 @@ func covers(p: Vector3, margin := 0.3) -> bool:
 func lose_momentum(kg: float) -> void:
 	var keep := mass / (mass + kg)
 	linear_velocity *= keep
+	_prev_w = angular_velocity
 	_prev_v = linear_velocity       # not a crash against a wall
 
 
@@ -581,4 +773,6 @@ func place(pos: Vector3, forward: Vector3) -> void:
 	global_transform = Transform3D(Basis.looking_at(forward, Vector3.UP), pos + Vector3(0, 0.1, 0))
 	linear_velocity = Vector3.ZERO
 	angular_velocity = Vector3.ZERO
+	_prev_v = Vector3.ZERO
+	_prev_w = Vector3.ZERO
 	reset_physics_interpolation()

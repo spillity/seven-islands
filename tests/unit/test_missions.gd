@@ -324,3 +324,19 @@ func test_every_mission_starts_somewhere_adi_can_stand():
 		q.transform = Transform3D(Basis.IDENTITY, Vector3(m.start.x, 1.1, m.start.z))
 		var hits := get_tree().root.world_3d.direct_space_state.intersect_shape(q, 1)
 		assert_true(hits.is_empty(), "%s starts inside a wall" % m.id)
+
+
+func test_a_reel_needs_the_player_to_do_something():
+	var pass_mark := 0.0
+	for s in MissionDefs.creator_1().steps:
+		if s.type == "reel":
+			pass_mark = s.pass
+	var reel := ReelOverlay.new()
+	reel.seconds = 10.0
+	reel.framed = 10.0 * 0.57      # phone held still: she drifts out about this much
+	reel.zooms = 2
+	assert_lt(reel.score(), pass_mark, "zooming alone is not enough")
+	reel.framed = 9.0
+	reel.zooms = 0
+	assert_gte(reel.score(), pass_mark, "following her well passes without the zooms")
+	reel.free()

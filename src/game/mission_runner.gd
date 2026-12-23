@@ -232,7 +232,7 @@ func honked_at(distance: float) -> void:
 func reel_done(score: float) -> void:
 	if state != State.RUNNING or step_type() != "reel":
 		return
-	if score >= step().get("pass", 0.45):
+	if score >= step().get("pass", 0.68):
 		_next()
 	else:
 		step_started.emit(step())

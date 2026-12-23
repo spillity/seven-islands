@@ -5,7 +5,7 @@ extends Node3D
 ## Adi gets close, but traffic holds him up when Adi drops back and his nerve
 ## goes over time, so he can always be caught.
 
-const CAR := "nawab"
+const CAR := "bada_sahab"    ## the sleek sedan, in loud red
 const WAIT_MAX := 10.0         ## he pulls out after this even if Adi dawdles
 const CRUISE := 15.0           ## m/s; the slowest bike Adi can have does 25
 const BURST := 21.0
@@ -54,7 +54,7 @@ func _ready() -> void:
 	cs.position.y = size.y * 0.5
 	_body.add_child(cs)
 	var mesh := MeshInstance3D.new()
-	mesh.mesh = VehicleMeshes.get_mesh(CAR, 1)
+	mesh.mesh = VehicleMeshes.get_mesh(CAR, VehicleMeshes.GETAWAY_RED)
 	_body.add_child(mesh)
 	var h := Humanoid.create(3, [Color(0.5, 0.35, 0.25), Color(0.75, 0.7, 0.9), Color(0.1, 0.1, 0.12), Color(0.05, 0.05, 0.05), Color(0.15, 0.1, 0.08)])
 	var seat := RoadTraffic.driver_seat(CAR)

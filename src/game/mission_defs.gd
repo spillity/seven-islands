@@ -178,7 +178,7 @@ static func creator_1() -> Dictionary:
 		steps.append({"type": "goto", "need": "vehicle", "text": "Take Tanvi to %s" % spot[1], "pos": at(spot[0]), "radius": 10.0})
 		steps.append({"type": "talk", "speaker": "Tanvi", "lines": [["Tanvi", spot[2]]]})
 		steps.append({"type": "reel", "id": spot[0], "name": str(spot[1]).capitalize() if spot[0] != "tapri" else "The tapri",
-			"text": "Record Tanvi's dance", "pos": at(spot[0]), "seconds": 10.0, "pass": 0.45})
+			"text": "Record Tanvi's dance", "pos": at(spot[0]), "seconds": 10.0, "pass": 0.68})
 	steps.append({"type": "goto", "need": "vehicle", "text": "Take Tanvi home", "pos": at("tanvi"), "radius": 9.0})
 	steps.append({"type": "talk", "speaker": "Tanvi", "lines": [
 		["Tanvi", "Okay these are actually good?? You're hired, cameraman."],

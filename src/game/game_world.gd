@@ -703,8 +703,8 @@ func _on_reel_finished(score: float) -> void:
 	touch.visible = cfg.is_touch()
 	cam.camera.current = true
 	companion.busy = false
-	if score >= runner.step().get("pass", 0.45):
-		hud.toast("Got it. %d%% of the take in frame." % int(score * 100), 2.5)
+	if score >= runner.step().get("pass", 0.68):
+		hud.toast("Got it. That take scored %d%%." % int(score * 100), 2.5)
 		runner.reel_done(score)
 	else:
 		hud.toast("Tanvi: \"Dada, I'm half out of it. Again!\"", 2.5)

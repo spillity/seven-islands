@@ -8,6 +8,8 @@ extends RefCounted
 
 const CLEAR_M := 0.85          ## how far to keep from the middle of a cart or stall
 const POST := 0.21             ## half length of a pole, lamp or trunk: thin, passed closer
+const ROOM_STEP := 2.5
+const POSTS_PER_FRAME := 40
 const SPOT_REACH := 7.0        ## a shop further than this from the path is not on it
 const ROWS_PER_FRAME := 10     ## buildings looked at per call of prepare()
 
@@ -25,6 +27,8 @@ static var _ok := {}           ## path key -> bool
 static var _spots := {}        ## path key -> Array[Spot]
 static var _blocks := {}       ## path key -> PackedVector3Array(s, lat, half length)
 static var _cells := {}        ## cells already read
+static var _posts: Array = []  ## the same for posts, which are quick
+static var _room := {}         ## key -> how far towards the houses there is room, every ROOM_STEP
 static var _queue: Array = []  ## [entry, ...] still to be tied to a path
 
 
@@ -35,6 +39,8 @@ static func reset() -> void:
 	_blocks.clear()
 	_cells.clear()
 	_queue.clear()
+	_posts.clear()
+	_room.clear()
 
 
 static func key(e: int, side: float) -> int:
@@ -92,6 +98,8 @@ static func ok(e: int, side: float) -> bool:
 				if _bad(map, e, side, lerpf(sp.x, sp.y, (j + 0.5) / n)):
 					bad += 1
 			good = bad * 25 <= n
+			if good:
+				_room[k] = _measure_room(map, e, side)
 		_ok[k] = good
 	return _ok[k]
 
@@ -159,19 +167,52 @@ static func spots(e: int, side: float) -> Array:
 	return _spots.get(key(e, side), [])
 
 
-## How far across the path to walk at s so as to pass whatever stands there.
+## How far across the path to walk at s so as to pass whatever stands there,
+## and not brush along a house that reaches on to the path.
 static func lane(e: int, side: float, s: float, lat: float) -> float:
-	var list: Variant = _blocks.get(key(e, side))
+	var k := key(e, side)
+	var hi := 1.15
+	if _room.has(k):
+		var room: PackedFloat32Array = _room[k]
+		var at := clampf(s / ROOM_STEP, 0.0, room.size() - 1.0)
+		var j := mini(int(at), room.size() - 1)
+		hi = lerpf(room[j], room[mini(j + 1, room.size() - 1)], at - j)
+	lat = minf(lat, hi)
+	var list: Variant = _blocks.get(k)
 	if list == null:
 		return lat
 	for b: Vector3 in list:
 		var near := absf(s - b.x) - b.z
-		var clear := CLEAR_M if b.z > POST else CLEAR_M * 0.6
-		if near < 1.8 and absf(lat - b.y) < clear:
-			# round it on whichever side has the wider gap
-			var by := b.y - clear if b.y > -0.05 else b.y + clear
-			return lerpf(clampf(by, -1.15, 1.15), lat, smoothstep(0.3, 1.8, near))
+		var thin := b.z <= POST
+		var clear := CLEAR_M * 0.65 if thin else CLEAR_M
+		if near < 2.6 and absf(lat - b.y) < clear:
+			var over := b.y + clear
+			var under := b.y - clear
+			# past a pole on the nearer side, round a cart on the wider one
+			var go_over := lat > b.y if thin else b.y <= -0.05
+			if over > hi:
+				go_over = false
+			elif under < -1.15:
+				go_over = true
+			return lerpf(clampf(over if go_over else under, -1.15, hi), lat, smoothstep(0.7, 2.6, near))
 	return lat
+
+
+static func _measure_room(map: MapData, e: int, side: float) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	for j in int(map.edge_length(e) / ROOM_STEP) + 2:
+		var s := minf(j * ROOM_STEP, map.edge_length(e))
+		var r := -0.4
+		for lat: float in [1.15, 0.7, 0.3, -0.05]:
+			if not map.in_building(map.walk_pos(e, side, s, lat), 0.35):
+				r = lat
+				break
+		out.append(r)
+	# keep in well before the wall begins
+	var wide := out.duplicate()
+	for j in out.size():
+		out[j] = minf(wide[j], minf(wide[maxi(j - 1, 0)], wide[mini(j + 1, wide.size() - 1)]))
+	return out
 
 
 ## Read the errands of the cells round `p`, a few at a time.
@@ -188,8 +229,12 @@ static func prepare(p: Vector3, budget := ROWS_PER_FRAME) -> void:
 				for it: Array in list:
 					if it[0] == "block" or it[0] == "stall":
 						_tie(it)                # says where it is; the rest must be looked up
+					elif it[0] == "post":
+						_posts.append(it)
 					else:
 						_queue.append(it)
+	for n in mini(POSTS_PER_FRAME, _posts.size()):
+		_tie(_posts.pop_back())
 	for n in mini(budget, _queue.size()):
 		_tie(_queue.pop_back())
 
@@ -238,12 +283,20 @@ static func _tie(it: Array) -> void:
 				_blocks[k].append(b)
 		"post":
 			var map := MapData.get_map()
-			var r := map.nearest_road(it[1], 12.0)
-			if not r.is_empty():
-				var d := Vector2(it[1].x - r.pos.x, it[1].z - r.pos.z)
-				var lat := d.length() - map.e_w[r.e] * 0.5 - MapData.FOOT * 0.5
-				if absf(lat) < 1.7:
-					_tie(["block", r.e, 1.0 if d.dot(Vector2(r.dir.z, -r.dir.x)) > 0.0 else -1.0, r.s, lat, POST])
+			var q := Vector2(it[1].x, it[1].z)
+			# near a corner or between two roads it stands on more than one path
+			for e in map.edges_in_rect(Rect2(q, Vector2.ZERO).grow(12.0)):
+				var pts := map.e_pts[e]
+				for j in pts.size() - 1:
+					var ab := pts[j + 1] - pts[j]
+					var t := (q - pts[j]).dot(ab) / maxf(ab.length_squared(), 0.0001)
+					if t < -0.05 or t > 1.05:
+						continue
+					var d := q - (pts[j] + ab * t)
+					var lat := d.length() - map.e_w[e] * 0.5 - MapData.FOOT * 0.5
+					if absf(lat) < 1.7:
+						_tie(["block", e, 1.0 if d.dot(Vector2(ab.y, -ab.x)) > 0.0 else -1.0,
+							map.e_cum[e][j] + ab.length() * t, lat, POST])
 		"stall":
 			_spot(it[1], it[2], atan2(-it[3].x, -it[3].z), it[4], it[5], it[6])
 		"shop":

@@ -35,6 +35,8 @@ const MIX := {
 	"girgaon": "homes", "tardeo": "homes", "byculla": "homes", "mahalaxmi": "works", "worli_edge": "homes",
 	"colaba": "visitors", "causeway": "visitors",
 	"marine_drive": "stroll", "breach_candy": "stroll", "malabar_hill": "stroll", "cuffe_parade": "stroll",
+	"worli_seaface": "stroll", "worli_blocks": "homes", "worli_village": "bazaar",
+	"prabhadevi": "business", "dadar": "bazaar",
 }
 
 var count := 150
@@ -569,6 +571,8 @@ func _react(i: int, p: Vector3, delta: float) -> Vector3:
 	var off := _dodge[i]
 	var want := Vector3.ZERO
 	for t: Dictionary in threats:
+		if t.get("in_lane", false) and _across[i] <= 0.0:
+			continue                  # on the footpath, passing traffic is nothing new
 		var vel: Vector3 = t.vel
 		var sp := vel.length()
 		if sp < 2.0:
@@ -601,6 +605,8 @@ func _react(i: int, p: Vector3, delta: float) -> Vector3:
 		off = off.lerp(Vector3.ZERO, minf(1.0, delta * 0.8))
 	else:
 		off = off.lerp(off + want, minf(1.0, delta * 9.0))
+	if use_map and off != Vector3.ZERO and MapData.get_map().in_building(p + off, 0.3):
+		off = _dodge[i] * 0.9         # nowhere to go but the wall
 	if off.length() > 4.0:
 		off = off.normalized() * 4.0
 	_dodge[i] = off
@@ -955,8 +961,8 @@ func _follow(i: int, dt: float) -> void:
 		var sp: Footways.Spot = _goal[l]
 		fwd = Vector3(-sin(sp.yaw), 0, -cos(sp.yaw))
 		p = sp.pos + Vector3(-fwd.z, 0, fwd.x) * 0.72
-	elif use_map and not stopped and Footways.lane(_e[l], _ws[l], _s[l], 0.33) != 0.33:
-		p = _pos[l] - fwd * 0.75       # single file past a cart
+	elif use_map and not stopped and not is_equal_approx(Footways.lane(_e[l], _ws[l], _s[l], _side[l] + 0.68), _side[l] + 0.68):
+		p = _pos[l] - fwd * 0.75       # single file past a cart or a house that sticks out
 	elif stopped and _fresh[i] == 0 and _pos[i].distance_squared_to(_pos[l]) < 1.5:
 		p = _pos[i]        # stand still together, do not orbit as they turn
 	if _fresh[l] == 1 or _pos[i].distance_squared_to(p) > 64.0:

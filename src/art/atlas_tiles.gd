@@ -120,4 +120,9 @@ const TILES := {
 	"rail_deco": Vector4i(10, 7, 1, 1),
 	"frond": Vector4i(11, 7, 1, 1),
 	"eave": Vector4i(12, 7, 1, 1),
+	"goods_fruit": Vector4i(13, 7, 2, 1),
+	"goods_tins": Vector4i(0, 8, 2, 1),
+	"goods_cloth": Vector4i(2, 8, 2, 1),
+	"goods_steel": Vector4i(4, 8, 2, 1),
+	"goods_sacks": Vector4i(6, 8, 2, 1),
 }

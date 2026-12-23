@@ -17,6 +17,8 @@ extends RefCounted
 
 ## Sun and rain on the shop boards.
 ## Painted bands the boards hang on.
+## Window frames are drawn white; soot and shade take them down.
+const SASH := Color(0.70, 0.66, 0.62)
 const BAND_WEAR := [Color(0.52, 0.16, 0.13), Color(0.66, 0.43, 0.14), Color(0.34, 0.20, 0.32), Color(0.20, 0.30, 0.34)]
 const SIGN_WEAR := [Color(0.95, 0.90, 0.84), Color(0.84, 0.76, 0.70), Color(0.90, 0.78, 0.66), Color(0.78, 0.72, 0.74)]
 const FLOOR_H := BlockGenerator.FLOOR_H
@@ -62,8 +64,8 @@ static func make(b: BlockGenerator.Building, area: Dictionary, r: RandomNumberGe
 	f.spots = sp
 	f.wall = Areas.wall(area, b.seed_v)
 	var hs := hash(b.seed_v + 17)
-	f.trim = area.trim[hs % area.trim.size()]
-	f.wood = area.wood[(hs >> 6) % area.wood.size()]
+	f.trim = Areas.sooty(area.trim[hs % area.trim.size()])
+	f.wood = Areas.sooty(area.wood[(hs >> 6) % area.wood.size()])
 	f.roof = Areas.shade(area.roof, 0.88 + 0.24 * float((hs >> 12) & 0xFF) / 255.0)
 	f.set_bays(3.6)
 	return f
@@ -182,7 +184,7 @@ func stains() -> void:
 
 ## A window or door tile (win_deco, win_arch, win_louvre, win_slide, win_0..9)
 ## on the wall, centre x, sill at y.
-func window(tile: String, x: float, y: float, width: float, height: float, col := WHITE, z := 0.0) -> void:
+func window(tile: String, x: float, y: float, width: float, height: float, col := SASH, z := 0.0) -> void:
 	detail.tile(tile, Vector2.ONE, Vector2.ZERO, true, true)
 	detail.box(Vector3(x, y + height * 0.5, z + 0.03), Vector3(width, height, 0.06), col)
 	detail.tile()
@@ -273,14 +275,15 @@ func shops(open_share := 0.6, z := 0.0, from_bay := 0, to_bay := -1) -> void:
 	for i in range(from_bay, last):
 		var cx := bay_x(i)
 		var open := rng.randf() < open_share
+		var trade := ""
 		if open:
-			shop_front(cx, 0.0, bay_w - 0.4, 2.6, z + 0.03)
+			trade = shop_front(cx, 0.0, bay_w - 0.4, 2.6, z + 0.03)
 		else:
 			shutter(cx, 0.0, bay_w - 0.4, 2.6, z + 0.03)
 		detail.tile("plaster", Vector2(1, 2))
 		detail.box(Vector3(cx - bay_w * 0.5 + 0.1, 1.3, z + 0.08), Vector3(0.2, 2.6, 0.16), wood)
 		detail.tile()
-		spots.append({"k": "shop", "x": cx, "w": bay_w, "open": open})
+		spots.append({"k": "shop", "x": cx, "w": bay_w, "open": open, "z": z, "t": trade})
 		if chance("sign"):
 			sign_board(cx, 2.65, bay_w - 0.06, z + 0.12)
 			if ar.get("sign_stack", 0) and rng.randf() < 0.6:
@@ -291,11 +294,12 @@ func shops(open_share := 0.6, z := 0.0, from_bay := 0, to_bay := -1) -> void:
 
 ## An open shop seen from the street, bottom at y. Its trade is one of the
 ## area's `trades`; most shops near each other share one, as trade lanes do.
-func shop_front(x: float, y: float, width: float, height: float, z := 0.03) -> void:
+func shop_front(x: float, y: float, width: float, height: float, z := 0.03) -> String:
 	var list: Array = ar.trades
 	var t: String = list[hash(bd.lane) % list.size()] if rng.randf() < 0.45 else list[rng.randi() % list.size()]
 	fronts.tile_rect(ShopTiles.RECTS[t], Vector2.ONE, Vector2.ZERO, true, true)
 	fronts.box(Vector3(x, y + height * 0.5, z), Vector3(width, height, 0.08), WHITE)
+	return t
 
 
 ## A pulled-down steel shutter, bottom at y.
@@ -319,11 +323,20 @@ func awning(x: float, y: float, width: float, out: float, z := 0.0, col := Color
 	if c.a == 0.0:
 		c = Palette.TARP if rng.randf() < 0.5 else Areas.shade(Palette.SIGNS[rng.randi() % Palette.SIGNS.size()], 0.9)
 	detail.tile("tarp", Vector2(1.2, 1.2))
-	detail.face(Vector3(x - width * 0.5, y - 0.45, z + out), Vector3(x + width * 0.5, y - 0.45, z + out),
-		Vector3(x + width * 0.5, y + 0.1, z + 0.05), Vector3(x - width * 0.5, y + 0.1, z + 0.05), c, true)
-	detail.face(Vector3(x - width * 0.5, y - 0.68, z + out), Vector3(x + width * 0.5, y - 0.68, z + out),
-		Vector3(x + width * 0.5, y - 0.45, z + out), Vector3(x - width * 0.5, y - 0.45, z + out), Areas.shade(c, 0.85), true)
+	# the cloth sags between its ribs and the hem hangs uneven
+	var n := 3
+	var lo := z + out
+	for k in n:
+		var a := x + width * (float(k) / n - 0.5)
+		var b := a + width / n
+		var da := 0.0 if k == 0 else 0.13
+		var db := 0.0 if k == n - 1 else 0.13
+		detail.face(Vector3(a, y - 0.42 - da, lo), Vector3(b, y - 0.42 - db, lo), Vector3(b, y + 0.1, z + 0.05), Vector3(a, y + 0.1, z + 0.05), c, true)
+		detail.face(Vector3(a, y - 0.62 - da * 1.5, lo + 0.02), Vector3(b, y - 0.62 - db * 1.5, lo + 0.02),
+			Vector3(b, y - 0.42 - db, lo), Vector3(a, y - 0.42 - da, lo), Areas.shade(c, 0.8), true)
 	detail.tile()
+	for s: float in [-0.48, 0.48]:
+		detail.beam(Vector3(x + width * s, y - 0.44, lo), Vector3(x + width * s, y - 0.95, z + 0.1), 0.05, wood)
 
 
 ## Building entrance: dark passage, frame and a small name board.

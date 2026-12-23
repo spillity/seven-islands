@@ -185,14 +185,14 @@ def chawl():
             q = [fp(s, t - .13, 0), fp(s, t - .45, .75), fp(s, t - .32, .75), fp(s, t, 0)]
             dark.quad(q if fl else [q[1], q[0], q[3], q[2]], ((0, 1), (1, 1), (1, 0), (0, 0)), grey)
     # balconies: recess with a door, slab, canopy, iron and washing
-    white, cream, red, ochre = (0.80, 0.74, 0.68), (0.76, 0.66, 0.54), (0.70, 0.36, 0.30), (0.74, 0.52, 0.24)
+    white, cream, red, ochre = (0.68, 0.60, 0.54), (0.66, 0.55, 0.44), (0.66, 0.34, 0.28), (0.66, 0.46, 0.22)
     wash = [[(white, 1.0, 0), (white, 1.15, 0), (red, 1.05, 1)], [(cream, .8, 0), (white, 1.0, 0), (ochre, 1.0, 0), (red, 1.35, 1)]]
     for i, b in enumerate(P.BALCONIES):
         s0, s1, lo, hi = holes[i]
         s0 -= 0.12; s1 += 0.12
         dep = 1.1
         # recess: back wall and cheeks
-        win.quad([fp(s0, lo, -dep), fp(s1, lo, -dep), fp(s1, hi, -dep), fp(s0, hi, -dep)], [[.754, .496], [.996, .496], [.996, .004], [.754, .004]], (0.8, 0.78, 0.78), (3, 3))
+        win.quad([fp(s0, lo, -dep), fp(s1, lo, -dep), fp(s1, hi, -dep), fp(s0, hi, -dep)], [[.754, .496], [.996, .496], [.996, .004], [.754, .004]], (1.5, 1.4, 1.3), (3, 3))
         dark.quad([fp(s0, lo, 0), fp(s0, lo, -dep), fp(s0, hi, -dep), fp(s0, hi, 0)], ((0, 1), (1, 1), (1, 0), (0, 0)), (0.50, 0.34, 0.20), (2, 2))
         dark.quad([fp(s1, lo, -dep), fp(s1, lo, 0), fp(s1, hi, 0), fp(s1, hi, -dep)], ((0, 1), (1, 1), (1, 0), (0, 0)), (0.50, 0.34, 0.20), (2, 2))
         dark.quad([fp(s0, hi, 0), fp(s1, hi, 0), fp(s1, hi, -dep), fp(s0, hi, -dep)][::-1], ((0, 1), (1, 1), (1, 0), (0, 0)), (0.30, 0.20, 0.14))
@@ -220,11 +220,14 @@ def chawl():
     # bed sheet hung out of the little middle window
     laundry(S["cloth"], P.s_of(428), P.s_of(462), P.h_of(445, 548), 0.35, [((0.50, 0.52, 0.60), 0.95, 1)], 9)
     # shop floor: boards, dark openings, a couple of rolled shutters
-    wall_box(dark, 0, L, 5.05, 5.3, 0, 0.9, grey)
+    wall_box(dark, 0, L, 5.05, 5.3, 0, 0.5, grey * .6)
+    for x0, x1, yt in ((-20, 168, 690), (168, 416, 690), (416, 650, 726)):              # sooty fascia the boards hang on
+        a_, b_ = max(0.0, P.s_of(x0)), P.s_of(x1)
+        wall_box(dark, a_, b_, 5.05, P.h_of(max(20, (x0 + x1) / 2), yt), 0, .16, (.20, .145, .115))
     for x0, yy0, x1, yy1, k in P.BOARDS:
-        s0, s1 = (0.0 if x0 < 0 else P.s_of(x0) - .55), P.s_of(x1) - .65       # they stand proud of the wall
+        s0, s1 = (0.0 if x0 < 0 else P.s_of(x0) - .20), P.s_of(x1) - .24       # they stand proud of the wall
         xm = max(20, (x0 + x1) / 2)
-        wall_box(S["boards"], s0, s1, P.h_of(xm, yy1), P.h_of(xm, yy0), 0.55, 0.8, ((.70, .80, .72), (.76, .70, .72), (.62, .62, .72))[k], (0.01, k / 4 + .012, 0.99, (k + 1) / 4 - .012), 5)
+        wall_box(S["boards"], s0, s1, P.h_of(xm, yy1), P.h_of(xm, yy0), 0.16, 0.24, ((.72, .98, .98), (.60, .52, .52), (.52, .66, .74))[k], (0.01, k / 4 + .012, 0.99, (k + 1) / 4 - .012), 5)
     wall_box(dark, 0, P.L1 + P.L2, 0, 5.05, -1.6, -1.5, (0.10, 0.07, 0.075))
     for i, s in enumerate(np.linspace(0.3, P.L1 + 1.4, 6)):
         wall_box(pl, s - .28, s + .28, 0, 5.05, -0.4, 0.1, (0.62, 0.48, 0.40))
@@ -275,12 +278,12 @@ def stall():
     # front, right end, rolled lip, top
     steel.quad([st(-W, 0.05, 0), st(0, 0.05, 0), st(0, H - .1, 0), st(-W, H - .1, 0)], ((-.28, .98), (.97, .98), (.97, .02), (-.28, .02)), (1.16, 1.12, 1.02), (16, 6))
     steel.quad([st(0, 0.05, 0), st(0, 0.05, D), st(0, H - .1, D), st(0, H - .1, 0)], ((.4, .98), (.56, .98), (.56, .3), (.4, .3)), (.62, .6, .62), (6, 6))
-    lip = (0.44, 0.35, 0.30)
+    lip = (0.47, 0.42, 0.41)
     paint.box(st(-W / 2 + .03, H - .05, .0), (W + .1, .1, .06), lip, SROT, bevel=.018, sub=.25)
     paint.box(st(.03, H - .05, D / 2), (.06, .1, D), lip, SROT, bevel=.018, sub=.25)
-    paint.quad([st(-W, H, 0), st(.05, H, 0), st(.05, H, D), st(-W, H, D)], ((0, 1), (3, 1), (3, 0), (0, 0)), (0.31, 0.25, 0.23), (18, 9))
-    for y, z, c in ((H + .002, -.032, (.86, .70, .56)), (H - .048, -.034, (.24, .18, .16)), (H - .098, -.032, (.62, .48, .38))):
-        paint.tube([st(-W, y, z), st(.05, y, z)], .0045, c, 5)
+    paint.quad([st(-W, H, 0), st(.05, H, 0), st(.05, H, D), st(-W, H, D)], ((0, 1), (3, 1), (3, 0), (0, 0)), (0.40, 0.345, 0.33), (18, 9))
+    for y, z, c in ((H + .002, -.032, (1.0, .86, .72)), (H - .048, -.034, (.34, .29, .28)), (H - .098, -.032, (.86, .68, .54))):
+        paint.tube([st(-W, y, z), st(.05, y, z)], .0055, c, 5)
     paint.box(st(-W / 2, .03, .05), (W, .06, .1), (.12, .09, .09), SROT)
     # raised work shelf at the back
     paint.box(st(-2.2, H + .08, D - .2), (1.8, .16, .4), (.36, .30, .29), SROT, bevel=.02, sub=.2)
@@ -296,12 +299,12 @@ def stall():
     posts = [(col(36, .16), .16), (col(640, 1.0), 1.0), (col(325, D + .9), D + .9), (col(452, D + 1.4), D + 1.4)]
     for i, (x, z) in enumerate(posts):
         h = ph + .05 * (z > .5)
-        wood.box(st(x, h / 2, z), (.078, h, .078), (.74, .66, .60), SROT, uvm=.7, bevel=.012, sub=.3)
-    for a, b in (((-3.1, ph - .08, .16), (-.2, ph - .12, .16)), ((-3.1, ph + .02, D + .9), (-.1, ph - .06, D + .9)), ((-1.95, ph - .05, .1), (-1.95, ph + .05, D + 1)), ((-.30, ph - .1, .1), (-.2, ph, D + 1.4))):
+        wood.box(st(x, h / 2, z), (.064, h, .064), ((.86, .78, .70), (.52, .47, .46), (.52, .47, .46), (.52, .47, .46))[i], SROT, uvm=.7, bevel=.012, sub=.3)
+    for a, b in (((-3.1, ph + .02, D + .9), (-.1, ph - .06, D + .9)), ((-1.95, ph - .05, .1), (-1.95, ph + .05, D + 1)), ((-.30, ph - .1, .1), (-.2, ph, D + 1.4))):
         a, b = st(*a), st(*b)
-        wood.box((a + b) / 2, (.07, .07, np.linalg.norm(b - a)), (.7, .58, .5), basis(b - a), uvm=.7)
+        wood.box((a + b) / 2, (.07, .07, np.linalg.norm(b - a)), (.36, .32, .33), basis(b - a), uvm=.7)
     # the tarp: high along a ridge over the counter, front valance drooping
-    nx, nz = 46, 34
+    nx, nz = 72, 36
     x0, x1 = -3.6, -.20
     rows, uv = [], []
     for j in range(nz + 1):
@@ -319,7 +322,9 @@ def stall():
             else:
                 y = ridge - .10 * (z - .85) - .03 * math.sin((z - .85) * 2.4)
             y -= .015 * math.sin(math.pi * ((x + .1) % 1.7) / 1.7) * (1 - .6 * abs(2 * t - 1))        # sag between poles
-            y += .010 * math.sin(x * 4.3 + z * 3.1) + .012 * abs(math.sin(x * 2.1 - z * 1.7))
+            e = max(0.0, 1 - t * 2.2)
+            y += (.022 + .030 * e) * (abs(math.sin(x * 4.1 + 1.1 * math.sin(z * 2.3) + .6)) - .6) + .014 * math.sin(x * 9.0 - z * 4 + math.sin(x * 3))
+            y += .030 * e * math.sin(x * 2.3 + 1.0) - .07 * math.exp(-((x + 2.55 + .25 * z) / .10) ** 2) * (1 - t)      # loose lower edge and one deep fold
             if f > .86:
                 y -= .03 * ((f - .86) / .14) ** 1.6                     # right end droops
             if j == 0:
@@ -330,29 +335,28 @@ def stall():
         rows.append(r)
     v = np.asarray(rows).reshape(-1, 3)
     t = grid_tris(nz + 1, nx + 1)
-    tarp.add(v, t, uv, (1.60, 1.02, .90), smooth=True)
-    tarp.add(v - V(0, .012, 0), t[:, [0, 2, 1]], uv, (.42, .46, .6), smooth=True)
-    for x in (-2.4, -1.24):
-        paint.tube([st(x, 2.3, -.5), st(x + .03, 2.2, -.25), st(x, 2.05, .08)], .008, (.5, .42, .34), 4)
+    tarp.add(v, t, uv, (1.55, 1.06, 1.02), smooth=True)
+    tarp.add(v - V(0, .012, 0), t[:, [0, 2, 1]], uv, (.30, .30, .38), smooth=True)
     # frying: deep iron karahi on a burner, oil and vadas
     (kx, kz), ky = on(212, 1286, H + .37), H + .37
     KS = .79                                              # karahi scale
     k = st(kx, H, kz)
     iron = (.095, .078, .082)
     KR = np.array([[1, 0, 0], [0, math.cos(.15), -math.sin(.15)], [0, math.sin(.15), math.cos(.15)]])   # tipped to the buyer
-    S["iron"].lathe(k, [(a * KS, b * KS) for a, b in ((.03, -.02), (.12, -.01), (.21, .035), (.29, .12), (.345, .22), (.38, .34), (.395, .45), (.41, .458), (.385, .445), (.36, .37), (.33, .33))], iron, 40, KR)
-    S["oil"].lathe(k, [(.362 * KS, .40 * KS), (.2, .401 * KS), (.0, .402 * KS)], (.86, .52, .14), 28, KR)
+    S["iron"].lathe(k, [(a * KS, b * KS) for a, b in ((.03, -.09), (.14, -.075), (.24, -.02), (.31, .07), (.36, .18), (.388, .31), (.40, .45), (.418, .460), (.392, .447), (.365, .36), (.33, .30))], iron, 40, KR)
+    S["oil"].lathe(k, [(.366 * KS, .355 * KS), (.2, .356 * KS), (.0, .357 * KS)], (.86, .52, .16), 28, KR)
     rng = np.random.default_rng(3)
-    for i in range(7):
+    for i in range(5):
         a, r = rng.random() * 6.28, .24 * math.sqrt(rng.random())
         c = np.array([.90, .58, .20]) * (.75 + .4 * rng.random())
-        S["food"].blob(k + KR @ V(r * math.sin(a), .322 + .012 * rng.random(), r * math.cos(a)), (.075, .055, .075), c, 5, 2.2, jitter=.05, seed=i)
-    for i in range(46):                                   # froth
-        a, r = rng.random() * 6.28, .27 * math.sqrt(rng.random())
-        S["oil"].blob(k + KR @ V(r * math.sin(a), .400 * KS + .003, r * math.cos(a)), (.022, .010, .022), (.98, .76, .36), 4)
+        S["food"].blob(k + KR @ V(r * math.sin(a), .286 + .012 * rng.random(), r * math.cos(a)), (.075, .055, .075), c, 5, 2.2, jitter=.05, seed=i)
+    for i in range(130):                                   # froth
+        a, r = rng.random() * 6.28, .23 * rng.random() ** .8
+        w_ = .014 + .020 * rng.random()
+        S["oil"].blob(k + KR @ V(r * math.sin(a), .356 * KS + .003, r * math.cos(a)), (w_, .010, w_), np.array([1.0, .80, .42]) * (.75 + .3 * rng.random()), 4)
     for s in (-1, 1):
         c = k + CU * (.40 * KS * s) + V(0, .45 * KS, 0)
-        S["iron"].tube([c + CB * .055 - V(0, .02, 0), c + CU * s * .025 + V(0, .06, 0) + CB * .045, c + CU * s * .03 + V(0, .085, 0), c + CU * s * .025 + V(0, .06, 0) - CB * .045, c - CB * .055 - V(0, .02, 0)], .010, iron, 7)
+        S["iron"].tube([c + CB * .055 - V(0, .02, 0), c + CU * s * .025 + V(0, .06, 0) + CB * .045, c + CU * s * .03 + V(0, .085, 0), c + CU * s * .025 + V(0, .06, 0) - CB * .045, c - CB * .055 - V(0, .02, 0)], .017, iron, 8)
     S["iron"].box(k + V(0, .05, 0), (.5, .1, .5), (.10, .08, .08), SROT, bevel=.02)
     S["glow_fire"].lathe(k, [(.17, .06), (.12, .13)], (1.0, .45, .12), 16)
     # pav: a pyramid of soft square buns with browned tops
@@ -374,7 +378,9 @@ def stall():
                 x = px + .012 * lay + (a - (nx_ - 1) / 2) * .114 + rng.normal(0, .004)
                 z = pz + .11 + (b - (nz_ - 1) / 2) * .114 + rng.normal(0, .004)
                 bun(st(x, H + .048 + .080 * lay + .02, z), .122, i, CA + rng.normal(0, .07)); i += 1
-    paint.box(st(px, H + .01, pz + .11), (.56, .02, .42), (.62, .54, .49), SROT)
+    paint.box(st(px, H + .008, pz + .11), (.60, .016, .46), (.42, .36, .34), SROT)
+    for dx, dz, sx, sz in ((0, -.225, .60, .012), (0, .225, .60, .012), (-.295, 0, .012, .46), (.295, 0, .012, .46)):      # tray lip
+        paint.box(st(px + dx, H + .030, pz + .11 + dz), (sx, .045, sz), (.74, .65, .60), SROT)
     # chutney bowl, chilli tray, newspaper, leaf plates
     bx, bz = on(464, 1512)
     b = st(bx, H, bz + .09)
@@ -431,15 +437,19 @@ def street():
     pw, pr = 4.6, 6.0                                    # the stall's footpath island
     a1 = float((CR - o) @ d) + .12                        # it narrows past the stall
     for x0, x1, dep in ((-14, a1, pw), (a1, pr, .98)):
-        pav.quad([q(x0, .11, P.KERB), q(x1, .11, P.KERB), q(x1, dep, P.KERB), q(x0, dep, P.KERB)], [[x0 / 3, -.05], [x1 / 3, -.05], [x1 / 3, -dep / 3], [x0 / 3, -dep / 3]], (.70, .66, .66), (40, 16))
+        pav.quad([q(x0, .11, P.KERB), q(x1, .11, P.KERB), q(x1, dep, P.KERB), q(x0, dep, P.KERB)], [[x0 / 3, -.05], [x1 / 3, -.05], [x1 / 3, -dep / 3], [x0 / 3, -dep / 3]], (.62, .66, .58), (40, 16))
     S["paint"].box((q(a1, .98, P.KERB) + q(pr, .98, P.KERB)) / 2, (.05, .02, pr - a1), (.50, .30, .17), basis(d))
     kb = S["kerb"]
-    for a in np.arange(-14, pr - .01, .27):
-        w = min(.265, pr - a)
-        u0 = 0.5 * (round((a + 14) / .27) % 2)
+    bl, KT = .237, P.KERB
+    px = lambda a: P.CX + P.F * q(a, 0, 0)[0] / -q(a, 0, 0)[2]
+    aa = np.linspace(-1, 1, 2001)
+    a0 = float(aa[np.argmin([abs(px(a) - 100) for a in aa])])               # a yellow block starts at reel column 100
+    for i in range(int((-14 - a0) / bl), int((pr - a0) / bl)):
+        a, w = a0 + i * bl, bl - .003
+        u0 = 0.5 * ((i + 1) % 2)
         uv = [[u0 + .01, .98], [u0 + .49, .98], [u0 + .49, .02], [u0 + .01, .02]]
-        kb.quad([q(a, 0, 0), q(a + w, 0, 0), q(a + w, .015, P.KERB + .015), q(a, .015, P.KERB + .015)], uv, (1, 1, 1), (3, 2))
-        kb.quad([q(a, .015, P.KERB + .015), q(a + w, .015, P.KERB + .015), q(a + w, .13, P.KERB + .012), q(a, .13, P.KERB + .012)], uv, (1.05, 1.02, 1), (3, 1))
+        kb.quad([q(a, 0, 0), q(a + w, 0, 0), q(a + w, .012, KT - .008), q(a, .012, KT - .008)], uv, (1, .98, .96), (3, 2))
+        kb.quad([q(a, .012, KT - .008), q(a + w, .012, KT - .008), q(a + w, .11, KT + .004), q(a, .11, KT + .004)], uv, (1.0, .98, .95), (3, 1))
     # worn lane lines crossing toward the bus
     line = S["paint"]
     def stripe(p0, p1, w, c, gaps=None):
@@ -454,7 +464,7 @@ def street():
     G = lambda x, y: at(x, y, P.EYE * P.F / (y - P.HY))
     stripe(G(745, 1200), G(1180, 1264), .16, (.62, .54, .52))
     stripe(G(700, 1248), G(1180, 1385), .13, (.52, .45, .44), (2.2, 1.6))
-    stripe(G(840, 1512), G(1040, 1538), .10, (.62, .42, .25))
+    stripe(G(840, 1512), G(1040, 1538), .10, (.44, .32, .24))
     # far kerb and footpath in front of the chawl
     for m in (0,):
         pav.quad([fp(-0.0, .15, 3.2), fp(P.L1, .15, 3.2), fp(P.L1, .15, -1.6), fp(0, .15, -1.6)], ((0, 1), (5, 1), (5, 0), (0, 0)), (.9, .85, .85), (12, 3))
@@ -518,14 +528,13 @@ def bridge():
         e0, e1 = p[3], p[2]
         paint.box((e0 + e1) / 2, (.16, .1, np.linalg.norm(e1 - e0)), cc * 1.05, basis(e1 - e0))
     paint.quad([t1 + V(0, 0, 0), t0, t0 - n * 1.9, t1 - n * 1.9], ((0, 1), (9, 1), (9, 0), (0, 0)), (.32, .26, .25), (9, 1))
-    paint.box(q(5.6, 2.0, DY / 2), (.34, DY, .34), blue, basis(u), sub=1)
     # tube lights
     for s in (8.0,):
         S["glow_tube"].box(q(s, .4, RYY - .75), (.07, .07, 1.5), (1.0, .95, .82), basis(u))
     # the local train standing behind, cream with a purple band
     T = lambda s, o, y: q(s, -9 + o, y)
     ty, th = 7.5, 3.1
-    f0, f1 = -5.0, L
+    f0, f1 = -13.0, L
     band = lambda y0, y1, c: paint.quad([T(f0, 0, y0), T(f1, 0, y0), T(f1, 0, y1), T(f0, 0, y1)], ((0, 1), (30, 1), (30, 0), (0, 0)), c, (10, 1))
     band(ty, ty + 1.15, (.36, .20, .33)); band(ty + 1.15, ty + 1.28, (.62, .40, .42)); band(ty + 1.28, ty + th, (.84, .70, .52))
     paint.quad([T(f0, 0, ty + th), T(f1, 0, ty + th), T(f1, -1.4, ty + th + .45), T(f0, -1.4, ty + th + .45)], ((0, 1), (30, 1), (30, 0), (0, 0)), (.50, .42, .40), (10, 1))
@@ -536,11 +545,11 @@ def bridge():
     S.save(rays=20, dist=2.5, floor=.5)
     crowd = []
     rng = np.random.default_rng(8)
-    for s in (6.4, 7.3, 8.1, 9.6, 10.1, 13.5):
+    for s in (6.6, 7.3, 7.9, 8.6, 9.6, 10.1, 13.5):
         crowd.append([*(q(s + rng.normal(0, .12), -.55 - rng.random() * 1.9, DY)), float(rng.random() * 6.28)])
-    for f in np.linspace(.10, 1.0, 26):
+    for f in np.linspace(.10, 1.0, 44):
         p = t0 + dd * f - n * (.35 + 1.1 * rng.random()) + V(0, .45, 0)
-        crowd.append([p[0], p[1], p[2], math.atan2(-dd[0], -dd[2]) + math.pi + rng.normal(0, .5)])
+        crowd.append([p[0], p[1], p[2], math.atan2(-dd[0], -dd[2]) + rng.normal(0, .5)])
     return crowd
 
 
@@ -553,16 +562,15 @@ def leaves(m, ctr, r, count, size, seed, cols, shell=.55):
     rad = shell + (1 - shell) * rng.random((count, 1)) ** .5
     p = np.asarray(ctr) + d * rad * np.asarray(r)
     for i in range(count):
-        z = unit(d[i] * .35 + rng.normal(0, .28, 3) + V(0, 0, 1.0))
-        b = basis(z, unit(V(0, 1, 0) + rng.normal(0, .12, 3)))
+        z = unit(d[i] * .12 + rng.normal(0, .08, 3) + V(0, 0, 1.0))
+        b = basis(z, unit(V(0, 1, 0) + rng.normal(0, .05, 3)))
         s = size * (.6 + .9 * rng.random())
         a, e = b[:, 0] * s, b[:, 1] * s * (.6 + .5 * rng.random())
-        k = np.clip(.5 + .5 * d[i][1] + rng.normal(0, .22), 0, 1)
+        k = np.clip(.32 + .40 * d[i][1] + rng.normal(0, .16), 0, 1) if rng.random() > .10 else 1.35
         c = np.asarray(cols[0]) * (1 - k) + np.asarray(cols[1]) * k
         q = np.array([p[i] - a - e, p[i] + a - e, p[i] + a + e, p[i] - a + e])
         n = np.tile(unit(d[i] * .8 + V(0, .4, .3)), (4, 1))
         m.add(q, [[0, 2, 1], [0, 3, 2]], np.array([[0, 1], [1, 1], [1, 0], [0, 0]]) * s, c, n=n)
-        m.add(q, [[0, 1, 2], [0, 2, 3]], np.array([[0, 1], [1, 1], [1, 0], [0, 0]]) * s, c * .8, n=n)
 
 
 def green():
@@ -571,37 +579,38 @@ def green():
     dk, lt = (.055, .068, .030), (.30, .27, .075)
     # branch over the camera's right shoulder
     D = 7.0
-    for i, (x, y, rx, ry, k) in enumerate(((860, 60, 190, 90, 260), (1040, 40, 200, 110, 330), (1150, 170, 110, 120, 200), (1000, 180, 150, 60, 170), (790, 170, 60, 60, 60), (930, 240, 70, 50, 70), (1160, 320, 34, 50, 36), (985, 285, 34, 34, 26), (770, 20, 90, 40, 70), (1130, 60, 120, 120, 200))):
-        leaves(lf, at(x, y, D + (i % 3) * .5), (rx / P.F * D, ry / P.F * D, .7), int(k * 4.2), .024, i, ((.10, .105, .045), (.36, .33, .10)), .1)
+    for i, (x, y, rx, ry, k) in enumerate(((760, 110, 70, 50, 70), (725, 215, 22, 30, 16), (860, 60, 190, 90, 260), (1040, 40, 200, 110, 330), (1150, 170, 110, 120, 200), (1000, 180, 150, 60, 170), (790, 170, 60, 60, 60), (930, 240, 70, 50, 70), (1160, 320, 34, 50, 36), (985, 285, 34, 34, 26), (770, 20, 90, 40, 70), (1130, 60, 120, 120, 200))):
+        leaves(lf, at(x, y, D + (i % 3) * .5), (rx / P.F * D, ry / P.F * D, .7), int(k * 8.0), .0135, i, ((.085, .085, .035), (.33, .29, .085)), .1)
     for pts, r in (([(1300, -60), (1120, 40), (960, 70), (820, 60)], (.05, .012)), ([(1120, 40), (1150, 200), (1165, 330)], (.03, .008)), ([(1000, 60), (960, 160), (930, 240)], (.025, .008))):
         bark.tube([at(x, y, D + .2) for x, y in pts], np.linspace(*r, len(pts)), (.10, .07, .06), 7)
     # left tree in front of the chawl
-    for i, (x, y, rx, ry, k) in enumerate(((10, 520, 75, 75, 260), (-10, 610, 60, 50, 140), (60, 580, 40, 40, 80), (-40, 440, 60, 60, 110))):
-        leaves(lf, at(x, y, 13), (rx / P.F * 13, ry / P.F * 13, .8), k, .10, 30 + i, (dk, (.34, .33, .08)), .2)
+    for i, (x, y, rx, ry, k) in enumerate(((10, 520, 75, 75, 260), (-10, 610, 60, 50, 140), (38, 585, 34, 40, 80), (-40, 440, 60, 60, 110))):
+        leaves(lf, at(x, y, 13), (rx / P.F * 13, ry / P.F * 13, .8), int(k * 3.2), .055, 30 + i, (dk, (.34, .33, .08)), .2)
     # trees and palm beyond the bridge
-    far = ((.10, .095, .06), (.27, .235, .13))
+    far = ((.085, .10, .07), (.22, .225, .14))
     for i, (x, y, rx, ry, d, k) in enumerate(((735, 640, 95, 80, 62, 520), (700, 700, 70, 60, 60, 240), (800, 650, 40, 50, 64, 140), (1165, 560, 65, 85, 60, 420), (1090, 610, 45, 32, 62, 160), (1200, 640, 70, 60, 60, 160))):
-        leaves(lf, at(x, y, d), (rx / P.F * d, ry / P.F * d, 2.0), int(k * 4.5), .14, 50 + i, far, .35)
+        leaves(lf, at(x, y, d), (rx / P.F * d, ry / P.F * d, 2.0), int(k * 5.0), .125, 50 + i, far, .15)
     pc = at(1032, 556, 60)
     bark.tube([V(pc[0] + .3, 0, pc[2]), V(pc[0] + .15, 8, pc[2]), pc], [.28, .2, .17], (.26, .19, .17), 7)
     rng = np.random.default_rng(5)
-    for a in np.linspace(0, 6.28, 25)[:-1]:
-        dr = V(math.cos(a), 0, math.sin(a) * .6); L = 1.7 + .5 * rng.random(); up = .6 + 1.5 * rng.random()
+    for a in np.linspace(0, 6.28, 37)[:-1]:
+        dr = V(math.cos(a), 0, math.sin(a) * .6); L = 1.7 + .5 * rng.random(); up = 1.3 + 2.3 * rng.random()
         prev = pc
         for j in range(1, 7):
             t = j / 6
             p = pc + dr * L * t + V(0, up * t - (up + 1.0) * t * t, 0)
             w = np.cross(dr, V(0, 1, 0)) * .05 + V(0, .30 * (1 - .6 * t), 0)
-            c = np.asarray(far[0]) * .6 + np.asarray(far[1]) * .55 * rng.random()
+            c = np.array([.10, .105, .06]) * (.7 + .8 * rng.random())
             qd = np.array([prev - w, p - w, p + w * .3, prev + w * .3])
             nn = np.tile(unit(V(0, .5, .8)), (4, 1))
-            lf.add(qd, [[0, 2, 1], [0, 3, 2], [0, 1, 2], [0, 2, 3]], None, c, n=nn)
+            lf.add(qd, [[0, 2, 1], [0, 3, 2]], None, c, n=nn)
             prev = p
     # hazy towers
-    tw = S["paint"]
+    tw = S["paint"]; tc = np.array([.60, .78, .82])
     for x0, x1, y, d, c in ((742, 800, 552, 170, (.46, .38, .38)), (788, 824, 572, 172, (.42, .34, .36)), (840, 912, 598, 185, (.48, .39, .39)), (905, 952, 616, 180, (.50, .41, .40))):
         a, b = at(x0, y, d), at(x1, y, d)
         w = b[0] - a[0]
+        c = np.asarray(c) * tc
         tw.box(V((a[0] + b[0]) / 2, a[1] / 2, -d), (w, a[1], w), c)
         tw.box(V((a[0] + b[0]) / 2 + w * .1, a[1] + 1, -d), (w * .45, 2, w * .4), np.asarray(c) * .95)
         for yy in np.arange(a[1] - 3, a[1] - 26, -3.2):
@@ -624,16 +633,16 @@ def green():
 
 # ----------------------------------------------------------------- props
 
-def dog(S, o, yaw, k=.66, c0=(.64, .43, .26), c1=(.86, .74, .60)):
+def dog(S, o, yaw, k=.66, c0=(.72, .40, .15), c1=(.90, .76, .58)):
     """Indie street dog, tan with a pale belly, mid step. Nose along +x."""
-    m = S["paint"]
+    m = Mesh("paint")
     r = RY(yaw) * k
     f = lambda *p: np.asarray(o) + r @ V(*p)
     c0, c1 = np.array(c0), np.array(c1)
     HD = 0.0
     base = f
     # the head hangs forward, level with the back
-    f = lambda x, y, z: base(x + .02 * max(0, x - .3), y - .42 * max(0.0, min(x, .48) - .28) - (.0 if x < .48 else .02), z)
+    f = lambda x, y, z: base(x + .02 * max(0, x - .3), y - .80 * max(0.0, min(x, .48) - .28) - (.0 if x < .48 else .02), z)
     # trunk, neck and head as one loft of rings along the spine
     def limb(pts, rad, c, mat=m, sides=9, squash=1.0):
         from scipy.interpolate import PchipInterpolator
@@ -642,7 +651,7 @@ def dog(S, o, yaw, k=.66, c0=(.64, .43, .26), c1=(.86, .74, .60)):
         mat.tube([f(*p) for p in pts], np.asarray(rad) * k, c, sides, squash=squash)
     limb([(-.36, .50, 0), (-.30, .52, 0), (-.18, .525, 0), (0, .50, 0), (.16, .49, 0), (.28, .52, 0), (.35, .57, 0)], [.05, .092, .098, .105, .125, .115, .07], c0, sides=14)
     limb([(-.22, .475, 0), (0, .452, 0), (.17, .428, 0), (.29, .46, 0)], [.05, .078, .092, .06], c1, sides=12)
-    limb([(.25, .55, 0), (.36, .62, 0), (.44, .685, 0)], [.095, .072, .062], c0, sides=12)
+    limb([(.25, .55, 0), (.36, .62, 0), (.44, .685, 0)], [.108, .084, .066], c0, sides=12)
     limb([(.29, .50, 0), (.39, .585, 0), (.455, .65, 0)], [.06, .05, .04], c1, sides=10)
     m.blob(f(.475, .70 - HD, 0), (.17, .135, .125), c0, 9, 2.2, r)
     limb([(.52, .69, 0), (.60, .665, 0), (.665, .650, 0)], [.052, .037, .026], c0 * .95, sides=10)
@@ -653,12 +662,24 @@ def dog(S, o, yaw, k=.66, c0=(.64, .43, .26), c1=(.86, .74, .60)):
         m.blob(f(.545, .722, z * .043), (.018, .020, .016), (.05, .035, .035), 5)
         limb([(.465, .748, z * .040), (.440, .752, z * .062), (.415, .725, z * .070), (.408, .685, z * .068)], [.012, .026, .024, .006], c0 * .72, sides=6, squash=.45)
     for z, dx in ((.062, .05), (-.062, -.09)):                      # forelegs
-        limb([(.25, .46, z), (.25 + dx * .4, .30, z), (.25 + dx * .9, .17, z), (.24 + dx, .03, z)], [.055, .034, .024, .021], c0 if z > 0 else c0 * .8)
+        limb([(.25, .46, z), (.25 + dx * .4, .30, z), (.25 + dx * .9, .17, z), (.24 + dx, .03, z)], [.072, .042, .029, .024], c0 if z > 0 else c0 * .8)
         limb([(.235 + dx, .10, z), (.24 + dx, .022, z), (.285 + dx, .018, z)], [.022, .027, .022], c0 * .5 + c1 * .5)
     for z, dx in ((.066, -.10), (-.066, .06)):                       # hind legs
-        limb([(-.27, .47, z), (-.22 + dx * .4, .32, z), (-.31 + dx, .18, z), (-.29 + dx, .03, z)], [.082, .056, .027, .022], c0 if z > 0 else c0 * .8)
+        limb([(-.27, .47, z), (-.22 + dx * .4, .32, z), (-.31 + dx, .18, z), (-.29 + dx, .03, z)], [.108, .078, .034, .025], c0 if z > 0 else c0 * .8)
         limb([(-.305 + dx, .10, z), (-.29 + dx, .022, z), (-.245 + dx, .018, z)], [.022, .028, .023], c1)
     limb([(-.36, .55, 0), (-.47, .56, 0), (-.58, .62, 0), (-.63, .70, 0)], [.032, .028, .024, .008], c0, sides=8)
+    # coat: tan over the back, soft cream on belly, legs and muzzle
+    out = S["paint"]
+    v, n, uv, c, t = m.arrays()
+    p = (v - np.asarray(o)) @ np.linalg.inv(r).T
+    p[:, 1] += .80 * np.clip(np.minimum(p[:, 0], .48) - .28, 0, None)
+    sm = lambda a, b_, x: (lambda q: q * q * (3 - 2 * q))(np.clip((x - a) / (b_ - a), 0, 1))
+    k_ = sm(.50, .30, p[:, 1]) + .55 * sm(.55, .64, p[:, 0]) + .5 * np.clip(-n[:, 1], 0, 1) + .05 * np.sin(p[:, 0] * 31 + p[:, 1] * 23)
+    k_ = np.clip(k_, 0, 1)[:, None]
+    coat = c0 * (1 - k_) + c1 * k_
+    coat = coat * (.86 + .16 * n[:, 1:2]) * (1 - .22 * sm(.20, .02, p[:, 1])[:, None])
+    keep = (c.max(1) < .15) | ((c[:, 0] > c[:, 1] * 2.0) & (c[:, 2] > c[:, 1] * .9))          # eyes, nose, tongue
+    out.add(v, t, uv, np.where(keep[:, None], c, coat), n=n)
 
 
 def props():
@@ -667,7 +688,7 @@ def props():
     S = Set("props")
     steel, ink = (.66, .56, .49), (.10, .08, .085)
     m = S["metal"]
-    dog(S, at(66, 2030, 3.95) * V(1, 0, 1) + V(0, P.KERB, 0), math.radians(8))
+    dog(S, at(44, 2030, 3.95) * V(1, 0, 1) + V(0, P.KERB, 0), math.radians(8))
     # cook: strainer full of vadas
     h, c = at(88, 1186, 5.75), at(243, 1226, 5.62)
     m.tube([h, h + (c - h) * .5, c - unit(c - h) * .11], .009, (.34, .28, .26), 6)
@@ -694,9 +715,10 @@ def props():
     # vada pav in her right hand, the chai glass in her left
     def pav(p, s, yaw=0.0):
         b = RY(yaw)
-        S["food"].blob(p + V(0, s * .26, 0), (s, s * .5, s), (.86, .56, .26), 9, 3.0, b)
-        S["food"].blob(p + V(0, 0, .004), (s * 1.02, s * .36, s * 1.02), (.88, .60, .18), 8, 2.2, b, jitter=.05)
-        S["food"].blob(p + V(0, -s * .24, 0), (s, s * .36, s), (.96, .84, .62), 9, 3.0, b)
+        b = b @ np.array([[math.cos(.25), -math.sin(.25), 0], [math.sin(.25), math.cos(.25), 0], [0, 0, 1]])
+        S["food"].blob(p + b @ V(0, s * .24, 0), (s, s * .56, s * .95), (.90, .62, .30), 10, 4.2, b)
+        S["food"].blob(p + b @ V(.012, 0, .016), (s * .72, s * .46, s * .80), (.62, .36, .12), 8, 2.2, b, jitter=.05)
+        S["food"].blob(p + b @ V(0, -s * .24, 0), (s, s * .44, s * .95), (.95, .84, .64), 10, 4.2, b)
     pav(at(694, 1376, 4.28), .088, .5)
     g = at(741, 1424, 4.17)
     S["glassy"].lathe(g - V(0, .04, 0), [(.026, 0), (.034, .088), (.031, .088), (.025, .01)], (.80, .62, .48), 14)
@@ -724,22 +746,25 @@ def props():
     S["paint"].tube([wc, wc + fx * .5 + V(0, .02, 0)], .013, dark, 6)
     S["paint"].tube([wc + V(0, R_ + .1, 0), wc + fx * .62 + V(0, R_ + .22, 0)], .014, dark, 6)
     S["paint"].tube([wc + fx * .5 + V(0, .02, 0), wc + fx * .42 + V(0, R_ + .45, 0)], .014, dark, 6)
-    ry = R_ + .13
+    ry = R_ + .03
     rack = basis(fx)
-    S["wood"].box(wc + V(0, ry, 0) + fx * .06, (.42, .035, .72), (.50, .40, .35), rack, uvm=.5)
+    S["wood"].box(wc + V(0, ry, 0) + fx * .06, (.34, .022, .62), (.24, .20, .20), rack, uvm=.5)
     for sg in (-1, 1):
         S["paint"].tube([wc + V(0, ry + .20, 0) + side * .20 * sg - fx * .26, wc + V(0, ry + .20, 0) + side * .20 * sg + fx * .42], .010, dark, 5)
     i = 0
     for u in (-.20, -.02, .16, .34):
         for v in (.13, -.03):
             b = wc + V(0, ry + .02, 0) + fx * u + side * v
-            h = .27 + .03 * ((i * 7) % 3 - 1); r = .074; i += 1
+            h = .27 + .03 * ((i * 7) % 3 - 1); r = .067; i += 1
             pr = [(r * .96, 0)]
             for t in range(3):
                 y0, y1 = h * t / 3, h * (t + 1) / 3
                 pr += [(r, y0 + .006), (r, y1 - .012), (r * 1.06, y1 - .009), (r * 1.06, y1 - .002)]
             pr += [(r * .9, h + .012), (r * .3, h + .022), (0, h + .022)]
-            steel_lathe(m, b, pr, np.array(steel) * (1.0 + .1 * (i % 2)), 26)
+            steel_lathe(m, b, pr, np.array(steel) * (1.18 + .1 * (i % 2)), 26)
+            for t in range(3):
+                yb = h * (t + 1) / 3 - .014
+                m.lathe(b, [(r * 1.012, yb - .010), (r * 1.03, yb - .008), (r * 1.03, yb), (r * 1.012, yb + .002)], (.13, .10, .10), 26)
             for sg in (-1, 1):
                 m.tube([b + side * r * 1.08 * sg, b + side * r * 1.08 * sg + V(0, h, 0)], .006, steel, 5)
             m.tube([b + side * r * 1.08 + V(0, h, 0), b + side * r * .8 + V(0, h + .06, 0), b - side * r * .8 + V(0, h + .06, 0), b - side * r * 1.08 + V(0, h, 0)], .0045, np.array(steel) * .5, 5)

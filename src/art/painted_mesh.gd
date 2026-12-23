@@ -30,10 +30,13 @@ const MATS := {
 	"cloth": ["cloth", {"tex_gain": 2.0, "dab": 0.0, "wrap": 0.35}],
 	"denim": ["denim", {"tex_gain": 2.0, "dab": 0.0, "wrap": 0.35}],
 	"plaid": ["plaid", {"tex_gain": 2.0, "dab": 0.0, "wrap": 0.35}],
-	"skin": ["", {"dab_scale": 5.0, "dab": 0.10, "wrap": 0.42, "warm_edge": 0.35}],
+	"skin": ["", {"dab_scale": 5.0, "dab": 0.10, "wrap": 0.42, "warm_edge": 0.22}],
 	"hair": ["", {"dab_scale": 9.0, "dab": 0.55, "wrap": 0.2, "sheen": 0.05, "sheen_pow": 14.0}],
+	"brow": ["", {"dab_scale": 9.0, "dab": 0.3}],
+	"strap": ["", {"dab_scale": 4.0, "dab": 0.25}],
 	"eye": ["", {"dab": 0.0, "sheen": 0.6, "sheen_pow": 60.0}],
 	"leather": ["", {"dab_scale": 4.0, "dab": 0.3, "sheen": 0.12, "sheen_pow": 14.0}],
+	"cabin": ["", {"dab": 0.0, "tint": Color(0.17, 0.125, 0.115)}],
 	"glow_tube": ["", {"glow": 1.6, "dab": 0.0}],
 	"glow_fire": ["", {"glow": 1.4, "dab": 0.0}],
 }
@@ -47,7 +50,7 @@ static func material(name: String) -> ShaderMaterial:
 		var d: Array = MATS.get(name, MATS["paint"])
 		var m := ShaderMaterial.new()
 		m.resource_name = "painted_" + name
-		m.shader = load("res://src/art/painted.gdshader")
+		m.shader = load("res://src/art/painted_leaf.gdshader" if name == "leaf" else "res://src/art/painted.gdshader")
 		m.set_shader_parameter("strokes", load(DIR + "strokes.png"))
 		if d[0] != "":
 			m.set_shader_parameter("tex", load(DIR + d[0] + ".png"))
@@ -67,3 +70,24 @@ static func build(path: String) -> ArrayMesh:
 			m.surface_set_material(i, material(m.surface_get_name(i)))
 		_files[path] = m
 	return _files[path]
+
+
+## A mesh instance for `path` whose shadow comes from the one-surface
+## <path>_shadow.res. `setup` runs on both.
+static func place(parent: Node3D, path: String, node_name: String, setup := Callable()) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.name = node_name
+	mi.mesh = build(path)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+	if ResourceLoader.exists(DIR + path + "_shadow.res"):
+		var sh := MeshInstance3D.new()
+		sh.name = node_name + "Shadow"
+		sh.mesh = load(DIR + path + "_shadow.res")
+		sh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		parent.add_child(sh)
+		if setup.is_valid():
+			setup.call(sh)
+	if setup.is_valid():
+		setup.call(mi)
+	return mi

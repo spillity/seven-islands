@@ -2,11 +2,15 @@ extends SceneTree
 ## Bakes build/lane/*.pmesh.gz (from build_lane.py and cast.py) to light
 ## art/lane/*.res meshes: each surface starts from the coarsest level of detail
 ## that stays within its error, with the coarser levels kept for distance.
+## Every model also gets a <name>_shadow.res: one coarse surface that casts its
+## shadow in a single draw. Crowd people are merged into one surface too.
 ##   godot --headless --path . -s res://tools/art/reel/bake_lane.gd [-- adi stall ...]
 
 const SRC := "res://build/lane/"
 ## Largest shape error of the nearest level, relative to the model's size.
-const ERROR := {"": 0.0135, "crowd": 0.08, "hair": 0.011}
+const ERROR := {"": 0.0135, "crowd": 0.08, "hair": 0.011, "brow": 0.0008, "strap": 0.004, "crowd_hair": 0.03}
+const SHADOW_ERROR := 0.10
+const NO_SHADOW := ["leaf", "eye", "glow_tube", "glow_fire", "oil"]
 
 
 func _init() -> void:
@@ -29,11 +33,19 @@ func _bake(sub: String, n: String) -> void:
 	im.generate_lods(25.0, 60.0, [])
 	var out := ImporterMesh.new()
 	var tris := 0
+	var crowd := n.begins_with("crowd")
+	var parts := []
+	var shade := []
 	for i in im.get_surface_count():
 		var mat := im.get_surface_name(i)
 		var a := im.get_surface_arrays(i)
-		var err: float = ERROR.crowd if n.begins_with("crowd") else (ERROR.hair if mat == "hair" else ERROR[""])
-		var lods := {}
+		var err: float = (ERROR.crowd_hair if mat == "hair" else ERROR.crowd) if n.begins_with("crowd") else ERROR.get(mat, ERROR[""])
+		if mat not in NO_SHADOW:
+			var far := a.duplicate()
+			for k in im.get_surface_lod_count(i):
+				if im.get_surface_lod_size(i, k) <= SHADOW_ERROR:
+					far[Mesh.ARRAY_INDEX] = im.get_surface_lod_indices(i, k)
+			shade.append(_compact(far))
 		if sub != "":
 			var base := -1
 			for k in im.get_surface_lod_count(i):
@@ -46,11 +58,16 @@ func _bake(sub: String, n: String) -> void:
 				print("   ", mat, " ", im.get_surface_lod_indices(i, k).size() / 3, " ", im.get_surface_lod_size(i, k))
 		a = _compact(a)
 		tris += a[Mesh.ARRAY_INDEX].size() / 3
-		out.add_surface(Mesh.PRIMITIVE_TRIANGLES, a, [], lods, null, mat)
+		if crowd:
+			parts.append(a)
+		else:
+			out.add_surface(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, null, mat)
+	if crowd:
+		out.add_surface(Mesh.PRIMITIVE_TRIANGLES, _join(parts), [], {}, null, "paint")
 	out.generate_lods(25.0, 60.0, [])
 	var mesh := out.get_mesh()
 	for i in mesh.get_surface_count():
-		mesh.surface_set_name(i, im.get_surface_name(i))
+		mesh.surface_set_name(i, out.get_surface_name(i))
 	if d.meta.has("heads"):
 		var h: Array[Vector3] = []
 		for p: Array in d.meta.heads:
@@ -58,12 +75,38 @@ func _bake(sub: String, n: String) -> void:
 		mesh.set_meta("heads", h)
 	var path := PaintedMesh.DIR + sub + n + ".res"
 	ResourceSaver.save(mesh, path, ResourceSaver.FLAG_COMPRESS)
+	if not shade.is_empty():
+		var j := _join(shade)
+		for k: int in [Mesh.ARRAY_NORMAL, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_COLOR]:
+			j[k] = null
+		var sm := ArrayMesh.new()
+		sm.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, j)
+		sm.surface_set_name(0, "shadow")
+		ResourceSaver.save(sm, PaintedMesh.DIR + sub + n + "_shadow.res", ResourceSaver.FLAG_COMPRESS)
 	print("%-10s %6d triangles  %5d KB" % [n, tris, FileAccess.get_file_as_bytes(path).size() / 1024])
+
+
+## One surface out of several.
+func _join(list: Array) -> Array:
+	var out: Array = list[0].duplicate(true)
+	for p in range(1, list.size()):
+		var base: int = out[Mesh.ARRAY_VERTEX].size()
+		for k in Mesh.ARRAY_MAX:
+			if out[k] == null:
+				continue
+			if k == Mesh.ARRAY_INDEX:
+				var idx: PackedInt32Array = list[p][k].duplicate()
+				for q in idx.size():
+					idx[q] += base
+				out[k].append_array(idx)
+			else:
+				out[k].append_array(list[p][k])
+	return out
 
 
 ## Drops the vertices the chosen level no longer uses.
 func _compact(a: Array) -> Array:
-	var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+	var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX].duplicate()      # packed arrays are shared
 	var map := {}
 	var keep := PackedInt32Array()
 	for q in idx.size():

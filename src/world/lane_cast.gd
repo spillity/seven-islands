@@ -8,14 +8,14 @@ const DEG := PI / 180.0
 
 ## who, reel column, metres from the camera, ground height, yaw
 const PLACES := {
-	"adi": [338, 4.32, 0.15, -78.0],
-	"friend": [690, 4.70, 0.15, 134.0],
-	"cook": [192, 6.22, 0.33, -150.0],
+	"adi": [354, 4.34, 0.15, -58.0],
+	"friend": [714, 4.70, 0.15, 134.0],
+	"cook": [205, 6.40, 0.40, -156.0],
 	"chai": [505, 6.62, 0.36, -156.0],
 	"auntie": [-58, 4.75, 0.15, -78.0],
 	"clerk_a": [826, 10.4, 0.0, -60.0],
 	"clerk_b": [958, 8.85, 0.0, -64.0],
-	"yellow": [1200, 5.0, 0.0, -100.0],
+	"yellow": [1214, 5.0, 0.0, -100.0],
 }
 
 ## Far walkers: crowd mesh, column, depth, yaw, stride phase
@@ -53,23 +53,23 @@ func _dir(p: Node3D, x: float, y: float, z: float) -> Vector3:
 
 
 func _adi(p: PaintedPerson) -> void:
-	p.pose({"_pos": Vector3(0, -0.012, 0), "Spine": Vector3(-3, 0, 1), "Chest": Vector3(-3, -6, 0), "Neck": Vector3(-6, 4, 0), "Head": Vector3(-3, 6, 0),
-		"L_UpperLeg": Vector3(11, 0, 3), "L_LowerLeg": Vector3(-7, 0, 0), "R_UpperLeg": Vector3(-6, 0, -3), "R_LowerLeg": Vector3(-5, 0, 0), "R_Foot": Vector3(6, 0, 0)})
+	p.pose({"_pos": Vector3(0, -0.012, 0), "Spine": Vector3(-3, 0, 1), "Chest": Vector3(-3, -6, 0), "Neck": Vector3(-6, 4, 0), "Head": Vector3(-3, -20, 0),
+		"L_UpperLeg": Vector3(12, 0, 3), "L_LowerLeg": Vector3(-14, 0, 0), "R_UpperLeg": Vector3(-6, 0, -2), "R_LowerLeg": Vector3(-4, 0, 0), "R_Foot": Vector3(6, 0, 0)})
 	p.reach("L", _px(p, 448, 1402, 4.02), _px(p, 380, 1560, 4.0), _dir(p, 0.75, 0.6, -0.1), _dir(p, -0.1, 0.2, -0.9))
 	p.reach("R", _px(p, 452, 1350, 4.42), _px(p, 440, 1560, 4.6), _dir(p, 0.45, 0.85, 0), _dir(p, -0.7, 0.2, 0.6))
 
 
 func _friend(p: PaintedPerson) -> void:
-	p.pose({"Spine": Vector3(5, 0, 0), "Chest": Vector3(4, 0, 0), "Neck": Vector3(3, 0, 0), "Head": Vector3(2, -18, 4),
+	p.pose({"Spine": Vector3(5, 0, 0), "Chest": Vector3(4, 0, 0), "Neck": Vector3(3, 0, 0), "Head": Vector3(11, -4, 4),
 		"L_UpperLeg": Vector3(-3, 0, 3), "R_UpperLeg": Vector3(6, 0, -2), "R_LowerLeg": Vector3(-5, 0, 0)})
 	p.reach("L", _px(p, 682, 1396, 4.32), _px(p, 540, 1520, 4.3), _dir(p, -0.35, 0.85, 0.1), _dir(p, -0.2, 0.2, 0.95))
 	p.reach("R", _px(p, 756, 1436, 4.24), _px(p, 850, 1580, 4.5), _dir(p, -0.85, 0.3, 0.3), _dir(p, -0.3, 0.1, -0.9))
 
 
 func _cook(p: PaintedPerson) -> void:
-	p.pose({"Spine": Vector3(-7, 4, 0), "Chest": Vector3(-5, 4, 0), "Neck": Vector3(-6, 0, 0), "Head": Vector3(-10, -6, 0)})
+	p.pose({"Spine": Vector3(-7, 4, 0), "Chest": Vector3(-5, 4, 0), "Neck": Vector3(-6, 0, 0), "Head": Vector3(-10, 26, 0)})
 	p.reach("L", _px(p, 100, 1190, 5.76), _px(p, 20, 1330, 6.1), _dir(p, 0.55, -0.2, 0.6), _dir(p, 0.1, -1, 0.2))
-	p.reach("R", _px(p, 285, 1330, 5.9), _px(p, 330, 1300, 6.2), _dir(p, 0.1, -0.6, 0.7), _dir(p, 0, -0.7, -0.7))
+	p.reach("R", _px(p, 300, 1300, 6.45), _px(p, 340, 1250, 6.6), _dir(p, 0.1, -0.6, 0.7), _dir(p, 0, -0.7, -0.7))
 
 
 func _chai(p: PaintedPerson) -> void:
@@ -94,7 +94,8 @@ func _clerk_b(p: PaintedPerson) -> void:
 
 
 func _yellow(p: PaintedPerson) -> void:
-	_stride(p, 9.0, 1.0)
+	_stride(p, 6.0, 1.0)
+	p.reach("L", _px(p, 1140, 1640, 4.7), _px(p, 1080, 1500, 5.0), _dir(p, 0.1, -1, 0), _dir(p, 0.3, 0, -1))
 
 
 ## A walking pose: `a` degrees of hip swing, `s` which leg leads.
@@ -136,8 +137,17 @@ func _bridge_crowd() -> void:
 
 func _vehicles() -> void:
 	# the red double-decker crossing behind, and the taxi after it
-	var bus := _vehicle("bus", Vector3(4.78, 0, -29.1), 40.5)
+	var bus := _vehicle("bus", Vector3(4.35, 0, -28.8), 43.0)
 	bus.scale = Vector3.ONE * 1.06
+	# the cabin's dark inside, behind the passengers
+	var dark := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(0.1, 3.5, 8.4)
+	bm.material = PaintedMesh.material("cabin")
+	dark.mesh = bm
+	dark.position = Vector3(0.1, 2.3, 0)
+	dark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	bus.add_child(dark)
 	for deck: float in [0.10, 1.85]:
 		for i in 8:
 			var p := MeshInstance3D.new()
@@ -145,7 +155,7 @@ func _vehicles() -> void:
 			p.position = Vector3(-0.8, deck, -3.6 + i * 1.02 + 0.3 * sin(i * 5.0))
 			p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			bus.add_child(p)
-	_vehicle("taxi", Vector3(5.95, 0, -17.6), -106.0)
+	_vehicle("taxi", Vector3(6.35, 0, -17.6), -122.0)
 
 
 func _vehicle(kind: String, at: Vector3, yaw: float) -> MeshInstance3D:

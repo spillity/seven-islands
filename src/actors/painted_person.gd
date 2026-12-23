@@ -40,12 +40,9 @@ static func create(who: String) -> PaintedPerson:
 	sk.reset_bone_poses()
 	p.add_child(sk)
 	p.skeleton = sk
-	var mi := MeshInstance3D.new()
-	mi.name = "Body"
-	mi.mesh = mesh_of(who)
-	mi.skin = skin
-	mi.skeleton = NodePath("..")
-	sk.add_child(mi)
+	PaintedMesh.place(sk, CAST + who, "Body", func(mi: MeshInstance3D) -> void:
+		mi.skin = skin
+		mi.skeleton = NodePath(".."))
 	return p
 
 

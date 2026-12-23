@@ -42,7 +42,7 @@ def facade(spec):
     chajja/slab spans so the dirt starts where water really falls."""
     w, h = int(FACADE_L * FACADE_PX), int(FACADE_H * FACADE_PX)
     n1, n2, n3 = noise(h, w, (5, 9), 1), noise(h, w, (18, 34), 2), noise(h, w, (60, 90), 3)
-    g = grain(h, w, 4, h * w // 160, (8, 46), 0.75)
+    g = grain(h, w, 4, h * w // 160, (8, 40), 0.5)
     im = mix(np.ones((h, w, 3), np.float32) * rgb(214, 158, 84), rgb(240, 196, 122), np.clip(n1 * 1.3 - 0.2, 0, 1))
     im = mix(im, rgb(186, 124, 66), np.clip(n2 * 1.8 - 1.1, 0, 1) * 0.7)
     im = mix(im, rgb(250, 220, 160), np.clip(n3 * 2.2 - 1.45, 0, 1) * 0.55)
@@ -69,6 +69,7 @@ def facade(spec):
     im = mix(im, rgb(70, 46, 32), np.asarray(cr, np.float32) / 255 * 0.8)
     avg = im.mean((0, 1))
     im = np.clip(avg * np.array([.98, .92, .92]) + (im - avg) * .60, 0, None)
+    im = mix(im, np.repeat(im.mean(-1)[..., None], 3, -1) * rgb(268, 250, 226), .16)
     # black monsoon mould: heavy on the parapet, patchy below every ledge
     y = np.arange(h)[:, None] / FACADE_PX
     m = noise(h, w, (12, 40), 5, 5, .65) * 2.6 - 1.75
@@ -164,8 +165,7 @@ def tarp():
     im = mix(im, rgb(176, 146, 92), gaussian_filter(worn.astype(np.float32), 1.0) * 0.85)
     scuff = np.clip(noise(h, w, (30, 8), 44, 5, 0.7) * 4 - 2.95, 0, 1)
     im = mix(im, rgb(122, 150, 204), scuff * 0.6 * g)
-    weave = (np.indices((h, w)).sum(0) % 6 < 1) * 0.04
-    return im - weave[..., None]
+    return im
 
 
 def steel():
@@ -173,16 +173,17 @@ def steel():
     h, w = 512, 1024
     g = grain(h, w, 50, 11000, (8, 70), 0.85)
     n = noise(h, w, (3, 12), 51)
-    im = mix(np.ones((h, w, 3), np.float32) * rgb(56, 48, 48), rgb(98, 86, 82), n)
+    im = mix(np.ones((h, w, 3), np.float32) * rgb(58, 52, 53), rgb(108, 97, 94), n)
+    im = mix(im, rgb(166, 134, 112), np.clip(noise(h, w, (3, 26), 56, 3, .5) * 2.6 - 1.6, 0, 1) * .34)          # smeared reflections
     col = gaussian_filter(np.random.default_rng(54).random((1, w)), (0, 2.2), mode='wrap')
     col = .5 + (col - .5) * 2.2
-    im *= (0.90 + 0.20 * g)[..., None] * (0.92 + 0.16 * col)[..., None]      # upright brushing
+    im *= (0.90 + 0.20 * g)[..., None] * (0.97 + 0.06 * col)[..., None]      # upright brushing
     glow = np.zeros((h, w), np.float32)
     rng = np.random.default_rng(52)
     yy, xx = np.mgrid[0:h, 0:w]
     for cx, cy, rx, ry, a in ((320, 215, 46, 120, .9), (370, 330, 30, 90, .5), (715, 200, 30, 130, .8), (735, 330, 24, 80, .5), (930, 170, 26, 100, .4), (520, 330, 40, 90, .22), (60, 200, 40, 100, .5)):
         glow = np.maximum(glow, a * np.exp(-(((xx - cx) / rx) ** 2 + ((yy - cy) / ry) ** 2)))
-    glow = np.clip(glow * (0.55 + 0.5 * grain(h, w, 53, 5000, (10, 60), 0.9) + .8 * (col - .5)), 0, 1)
+    glow = np.clip(glow * (0.55 + 0.5 * grain(h, w, 53, 5000, (10, 60), 0.9) + 1.0 * (noise(h, w, (5, 60), 57, 3, .6) - .5)), 0, 1)
     im = mix(im, rgb(232, 172, 112), glow * 0.75)
     im = mix(im, rgb(30, 22, 24), np.clip((yy / h - 0.72) * 2.2, 0, 0.75))
     for x in (235, 560):
@@ -195,9 +196,10 @@ def ground(kind):
     g = grain(s, s, 60, 26000, (8, 60), 0.12)
     n, n2 = noise(s, s, (4, 4), 61), noise(s, s, (22, 14), 62)
     if kind == "tar":
-        im = mix(np.ones((s, s, 3), np.float32) * rgb(82, 70, 78), rgb(116, 98, 100), n)
-        im = mix(im, rgb(56, 47, 56), np.clip(n2 * 2 - 1.2, 0, 1) * 0.6)
-        return gaussian_filter(im * (0.86 + 0.28 * g)[..., None], (.6, 1.6, 0), mode='wrap')
+        im = mix(np.ones((s, s, 3), np.float32) * rgb(88, 76, 80), rgb(108, 92, 93), n)
+        im = mix(im, rgb(60, 51, 57), np.clip(n2 * 2 - 1.2, 0, 1) * 0.28)
+        f = gaussian_filter(np.random.default_rng(63).random((s, s)), (.7, 5), mode='wrap'); f = (f - f.mean()) / f.std()
+        return gaussian_filter(im * (0.90 + 0.20 * g + .055 * f)[..., None], (.5, 1.2, 0), mode='wrap')
     im = mix(np.ones((s, s, 3), np.float32) * rgb(96, 70, 66), rgb(134, 100, 86), n)
     im *= (0.86 + 0.28 * g)[..., None]
     im = mix(im, rgb(52, 36, 38), np.clip(n2 * 2.2 - 1.3, 0, 1) * 0.6)
@@ -217,11 +219,11 @@ def kerb():
     """One black block and one yellow block, chipped (tiles along u)."""
     h, w = 128, 512
     g = grain(h, w, 80, 2200, (5, 30), 0.5)
-    y = mix(np.ones((h, w, 3), np.float32) * rgb(162, 100, 26), rgb(194, 128, 40), noise(h, w, (3, 8), 81))
+    y = mix(np.ones((h, w, 3), np.float32) * rgb(168, 108, 34), rgb(196, 134, 48), noise(h, w, (3, 8), 81))
     k = np.ones((h, w, 3), np.float32) * rgb(48, 38, 38)
-    edge = 256 + (noise(h, 1, (8, 1), 83)[:, 0] * 10 - 5)
+    edge = 256 + (noise(h, 1, (8, 1), 83)[:, 0] * 26 - 13)
     im = mix(k, y, (np.arange(w)[None] > edge[:, None]).astype(np.float32))
-    im = mix(im, rgb(104, 84, 74), np.clip(noise(h, w, (2, 60), 82, 3, 0.7) * 3 - 1.9, 0, 1) * 0.6)
+    im = mix(im, rgb(104, 84, 74), np.clip(noise(h, w, (6, 26), 82, 5, 0.75) * 3.4 - 2.1, 0, 1) * 0.75)
     im *= (0.86 + 0.28 * g)[..., None]
     im[-22:] *= np.linspace(1, 0.5, 22)[:, None, None]
     return im
@@ -276,7 +278,8 @@ def cloth(kind):
     im = np.repeat(v[..., None], 3, -1)
     if kind == "denim":
         t = dabs(s, s, 9000, (6, 26), 152, 0.75, 0.7)
-        im = mix(im * rgb(236, 244, 262), np.float32([0.60, 0.66, 0.76]), np.clip(t * 2 - 1.05, 0, 1) * 0.35)
+        im = mix(im * rgb(236, 244, 262), np.float32([0.60, 0.66, 0.76]), np.clip(t * 2 - .95, 0, 1) * 0.60)
+        im *= (0.80 + 0.40 * dabs(s, s, 5000, (12, 60), 153, .92, .8))[..., None]
     if kind == "plaid":
         i = np.arange(s)
         band = lambda p, w: ((i % p) < w).astype(np.float32)

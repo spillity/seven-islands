@@ -42,12 +42,12 @@ with physics interpolation, `max_fps = 30`.
 - `PlayerInput` is the only way intent reaches the player, taxi and camera.
   Keyboard (`InputSetup`), touch (`TouchControls`) and the bench `Bot` all
   write into it, so the bot exercises the same code a player does.
-- `Humanoid`: 20-bone `Skeleton3D`, skinned greybox mesh, AnimationTree with a
-  1D blend of idle/walk/run. Bone names match a Rigify export so Blender
+- `Humanoid`: 20-bone `Skeleton3D`, skinned greybox mesh, AnimationTree (see
+  "On-foot movement"). Bone names match a Rigify export so Blender
   characters can drop in.
 - `Npc` (CharacterBody3D, wander / idle / flee) and `NpcManager` (keeps 20
   within 60m, recycles, never frees). `Crowd`: one MultiMesh, 150 walkers,
-  limbs swung in `crowd.gdshader`.
+  posed in `crowd.gdshader` from a pose texture.
 - `TrafficManager`: kinematic `AnimatableBody3D` vehicles on lanes, car-ahead
   gap keeping, red-light stops, Bezier turns at junctions, recycling within
   170m of the player.
@@ -267,6 +267,26 @@ tests of a particular model.
   in the way and takes that share of the vehicle's momentum.
 - Tests that play no story: `--crash-bot` (rams everything) and `--drive-bot`
   (drives nine vehicles round the open streets), both with `--new-game`.
+
+## On-foot movement
+
+- `Gait` computes every walk, run and standing habit from a short list of
+  numbers (`STYLES`, `IDLES`): foot path first, then hips and knees by two-bone
+  IK, then pelvis, chest, arms. A planted foot travels back exactly `stride`
+  metres per loop, so feet do not slide. No animation files, no licences. To add
+  a style, add a line there and list it in `WALKS_FOR` for the bodies it suits.
+- `Humanoid` turns styles into clips on first use. All moving clips last one
+  second and stay in step (`gait` blend space, `sync`); `set_speed` sets the
+  `pace` time scale from ground speed over stride length. `set_walk("limp")`
+  swaps the walk, `look()` turns the head, `lean()` tips the body.
+- `Crowd` bakes a body's styles into a 60 px wide half-float texture (20 bones x
+  3 matrix rows, `KEYS + 1` rows per style). Instance custom data is step phase,
+  style A + 32 x style B, tints, and the A to B blend. Carried things (phone,
+  bag, basket, stick) are in every body mesh and hidden by id.
+- Rig naming: `L_` bones are at +X, which is the person's right hand side.
+- `Player` always moves the way Adi faces; the facing turns at a limited rate.
+- Review: `tools/anim/gait_sheet.gd` (pose sheets), `tools/anim/walk_film.gd`
+  (clips). Tests: `tests/unit/test_gait.gd`.
 
 ## Map fixes (Dec 23 2026)
 

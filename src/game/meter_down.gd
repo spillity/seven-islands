@@ -124,7 +124,8 @@ func _spawn_passenger(from: Vector3) -> void:
 		_t = 3.0
 		return
 	if passenger == null:
-		passenger = Humanoid.create(_seed % 8, Humanoid.street_outfit(_seed, _rng))
+		# one of the street people already built: a new body stops the game for 0.1 s
+		passenger = Humanoid.create(_seed % Humanoid.VARIANTS)
 		passenger.name = "Passenger"
 		add_child(passenger)
 	passenger.visible = true

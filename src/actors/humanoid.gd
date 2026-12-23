@@ -216,7 +216,9 @@ static func create(variant: int, colors_override: Variant = []) -> Humanoid:
 	h.skeleton = sk
 	var mi := MeshInstance3D.new()
 	mi.name = "Body"
-	mi.mesh = _build_mesh(spec) if custom else _meshes[variant % VARIANTS]
+	mi.mesh = _made.get(var_to_str(spec).hash(), null) if custom else _meshes[variant % VARIANTS]
+	if mi.mesh == null:
+		mi.mesh = _build_mesh(spec)
 	mi.skin = _skins[body]
 	mi.skeleton = NodePath("..")
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -469,6 +471,19 @@ static func _spec(spec: Variant) -> Dictionary:
 		o["cols"][3] = spec[3]
 		o["cols"][4] = spec[4]
 	return o
+
+
+static var _made := {}              ## outfit hash -> mesh, see mesh_for
+
+
+## The body for an outfit, built once and kept: for people who turn up in the
+## middle of play again and again. Building one takes about 50 ms.
+static func mesh_for(spec: Variant) -> ArrayMesh:
+	var o := _spec(spec)
+	var key := var_to_str(o).hash()
+	if not _made.has(key):
+		_made[key] = _build_mesh(o)
+	return _made[key]
 
 
 static func _build_mesh(spec: Variant) -> ArrayMesh:

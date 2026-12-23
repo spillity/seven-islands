@@ -171,6 +171,7 @@ func step(input: PlayerInput) -> void:
 				_beat = "cut_%s_%d_%d" % [r.mission.id, r.step_index, world.cutscene._i]
 				shot("%s_cut%d" % [r.mission.id, r.step_index])
 			if world.dialogue.showing_choices:
+				shot("%s_cutchoice%d" % [r.mission.id, r.step_index])
 				world.dialogue.advance(_calmest(s))
 			else:
 				world.dialogue.advance()
@@ -500,7 +501,7 @@ func _ride_test(input: PlayerInput, delta: float) -> void:
 	if not rr.is_empty():
 		var f := -sc.global_transform.basis.z
 		var d: int = 1 if f.dot(rr.dir) >= 0.0 else -1
-		var ahead := map.lane_point(rr.e, d, 0, rr.s + 14.0 * d)
+		var ahead := map.lane_point(rr.e, d, 0, rr.s + 14.0 * d) + DriveBot.round_bus(world, sc.global_position, f)
 		var to := ahead - sc.global_position
 		to.y = 0.0
 		input.steer = clampf(sc.global_transform.basis.x.dot(to.normalized()) * 2.5, -1.0, 1.0)

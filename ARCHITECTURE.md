@@ -388,7 +388,8 @@ collision, so before staging a scene `SightWalls` turns the triangles drawn
 within 16 m into a temporary body on layer 1024 that only the director asks
 about. New street art needs nothing extra. In play, awnings are thin boxes on
 layer 512 (`CityCell.SHADE_LAYER`) that only `ShoulderCamera` meets, leaf cards
-fade out within 2.6 m of the lens (`city_cutout.gdshader`), and garden walls
+fade out within 2.6 m of the lens, or about 7 m round the crosshair with a gun
+up (`city_cutout.gdshader`, global `leaf_clear`), and garden walls
 from `Facade.compound` are solid. Places given by `MissionDefs.at` are moved
 out of front yards to the footpath (`MapData.out_of_yard`). Awning and wall
 bodies are part of the cell, so rebake after changing them.

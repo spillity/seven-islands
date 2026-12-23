@@ -58,7 +58,7 @@ const NOTES := {
 		"Box is back. Good.": {"cast": ["Adi", "Bhau", "Juhi"], "marks": {"Adi": [-0.55, 0.1], "Bhau": [0.55, 0.0], "Juhi": [1.5, -0.7]}, "hold": {"Bhau": "box"}, "pose": {"Bhau": "carry"}, "to": "Adi",
 			"act": [[2.4, "nod"], [4.4, "nod"]], "acts": {"Adi": [[0.4, "give"], [3.2, "look_round"]]}, "shot": [[0.0, "master"], [2.2, "close Bhau"], [4.6, "close Adi"]]},
 		"It's a long walk to Chowpatty": {"to": "Adi", "act": [[0.2, "point_away"], [2.0, "shrug"], [3.6, "finger"]], "acts": {"Adi": [[4.2, "nod"]]}, "shot": [[0.0, "medium"], [2.6, "two"]]},
-		"Riders' word, bhai.": {"enter": {"Rider": IN_L}, "run": true, "marks": {"Rider": [-1.55, -0.2]}, "to": "Adi", "hold": {"Rider": "helmet"},
+		"Riders' word, bhai.": {"enter": {"Rider": IN_L}, "run": true, "marks": {"Rider": [-1.55, -0.2]}, "to": "Adi",
 			"act": [[0.8, "salute"], [2.4, "count"], [4.4, "point_away"]], "acts": {"Adi": [[3.0, "heart"]]}, "shot": [[0.0, "wide"], [2.0, "medium Rider"], [4.4, "close Adi"]]},
 		# --- the sea ---
 		"Slowly now. Nobody pushes": {"cast": ["Adi", "Aai", "Bhau", "Juhi", "Tanvi"], "marks": BEACH, "look": {"Adi": [0.3, -6.0, 1.2], "Aai": [0.6, -6.0, 1.2], "Tanvi": [0.0, -6.0, 1.2]},

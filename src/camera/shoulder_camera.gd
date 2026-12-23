@@ -18,6 +18,7 @@ const BUS := {"length": 9.5, "height": 4.0, "side": 0.0, "pitch": -0.17}
 const AIM := {"length": 1.25, "height": 1.58, "side": 0.62, "pitch": -0.05}   ## gun up, over the right shoulder
 const AIM_FOV := 42.0
 const FOV := 56.0
+const LEAVES_CLEAR := 9.0        ## metres of leaves that thin out round the crosshair
 const FOV_FAST := 63.0           ## widens with speed so it feels fast
 
 var target: Node3D
@@ -40,9 +41,11 @@ var _len := 2.2
 var _height := 1.6
 var _side := 0.6
 var _manual_t := 0.0
+var _clear := 0.0
 
 
 func _ready() -> void:
+	RenderingServer.global_shader_parameter_set("leaf_clear", 0.0)
 	name = "CameraRig"
 	top_level = true
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
@@ -77,6 +80,10 @@ func update_camera(delta: float, look: Vector2) -> void:
 	var p := _profile()
 	var want_fov := lerpf(FOV, FOV_FAST, clampf(speed_t, 0.0, 1.0)) if in_car else (AIM_FOV if aiming else FOV)
 	camera.fov = lerpf(camera.fov, want_fov, 1.0 - exp(-(9.0 if aiming else 3.0) * delta))
+	var clear := move_toward(_clear, LEAVES_CLEAR if aiming and not in_car else 0.0, delta * 40.0)
+	if clear != _clear:
+		_clear = clear
+		RenderingServer.global_shader_parameter_set("leaf_clear", clear)
 	var rate := 10.0 if aiming else 4.0
 	_len = lerpf(_len, p.length, 1.0 - exp(-rate * delta))
 	_height = lerpf(_height, p.height, 1.0 - exp(-rate * delta))

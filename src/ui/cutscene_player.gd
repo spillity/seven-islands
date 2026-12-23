@@ -13,7 +13,7 @@ extends Node3D
 
 signal finished(choice: int)
 
-const OFF_MARKS := ["(voice note", "(text", "(call", "(phone", "(missed", "(on a borrowed phone", "(from ", "(in the background"]
+const OFF_MARKS := ["(on the radio", "(voice note", "(text", "(call", "(phone", "(missed", "(on a borrowed phone", "(from ", "(in the background"]
 const READ_MARKS := ["(text", "(missed"]
 ## What to try, in order, when a shot has no clear view.
 const INSTEAD := {"wide": ["master", "ots", "medium"], "master": ["wide", "ots", "medium"], "two": ["master", "profile", "medium"], "high": ["master"],
@@ -53,6 +53,7 @@ var _moves: Array = []          ## [[second, who, move]...]
 var _speaker := ""
 var _listener := ""
 var _line_n := 0
+var _recast_beat := -1           ## beat whose people have been put on their marks
 var _same := 0                  ## lines in a row by the same person
 var _shot := {}
 var _shot_t := 0.0
@@ -121,12 +122,14 @@ func play(step: Dictionary, box: DialogueBox, mission := "") -> void:
 	_coda = false
 	_asked = false
 	_line_n = 0
+	_recast_beat = -1
 	_speaker = ""
 	_same = 0
 	if not _staged:
 		shot_log.clear()
 	_rng.seed = (mission + str(step.get("speaker", ""))).hash()
 	active = true
+	RenderingServer.global_shader_parameter_set("leaf_clear", 0.0)
 	if _prev_cam == null:
 		_prev_cam = get_viewport().get_camera_3d()
 	_bars.visible = true
@@ -464,8 +467,29 @@ static func _pt(v: Variant) -> Variant:
 	return Vector2(v[0], v[1]) if v is Array else v
 
 
+## A new part of the story on the same ground: over the cut, the people it
+## names are on their marks and nobody is left standing from before.
+func _recast(n: Dictionary) -> void:
+	_recast_beat = _i
+	for a in stage.present():
+		if a.borrowed or n.get("enter", {}).has(a.who) or n.get("exit", {}).has(a.who):
+			continue
+		if not n.cast.has(a.who):
+			stage.drop(a.who)
+	for w: String in n.cast:
+		if n.get("enter", {}).has(w):
+			continue
+		var m = _pt(n.get("marks", {}).get(w))
+		if stage.get_actor(w) == null:
+			stage.bring(w, m)
+		elif m != null and not stage.get_actor(w).borrowed:
+			stage.put(w, m)
+
+
 ## Moves around the stage, things in hands, held poses.
 func _blocking(n: Dictionary) -> void:
+	if n.has("cast") and _recast_beat != _i and n == SceneBook.note(_mission, String(_beats[_i].lines[0][1])):
+		_recast(n)
 	for v in n.get("park", {}):
 		var p: Array = n.park[v]
 		stage.park(v, p[0], p[1], p[2], p[3] if p.size() > 3 else 0.0)
@@ -511,7 +535,7 @@ func _hear(who: String, text: String) -> void:
 	var read := who in ["ZipZap"]
 	for m in READ_MARKS:
 		read = read or text.begins_with(m)
-	if who == "Radio":
+	if who == "Radio" or text.begins_with("(on the radio"):
 		return
 	_on_phone = true
 	a.hold("phone")

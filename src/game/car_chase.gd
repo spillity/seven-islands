@@ -30,6 +30,7 @@ var _burst := 0.0
 var _burst_cool := 0.0
 var _bursts := 0
 var _body: AnimatableBody3D
+var driver: Humanoid           ## the son at the wheel
 
 
 func setup(points: Array, chaser: Node3D) -> void:
@@ -56,10 +57,11 @@ func _ready() -> void:
 	var mesh := MeshInstance3D.new()
 	mesh.mesh = VehicleMeshes.get_mesh(CAR, VehicleMeshes.GETAWAY_RED)
 	_body.add_child(mesh)
-	var h := Humanoid.create(3, [Color(0.5, 0.35, 0.25), Color(0.75, 0.7, 0.9), Color(0.1, 0.1, 0.12), Color(0.05, 0.05, 0.05), Color(0.15, 0.1, 0.08)])
+	var h := SceneCast.create("Builder's son")
 	var seat := RoadTraffic.driver_seat(CAR)
 	h.position = Vector3(seat.x, seat.y - h.seat_height(), seat.z)
 	h.set_state("drive")
+	driver = h
 	_body.add_child(h)
 	add_child(_body)
 	_place()

@@ -381,6 +381,31 @@ func take(c: Car) -> Dictionary:
 	return out
 
 
+## Sends every vehicle within `r` of `p` round the corner, so a scene can be
+## played there. Only call it on a cut: they go at once.
+func clear_around(p: Vector3, r: float) -> void:
+	for c in cars:
+		if c.body.global_position.distance_to(p) < r:
+			_spawn(c, SPAWN_MIN)
+
+
+## Vehicles standing inside each other (two that met at a dead end) within `r`:
+## one of each pair goes back into the flow elsewhere. For cuts and loads.
+func untangle(p: Vector3, r: float) -> void:
+	for i in cars.size():
+		var a := cars[i]
+		var pa: Vector3 = a.body.global_position
+		if pa.distance_to(p) > r:
+			continue
+		for j in i:
+			var b := cars[j]
+			var rel: Vector3 = b.body.global_position - pa
+			var f := -a.body.global_transform.basis.z
+			if absf(rel.dot(f)) < (a.length + b.length) * 0.45 and absf(rel.cross(f).y) < 1.5:
+				_spawn(a, SPAWN_MIN)
+				break
+
+
 func _drive(c: Car, delta: float) -> void:
 	if c.walker and c.driver:
 		c.driver.set_speed(c.speed)

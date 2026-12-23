@@ -51,7 +51,6 @@ func setup(open_month: int) -> void:
 	_body.name = "TransitCollision"
 	_body.collision_layer = 1
 	_body.collision_mask = 0
-	add_child(_body)
 	_hash_lines()
 	for l in net.lines:
 		_build_line(l)
@@ -64,6 +63,9 @@ func setup(open_month: int) -> void:
 		mi.mesh = (cell.mb as MeshBuilder).build(WorldMaterials.world())
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		cell.node.add_child(mi)
+	# last: a body already in the world is rebuilt for every shape it is given,
+	# which took a minute for the thousands of walls along the lines
+	add_child(_body)
 	set_month(open_month)
 
 
@@ -560,3 +562,4 @@ func _build_stop(i: int) -> void:
 	node.add_child(nums)
 	for x: float in [-2.0, 2.0]:
 		_solid(Transform3D(bas, p - face * 0.3 + bas * Vector3(x, 1.3, -0.55)), Vector3(0.1, 2.6, 0.1))
+		Footways.note(["post", p - face * 0.3 + bas * Vector3(x, 0, -0.55)])

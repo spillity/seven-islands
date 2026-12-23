@@ -1,0 +1,175 @@
+extends RefCounted
+## Stage directions for the finale, a4_visarjan (story/act4.gd). See SceneBook.
+##
+## After the ending, any mix of callbacks can follow on one stage. So whoever
+## speaks comes to the front beside Adi, the family steps back to fixed places
+## behind (`go` does nothing for somebody who is not there) and visitors from
+## outside the family walk off when the next person comes.
+
+const FRONT := [0.62, 0.0]
+const IN_R := [4.6, -0.3]
+const IN_L := [-4.6, -0.6]
+const AAI := [1.65, -0.55]
+const JUHI := [-1.6, -0.55]
+const BHAU := [1.0, -1.35]
+const TANVI := [-0.15, -1.2]
+const OFF := [5.2, -0.5]
+const BEACH := {"Adi": [-0.62, 0.1], "Aai": [0.45, -0.05], "Bhau": [1.5, -0.5], "Juhi": [-1.55, -0.55], "Tanvi": [-0.25, -1.1]}
+
+const NOTES := {
+	"a4_visarjan": {
+		# --- the mills ---
+		"Old mill gate. My father": {"act": [[0.2, "point_away"], [2.6, "heart"]], "look": {"Adi": "Bhau"}, "shot": [[0.0, "master"], [2.2, "medium"], [4.6, "close Adi"]]},
+		"Today the chimney doesn't": {"act": [[0.2, "look_up"], [2.0, "shake"], [3.0, "point_away"]], "acts": {"Juhi": [[2.0, "look_up"]]}, "shot": [[0.0, "close"], [3.0, "two"]]},
+		"Gulal, flowers, a thousand": {"to": "Adi", "act": [[0.2, "open"], [2.2, "point"], [4.4, "open_l"]], "acts": {"Adi": [[2.8, "scratch"]]},
+			"shot": [[0.0, "medium"], [2.6, "close Adi"], [4.6, "close Juhi"]]},
+		"I AM filming this": {"to": "Adi", "hold": {"Aai": "phone"}, "pose": {"Aai": "film"}, "acts": {"Adi": [[2.4, "wobble"], [3.8, "laugh"]]}, "shot": [[0.0, "medium"], [2.0, "close Adi"], [3.6, "close Aai"]]},
+		"Aai, you're on the front": {"to": "Aai", "act": [[0.2, "point"], [2.0, "laugh"]], "acts": {"Aai": [[1.4, "tilt"]], "Juhi": [[2.2, "laugh"]]}, "shot": [[0.0, "close"], [2.0, "close Aai"], [3.2, "master"]], "after": 0.5},
+		"Dhols up. Tashas ready": {"pose": {"Aai": "", "Bhau": ""}, "hold": {"Aai": "", "Bhau": "sticks"}, "act": [[0.1, "beat"], [1.8, "point_away"], [3.6, "chop"]], "acts": {"Adi": [[4.2, "nod"]], "Juhi": [[4.4, "clap"]]},
+			"shot": [[0.0, "low"], [2.4, "master"], [4.6, "close Bhau"]], "after": 0.6},
+		# --- the collection box ---
+		"Adi. ADI. The collection": {"cast": ["Adi", "Juhi", "Bhau"], "marks": {"Adi": [-0.6, 0.1], "Juhi": [0.6, 0.0], "Bhau": [1.5, -0.8]}, "to": "Adi",
+			"act": [[0.0, "come"], [1.6, "point_away"], [3.8, "point_away"]], "acts": {"Adi": [[2.0, "look_round"]]}, "shot": [[0.0, "master"], [1.8, "close Juhi"], [4.6, "close Adi"]]},
+		"Raju? On Visarjan?": {"act": [[0.2, "both"], [2.4, "shake"], [4.0, "facepalm"]], "shot": [[0.0, "close"], [3.6, "two"]]},
+		"Go. I'll cover your side": {"to": "Adi", "act": [[0.1, "point_away"], [2.0, "heart"], [3.8, "chop"]], "acts": {"Adi": [[4.2, "nod"]]}, "shot": [[0.0, "medium"], [3.0, "close Bhau"], [5.6, "close Adi"]]},
+		# --- Raju, cornered ---
+		"Ok ok ok! Stop!": {"cast": ["Adi", "Raju"], "marks": {"Adi": [-0.65, 0.1], "Raju": [0.65, 0.0]}, "hold": {"Raju": "box"}, "pose": {"Raju": "carry"},
+			"act": [[0.0, "recoil"], [1.6, "shake"]], "acts": {"Adi": [[0.2, "pant"]]}, "shot": [[0.0, "master"], [1.8, "close Raju"]]},
+		"You stole a mandal's box": {"act": [[0.2, "point"], [2.0, "shake"]], "shot": "close"},
+		"KhataKhat fired me!": {"act": [[0.2, "shake"], [2.2, "wobble"], [4.4, "look_up"], [6.0, "shake"]], "acts": {"Adi": [[3.4, "tilt"]]},
+			"shot": [[0.0, "medium"], [2.6, "close Raju"], [5.0, "close Adi"], [6.6, "tight Raju"]]},
+		"No salary, no incentive": {"pose": {"Raju": "carry"}, "act": [[0.2, "shake"], [3.0, "sigh"], [5.4, "look_down"]], "acts": {"Adi": [[4.4, "sigh"]]},
+			"shot": [[0.0, "close"], [3.4, "close Adi"], [5.4, "medium Raju"]]},
+		"So you thought, let me": {"act": [[0.2, "open"], [2.0, "point_away"]], "acts": {"Raju": [[2.6, "look_round"]]}, "shot": [[0.0, "medium"], [2.6, "two"]]},
+		"In hindsight, the planning": {"act": [[0.2, "wobble"], [1.4, "look_down"]], "shot": [[0.0, "tight"], [1.8, "close Adi"]], "after": 0.5},
+		# let him go
+		"You're... letting me go": {"to": "Adi", "go": {"Raju": [0.5, 0.0], "Adi": [-0.5, 0.1]}, "act": [[0.4, "give"], [2.6, "tilt"]], "shot": [[0.0, "two"], [1.8, "close Raju"]]},
+		"I grabbed it back": {"hold": {"Raju": "", "Adi": "box"}, "pose": {"Raju": "", "Adi": "carry"}, "act": [[1.6, "nod"]], "acts": {"Raju": [[2.4, "facepalm"]]}, "shot": [[0.0, "medium"], [2.2, "close Raju"]]},
+		"Hero. Honestly.": {"act": [[0.0, "salute"], [2.0, "shake"], [3.6, "wave"]], "acts": {"Adi": [[2.8, "laugh"]]}, "shot": [[0.0, "close"], [2.8, "two"]], "after": 0.5},
+		# or hand him to Shinde
+		"Collection box thief": {"enter": {"Havaldar Shinde": IN_R}, "marks": {"Havaldar Shinde": [1.55, -0.45]}, "to": "Raju", "hold": {"Raju": "", "Havaldar Shinde": "box"}, "pose": {"Raju": "sad", "Havaldar Shinde": "carry"},
+			"acts": {"Raju": [[1.2, "recoil"]], "Havaldar Shinde": [[3.0, "shake"]]}, "shot": [[0.0, "wide"], [2.2, "close Havaldar Shinde"], [4.8, "close Raju"]]},
+		"Saheb, can I at least": {"to": "Havaldar Shinde", "act": [[0.2, "namaste"], [2.2, "open"]], "shot": "close"},
+		"You'll carry water for": {"to": "Adi", "hold": {"Havaldar Shinde": "", "Adi": "box"}, "pose": {"Havaldar Shinde": "back", "Adi": "carry"},
+			"act": [[0.2, "finger"], [3.0, "point_away"], [5.0, "wave"]], "acts": {"Raju": [[1.2, "sigh"]], "Adi": [[3.4, "look_round"]]},
+			"shot": [[0.0, "medium"], [1.8, "close Raju"], [3.4, "close Havaldar Shinde"], [5.4, "close Adi"]]},
+		# --- the box comes home ---
+		"Box is back. Good.": {"cast": ["Adi", "Bhau", "Juhi"], "marks": {"Adi": [-0.55, 0.1], "Bhau": [0.55, 0.0], "Juhi": [1.5, -0.7]}, "hold": {"Bhau": "box"}, "pose": {"Bhau": "carry"}, "to": "Adi",
+			"act": [[2.4, "nod"], [4.4, "nod"]], "acts": {"Adi": [[0.4, "give"], [3.2, "look_round"]]}, "shot": [[0.0, "master"], [2.2, "close Bhau"], [4.6, "close Adi"]]},
+		"It's a long walk to Chowpatty": {"to": "Adi", "act": [[0.2, "point_away"], [2.0, "shrug"], [3.6, "finger"]], "acts": {"Adi": [[4.2, "nod"]]}, "shot": [[0.0, "medium"], [2.6, "two"]]},
+		"Riders' word, bhai.": {"enter": {"Rider": IN_L}, "run": true, "marks": {"Rider": [-1.55, -0.2]}, "to": "Adi", "hold": {"Rider": "helmet"},
+			"act": [[0.8, "salute"], [2.4, "count"], [4.4, "point_away"]], "acts": {"Adi": [[3.0, "heart"]]}, "shot": [[0.0, "wide"], [2.0, "medium Rider"], [4.4, "close Adi"]]},
+		# --- the sea ---
+		"Slowly now. Nobody pushes": {"cast": ["Adi", "Aai", "Bhau", "Juhi", "Tanvi"], "marks": BEACH, "look": {"Adi": [0.3, -6.0, 1.2], "Aai": [0.6, -6.0, 1.2], "Tanvi": [0.0, -6.0, 1.2]},
+			"act": [[0.2, "stop"], [2.4, "heart"], [4.2, "namaste"]], "shot": [[0.0, "wide"], [2.2, "medium Bhau"], [4.6, "master"]], "after": 0.8},
+		"Every year I cry here": {"to": "Adi", "pose": {"Aai": "cry"}, "act": [[2.0, "wipe"]], "acts": {"Adi": [[2.6, "heart"]]}, "shot": [[0.0, "close"], [2.4, "tight Aai"]], "after": 0.8},
+		"Look at that sun": {"cast": ["Adi", "Aai", "Bhau", "Juhi", "Tanvi"], "marks": BEACH, "to": "Adi", "pose": {"Aai": "clasp"}, "act": [[0.1, "point_away"], [2.2, "shake"]],
+			"look": {"Juhi": [-6.0, -5.0, 3.0], "Aai": [-6.0, -5.0, 3.0]}, "shot": [[0.0, "master"], [1.8, "close Juhi"]]},
+		"Everything here is too much": {"to": "Juhi", "act": [[0.2, "open"], [2.0, "nod"]], "shot": [[0.0, "medium"], [2.0, "two"]], "after": 1.0},
+		# --- the question ---
+		"So. Visarjan. Sea, sunset": {"cast": ["Adi", "Aai", "Bhau", "Juhi", "Tanvi"], "marks": BEACH, "to": "Adi", "pose": {"Aai": "hips"},
+			"act": [[0.6, "count"], [2.4, "count"], [4.2, "count"], [6.0, "point_away"]], "acts": {"Bhau": [[6.4, "wipe"]]},
+			"shot": [[0.0, "master"], [2.4, "medium Aai"], [4.4, "close Tanvi"], [6.0, "close Bhau"]]},
+		"Present.": {"to": "Aai", "act": "salute", "shot": "medium"},
+		"You promised an answer": {"to": "Adi", "act": [[0.2, "finger"], [2.2, "point"]], "acts": {"Adi": [[2.6, "look_down"]]}, "shot": [[0.0, "close"], [2.4, "tight Aai"]], "after": 0.6},
+		"ZipZap offered me hub": {"to": "Aai", "pose": {"Aai": ""}, "act": [[0.2, "count"], [2.4, "count"], [4.4, "open"]], "acts": {"Aai": [[3.0, "nod"]]},
+			"shot": [[0.0, "medium"], [2.6, "close Aai"], [4.8, "close Adi"]]},
+		"Pinto messaged too": {"to": "Aai", "act": [[0.2, "open_l"], [2.4, "wobble"], [4.6, "wobble"], [6.0, "shrug"]], "acts": {"Aai": [[3.0, "recoil"]], "Bhau": [[4.0, "shake"]]},
+			"shot": [[0.0, "close"], [3.0, "close Aai"], [4.8, "medium Adi"]]},
+		"And there's the film school": {"to": "Adi", "hold": {"Juhi": "paper"}, "act": [[0.4, "give"], [3.0, "point"], [5.0, "point_self"]], "acts": {"Adi": [[2.4, "look_down"], [3.8, "scratch"]]},
+			"shot": [[0.0, "medium"], [2.6, "close Adi"], [4.4, "close Juhi"], [6.6, "master"]]},
+		"Dada, whatever it is": {"to": "Adi", "act": [[0.2, "stop"], [2.2, "count"], [4.0, "namaste"]], "acts": {"Adi": [[3.6, "sigh"]]}, "shot": [[0.0, "close"], [2.6, "close Adi"], [4.4, "master"]], "after": 0.8},
+		# --- ending: family ---
+		"CONGRATULATIONS, HUB SUPERVISOR": {"cast": ["Adi"], "marks": {"Adi": [0.0, 0.0]}, "shot": [[0.0, "wide Adi"], [2.4, "medium Adi"]]},
+		"I have a lanyard": {"pose": {"Adi": ""}, "hold": {"Adi": ""}, "act": [[0.0, "point_self"], [1.6, "open"], [3.2, "both"], [4.6, "salute"]], "shot": [[0.0, "medium"], [2.4, "close"], [4.4, "low"]], "after": 0.6},
+		"Last instalment. KhataKhat": {"cast": ["Adi", "Aai", "Tanvi"], "marks": {"Adi": [-0.7, 0.1], "Tanvi": [0.4, 0.0], "Aai": [1.4, -0.5]}, "to": "Aai", "hold": {"Tanvi": "phone"}, "pose": {"Tanvi": "phone"},
+			"act": [[1.4, "open_l"], [3.4, "wave"]], "acts": {"Adi": [[2.0, "sigh"], [3.8, "laugh"]], "Aai": [[2.6, "heart"]]}, "shot": [[0.0, "master"], [1.8, "close Tanvi"], [4.0, "close Adi"]]},
+		"Frame that screenshot": {"to": "Tanvi", "pose": {"Aai": "", "Tanvi": ""}, "hold": {"Tanvi": ""}, "act": [[0.2, "point"], [2.0, "point_away"], [3.6, "wipe"]], "acts": {"Tanvi": [[2.4, "laugh"]]},
+			"shot": [[0.0, "medium"], [2.6, "close Aai"], [4.0, "master"]], "after": 0.8},
+		"You're good at it, you know": {"cast": ["Adi", "Juhi"], "marks": {"Adi": [-0.5, 0.05], "Juhi": [0.55, 0.0]}, "look": {"Juhi": [0.0, 6.0, 1.4]}, "act": [[1.8, "nod"]], "shot": [[0.0, "wide"], [1.8, "close Juhi"]], "after": 0.6},
+		"Some nights I still look": {"to": "Juhi", "look": {"Adi": [-6.0, 2.0, 2.0]}, "act": [[0.4, "look_up"], [2.6, "sigh"], [4.6, "heart"]], "acts": {"Juhi": [[5.0, "nod"]]},
+			"shot": [[0.0, "medium"], [2.2, "tight Adi"], [4.6, "two"]], "after": 1.0},
+		"You chose us.": {"cast": ["Adi", "Aai"], "marks": {"Adi": [-0.55, 0.1], "Aai": [0.55, 0.0]}, "to": "Adi", "act": [[0.4, "heart"], [2.8, "wobble"], [4.4, "finger"]],
+			"shot": [[0.0, "master"], [1.8, "close Aai"], [4.2, "close Adi"], [6.0, "tight Aai"]]},
+		"Sundays are for the dhol": {"to": "Aai", "go": {"Adi": [-0.4, 0.08]}, "act": [[0.2, "count"], [2.0, "wave_off"]], "acts": {"Aai": [[2.4, "pat"], [3.8, "laugh"]]}, "shot": [[0.0, "close"], [2.4, "two"]], "after": 0.8},
+		# --- ending: Pinto ---
+		"Partner! Welcome to the setting": {"cast": ["Adi", "Pinto"], "marks": {"Adi": [-0.6, 0.1], "Pinto": [0.55, 0.0]}, "hold": {"Pinto": "paper"}, "pose": {"Pinto": ""},
+			"act": [[0.0, "both"], [2.4, "give"], [5.0, "point"]], "acts": {"Adi": [[3.4, "look_down"]]}, "shot": [[0.0, "master"], [2.0, "close Pinto"], [4.2, "hands Pinto"], [5.4, "medium Pinto"]]},
+		"Consultant of what": {"hold": {"Pinto": "", "Adi": "paper"}, "pose": {"Adi": "hold"}, "act": [[0.0, "take"], [1.3, "tilt"]], "shot": "close"},
+		"Of not asking that question": {"act": [[0.0, "finger"], [1.8, "pat"]], "go": {"Pinto": [0.0, 0.05]}, "acts": {"Adi": [[2.0, "look_down"]]}, "shot": [[0.0, "tight"], [1.8, "two"]], "after": 0.8},
+		"Debt cleared. In one go": {"cast": ["Tanvi", "Aai"], "marks": {"Tanvi": [-0.6, 0.0], "Aai": [0.6, 0.0]}, "to": "Aai", "hold": {"Tanvi": "phone"}, "pose": {"Tanvi": "phone", "Aai": "cross"},
+			"act": [[1.8, "shrug"]], "shot": [[0.0, "master"], [1.8, "close Tanvi"], [3.2, "close Aai"]], "after": 0.6},
+		"New fridge, new phone": {"to": "Tanvi", "pose": {"Aai": "clasp", "Tanvi": "sad"}, "hold": {"Tanvi": ""}, "act": [[0.2, "count"], [3.4, "look_down"], [5.4, "wipe"]],
+			"look": {"Aai": [3.0, 1.0, 1.4]}, "shot": [[0.0, "medium"], [2.6, "close Aai"], [5.0, "close Tanvi"], [6.6, "tight Aai"]], "after": 1.2},
+		"You look rich, Adi": {"cast": ["Adi", "Juhi"], "marks": {"Adi": [-0.55, 0.1], "Juhi": [0.55, 0.0]}, "pose": {"Adi": "pocket"}, "act": [[0.4, "tilt"], [3.0, "shake"]],
+			"shot": [[0.0, "master"], [1.6, "close Juhi"], [3.6, "close Adi"]]},
+		"One more year. Then": {"look": {"Adi": [-5.0, 3.0, 0.8]}, "act": [[0.2, "look_down"], [2.2, "shrug"]], "shot": [[0.0, "medium"], [2.4, "tight"]]},
+		"Pinto says a lot of things": {"act": [[0.2, "shake"]], "shot": [[0.0, "close"], [1.4, "close Adi"]], "after": 1.4},
+		"I'm not going to shout": {"cast": ["Adi", "Aai"], "marks": {"Adi": [-0.55, 0.1], "Aai": [0.55, 0.0]}, "to": "Adi", "pose": {"Aai": "clasp"}, "act": [[0.4, "shake"], [3.0, "heart"]],
+			"shot": [[0.0, "master"], [1.8, "close Aai"], [4.0, "tight Aai"]], "after": 0.8},
+		"Aai, it's fine. It's all": {"act": [[0.2, "wave_off"], [1.8, "shrug"]], "acts": {"Aai": [[2.0, "look_down"]]}, "shot": [[0.0, "close"], [2.2, "close Aai"]]},
+		"Settings change, beta": {"go": {"Aai": [0.05, 0.05], "Adi": [-0.45, 0.1]}, "act": [[1.0, "pat"], [3.6, "finger"]], "acts": {"Adi": [[3.0, "look_down"]]},
+			"shot": [[0.0, "two"], [2.0, "close Aai"], [4.0, "tight Adi"]], "after": 1.4},
+		# --- ending: own path ---
+		"New AD trainee!": {"cast": ["Adi", "Mehta-sir"], "marks": {"Adi": [-0.6, 0.1], "Mehta-sir": [0.6, 0.0]}, "hold": {"Mehta-sir": "walkie"}, "pose": {"Mehta-sir": ""},
+			"act": [[0.0, "point"], [1.8, "give"], [3.6, "count"], [5.4, "chop"]], "acts": {"Adi": [[4.0, "nod"]]}, "shot": [[0.0, "master"], [2.0, "medium Mehta-sir"], [4.4, "close Adi"], [5.8, "close Mehta-sir"]]},
+		"Sir, I did ten-minute": {"hold": {"Mehta-sir": "", "Adi": "walkie"}, "pose": {"Mehta-sir": "hips", "Adi": "hold"}, "act": [[0.0, "take"], [1.6, "shake"], [3.2, "salute"]], "acts": {"Mehta-sir": [[3.4, "laugh"]]},
+			"shot": [[0.0, "close"], [3.0, "two"]], "after": 0.6},
+		"Rolling! ...Adi, you just": {"cast": ["Adi", "Juhi"], "marks": {"Adi": [-0.55, 0.1], "Juhi": [0.6, 0.0]}, "hold": {"Adi": "walkie", "Juhi": "clipboard"}, "pose": {"Adi": "hold"},
+			"act": [[0.0, "chop"], [2.0, "tilt"], [3.4, "laugh"]], "acts": {"Adi": [[2.4, "recoil"]]}, "shot": [[0.0, "master"], [1.8, "close Juhi"], [4.0, "close Adi"]]},
+		"Muscle memory.": {"act": [[0.2, "scratch"], [1.8, "wobble"]], "acts": {"Juhi": [[1.6, "laugh"]]}, "shot": [[0.0, "close"], [1.8, "two"]], "after": 0.5},
+		"Instalment from Dada's stipend": {"cast": ["Adi", "Aai", "Tanvi"], "marks": {"Adi": [-0.6, 0.1], "Aai": [0.6, 0.0], "Tanvi": [1.5, -0.7]}, "to": "Aai", "hold": {"Tanvi": "phone"}, "pose": {"Tanvi": "phone"},
+			"act": [[0.4, "point"], [2.2, "point_self"], [3.8, "nod"]], "shot": [[0.0, "master"], [1.8, "close Tanvi"], [3.6, "close Adi"]]},
+		"Night shoots, day classes": {"to": "Adi", "pose": {"Aai": "", "Tanvi": ""}, "hold": {"Tanvi": ""}, "go": {"Aai": [-0.1, 0.05]}, "act": [[0.2, "count"], [3.0, "finger"], [4.6, "wipe"], [6.2, "pat"]],
+			"acts": {"Adi": [[6.4, "recoil"]], "Tanvi": [[6.6, "laugh"]]}, "shot": [[0.0, "medium"], [2.4, "close Adi"], [4.2, "tight Aai"], [6.2, "two"]], "after": 0.8},
+		"First film, I'll direct": {"cast": ["Adi", "Juhi"], "marks": {"Adi": [-0.55, 0.1], "Juhi": [0.55, 0.0]}, "to": "Adi", "act": [[0.4, "point_self"], [2.0, "point"], [3.8, "laugh"]], "acts": {"Adi": [[2.6, "tilt"]]},
+			"shot": [[0.0, "master"], [1.8, "close Juhi"], [3.6, "close Adi"], [5.0, "two"]]},
+		"Deal. Call sheet says chai": {"to": "Juhi", "go": {"Adi": [-0.4, 0.08]}, "act": [[0.0, "give"], [1.8, "count"]], "acts": {"Juhi": [[0.2, "give"], [3.0, "laugh"]]}, "shot": [[0.0, "two"], [2.0, "close Adi"], [3.8, "close Juhi"]], "after": 0.8},
+		# --- callbacks: whoever remembers ---
+		"In June you said": {"enter": {"Aai": IN_R}, "marks": {"Aai": FRONT}, "go": {"Juhi": JUHI, "Bhau": BHAU, "Tanvi": TANVI}, "to": "Adi", "pose": {"Aai": "clasp"},
+			"act": [[1.0, "finger"], [3.6, "shake"], [5.4, "heart"]], "acts": {"Adi": [[5.8, "look_down"]]}, "shot": [[0.0, "medium"], [2.8, "close Aai"], [5.0, "close Adi"], [6.6, "tight Aai"]], "after": 1.0},
+		"Sunday morning, my apprentice": {"enter": {"Pandu-kaka": IN_R}, "marks": {"Pandu-kaka": FRONT}, "go": {"Aai": AAI, "Juhi": JUHI, "Bhau": BHAU, "Tanvi": TANVI}, "to": "Adi", "hold": {"Pandu-kaka": "chai"}, "pose": {"Pandu-kaka": "hold"},
+			"act": [[3.8, "nod"], [5.4, "shake"]], "acts": {"Adi": [[5.8, "scratch"]]}, "shot": [[0.0, "medium"], [2.8, "close Pandu-kaka"], [5.4, "close Adi"]]},
+		"Forty years and you're": {"to": "Pandu-kaka", "act": [[0.2, "both"], [1.8, "laugh"]], "acts": {"Pandu-kaka": [[2.0, "laugh"]]}, "shot": [[0.0, "close"], [2.0, "two"]]},
+		"Every Thursday, like you": {"enter": {"Bhau": IN_R}, "marks": {"Bhau": FRONT}, "go": {"Aai": AAI, "Juhi": JUHI, "Tanvi": TANVI}, "exit": {"Pandu-kaka": OFF}, "to": "Adi", "pose": {"Bhau": "cross"},
+			"act": [[1.2, "nod"], [2.6, "point"], [4.2, "look_up"]], "acts": {"Adi": [[3.0, "recoil"]]}, "shot": [[0.0, "medium"], [2.4, "close Bhau"], [4.2, "close Adi"]]},
+		"That first money you gave": {"enter": {"Tanvi": IN_L}, "marks": {"Tanvi": [0.3, 0.0]}, "go": {"Aai": AAI, "Juhi": JUHI, "Bhau": BHAU}, "exit": {"Pandu-kaka": OFF}, "to": "Adi",
+			"act": [[1.4, "tilt"], [3.6, "shake"], [5.4, "point_self"], [7.0, "finger"]], "acts": {"Adi": [[4.6, "heart"], [6.4, "wipe"]]},
+			"shot": [[0.0, "medium"], [2.4, "close Tanvi"], [4.8, "tight Adi"], [7.0, "close Tanvi"]], "after": 1.0},
+		"You know that cut you kept": {"enter": {"Juhi": IN_L}, "marks": {"Juhi": FRONT}, "go": {"Aai": AAI, "Bhau": BHAU, "Tanvi": TANVI}, "exit": {"Pandu-kaka": OFF}, "to": "Adi",
+			"act": [[1.0, "tilt"], [3.6, "look_round"]], "acts": {"Adi": [[4.0, "look_down"]]}, "shot": [[0.0, "medium"], [2.4, "close Juhi"], [4.4, "close Adi"]]},
+		"Habit.": {"to": "Juhi", "act": "shrug", "shot": "close"},
+		"Guilt is also a habit": {"to": "Adi", "act": [[0.1, "finger"]], "shot": [[0.0, "tight"], [1.6, "close Adi"]], "after": 0.8},
+		"You told me the truth": {"enter": {"Havaldar Shinde": IN_R}, "marks": {"Havaldar Shinde": FRONT}, "go": {"Aai": AAI, "Juhi": JUHI, "Bhau": BHAU, "Tanvi": TANVI}, "exit": {"Pandu-kaka": OFF}, "to": "Adi", "pose": {"Havaldar Shinde": "back"},
+			"act": [[2.4, "nod"], [5.0, "look_down"], [7.0, "salute"]], "acts": {"Adi": [[3.4, "heart"]]}, "shot": [[0.0, "medium"], [2.8, "close Havaldar Shinde"], [5.0, "close Adi"], [6.8, "medium Havaldar Shinde"]], "after": 0.8},
+		"You don't talk about August": {"enter": {"Juhi": IN_L}, "marks": {"Juhi": FRONT}, "go": {"Aai": AAI, "Bhau": BHAU, "Tanvi": TANVI}, "exit": {"Pandu-kaka": OFF, "Havaldar Shinde": OFF}, "to": "Adi", "pose": {"Juhi": "clasp"},
+			"act": [[1.0, "look_down"], [3.0, "shake"]], "acts": {"Adi": [[1.8, "look_down"]]}, "shot": [[0.0, "medium"], [1.8, "close Juhi"], [3.8, "close Adi"]], "after": 0.6},
+		"Just... don't carry it": {"act": [[0.4, "heart"], [2.8, "point_away"]], "look": {"Adi": [-5.0, 2.0, 0.6]}, "shot": [[0.0, "close"], [2.6, "close Adi"], [4.6, "tight Juhi"]], "after": 0.8},
+		"(Some things don't float": {"pose": {"Juhi": ""}, "look": {"Adi": [-5.0, 2.0, 0.2]}, "act": [[0.3, "look_down"]], "shot": [[0.0, "tight"]], "before": 0.6, "after": 1.6},
+		"That night at the dock": {"enter": {"Havaldar Shinde": IN_R}, "marks": {"Havaldar Shinde": FRONT}, "go": {"Aai": AAI, "Juhi": JUHI, "Bhau": BHAU, "Tanvi": TANVI}, "exit": {"Pandu-kaka": OFF}, "to": "Adi", "pose": {"Havaldar Shinde": "back"},
+			"act": [[2.0, "shake"], [3.6, "heart"], [5.6, "finger"]], "acts": {"Adi": [[2.4, "look_down"]]}, "shot": [[0.0, "medium"], [2.2, "close Havaldar Shinde"], [4.4, "close Adi"], [5.8, "tight Havaldar Shinde"]], "after": 0.8},
+		"I know, saheb. I'm sorry": {"to": "Havaldar Shinde", "act": [[0.2, "namaste"]], "acts": {"Havaldar Shinde": [[1.4, "nod"]]}, "shot": [[0.0, "close"], [1.8, "two"]], "after": 0.8},
+		"That's the boy! Flood night": {"cast": ["Adi", "Auntie"], "marks": {"Adi": [-0.6, 0.1], "Auntie": [0.55, 0.0]}, "act": [[0.0, "point"], [2.0, "both"], [4.6, "count"], [6.4, "wobble"]], "acts": {"Adi": [[1.0, "recoil"], [5.0, "scratch"]]},
+			"shot": [[0.0, "master"], [2.0, "close Auntie"], [4.6, "close Adi"], [6.0, "medium Auntie"]]},
+		"Your husband said onions": {"act": [[0.2, "open"], [1.6, "laugh"]], "acts": {"Auntie": [[1.4, "laugh"], [2.6, "wave_off"]]}, "shot": [[0.0, "close"], [1.8, "two"]], "after": 0.6},
+		"The seal is still on my tapri": {"cast": ["Adi", "Pandu-kaka"], "marks": {"Adi": [-0.55, 0.1], "Pandu-kaka": [0.55, 0.0]}, "hold": {"Pandu-kaka": "chai"}, "pose": {"Pandu-kaka": "hold"},
+			"act": [[2.2, "shrug"], [5.0, "wobble"]], "acts": {"Adi": [[3.2, "look_down"]]}, "shot": [[0.0, "master"], [2.0, "close Pandu-kaka"], [4.4, "close Adi"], [6.0, "medium Pandu-kaka"]]},
+		"Kaka... the ledger.": {"to": "Pandu-kaka", "act": [[0.4, "look_down"], [2.0, "heart"]], "shot": [[0.0, "close"], [1.8, "tight"]], "before": 0.5, "after": 0.8},
+		"I know, beta. Drink.": {"to": "Adi", "go": {"Pandu-kaka": [0.3, 0.05]}, "hold": {"Pandu-kaka": "", "Adi": "chai"}, "pose": {"Pandu-kaka": "", "Adi": "hold"},
+			"act": [[0.0, "give"], [2.6, "pat"]], "acts": {"Adi": [[0.0, "take"], [3.6, "eat"]]}, "shot": [[0.0, "two"], [1.8, "close Pandu-kaka"], [4.0, "tight Adi"]], "after": 1.0},
+		"Since the balcony": {"enter": {"Tanvi": IN_L}, "marks": {"Tanvi": FRONT}, "go": {"Aai": AAI, "Juhi": JUHI, "Bhau": BHAU}, "exit": {"Pandu-kaka": OFF, "Havaldar Shinde": OFF}, "to": "Adi",
+			"act": [[1.0, "finger"], [2.6, "wobble"], [4.0, "laugh"]], "acts": {"Adi": [[3.4, "laugh"]]}, "shot": [[0.0, "medium"], [2.2, "close Tanvi"], [4.2, "close Adi"]], "after": 0.5},
+		"Bhai! New job!": {"enter": {"Raju": IN_R}, "run": true, "marks": {"Raju": FRONT}, "go": {"Aai": AAI, "Juhi": JUHI, "Bhau": BHAU, "Tanvi": TANVI}, "exit": {"Pandu-kaka": OFF, "Havaldar Shinde": OFF}, "to": "Adi",
+			"hold": {"Raju": "dabba"}, "pose": {"Raju": ""}, "act": [[0.8, "wave"], [2.4, "point_self"], [4.4, "shrug"], [6.0, "shake"]], "shot": [[0.0, "medium"], [2.4, "close Raju"], [4.8, "close Adi"], [6.2, "medium Raju"]]},
+		"Welcome to the other side": {"to": "Raju", "act": [[0.2, "salute"], [1.4, "laugh"]], "acts": {"Raju": [[1.6, "sigh"]]}, "shot": [[0.0, "close"], [1.6, "two"]], "after": 0.5},
+		"Group is called": {"enter": {"Rider": IN_R}, "run": true, "marks": {"Rider": FRONT}, "go": {"Aai": AAI, "Juhi": JUHI, "Bhau": BHAU, "Tanvi": TANVI}, "exit": {"Pandu-kaka": OFF, "Havaldar Shinde": OFF, "Raju": IN_L}, "to": "Adi",
+			"hold": {"Rider": "helmet"}, "act": [[1.0, "point_self"], [2.4, "count"], [4.6, "wobble"], [6.0, "heart"]], "acts": {"Adi": [[5.0, "laugh"]]},
+			"shot": [[0.0, "medium"], [2.2, "close Rider"], [4.4, "close Adi"], [6.0, "medium Rider"]], "after": 0.5},
+		# --- the city stays open ---
+		"Seven islands, stitched": {"cast": ["Adi"], "marks": {"Adi": [0.0, 0.0]}, "look": {"Adi": [0.0, 8.0, 2.4]}, "act": [[3.0, "look_up"], [5.2, "sigh"]],
+			"shot": [[0.0, "wide"], [2.2, "back"], [4.4, "close"]], "after": 1.2},
+		"So? What now, hero?": {"cast": ["Adi", "Juhi"], "marks": {"Adi": [-0.55, 0.1], "Juhi": [0.55, 0.0]}, "act": [[0.2, "shrug"]], "shot": [[0.0, "two"], [1.6, "close Juhi"]], "after": 0.6},
+		"Now? Now I ride.": {"to": "Juhi", "hold": {"Adi": "helmet"}, "act": [[0.9, "nod"]], "acts": {"Juhi": [[1.6, "laugh"]]}, "shot": [[0.0, "medium"], [1.0, "tight"], [2.8, "master"]], "before": 0.7, "after": 1.4},
+		"THE END... of this chapter": {"shot": [[0.0, "medium Adi"], [2.6, "two"], [5.0, "wide"]]},
+	},
+}

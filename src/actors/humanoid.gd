@@ -46,9 +46,11 @@ const TOTE := [
 
 const SKINS := [Color(0.71, 0.55, 0.46), Color(0.62, 0.47, 0.39), Color(0.78, 0.62, 0.52), Color(0.54, 0.41, 0.34)]
 ## muted city clothes so the hero's colour always stands out (art bible)
-const TOPS := [Color(0.92, 0.91, 0.87), Color(0.70, 0.74, 0.86), Color(0.62, 0.56, 0.44), Color(0.80, 0.72, 0.52),
-	Color(0.52, 0.62, 0.56), Color(0.74, 0.58, 0.60), Color(0.46, 0.50, 0.58), Color(0.82, 0.62, 0.44)]
-const BOTTOMS := [Color(0.24, 0.26, 0.34), Color(0.40, 0.35, 0.29), Color(0.88, 0.86, 0.80), Color(0.18, 0.18, 0.2), Color(0.52, 0.45, 0.36)]
+## Clothes of the painted Girgaon lane: worn whites and creams, then mustard,
+## brick, plum, faded blue, bottle green and slate. Trousers mostly near black.
+const TOPS := [Color(0.90, 0.85, 0.75), Color(0.80, 0.56, 0.22), Color(0.66, 0.27, 0.22), Color(0.44, 0.52, 0.62),
+	Color(0.36, 0.22, 0.34), Color(0.28, 0.38, 0.34), Color(0.82, 0.70, 0.52), Color(0.30, 0.32, 0.42)]
+const BOTTOMS := [Color(0.17, 0.16, 0.18), Color(0.34, 0.36, 0.42), Color(0.80, 0.72, 0.60), Color(0.15, 0.14, 0.16), Color(0.36, 0.31, 0.28)]
 const VARIANTS := 24
 
 ## Outfit: skin, top, bottom, hair, shoes, bag colours plus style flags.

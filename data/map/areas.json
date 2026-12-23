@@ -26,7 +26,7 @@
    "laundry": 0.03, "cage": 0.0, "ac": 0.18, "awning": 0.0, "tank": 0.3, "sign": 0.0, "balcony": 1.0, "stain": 0.2, "people": 0.6,
    "wires": 0.0, "stalls": 0.08, "tree": 0.55, "tree_kind": "palm"},
 
-  {"id": "kalbadevi", "trades": ["cloth", "utensils", "jewellery", "flowers", "cloth", "general", "hardware"], "stall_kinds": ["flowers", "utensils", "cloth", "vegetables", "flowers", "vada_pav", "chai"], "kit": "bazaar", "seeds": [[18.9500, 72.8300], [18.9470, 72.8290], [18.9525, 72.8325], [18.9500, 72.8265], [18.9545, 72.8255], [18.9475, 72.8340]],
+  {"id": "kalbadevi", "trades": ["cloth", "utensils", "jewellery", "flowers", "cloth", "general", "hardware"], "stall_kinds": ["flowers", "utensils", "cloth", "vegetables", "flowers", "chai"], "kit": "bazaar", "seeds": [[18.9500, 72.8300], [18.9470, 72.8290], [18.9525, 72.8325], [18.9500, 72.8265], [18.9545, 72.8255], [18.9475, 72.8340]],
    "walls": ["#e9dfc8", "#cddcc0", "#c2d6e0", "#dfc795", "#e6cfc0", "#d8d6cc"], "trim": ["#f0e8d4", "#7a5236"], "wood": ["#5c3d28", "#7a5234", "#3f6a62", "#48698a"], "roof": "#9f5138",
    "mix": {"timber": 56, "chawl": 9, "shop_house": 17, "colonial": 8, "art_deco": 2, "plaster_chawl": 8}, "back": {"timber": 60, "chawl": 40},
    "floors": {"timber": [3, 5], "chawl": [3, 4], "shop_house": [4, 6], "colonial": [3, 4], "art_deco": [4, 5], "plaster_chawl": [4, 5]},
@@ -36,11 +36,11 @@
 
   {"id": "bhendi_bazaar", "trades": ["hardware", "cloth", "sweets", "snacks", "electronics", "utensils", "bags"], "kit": "bazaar", "seeds": [[18.9590, 72.8325], [18.9575, 72.8285], [18.9625, 72.8300], [18.9590, 72.8380], [18.9640, 72.8345], [18.9550, 72.8360]],
    "walls": ["#e6e0cf", "#ccd9c4", "#c4d3da", "#cbc9c0", "#e3d6bd", "#d5cdb8"], "trim": ["#efe9da", "#5d6f62"], "wood": ["#51402f", "#3d5c50", "#6b5138"], "roof": "#98523c",
-   "mix": {"chawl": 28, "timber": 26, "shop_house": 22, "colonial": 5, "apartment": 3, "plaster_chawl": 16}, "back": {"chawl": 70, "timber": 30},
+   "mix": {"chawl": 35, "timber": 26, "shop_house": 22, "colonial": 5, "apartment": 3, "plaster_chawl": 9}, "back": {"chawl": 70, "timber": 30},
    "floors": {"chawl": [4, 6], "timber": [3, 5], "shop_house": [4, 6], "colonial": [3, 4], "apartment": [7, 9], "plaster_chawl": [4, 5]},
    "w": [7, 15], "d": [9, 15], "join": 1.0, "set": 0.1,
    "laundry": 0.7, "cage": 0.65, "ac": 0.25, "awning": 0.8, "tank": 0.6, "sign": 1.0, "balcony": 0.5, "stain": 0.9,
-   "wires": 1.0, "stalls": 1.6, "stall_mix": {"cart": 30, "stall": 28, "crates": 16, "bin": 3, "dog": 3, "sacks": 20}, "stall_kinds": ["cloth", "utensils", "fruit", "chai", "cloth", "vada_pav"], "tree": 0.02},
+   "wires": 1.0, "stalls": 1.6, "stall_mix": {"cart": 30, "stall": 28, "crates": 16, "bin": 3, "dog": 3, "sacks": 20}, "stall_kinds": ["cloth", "utensils", "fruit", "chai", "cloth"], "tree": 0.02},
 
   {"id": "fort", "trades": ["stationer", "cafe", "chemist", "stationer", "bags", "tailor", "jewellery"], "kit": "fort", "seeds": [[18.9360, 72.8345], [18.9400, 72.8350], [18.9330, 72.8330], [18.9295, 72.8330], [18.9440, 72.8345]],
    "walls": ["#d9c7a0", "#cdb88e", "#c3bba8", "#dccfb4", "#b9a988", "#e3dccb"], "trim": ["#ede3cb", "#e2d3b2", "#8f8672"], "roof": "#9c4b38",

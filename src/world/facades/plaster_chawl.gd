@@ -194,19 +194,22 @@ static func _window_cell(f: Facade, s: Dictionary, kind: int, cx: float, y: floa
 
 ## A charcoal window in the frame `xf` (x along the wall, y up from the sill,
 ## z out). The glass is in shell so it still reads past detail range.
-static func _window(f: Facade, xf: Transform3D, ww: float, hh: float, shade: bool) -> void:
+static func _window(f: Facade, xf: Transform3D, ww: float, hh: float, shade: bool, plain := false) -> void:
 	var det := f.detail
 	var b := xf.basis
-	det.box(xf * Vector3(0, hh * 0.5, 0.035), Vector3(ww + 0.18, hh + 0.14, 0.07), CHAR, b)
+	_local(det, xf, -ww * 0.5 - 0.09, ww * 0.5 + 0.09, -0.07, hh + 0.07, 0.05, CHAR)
 	var glass := DARK.lerp(Color(0.20, 0.24, 0.28), f.rng.randf() * 0.7)
 	_local(f.shell, xf, -ww * 0.5, ww * 0.5, 0.02, hh - 0.02, 0.078, glass)
 	if f.rng.randf() < 0.3:
 		var cloth: Color = [Color(0.45, 0.20, 0.17), Color(0.62, 0.55, 0.42), Color(0.24, 0.30, 0.33)][f.rng.randi() % 3]
 		_local(det, xf, -ww * 0.5, 0.0, hh * f.rng.randf_range(0.1, 0.55), hh - 0.02, 0.082, cloth)
-	# mullion, transom and two bars
+	# mullion, transom and a bar; `plain` is for the walls few people see
 	_local(det, xf, -0.035, 0.035, 0.02, hh - 0.02, 0.09, CHAR)
+	if plain:
+		_local(det, xf, -ww * 0.5 - 0.14, ww * 0.5 + 0.14, -0.15, -0.04, 0.06, _shade(CONC, 0.8))
+		return
 	_local(det, xf, -ww * 0.5, ww * 0.5, hh * 0.68, hh * 0.68 + 0.06, 0.092, CHAR)
-	for k: float in [0.22, 0.45]:
+	for k: float in [0.34]:
 		_local(det, xf, -ww * 0.5, ww * 0.5, hh * k, hh * k + 0.025, 0.094, IRON)
 	det.box(xf * Vector3(0, -0.08, 0.11), Vector3(ww + 0.32, 0.11, 0.22), _shade(CONC, 0.8), b)
 	if shade:
@@ -266,10 +269,10 @@ static func _balcony(f: Facade, s: Dictionary, o0: float, o1: float, y: float, t
 	var xb := o1 + 0.08
 	var z := OUT - 0.05
 	var path := PackedVector3Array([Vector3(xa, y + 0.12, 0), Vector3(xa, y + 0.12, z), Vector3(xb, y + 0.12, z), Vector3(xb, y + 0.12, 0)])
-	_railing(det, path)
+	_railing(f.cut, path)
 	if f.rng.randf() < 0.65:
 		_washing(f, o0, o1, y + 2.3, -0.12)
-	f.spots.append({"k": "balcony", "x": cx, "y": y + 0.12, "w": ow, "z": 0.25, "f": fl})
+	f.spots.append({"k": "balcony", "x": cx, "y": y + 0.12, "w": ow, "z": 0.25, "f": fl, "rail": OUT})
 
 
 ## A line tied to the jambs with a few limp cloths in faded house colours.
@@ -290,22 +293,22 @@ static func _washing(f: Facade, o0: float, o1: float, y: float, z: float) -> voi
 
 
 ## Wrought iron along a path: top, middle and foot rails, uprights, and
-## crosses in the middle band.
+## crosses in the middle band. `m` is the cutout builder, seen from both sides.
 static func _railing(m: MeshBuilder, path: PackedVector3Array) -> void:
 	for i in path.size() - 1:
 		var a := path[i]
 		var b := path[i + 1]
 		var len := a.distance_to(b)
 		var dir := (b - a) / len
-		for r: Vector2 in [Vector2(0.98, 0.075), Vector2(0.68, 0.035), Vector2(0.28, 0.035), Vector2(0.05, 0.04)]:
+		for r: Vector2 in [Vector2(0.98, 0.075), Vector2(0.68, 0.035), Vector2(0.05, 0.04)]:
 			var y0 := Vector3(0, r.x, 0)
 			var y1 := Vector3(0, r.x + r.y, 0)
-			m.face(a + y0, b + y0, b + y1, a + y1, IRON, true)
-		var k := maxi(1, roundi(len / 0.17))
+			m.face(a + y0, b + y0, b + y1, a + y1, IRON)
+		var k := maxi(1, roundi(len / 0.19))
 		for j in k + 1:
 			var p := a + dir * (len * j / k)
 			var e := dir * 0.016
-			m.face(p - e, p + e, p + e + Vector3(0, 1.0, 0), p - e + Vector3(0, 1.0, 0), IRON, true)
+			m.face(p - e, p + e, p + e + Vector3(0, 1.0, 0), p - e + Vector3(0, 1.0, 0), IRON)
 		var c := maxi(1, roundi(len / 0.5))
 		for j in c:
 			var p := a + dir * (len * j / c)
@@ -314,7 +317,7 @@ static func _railing(m: MeshBuilder, path: PackedVector3Array) -> void:
 				var u := Vector3(0, 0.025, 0)
 				var p0 := p + Vector3(0, d.x, 0)
 				var q0 := q + Vector3(0, d.y, 0)
-				m.face(p0, q0, q0 + u, p0 + u, IRON, true)
+				m.face(p0, q0, q0 + u, p0 + u, IRON)
 
 
 ## The rounded corner: a window or two on the curve and a balcony round it on
@@ -344,7 +347,7 @@ static func _corner(f: Facade, s: Dictionary) -> void:
 		for i in range(at, at + SEG + 1):
 			path.append(_off(s, i, OUT - 0.07, y + 0.12))
 		path.append(_off(s, at + SEG, -0.02, y + 0.12))
-		_railing(f.detail, path)
+		_railing(f.cut, path)
 	for i in range(at, at + SEG, 2):
 		_streak(f.detail, pts[i].lerp(pts[i + 1], 0.5), pts[i + 1] - pts[i], f.h - 0.14, f.rng.randf_range(0.15, 0.3), f.rng.randf_range(0.25, 0.9), s.wall)
 
@@ -363,10 +366,10 @@ static func _rear(f: Facade, s: Dictionary) -> void:
 		var n := maxi(1, int(len / 3.8))
 		for k in n:
 			var p := a + dir * (len * (k + 0.5) / n)
-			var shaded := hash(f.bd.seed_v + i * 13 + k) % 3 == 0
+			var ledge := hash(f.bd.seed_v + i * 13 + k) % 3 == 0
 			for fl in range(1, f.floors):
-				_window(f, Transform3D(basis, Vector3(p.x, fl * fh + 1.2, p.y)), 0.7, 0.95, shaded)
-		for k in maxi(2, int(len / 2.5)):
+				_window(f, Transform3D(basis, Vector3(p.x, fl * fh + 1.2, p.y)), 0.7, 0.95, false, not ledge)
+		for k in maxi(2, int(len / 4.0)):
 			var p := a + dir * f.rng.randf_range(0.4, maxf(0.5, len - 0.4))
 			_streak(f.detail, p, dir, f.h - 0.14, f.rng.randf_range(0.2, 0.6), f.rng.randf_range(0.5, 2.6), s.wall)
 
@@ -398,7 +401,7 @@ static func _parapet(f: Facade, s: Dictionary) -> void:
 		var a := pts[i]
 		var b := pts[(i + 1) % pts.size()]
 		var len := a.distance_to(b)
-		var k := int(len / 0.8) + (1 if f.rng.randf() < len / 0.8 - int(len / 0.8) else 0)
+		var k := int(len / 1.3) + (1 if f.rng.randf() < len / 1.3 - int(len / 1.3) else 0)
 		for j in k:
 			var p := a.lerp(b, f.rng.randf_range(0.1, 0.9))
 			_streak(f.detail, p, b - a, y1 - 0.02, minf(len * 0.18, f.rng.randf_range(0.1, 0.5)), f.rng.randf_range(0.35, 1.2), _dirt(wall, 0.2))
@@ -471,7 +474,7 @@ static func _pipes(f: Facade, s: Dictionary) -> void:
 		var y := 0.9
 		while y < f.h - 0.5:
 			det.box(Vector3(x, y, 0.17), Vector3(0.19, 0.11, 0.34), _shade(IRON, 0.85), Basis.IDENTITY, false, false)
-			y += 1.6
+			y += 2.6
 		_drip(f, s, x + 0.12, f.h - 0.14, 0.2, f.rng.randf_range(0.7, 1.5))
 
 

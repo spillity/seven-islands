@@ -263,9 +263,13 @@ static func dress_building(bd: BlockGenerator.Building, spots: Array, seed_v: in
 				if people < budget and rng.randf() < 0.4:
 					var kind: String = BALCONY_KINDS[rng.randi() % BALCONY_KINDS.size()]
 					var zz := 0.62 if kind.begins_with("lean") else 0.5
+					if sp.has("rail"):
+						zz += float(sp.rail) - 1.02
 					var lp := Transform3D(_yaw180(), Vector3(x + rng.randf_range(-w * 0.2, w * 0.2), y, zz))
 					_person(life, kind, bd.xf * lp, rng)
 					people += 1
+				if sp.has("rail"):
+					continue      # a recessed balcony hangs its own washing
 				if rng.randf() < 0.25:
 					_clothesline(lm, Vector3(x - w * 0.45, y + 1.95, 0.8), Vector3(x + w * 0.45, y + 1.95, 0.8), rng)
 				if rng.randf() < 0.3:
@@ -531,6 +535,7 @@ static func build_streets(c: Vector2i, o: Vector3, props: Array[MeshBuilder], cu
 	var cell_rect := Rect2(o.x, o.z, MapData.CELL, MapData.CELL)
 	var stats := {"poles": 0, "stalls": 0, "signals": 0, "dogs": 0, "people": 0, "spots": PackedVector3Array()}
 	var hash_busy := {}
+	var hash_hot := {}
 	for p in busy:
 		_mark(hash_busy, p)
 	for e in map.edges_in_rect(cell_rect.grow(30.0)):
@@ -600,6 +605,12 @@ static func build_streets(c: Vector2i, o: Vector3, props: Array[MeshBuilder], cu
 							stats.people += 1
 					elif what == "stall":
 						var kind: String = ar.stall_kinds[rng.randi() % ar.stall_kinds.size()]
+						if kind == "vada_pav" or kind == "chai":
+							# one hot stall every few shops, not a row of them
+							if _near(hash_hot, lp, 9.0):
+								kind = ar.stall_kinds[0]
+							else:
+								_mark(hash_hot, lp)
 						if kind == "vada_pav":
 							# its roof is 2.7 m wide: take the room, or be the small one
 							if _near(hash_busy, lp, 3.6):

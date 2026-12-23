@@ -910,6 +910,7 @@ var _rescue_t := 0.0
 ## open street on land (or home), with the city there loaded first.
 func _rescue_from_sea(p: Vector3) -> void:
 	var map := MapData.get_map()
+	var on_land := map.is_land_at(p)
 	var target := Places.pos("adi_chawl") + Vector3(0, 0.4, 0)
 	var dir := Vector3.FORWARD
 	var r := map.nearest_road(Vector3(p.x, 0, p.z), 300.0)
@@ -927,7 +928,7 @@ func _rescue_from_sea(p: Vector3) -> void:
 		v.linear_velocity = Vector3.ZERO
 		v.angular_velocity = Vector3.ZERO
 	if _rescue_t <= 0.0:
-		hud.toast("Fished out of the sea. Again.", 3.0)
+		hud.toast("Back on solid ground." if on_land else "Fished out of the sea. Again.", 3.0)
 	_rescue_t = 4.0
 
 
@@ -944,6 +945,7 @@ func _recover_vehicles() -> void:
 
 
 func _teleport(p: Vector3) -> void:
+	var far := _focus().distance_to(p) > 50.0
 	if player.in_vehicle:
 		var v := player.in_vehicle
 		v.place(p, -v.global_transform.basis.z)
@@ -952,6 +954,8 @@ func _teleport(p: Vector3) -> void:
 		player.velocity = Vector3.ZERO
 		player.reset_physics_interpolation()
 	BlockStreamer.update_focus(p)
+	if far:
+		BlockStreamer.flush()        # or he falls through a street that is still loading
 
 
 func save_game() -> void:

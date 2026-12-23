@@ -5,18 +5,22 @@ extends Node
 ## of places, lets the street run for a few seconds at each, and counts
 ## people and vehicles inside walls, floating, sunk, overlapping, jumping or
 ## appearing in plain view. `--glitch-spots=N`, `--glitch-secs=N`.
+## With `--shots-out=DIR` it saves a street picture at each place instead;
+## `--glitch-from=N` starts at the Nth, to split the work over processes.
 
 const SHOW := 4                 ## examples printed per kind of glitch
 
 var game: Node
 var spots := 24
 var secs := 5.0
+var shots := ""
 var _i := -1
 var _t := 0.0
 var _places: Array[Vector3] = []
 var _count := {}
 var _shown := {}
 var _was := {}
+var _rescued := false
 var _samples := 0
 
 
@@ -29,6 +33,10 @@ func _init(g: Node) -> void:
 			spots = int(a.substr(15))
 		elif a.begins_with("--glitch-secs="):
 			secs = float(a.substr(14))
+		elif a.begins_with("--shots-out="):
+			shots = a.substr(12)
+		elif a.begins_with("--glitch-from="):
+			_i = int(a.substr(14)) - 1
 
 
 func _ready() -> void:
@@ -58,6 +66,9 @@ func _physics_process(delta: float) -> void:
 	if game.dialogue.is_open():
 		game.dialogue.advance()
 	if _t <= 0.0:
+		if shots != "" and _samples > 0:
+			DirAccess.make_dir_recursive_absolute(shots)
+			game.get_viewport().get_texture().get_image().save_png("%s/%02d.png" % [shots, _i])
 		_i += 1
 		if _i >= mini(spots, _places.size()):
 			for k in _count:
@@ -72,10 +83,19 @@ func _physics_process(delta: float) -> void:
 		if not road.is_empty():
 			at = MapData.get_map().walk_pos(road.e, 1.0, road.s, 0.0)
 		game._teleport(at + Vector3(0, 0.2, 0))
+		print("GLITCH PLACE %d %s" % [_i, at.round()])
+		if not road.is_empty():
+			game.cam.yaw = atan2(-road.dir.x, -road.dir.z)
+		game.cam.snap()
 		return
+	if game._rescue_t > 0.0 and not _rescued:
+		_count["Adi fell out of the world"] = _count.get("Adi fell out of the world", 0) + 1
+	_rescued = game._rescue_t > 0.0
 	if _t > secs:
 		return                       # settling after the jump
 	_samples += 1
+	if shots != "":
+		return
 	_people()
 	_vehicles(delta)
 

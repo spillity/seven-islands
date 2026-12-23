@@ -641,7 +641,7 @@ static func _build_body(bb: BodyBuilder, o: Dictionary) -> void:
 
 
 ## Accessories for the modelled bodies, placed from that body's bone heads
-## `hd`: bun, braid, cap peak, scarf, saree pallu, backpack, tote.
+## `hd`: bun, braid, cap peak, scarf, backpack, tote.
 static func _build_extras(bb: BodyBuilder, o: Dictionary, hd: Array[Vector3]) -> void:
 	var R := BodyBuilder
 	var head := hd[5]
@@ -661,16 +661,6 @@ static func _build_extras(bb: BodyBuilder, o: Dictionary, hd: Array[Vector3]) ->
 			R.ring(chest + Vector3(0, 0.02, 0.12), 0.024, 0.022, {3: 1.0}),
 			R.ring(chest + Vector3(0, -0.04, 0.12), 0.012, 0.012, {3: 1.0}),
 		], [3, 3, 3], [["hair", 0.1], ["hair", 0.1], ["hair", 0.1]], false, true)
-	if o["scarf"]:
-		bb.loft([
-			R.ring(neck + Vector3(0, -0.06, 0.0), 0.1, 0.085, {3: 1.0}),
-			R.ring(neck + Vector3(0, 0.0, 0.0), 0.065, 0.065, {4: 1.0}),
-		], [5, 5], [["cloth", 0.2], ["cloth", 0.2]])
-		for sd: float in [1.0, -1.0]:
-			bb.box(3, chest + Vector3(0.07 * sd, 0.05, -0.12), Vector3(0.07, 0.3, 0.02), 5, "cloth", 0.2)
-	if o["sash"]:
-		# pallu: a soft band from the left shoulder across the chest
-		bb.pillow(3, chest + Vector3(0.0, -0.08, -0.11), Vector3(0.13, 0.5, 0.035), 1, o["top_tile"], 0.22, 0.5, Basis(Vector3.FORWARD, 0.62))
 	var lift := chest - Vector3(BONES[3][2])
 	if o["backpack"]:
 		# soft rucksack: a rounded body, front pocket and two straps
@@ -686,10 +676,9 @@ static func _build_extras(bb: BodyBuilder, o: Dictionary, hd: Array[Vector3]) ->
 	if o.get("prop", "") != "":
 		Gait.add_prop(bb, o["prop"], hd)
 	if o["tote"]:
-		# cloth bag on the right hip, strap over the right shoulder
+		# cloth bag on the hip; PeopleMesh paints the strap over the shoulder
 		var hip := hd[1]
 		bb.pillow(1, hip + Vector3(-0.215, -0.04, 0.02), Vector3(0.06, 0.32, 0.27), 5, "cloth", 0.2, 0.35)
-		bb.box(3, chest + Vector3(-0.17, -0.02, -0.02), Vector3(0.03, 0.42, 0.03), 5, "", 0.2, false, Basis(Vector3.FORWARD, 0.18))
 
 
 ## Adds a Gait walk, run or standing habit to a body's library the first time

@@ -13,7 +13,7 @@ static func pillion_promise() -> Dictionary:
 	var scooter_spot: Vector3 = Places.lane_near(MissionDefs.at("adi_chawl"))[0] + Vector3(0, MissionDefs.Y, 0)
 	return {
 		"id": "a1_juhi", "title": "Pillion Promise", "strand": "Extra", "type": "Ride",
-		"giver": "Juhi", "start": MissionDefs.at("adi_chawl", 10.0, 6.0), "reward": 150,
+		"giver": "Juhi", "start": MissionDefs.at("adi_chawl", 10.0, 6.0), "reward": 150, "companion": "Juhi",
 		"month": 6, "requires": ["home_1"],
 		"steps": [
 			{"type": "talk", "speaker": "Juhi", "lines": [

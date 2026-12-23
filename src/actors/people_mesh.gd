@@ -11,7 +11,8 @@ extends RefCounted
 const DIR := "res://art/people/"
 
 # slots, as in Humanoid.outfit: 0 skin, 1 top, 2 bottom, 3 hair, 4 shoes, 5 bag
-const INFLATE := {1: 0.011, 2: 0.007, 4: 0.012}
+# 5 = scarf and bag strap, 8 = saree pallu, 9 = its zari border, all worn over the top
+const INFLATE := {1: 0.011, 2: 0.007, 4: 0.012, 5: 0.02, 8: 0.021, 9: 0.023}
 
 static var _data := {}
 
@@ -189,10 +190,23 @@ static func _region(p: Vector3, bone: int, ctx: Dictionary) -> int:
 				return 0
 			return 7 if p.z < hd[5].z - 0.04 and p.y < ctx.eye_y + 0.05 and p.y > ctx.eye_y - 0.115 else 0
 		4:
+			if o["scarf"] and p.y < hd[4].y + 0.012:
+				return 5
 			return 1 if p.y < hd[4].y - 0.025 else 0
 		3, 2, 6, 10:
+			if o["sash"]:
+				return _pallu(p, hd, float(ctx.waist))
+			if o["scarf"]:
+				# round the neck, both ends hanging down the front
+				var end: bool = absf(absf(p.x) - 0.062) < 0.03 and p.z < hd[3].z and p.y > hd[3].y - 0.13
+				if end or p.y > hd[4].y - 0.05:
+					return 5
+			if o["tote"] and absf(p.x + 0.118) < 0.013:
+				return 5     # bag strap over the shoulder
 			return 1
 		1:
+			if o["sash"] and p.y > ctx.waist - 0.04:
+				return _pallu(p, hd, float(ctx.waist))
 			return 1 if p.y > ctx.waist or o["kurta"] else 2
 		7, 11:
 			if ctx.sleeve == "none":
@@ -208,6 +222,20 @@ static func _region(p: Vector3, bone: int, ctx: Dictionary) -> int:
 		16, 19:
 			return 4 if p.y < 0.11 else 2
 	return 0
+
+
+## The loose end of a saree: a band from the right hip across the chest, over
+## the left shoulder and straight down the back.
+static func _pallu(p: Vector3, hd: Array, waist: float) -> int:
+	var top := Vector2(-0.075, hd[4].y)
+	var low := Vector2(0.15, waist - 0.02)
+	var off := absf(p.x + 0.075)
+	if p.z < hd[3].z:
+		var dir := (top - low).normalized()
+		off = absf((Vector2(p.x, p.y) - low).cross(dir))
+	if off > 0.068:
+		return 1
+	return 9 if off > 0.053 else 8
 
 
 static func _emit(st: SurfaceTool, part: Dictionary, ctx: Dictionary, region: Callable) -> void:
@@ -228,6 +256,9 @@ static func _emit(st: SurfaceTool, part: Dictionary, ctx: Dictionary, region: Ca
 		1: [MeshBuilder.encode_tile(o["top_tile"]), 0.24],
 		2: [MeshBuilder.encode_tile(o["bottom_tile"]), 0.3],
 		4: [MeshBuilder.encode_tile("cloth"), 0.2],
+		5: [MeshBuilder.encode_tile("cloth"), 0.2],
+		8: [MeshBuilder.encode_tile("cloth"), 0.24],
+		9: [MeshBuilder.encode_tile("cloth"), 0.2],
 	}
 	var white_t := MeshBuilder.encode_tile("white")
 	# lower lip and chin follow the jaw (see `jaw` in people.gdshader)
@@ -249,7 +280,7 @@ static func _emit(st: SurfaceTool, part: Dictionary, ctx: Dictionary, region: Ca
 		var uvk := Vector2(mh_uv[k][0], 1.0 - float(mh_uv[k][1])) if not mh_uv.is_empty() else Vector2.ZERO
 		var p := Vector3(v[0], v[1], v[2])
 		var nn := Vector3(n[0], n[1], n[2])
-		if not smooth.is_empty() and (reg[k] == 1 or reg[k] == 2):
+		if not smooth.is_empty() and (reg[k] == 1 or reg[k] == 2 or reg[k] == 5 or reg[k] >= 8):
 			# cloth drapes: pull towards the smoothed body, never sink in
 			var sp := Vector3(smooth[k][0], smooth[k][1], smooth[k][2])
 			var q := p.lerp(sp, 0.7)
@@ -274,7 +305,12 @@ static func _emit(st: SurfaceTool, part: Dictionary, ctx: Dictionary, region: Ca
 				t2 = face_t
 				uv = Vector2(clampf(0.5 - p.x / 0.15, 0.0, 0.999), clampf((ctx.eye_y + 0.05 - p.y) / 0.165, 0.0, 0.999))
 			_:
-				col = cols[r]
+				if r == 8:
+					col = (cols[1] as Color).darkened(0.22)
+				elif r == 9:
+					col = Color(0.80, 0.62, 0.26)
+				else:
+					col = cols[r]
 				var tt: Array = tiles.get(r, tiles[0])
 				t2 = tt[0]
 				uv = Vector2(p.x + p.z, -p.y) / float(tt[1])

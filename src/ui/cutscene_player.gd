@@ -17,17 +17,21 @@ const OFF_MARKS := ["(voice note", "(text", "(call", "(phone", "(missed", "(on a
 const READ_MARKS := ["(text", "(missed"]
 const SAME_PLACE := 22.0        ## a shot this close to the stage plays on it
 const SKIP_HOLD := 0.7
-const FILL := 0.55              ## soft light from the camera, so faces read at dusk
+const FILL := 2.0              ## soft light from the camera, so faces read at dusk
 
 var active := false
 var auto_lines := true          ## the lines turn over by themselves
 var dialogue: DialogueBox
 var world: Node                 ## GameWorld (null in tests)
 var stage: SceneStage
+var follow_voice := true        ## a line lasts as long as its recording
+var shot_count := 0
 var shot_log: Array = []        ## [[kind, who, seconds]...] of this scene, for checks
 var _i := -1                    ## beat (one shot entry of the step, or the whole talk)
 var _cam: Camera3D
 var _fill: OmniLight3D
+var _on_phone := false
+var _clear := 0.0               ## how clear the last framed shot's view is, 0 = nothing in the way
 var _bars: Letterbox
 var _black: ColorRect
 var _prev_cam: Camera3D
@@ -77,9 +81,9 @@ func _ready() -> void:
 	_fill = OmniLight3D.new()
 	_fill.light_color = Color(1.0, 0.86, 0.72)
 	_fill.light_energy = 0.0
-	_fill.omni_range = 6.0
-	_fill.omni_attenuation = 0.8
-	_fill.light_specular = 0.3
+	_fill.omni_range = 9.0
+	_fill.omni_attenuation = 0.5
+	_fill.light_specular = 0.0
 	_fill.position = Vector3(-0.5, 0.5, 0.2)
 	_cam.add_child(_fill)
 	stage = SceneStage.new()
@@ -213,6 +217,8 @@ func _adi_pos() -> Vector3:
 
 ## Adi and someone he has with him are in or on a vehicle and stay there.
 func _seated() -> bool:
+	if _staged and not stage.seated:
+		return false               # a scene that is under way on foot stays on foot
 	return world != null and not _step.has("shots") and world.seated_talk(_step)
 
 
@@ -287,6 +293,8 @@ func _set_stage(where: Vector3, b: Dictionary) -> void:
 		_take_world(where)
 	if _seated():
 		stage.seated = true
+		if world.companion:
+			world.companion._physics_process(0.0)   # in her seat before the first shot
 		var seats: Dictionary = world.seated_people(_step)
 		for who in seats:
 			stage.bring_borrowed(who, seats[who])
@@ -314,9 +322,9 @@ func _set_stage(where: Vector3, b: Dictionary) -> void:
 				a.act.pose = "call"
 				a.hold("phone")
 	_staged = true
+	_on_phone = false
 	_pair_up()
 	_shot = {}
-	_fill.light_energy = FILL
 	_loading = false
 	if was_far:
 		_fade(0.0, 0.35)
@@ -395,8 +403,12 @@ func _begin(who: String, text: String) -> void:
 			a.face_to = target
 	if _muted:
 		_hear(who, text)
-	elif who == "Adi" and _remote_beat:
-		pass                                       # still holding the phone
+	elif _on_phone and who != "Adi":
+		_on_phone = false                          # somebody here is talking: phone away
+		var me := stage.get_actor("Adi")
+		if me:
+			me.hold("")
+			me.act.pose = me.rest
 	for w in n.get("look", {}):
 		var a := stage.get_actor(w)
 		if a:
@@ -425,6 +437,9 @@ static func _pt(v: Variant) -> Variant:
 
 ## Moves around the stage, things in hands, held poses.
 func _blocking(n: Dictionary) -> void:
+	for v in n.get("park", {}):
+		var p: Array = n.park[v]
+		stage.park(v, p[0], p[1], p[2], p[3] if p.size() > 3 else 0.0)
 	for w in n.get("enter", {}):
 		stage.bring(w, _pt(n.get("marks", {}).get(w)), _pt(n.enter[w]), n.get("run", false))
 	for w in n.get("go", {}):
@@ -432,6 +447,11 @@ func _blocking(n: Dictionary) -> void:
 		if a:
 			var p: Array = n.go[w]
 			a.go(stage.at(p[0], p[1]), n.get("run", false))
+	for w in n.get("mount", {}):
+		stage.mount(w, n.mount[w])
+	for v in n.get("drive", {}):
+		var p: Array = n.drive[v]
+		stage.drive(v, p[0], p[1], p[2] if p.size() > 2 else 6.0, p.size() > 3 and p[3])
 	for w in n.get("exit", {}):
 		stage.send_off(w, _pt(n.exit[w]), n.get("run", false))
 	for w in n.get("pose", {}):
@@ -464,6 +484,7 @@ func _hear(who: String, text: String) -> void:
 		read = read or text.begins_with(m)
 	if who == "Radio":
 		return
+	_on_phone = true
 	a.hold("phone")
 	a.act.pose = "phone" if read else "call"
 
@@ -584,6 +605,14 @@ func _cut(kind: String, who: String) -> void:
 	if a == null and kind not in ["wide", "master", "two", "high"]:
 		kind = "master"
 	_shot = _frame(kind, a)
+	# nowhere to see them from: go in closer rather than film a back or a wall
+	var instead: String = {"wide": "master", "ots": "medium", "medium": "close", "three": "medium", "full": "three", "two": "master"}.get(kind, "")
+	if _clear < -1.2 and instead != "":
+		var was := _clear
+		var first := _shot
+		_shot = _frame(instead, a)
+		if _clear <= was:
+			_shot = first
 	_shot["kind"] = kind
 	_shot["who"] = who
 	_shot_t = 0.0
@@ -594,9 +623,23 @@ func _cut(kind: String, who: String) -> void:
 	_cam.current = true
 	_cam.global_transform = Transform3D(Basis.looking_at((_aim - _pos).normalized(), Vector3.UP), _pos)
 	_cam.reset_physics_interpolation()
+	_fill.light_energy = _fill_for(a if a else stage.get_actor(_speaker))
+	shot_count += 1
 	shot_log.append([kind, who, _t])
 	if OS.get_cmdline_user_args().size() > 0 and "--shot-log" in OS.get_cmdline_user_args():
 		print("SHOT %s %s beat %d line %d %s" % [kind, who, _i, _line_n, _speaker])
+
+
+## Faces in the shade need the light from the camera; ones in the sun hardly.
+func _fill_for(a: SceneActor) -> float:
+	if a == null or world == null or world.sun == null or not is_inside_tree():
+		return FILL * 0.5
+	var to_sun: Vector3 = world.sun.global_basis.z
+	var lit := to_sun.dot(a.forward()) > 0.1
+	if lit:
+		var q := PhysicsRayQueryParameters3D.create(a.head() + to_sun * 0.3, a.head() + to_sun * 60.0, 1)
+		lit = get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+	return FILL * 0.3 if lit else FILL
 
 
 ## Camera place, aim point and lens for a shot. Tries the textbook place
@@ -640,9 +683,9 @@ func _frame(kind: String, s: SceneActor) -> Dictionary:
 	var one: Array[SceneActor] = [s]
 	if kind == "ots" and l != null and not s.borrowed:
 		var spots := []
-		for o: Array in [[0.62, 0.34], [0.72, 0.42], [0.5, 0.40], [0.9, 0.5], [0.6, 0.55]]:
+		for o: Array in [[0.95, 0.44], [0.85, 0.50], [1.1, 0.55], [0.75, 0.42], [0.7, 0.6]]:
 			spots.append(l.head() - (h - l.head()).normalized() * o[0] + side * o[1] + Vector3(0, 0.07, 0))
-		return {"pos": _first_clear(spots, one, [l] as Array[SceneActor]), "aim": h + Vector3(0, -0.10, 0) - side * 0.02, "fov": 32.0, "push": 0.02, "on": s}
+		return {"pos": _first_clear(spots, one, [l] as Array[SceneActor]), "aim": h + Vector3(0, -0.10, 0) - side * 0.02, "fov": 28.0, "push": 0.02, "on": s}
 	var dist := 1.25
 	var fov2 := 27.0
 	var lift := 0.02
@@ -721,18 +764,21 @@ func _first_clear(spots: Array, see: Array[SceneActor], over: Array[SceneActor])
 			for b in stage.present():
 				if b == a or over.has(b):
 					continue
-				var bh := b.head()
-				var near := Geometry3D.get_closest_point_to_segment(bh + Vector3(0, -0.1, 0), h, p)
-				if see.size() == 1 and near.distance_to(bh + Vector3(0, -0.1, 0)) < 0.24 and near.distance_to(h) > 0.2:
+				# a head or a shoulder between the lens and the face, or filling the edge of the frame
+				var bh := b.chest()
+				var near := Geometry2D.get_closest_point_to_segment(Vector2(bh.x, bh.z), Vector2(h.x, h.z), Vector2(p.x, p.z))
+				if see.size() == 1 and near.distance_to(Vector2(bh.x, bh.z)) < 0.36 and near.distance_to(Vector2(h.x, h.z)) > 0.15:
 					s -= 1.5
 		for b in stage.present():
 			if Vector2(b.head().x - p.x, b.head().z - p.z).length() < 0.33:
 				s -= 2.0
 		if s > -0.05 * i - 0.01:
+			_clear = 0.0
 			return p
 		if s > best_s:
 			best_s = s
 			best = p
+	_clear = best_s
 	return best
 
 
@@ -796,7 +842,7 @@ func _process(delta: float) -> void:
 
 func _still_talking() -> bool:
 	var audio := get_node_or_null("/root/Audio")
-	return audio != null and audio.is_speaking() and _t < _dur + 2.0
+	return follow_voice and audio != null and audio.is_speaking() and _t < _dur + 2.0
 
 
 func _watch_skip(delta: float) -> void:
@@ -813,6 +859,7 @@ func skip() -> void:
 	dialogue.skip_part = 0.0
 	for a in stage.present():
 		a.finish_walk()
+	stage.finish_drives()
 	if not _beats.is_empty() and _i < _beats.size() - 1:
 		_i = _beats.size() - 2 if not _beats[_beats.size() - 1].choices.is_empty() else _beats.size() - 1
 	dialogue.skip_lines()
@@ -852,18 +899,31 @@ func _on_lines_done(choice: int) -> void:
 	var said := ""
 	if choice >= 0 and choice < dialogue.choices.size():
 		said = String(dialogue.choices[choice].get("text", ""))
-	if said.begins_with("\"") and stage.get_actor("Adi") != null and not said.contains("%"):
-		# he says what was picked, before the scene moves on
+	var q := said.find("\"")
+	if q >= 0 and stage.get_actor("Adi") != null and not said.contains("%"):
+		# he says what was picked (and does it), before the scene moves on
 		_coda = true
-		var line := said.substr(1, said.find("\"", 1) - 1) if said.find("\"", 1) > 0 else said.trim_prefix("\"")
+		var line := said.substr(q + 1).get_slice("\"", 0)
 		dialogue.show_line("Adi", line)
 		_begin("Adi", line)
+		if said.begins_with("Hug") and stage.get_actor(_listener) and not stage.seated:
+			_hug(stage.get_actor("Adi"), stage.get_actor(_listener))
+			_cuts = [[0.0, "three", _listener], [1.8, "two", ""]]
+			_dur = maxf(_dur, 3.6)
+			_tick_plans()
+			return
 		_cuts = [[0.0, "close", "Adi"]]
 		if _dur > 2.6 and _listener != "":
 			_cuts.append([_dur * 0.7, "close", _listener])
 		_tick_plans()
 		return
 	_next_beat()
+
+
+func _hug(a: SceneActor, b: SceneActor) -> void:
+	var d := (a.global_position - b.global_position).normalized()
+	a.go(b.global_position + d * 0.44)
+	_moves = [[0.5, a.who, "hug"], [0.8, b.who, "hug"]]
 
 
 func _finish() -> void:
@@ -933,8 +993,11 @@ func _hide(n: Node3D) -> void:
 
 
 func _restore_hidden() -> void:
+	var rider: Node3D = null       # whoever is riding along does not also wait at their marker
+	if world and world.companion:
+		rider = world.giver_npcs.get(str(world.runner.mission.get("companion", "")))
 	for n in _hidden:
-		if is_instance_valid(n):
+		if is_instance_valid(n) and n != rider:
 			n.visible = true
 	_hidden.clear()
 

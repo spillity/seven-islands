@@ -17,6 +17,8 @@ var center := Vector3.ZERO
 var axis := Vector3.RIGHT            ## Adi towards the other person
 var cam_side := Vector3.BACK         ## towards the camera
 var actors := {}                     ## name -> SceneActor
+var vehicles := {}                   ## name -> Node3D parked on the set
+var _drives := {}                    ## name -> [to, top speed, leaves, speed now]
 var seated := false                  ## everyone is borrowed, in or on a vehicle
 var _taken := {}                     ## name -> mark
 var _rng := RandomNumberGenerator.new()
@@ -97,7 +99,7 @@ func _score(map: MapData, space: PhysicsDirectSpaceState3D, c: Vector3, ax: Vect
 	var hb := space.intersect_ray(qb)
 	s += 1.6 * (1.0 if hb.is_empty() else clampf((hb.position - c).length() / 14.0, 0.0, 1.0))
 	# and light on their faces rather than behind their heads
-	return s + cs.dot(sun) * 0.9
+	return s + cs.dot(sun) * 1.8
 
 
 func get_actor(who: String) -> SceneActor:
@@ -159,10 +161,105 @@ func send_off(who: String, to: Vector2, run := false) -> void:
 	var a := get_actor(who)
 	if a:
 		_taken.erase(who)
+		if a.mount:
+			a.sit_on(null)
 		a.go(at(to.x, to.y), run, true)
 
 
+## Stand a vehicle on the set. `deg` 0 points along the stage's x.
+func park(name_: String, kind: String, x: float, z: float, deg := 0.0) -> Node3D:
+	if vehicles.has(name_):
+		return vehicles[name_]
+	var v := Node3D.new()
+	v.name = "Set_" + name_.validate_node_name()
+	v.set_meta("kind", kind)
+	var m := MeshInstance3D.new()
+	m.mesh = VehicleMeshes.get_mesh(kind, 1)
+	v.add_child(m)
+	add_child(v)
+	var f := axis.rotated(Vector3.UP, deg_to_rad(deg))
+	v.global_transform = Transform3D(Basis.looking_at(f, Vector3.UP), at(x, z))
+	vehicles[name_] = v
+	return v
+
+
+## Put someone in a parked vehicle's saddle; "" gets them off again.
+func mount(who: String, name_: String) -> void:
+	var a := get_actor(who)
+	if a == null:
+		return
+	if name_ == "" or not vehicles.has(name_):
+		a.sit_on(null)
+		return
+	var kind: String = vehicles[name_].get_meta("kind")
+	a.sit_on(vehicles[name_], RoadTraffic.driver_seat(kind), RoadTraffic.driver_pose(kind))
+
+
+## Ride or drive to a place on the set; with `leave` it is gone from there on.
+func drive(name_: String, x: float, z: float, top := 7.0, leave := false) -> void:
+	if vehicles.has(name_):
+		_drives[name_] = [at(x, z), top, leave, 0.0]
+		var v: Node3D = vehicles[name_]
+		var audio := get_node_or_null("/root/Audio")
+		if audio and v.get_node_or_null("Engine") == null:
+			var two := str(v.get_meta("kind")) in ["motorbike", "bike", "scooter"]
+			var p := AudioStreamPlayer3D.new()
+			p.name = "Engine"
+			p.bus = "SFX"
+			p.volume_db = -4.0
+			p.stream = audio.stream("engine_bike_drive" if two else "engine_car_drive")
+			v.add_child(p)
+			p.play()
+
+
+func finish_drives() -> void:
+	for k in _drives.keys():
+		vehicles[k].global_position = _drives[k][0]
+		_arrive(k)
+
+
+func _arrive(k: String) -> void:
+	var leaves: bool = _drives[k][2]
+	_drives.erase(k)
+	var engine := vehicles[k].get_node_or_null("Engine") as Node3D
+	if engine:
+		engine.queue_free()
+	if not leaves:
+		return
+	for a in present():
+		if a.mount == vehicles[k]:
+			a.gone = true
+			a.visible = false
+			_taken.erase(a.who)
+	vehicles[k].visible = false
+
+
+func _process(delta: float) -> void:
+	for k in _drives.keys():
+		var v: Node3D = vehicles[k]
+		var d: Array = _drives[k]
+		var to: Vector3 = d[0] - v.global_position
+		var left := to.length()
+		if left < 0.08:
+			_arrive(k)
+			continue
+		# pulls away, and brakes for a mark (but not for the edge of the set)
+		var top: float = d[1] if d[2] else minf(d[1], left * 1.6 + 0.2)
+		d[3] = move_toward(d[3], top, 4.5 * delta)
+		v.global_position += to / left * minf(d[3] * delta, left)
+		var f := -v.global_basis.z
+		var want := to / left
+		want.y = 0.0
+		if left > 0.6 and want.length() > 0.1:
+			var off := f.signed_angle_to(want.normalized(), Vector3.UP)
+			v.rotate_y(clampf(off, -2.6 * delta, 2.6 * delta))
+
+
 func clear() -> void:
+	for k in vehicles:
+		vehicles[k].queue_free()
+	vehicles.clear()
+	_drives.clear()
 	for k in actors:
 		if is_instance_valid(actors[k]):
 			actors[k].release()

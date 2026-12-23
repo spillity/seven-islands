@@ -179,6 +179,7 @@ func _ready() -> void:
 		add_child(v)
 		var lane: Array = Places.lane_near(Places.pos(spec[1]) + Vector3(spec[2], 0, spec[3]))
 		v.place(lane[0] + Vector3(0, 0.3, 0), lane[1])
+		v.set_meta("home", v.global_transform)
 		v.crashed.connect(_on_vehicle_crashed.bind(v))
 		v.tipped.connect(_on_vehicle_tipped.bind(v))
 		vehicles.append(v)
@@ -752,6 +753,7 @@ func seated_people(s: Dictionary) -> Dictionary:
 func clear_set(center: Vector3) -> void:
 	crowd.keep_out = [[center, 4.2]]
 	traffic.clear_around(center, 16.0)
+	traffic.untangle(center, 90.0)
 
 
 func _keep_set_clear() -> void:
@@ -986,10 +988,25 @@ func _rescue_from_sea(p: Vector3) -> void:
 	_rescue_t = 4.0
 
 
-## A parked vehicle that dropped out of the world comes back to a lane near Adi.
+## A parked vehicle that dropped out of the world comes back to a lane near
+## Adi. The ones parked round the city do so when they stand where the street
+## is not loaded: those wait at their own spot, held, until he comes by (they
+## used to pile up on top of each other beside him).
 func _recover_vehicles() -> void:
 	for v in vehicles:
-		if v == player.in_vehicle or v.global_position.y > -3.0:
+		if v == player.in_vehicle:
+			continue
+		if v.has_meta("held") and v.global_position.distance_to(player.global_position) < 60.0:
+			v.remove_meta("held")
+			v.freeze = false
+		if v.global_position.y > -3.0:
+			continue
+		if v.has_meta("home") and (v.get_meta("home") as Transform3D).origin.distance_to(player.global_position) > 60.0:
+			v.linear_velocity = Vector3.ZERO
+			v.angular_velocity = Vector3.ZERO
+			v.global_transform = v.get_meta("home")
+			v.freeze = true
+			v.set_meta("held", true)
 			continue
 		var lane: Array = Places.lane_near(player.global_position + Vector3(6, 0, 6))
 		v.freeze = false

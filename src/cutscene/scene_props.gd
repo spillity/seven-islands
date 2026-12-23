@@ -6,6 +6,13 @@ extends RefCounted
 const PALM := Vector3(0.0, -0.09, -0.035)
 
 
+const NAMES := ["phone", "chai", "corn", "cash", "paper", "ledger", "box", "velvet", "helmet", "clipboard", "walkie", "lathi", "umbrella", "sticks", "dabba"]
+
+
+static func names() -> Array:
+	return NAMES
+
+
 static func make(what: String) -> Node3D:
 	var n := Node3D.new()
 	n.name = "Prop_" + what

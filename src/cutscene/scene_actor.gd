@@ -14,6 +14,8 @@ var face_to = null              ## what they turn their body to: Vector3 or Scen
 var look_at_what = null         ## what their eyes follow: Vector3 or SceneActor
 var rest := ""                  ## pose they go back to
 var speaking := false
+var mount: Node3D = null        ## the parked vehicle they are sitting on
+var _seat := Vector3.ZERO
 var _path_to := Vector3.INF
 var _run := false
 var _then_gone := false
@@ -88,11 +90,26 @@ func walking() -> bool:
 
 ## Walk (or run) to a point; with `leave` they are gone once they get there.
 func go(p: Vector3, run := false, leave := false) -> void:
-	if borrowed:
+	if borrowed or mount:
 		return
 	_path_to = p
 	_run = run
 	_then_gone = leave
+
+
+## Sit on a vehicle of the set (SceneStage.park); null gets them off.
+func sit_on(v: Node3D, seat := Vector3.ZERO, pose := "ride_bike") -> void:
+	mount = v
+	_path_to = Vector3.INF
+	_seat = seat - Vector3(0, body.seat_height(), 0)
+	body.set_state(pose if v else "loco")
+	act.pose = "" if v else rest
+	_follow_mount()
+
+
+func _follow_mount() -> void:
+	if mount:
+		global_transform = Transform3D(mount.global_basis, mount.global_transform * _seat)
 
 
 ## Arrive at once, for a scene that is being skipped.
@@ -115,6 +132,8 @@ static func _point(what: Variant) -> Variant:
 func tick(delta: float) -> void:
 	if not is_instance_valid(body) or gone:
 		return
+	if mount:
+		_follow_mount()
 	var turn_to = _point(face_to)
 	var speed := 0.0
 	if walking():
@@ -134,7 +153,7 @@ func tick(delta: float) -> void:
 			var step := to / left * minf(speed * delta, left)
 			global_position += Vector3(step.x, to.y * minf(1.0, delta * 6.0), step.z)
 			turn_to = global_position + Vector3(to.x, 0, to.z) / left * 3.0
-	if not borrowed:
+	if not borrowed and mount == null:
 		body.set_speed(speed)
 		if turn_to != null:
 			var d: Vector3 = turn_to - global_position

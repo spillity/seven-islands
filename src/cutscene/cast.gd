@@ -26,6 +26,8 @@ static func outfit(who: String) -> Dictionary:
 	if o.is_empty():
 		o = _stranger(who)
 	o["detail"] = "full"
+	if o.get("bun", false) and not o.has("hair_style"):
+		o["hair_style"] = "short"      # pinned up: no loose hair under the bun
 	_outfits[who] = o
 	return o
 
@@ -96,6 +98,11 @@ static func _dress(who: String) -> Dictionary:
 			return _o(S3, Color(0.86, 0.88, 0.88), Color(0.36, 0.33, 0.30), {"body": "male_heavy", "face": "face_mo"})
 		"Rider":
 			return _o(S2, Color(0.95, 0.46, 0.12), Color(0.16, 0.16, 0.2), {"backpack": true, "beard": 0.5}, BLACK, BLACK, Color(0.95, 0.46, 0.12))
+		"Aai":          # Adi's mum: maroon saree, hair pinned up and going grey
+			var o := Humanoid.giver_outfit_base("Aai")
+			o["body"] = "female_heavy"
+			o["cols"][3] = Color(0.30, 0.28, 0.27)
+			return o
 	return Humanoid.giver_outfit_base(who)
 
 

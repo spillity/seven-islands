@@ -152,16 +152,19 @@ func _key() -> Dictionary:
 
 static func _spring(x: Vector3, v: Vector3, goal: Vector3, w: float, dt: float) -> Array:
 	# a touch under critical damping: hands settle rather than stop dead
-	var a := (goal - x) * w * w - v * 1.7 * w
-	v += a * dt
-	return [x + v * dt, v]
+	var n := ceili(dt / 0.02)
+	var h := dt / n
+	for i in n:
+		v += ((goal - x) * w * w - v * 1.7 * w) * h
+		x += v * h
+	return [x, v]
 
 
 func _process_modification_with_delta(delta: float) -> void:
-	var dt := minf(delta, 0.05)
+	var dt := minf(delta, 0.25)
 	_t += dt
-	_move_t += dt
 	var k := _key()
+	_move_t += dt
 	var p: Dictionary = POSES.get(pose, {})
 	var sk := get_skeleton()
 	for i in 2:

@@ -303,3 +303,40 @@ tests of a particular model.
 - After a map change run, in this order, `tools/osm/build_map.py`,
   `tools/landmarks/place_landmarks.py`, `tools/transit/build_transit.py`, then
   rebake. Cells baked from another map are ignored (`stamp.res`).
+
+## Scenes
+
+Every `talk` and `cutscene` step is played by the director, `CutscenePlayer`
+(`src/ui/cutscene_player.gd`). It finds open ground near the place
+(`SceneStage`), puts everybody who speaks on a mark (`SceneActor`, dressed by
+`SceneCast`), gives them gestures and eyelines (`Acting`), moves their lips to
+the recorded line and cuts the camera to whoever is talking or listening. A
+line needs no directions to play as a scene. Two scene steps in a row share
+one stage. If Adi is riding with the mission's `companion`, the talk happens
+on the vehicle.
+
+Directions live in `src/cutscene/notes/<act>.gd`, never in the mission data
+(voice files are keyed by the exact line): `NOTES[mission id][start of a line]`
+is a dictionary with any of these keys.
+
+| key | what it does |
+|---|---|
+| `shot` | `"close"`, `"close Raju"`, or a list `[[second, "kind who"], ...]`. Without a name it is the speaker. Kinds, wide to near: `wide high master two full three low medium ots close tight`, and `hands profile back up` |
+| `act`, `acts` | the speaker's move, or `{who: move}`; a move is a name or `[[second, name], ...]` from `Acting.MOVES` |
+| `pose`, `hold` | `{who: name}` held until changed, `""` ends it: `Acting.POSES`, `SceneProps.NAMES` |
+| `to`, `look` | who the line is said to; `{who: name}` or `{who: [x, z, height]}` for eyes |
+| `cast`, `marks` | who is there when the stage is set, and where: `{who: [x, z]}` |
+| `enter`, `go`, `exit` | `{who: [x, z]}`: walks on from there, walks to there, walks off and is gone; `run: true` for all of them |
+| `park`, `mount`, `drive` | `{name: [kind, x, z, degrees]}`, `{who: name}`, `{name: [x, z, m/s, leaves]}` for vehicles on the set |
+| `at` | `[place, east, south]` to stage the whole beat somewhere else |
+| `before`, `after`, `sfx` | seconds of quiet either side of the line, a sound from `art/audio/sfx` |
+
+Stage metres: x runs from Adi (-0.62, 0.10) to the other person (0.62, 0), z
+towards the camera, so negative z is behind them. `cast`, `marks` and `at` count
+from the first line of a scene; on later lines `marks` places someone who enters.
+
+Checks: `tests/unit/test_scenes.gd` (names and line starts), and a picture of
+every camera set-up, without playing the mission:
+`godot --path . --audio-driver Dummy --fixed-fps 10 -- --new-game
+--story-from=a1_debt --scene=a1_debt:2-5 --sheet=/tmp/a.jpg` (steps 2 to 5).
+`tools/anim/cast_sheet.gd` draws the cast.

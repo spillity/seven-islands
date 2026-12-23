@@ -25,7 +25,7 @@ void sky() {
 	c = mix(c, top, smoothstep(0.40, 0.58, el));
 	vec2 uv = vec2(az * 3.4, (el - 0.33 * az) * 15.0);
 	float n = vn(uv * 1.3 + 3.0) * 0.46 + vn(uv * 3.1 + 9.0) * 0.32 + vn(uv * 7.0) * 0.22;
-	float m = smoothstep(0.62, 0.74, n) * smoothstep(0.10, 0.2, el) * (1.0 - smoothstep(0.42, 0.7, el));
+	float m = smoothstep(0.58, 0.80, n) * smoothstep(0.10, 0.2, el) * (1.0 - smoothstep(0.42, 0.7, el));
 	c = mix(c, cloud, m * 0.85);
 	float s = texture(strokes, vec2(az * 1.2, el * 1.6)).r;
 	c *= 0.985 + 0.03 * s;

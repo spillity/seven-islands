@@ -149,7 +149,7 @@ def chawl():
                 continue
             pl.quad([fp(a, c), fp(b, c), fp(b, d), fp(a, d)], [[a, FACADE_H - c], [b, FACADE_H - c], [b, FACADE_H - d], [a, FACADE_H - d]])
     # parapet band with a projecting lip
-    wall_box(dark, 0, P.L1 + P.L2, y1 - 1.62, y1 - 1.46, 0, 0.42, grey)
+    wall_box(dark, 0, P.L1 + P.L2, y1 - 1.70, y1 - 1.46, 0, 0.42, grey * .7)
     wall_box(pl, 0, L, y1 - 0.02, y1 + 0.1, -0.3, 0.08, (0.6, 0.52, 0.46))
     # pilasters
     for px in (62, 172, 385, 478, 562):
@@ -178,8 +178,8 @@ def chawl():
         for a, b in zip(np.linspace(s0, s1, 5)[:-1], np.linspace(s0, s1, 5)[1:]):
             o, h = 0.75, 0.32
             tp = [fp(a, t - h, o), fp(b, t - h, o), fp(b, t, 0), fp(a, t, 0)]
-            dark.quad(tp, None or ((a, 1), (b, 1), (b, 0), (a, 0)), grey, (2, 2))
-            dark.quad([fp(a, t - h - .13, o), fp(b, t - h - .13, o), fp(b, t - h, o), fp(a, t - h, o)], ((a, .2), (b, .2), (b, 0), (a, 0)), grey * 1.25)
+            dark.quad(tp, None or ((a, 1), (b, 1), (b, 0), (a, 0)), grey * .55, (2, 2))
+            dark.quad([fp(a, t - h - .13, o), fp(b, t - h - .13, o), fp(b, t - h, o), fp(a, t - h, o)], ((a, .2), (b, .2), (b, 0), (a, 0)), grey * .75)
             dark.quad([fp(a, t - .13, 0), fp(b, t - .13, 0), fp(b, t - h - .13, o), fp(a, t - h - .13, o)], ((a, 1), (b, 1), (b, 0), (a, 0)), grey * 0.5)
         for s, fl in ((s0, 1), (s1, 0)):
             q = [fp(s, t - .13, 0), fp(s, t - .45, .75), fp(s, t - .32, .75), fp(s, t, 0)]
@@ -199,7 +199,7 @@ def chawl():
         top = lo + 0.05
         wall_box(pl, s0 + .1, s1 - .2, lo - 0.42, top, -0.1, 1.05, (0.86, 0.80, 0.74))
         wall_box(dark, s0 + .05, s1 - .15, lo - 0.56, lo - 0.42, -0.1, 1.15, grey)
-        wall_box(dark, s0, s1, hi, hi + 0.30, -0.1, 0.95, grey * 1.05)
+        wall_box(dark, s0, s1, hi, hi + 0.42, -0.1, 0.95, grey * .75)
         railing(iron, s0 + .15, s1 - .25, top, 1.12, 0.98, (0.085, 0.065, 0.065))
         laundry(S["cloth"], s0 + .10, s1 - .95, top + 1.45 + .15 * i, 1.12, wash[i], i)
     for i, b in enumerate(P.CORNER):
@@ -277,12 +277,12 @@ def stall():
     W = -min((x for x in np.linspace(-3.2, -1, 900)), key=lambda x: abs(P.CX + P.F * st(x, 0, 0)[0] / -st(x, 0, 0)[2] - 84))      # left corner at reel column 84
     g = lambda x0, x1: ((x0, 1), (x1, 1), (x1, 0), (x0, 0))
     # front, right end, rolled lip, top
-    steel.quad([st(-W, 0.05, 0), st(0, 0.05, 0), st(0, H - .1, 0), st(-W, H - .1, 0)], ((-.28, .98), (.97, .98), (.97, .02), (-.28, .02)), (1.16, 1.12, 1.02), (16, 6))
+    steel.quad([st(-W, 0.05, 0), st(0, 0.05, 0), st(0, H - .1, 0), st(-W, H - .1, 0)], ((-.28, .98), (.97, .98), (.97, .02), (-.28, .02)), (1.36, 1.18, .98), (16, 6))
     steel.quad([st(0, 0.05, 0), st(0, 0.05, D), st(0, H - .1, D), st(0, H - .1, 0)], ((.4, .98), (.56, .98), (.56, .3), (.4, .3)), (.62, .6, .62), (6, 6))
     steel.quad([st(-W, 0.05, D), st(-W, 0.05, 0), st(-W, H - .1, 0), st(-W, H - .1, D)], ((.4, .98), (.56, .98), (.56, .3), (.4, .3)), (.42, .38, .38), (6, 6))
     paint.box(st(-W - .03, H - .05, D / 2), (.06, .1, D), (0.40, 0.35, 0.34), SROT, bevel=.018, sub=.25)
     paint.tube([st(-W, .05, -.004), st(-W, H - .1, -.004)], .004, (.66, .54, .45), 5)
-    lip = (0.47, 0.42, 0.41)
+    lip = (0.62, 0.50, 0.44)
     paint.box(st(-W / 2 + .03, H - .05, .0), (W + .1, .1, .06), lip, SROT, bevel=.018, sub=.25)
     paint.box(st(.03, H - .05, D / 2), (.06, .1, D), lip, SROT, bevel=.018, sub=.25)
     paint.quad([st(-W, H, 0), st(.05, H, 0), st(.05, H, D), st(-W, H, D)], ((0, 1), (3, 1), (3, 0), (0, 0)), (0.40, 0.345, 0.33), (18, 9))
@@ -306,7 +306,7 @@ def stall():
         wood.box(st(x, h / 2, z), (.064, h, .064), ((1.35, 1.25, 1.05), (.52, .47, .46), (.52, .47, .46), (.52, .47, .46))[i], SROT, uvm=.7, bevel=.012, sub=.3)
     for a, b in (((-3.1, ph + .02, D + .9), (-.1, ph - .06, D + .9)), ((-1.95, ph - .05, .1), (-1.95, ph + .05, D + 1)), ((-.30, ph - .1, .1), (-.2, ph, D + 1.4))):
         a, b = st(*a), st(*b)
-        wood.box((a + b) / 2, (.07, .07, np.linalg.norm(b - a)), (.36, .32, .33), basis(b - a), uvm=.7)
+        wood.box((a + b) / 2, (.07, .07, np.linalg.norm(b - a)), (.15, .13, .15), basis(b - a), uvm=.7)
     # the tarp: high along a ridge over the counter, front valance drooping
     nx, nz = 72, 36
     x0, x1 = -3.6, -.20
@@ -321,7 +321,7 @@ def stall():
             ridge = 2.74 - .06 * f - .17 * f ** 3
             if z < .85:
                 k = (z + .62) / 1.47
-                lo = 2.34 + .30 * (1 - f)
+                lo = 2.23 + .36 * (1 - f)
                 y = lo + (ridge - lo) * k ** .85
             else:
                 y = ridge - .10 * (z - .85) - .03 * math.sin((z - .85) * 2.4)
@@ -443,7 +443,7 @@ def street():
     a1 = float((CR - o) @ d) + .12                        # it narrows past the stall
     for x0, x1, dep in ((-14, a1, pw), (a1, pr, .98)):
         pav.quad([q(x0, .11, P.KERB), q(x1, .11, P.KERB), q(x1, dep, P.KERB), q(x0, dep, P.KERB)], [[x0 / 3, -.05], [x1 / 3, -.05], [x1 / 3, -dep / 3], [x0 / 3, -dep / 3]], (.62, .66, .58), (40, 16))
-    S["paint"].box((q(a1, .98, P.KERB) + q(pr, .98, P.KERB)) / 2, (.05, .02, pr - a1), (.50, .30, .17), basis(d))
+    S["paint"].box((q(a1, .98, P.KERB) + q(pr, .98, P.KERB)) / 2, (.05, .02, pr - a1), (.33, .25, .21), basis(d))
     kb = S["kerb"]
     bl, KT = .237, P.KERB
     px = lambda a: P.CX + P.F * q(a, 0, 0)[0] / -q(a, 0, 0)[2]
@@ -550,8 +550,8 @@ def bridge():
     S.save(rays=20, dist=2.5, floor=.5)
     crowd = []
     rng = np.random.default_rng(8)
-    for s in (-3.6, -2.9, -2.3, -1.7, -1.0, -.4, .2, .9, 1.5, 2.2, 2.8, 3.4, 4.1, 4.7, 5.3, 6.6, 7.3, 7.9, 8.6, 9.6, 10.1, 13.5):
-        crowd.append([*(q(s + rng.normal(0, .12), -.55 - rng.random() * 1.9, DY)), float(rng.random() * 6.28)])
+    for s in (-3.6, -2.9, -2.3, -1.7, -1.0, -.4, .2, .9, 1.5, 2.2, 2.8, 3.4, 4.1, 7.6, 7.9, 8.6, 9.6, 10.1, 13.5):
+        crowd.append([*(q(s + rng.normal(0, .12), -.55 - rng.random() * 1.9, DY)), math.atan2(n[0], n[2]) + rng.normal(0, .6)])
     for f in np.linspace(.10, .72, 34):
         p = t0 + dd * f - n * (.35 + 1.1 * rng.random()) + V(0, .45, 0)
         crowd.append([p[0], p[1], p[2], math.atan2(-dd[0], -dd[2]) + rng.normal(0, .5)])
@@ -632,59 +632,74 @@ def green():
     for (p0, p1, sag) in (((-30, 280, 20), (580, 455, 33), .5), ((-30, 312, 20), (586, 470, 33), .6), ((-30, 225, 20), (400, 326, 29.5), .35), ((-30, 330, 20), (600, 700, 33), .55),
                           ((0, 372, 20), (640, 706, 34), .9), ((220, 650, 29), (640, 690, 34), .9), ((450, 142, 24), (606, 306, 33), .15), ((636, 660, 34), (735, 790, 47), .1), ((360, 142, 24), (372, 200, 30), .0), ((372, 240, 30), (330, 340, 29), .05),
                           ((190, 560, 29), (640, 588, 34), .7), ((0, 420, 24), (172, 560, 28), .1)):
-        wire(at(*p0), at(*p1), sag, .022)
+        wire(*(at(x, y, -P.wall(P.s_of(x))[0][1] - .05) if d >= 24 and 0 < x < 640 else at(x, y, d) for x, y, d in (p0, p1)), sag, .022)      # ends on the wall
     S.save(rays=0)
 
 
 # ----------------------------------------------------------------- props
 
-def dog(S, o, yaw, k=.66, c0=(.72, .40, .15), c1=(.90, .76, .58)):
+def welded(parts, step=.011, k=.030):
+    """One smooth skin round tapered limbs: `parts` are (points, radii). The
+    limbs melt into each other over about `k` metres, with no seams."""
+    from scipy.interpolate import PchipInterpolator
+    from skimage.measure import marching_cubes          # pip install scikit-image
+    from paintkit import smooth_normals
+    balls = []
+    for pts, rad in parts:
+        u = np.arange(len(pts)); L = np.linalg.norm(np.diff(np.array(pts, float), axis=0), axis=1).sum()
+        q = np.linspace(0, len(pts) - 1, max(3, int(L / .016)))
+        balls.append((PchipInterpolator(u, np.array(pts, float))(q), PchipInterpolator(u, np.array(rad, float))(q)))
+    lo = np.min([p.min(0) for p, _ in balls], 0) - .16; hi = np.max([p.max(0) for p, _ in balls], 0) + .16
+    ax = [np.arange(l, h, step) for l, h in zip(lo, hi)]
+    G = np.stack(np.meshgrid(*ax, indexing="ij"), -1)
+    f = np.zeros(G.shape[:3])
+    for p, r in balls:
+        d = np.full(G.shape[:3], 9.0)
+        for c, rr in zip(p, r):
+            d = np.minimum(d, np.linalg.norm(G - c, axis=-1) - rr)
+        f += np.exp(-d / (k * .5))
+    v, t, _n, _ = marching_cubes(-k * .5 * np.log(np.maximum(f, 1e-30)), 0.0, spacing=(step,) * 3)
+    v = v + lo
+    n = smooth_normals(v, t)
+    ctr = np.array([np.concatenate([p for p, _ in balls])[np.argmin(np.linalg.norm(np.concatenate([p for p, _ in balls]) - x, axis=1))] for x in v[:200]])
+    if ((v[:200] - ctr) * n[:200]).sum() < 0:
+        t = t[:, [0, 2, 1]]; n = -n
+    return v, t, n
+
+
+def dog(S, o, yaw, k=.66, c0=(.70, .39, .15), c1=(.90, .76, .58)):
     """Indie street dog, tan with a pale belly, mid step. Nose along +x."""
-    m = Mesh("paint")
     r = RY(yaw) * k
-    f = lambda *p: np.asarray(o) + r @ V(*p)
+    o = np.asarray(o)
     c0, c1 = np.array(c0), np.array(c1)
-    HD = 0.0
-    base = f
-    # the head hangs forward, level with the back
-    f = lambda x, y, z: base(x + .02 * max(0, x - .3), y - .80 * max(0.0, min(x, .48) - .28) - (.0 if x < .48 else .02), z)
-    # trunk, neck and head as one loft of rings along the spine
-    def limb(pts, rad, c, mat=m, sides=9, squash=1.0):
-        from scipy.interpolate import PchipInterpolator
-        t = np.arange(len(pts)); u = np.linspace(0, len(pts) - 1, len(pts) * 4)
-        pts = PchipInterpolator(t, np.array(pts, float))(u); rad = PchipInterpolator(t, np.array(rad, float))(u); sides = sides + 5
-        mat.tube([f(*p) for p in pts], np.asarray(rad) * k, c, sides, squash=squash)
-    limb([(-.36, .50, 0), (-.30, .52, 0), (-.18, .525, 0), (0, .50, 0), (.16, .49, 0), (.28, .52, 0), (.35, .57, 0)], [.05, .088, .088, .090, .112, .108, .075], c0, sides=14)
-    limb([(-.22, .475, 0), (0, .452, 0), (.17, .428, 0), (.29, .46, 0)], [.045, .060, .082, .062], c1, sides=12)
-    limb([(.25, .55, 0), (.36, .62, 0), (.44, .685, 0)], [.108, .084, .066], c0, sides=12)
-    limb([(.29, .50, 0), (.39, .585, 0), (.455, .65, 0)], [.06, .05, .04], c1, sides=10)
-    m.blob(f(.475, .70 - HD, 0), (.17, .135, .125), c0, 9, 2.2, r)
-    limb([(.52, .69, 0), (.60, .665, 0), (.665, .650, 0)], [.052, .037, .026], c0 * .95, sides=10)
-    limb([(.52, .660, 0), (.585, .618, 0), (.632, .592, 0)], [.034, .022, .014], c1, sides=8)
-    m.blob(f(.675, .660, 0), (.03, .028, .034), (.08, .06, .06), 6)
-    limb([(.585, .632, 0), (.640, .612, .004), (.662, .565, .008), (.664, .535, .008)], [.011, .016, .015, .008], (.80, .36, .34), sides=6, squash=.4)
-    for z in (-1, 1):
-        m.blob(f(.545, .722, z * .043), (.018, .020, .016), (.05, .035, .035), 5)
-        limb([(.465, .748, z * .040), (.440, .752, z * .062), (.415, .725, z * .070), (.408, .685, z * .068)], [.012, .026, .024, .006], (.30, .15, .06), sides=6, squash=.45)
-    for z, dx in ((.062, .05), (-.062, -.09)):                      # forelegs
-        limb([(.25, .46, z), (.23 + dx * .4, .31, z), (.275 + dx * .9, .18, z), (.235 + dx, .03, z)], [.072, .042, .029, .024], c0 if z > 0 else c0 * .8)
-        limb([(.235 + dx, .10, z), (.24 + dx, .022, z), (.285 + dx, .018, z)], [.022, .027, .022], c0 * .5 + c1 * .5)
-    for z, dx in ((.066, -.10), (-.066, .06)):                       # hind legs
-        limb([(-.27, .47, z), (-.22 + dx * .4, .32, z), (-.31 + dx, .18, z), (-.29 + dx, .03, z)], [.108, .078, .034, .025], c0 if z > 0 else c0 * .8)
-        limb([(-.305 + dx, .10, z), (-.29 + dx, .022, z), (-.245 + dx, .018, z)], [.022, .028, .023], c1)
-    limb([(-.36, .55, 0), (-.47, .56, 0), (-.58, .62, 0), (-.63, .70, 0)], [.032, .028, .024, .008], c0, sides=8)
-    # coat: tan over the back, soft cream on belly, legs and muzzle
-    out = S["paint"]
-    v, n, uv, c, t = m.arrays()
-    p = (v - np.asarray(o)) @ np.linalg.inv(r).T
-    p[:, 1] += .80 * np.clip(np.minimum(p[:, 0], .48) - .28, 0, None)
+    parts = [
+        ([(-.36, .52, 0), (-.28, .53, 0), (-.14, .525, 0), (.02, .515, 0), (.16, .50, 0), (.27, .515, 0)], [.062, .088, .080, .088, .108, .092]),      # trunk
+        ([(.26, .53, 0), (.35, .555, 0), (.43, .570, 0)], [.078, .058, .052]),                                                                 # neck
+        ([(.44, .572, 0), (.49, .578, 0)], [.060, .054]), ([(.50, .570, 0), (.58, .548, 0), (.645, .530, 0)], [.042, .031, .022]),               # skull, muzzle
+        ([(.50, .545, 0), (.565, .512, 0), (.605, .490, 0)], [.028, .019, .012]),                                                              # open jaw
+        ([(-.34, .55, 0), (-.46, .56, 0), (-.57, .62, 0), (-.62, .70, 0)], [.030, .024, .020, .008])]
+    for z, dx in ((.058, .07), (-.058, -.07)):
+        parts.append(([(.22, .47, z), (.215 + dx * .5, .33, z), (.255 + dx, .19, z), (.235 + dx, .045, z), (.275 + dx, .022, z)], [.058, .034, .023, .019, .017]))
+    for z, dx in ((.060, .10), (-.060, -.04)):
+        parts.append(([(-.27, .47, z), (-.20 + dx * .5, .33, z), (-.31 + dx, .20, z), (-.285 + dx, .045, z), (-.245 + dx, .022, z)], [.080, .056, .026, .020, .018]))
+    v, t, n = welded(parts)
+    p = v
     sm = lambda a, b_, x: (lambda q: q * q * (3 - 2 * q))(np.clip((x - a) / (b_ - a), 0, 1))
-    k_ = sm(.50, .30, p[:, 1]) + .55 * sm(.55, .64, p[:, 0]) + .5 * np.clip(-n[:, 1], 0, 1) + .05 * np.sin(p[:, 0] * 31 + p[:, 1] * 23)
+    wob = .03 * np.sin(p[:, 0] * 23 + 1.3 * np.sin(p[:, 0] * 51)) + .02 * np.sin(p[:, 0] * 71 + p[:, 1] * 40)
+    k_ = sm(.49, .33, p[:, 1] + wob) + .75 * sm(.53, .63, p[:, 0]) * sm(.575, .53, p[:, 1]) + .5 * np.clip(-n[:, 1], 0, 1)
     k_ = np.clip(k_, 0, 1)[:, None]
-    coat = c0 * (1 - k_) + c1 * k_
-    coat = coat * (.86 + .16 * n[:, 1:2]) * (1 - .22 * sm(.20, .02, p[:, 1])[:, None])
-    keep = (c.max(1) < .31) | ((c[:, 0] > c[:, 1] * 2.0) & (c[:, 2] > c[:, 1] * .9))          # eyes, nose, tongue
-    out.add(v, t, uv, np.where(keep[:, None], c, coat), n=n)
+    mott = 1 - .20 * np.clip(np.sin(p[:, 0:1] * 33 + 2 * np.sin(p[:, 1:2] * 29)) * np.sin(p[:, 1:2] * 41 + p[:, 2:3] * 30), 0, 1)
+    coat = (c0 * mott * (1 - k_) + c1 * k_) * (.80 + .22 * n[:, 1:2]) * (1 - .22 * sm(.20, .02, p[:, 1])[:, None])
+    S["paint"].add(o + v @ r.T, t, None, coat, n=n @ RY(yaw).T)
+    m = S["paint"]
+    f = lambda *q: o + r @ V(*q)
+    m.blob(f(.660, .540, 0), (.022, .020, .024), (.08, .06, .06), 6)
+    m.tube([f(*q) for q in ((.56, .522, 0), (.612, .500, .004), (.632, .462, .008), (.634, .435, .008))], np.array([.010, .014, .013, .007]) * k, (.78, .36, .33), 6, squash=.4)
+    for z in (-1, 1):
+        m.blob(f(.532, .598, z * .037), (.013, .014, .012), (.05, .035, .035), 5)
+        # soft ear, folded over and hanging
+        e = [(.455, .622, .034), (.432, .632, .052), (.412, .600, .062), (.414, .555, .058)]
+        m.tube([f(x, y, q * z) for x, y, q in e], np.array([.016, .027, .024, .007]) * k, c0 * .62, 8, squash=.35)
 
 
 def props():
@@ -709,13 +724,12 @@ def props():
         S["food"].blob(c + w[:, 0] * rng.normal(.02, .045) + w[:, 1] * rng.normal(-.02, .04) + w[:, 2] * .03, (.075, .07, .07), np.array([.88, .56, .20]) * (.8 + .3 * rng.random()), 6, jitter=.06, seed=i)
     # tea: tilted steel pot, a long stream, the glass it lands in
     d = 6.0
-    p0 = at(562, 1046, d)
+    p0 = at(562, 1046, d + .28)
     ax = unit(V(.93, -.32, .15))
     rot = basis(ax)
     rot = np.stack([rot[:, 0], rot[:, 2], -rot[:, 1]], 1)
     steel_lathe(m, p0 - ax * .085, [(0, 0), (.066, .002), (.070, .02), (.070, .145), (.076, .15), (.066, .148), (.060, .04), (0, .035)], steel, 22, rot)
-    m.tube([p0 + V(-.05, .06, .03), p0 + V(-.09, .13, .05), p0 + V(-.02, .13, .05), p0 + V(.02, .05, .04)], .009, steel, 6)
-    q = [at(576 + 37 * (1 - (1 - t) ** 2.2), 1066 + 210 * t ** 1.3, d) for t in np.linspace(0, 1, 18)]
+    q = [at(576 + 37 * (1 - (1 - t) ** 2.2), 1066 + 210 * t ** 1.3, d + .28 * (1 - t)) for t in np.linspace(0, 1, 18)]
     S["food"].tube(q, np.linspace(.0085, .004, 18), (.90, .66, .38), 8)
     # vada pav in her right hand, the chai glass in her left
     def pav(p, s, yaw=0.0):
@@ -724,7 +738,7 @@ def props():
         S["food"].blob(p + b @ V(0, s * .24, 0), (s, s * .56, s * .95), (.90, .62, .30), 10, 4.2, b)
         S["food"].blob(p + b @ V(.012, 0, .016), (s * .72, s * .46, s * .80), (.62, .36, .12), 8, 2.2, b, jitter=.05)
         S["food"].blob(p + b @ V(0, -s * .24, 0), (s, s * .44, s * .95), (.95, .84, .64), 10, 4.2, b)
-    pav(at(694, 1378, 4.39), .088, .5)
+    pav(at(682, 1356, 4.37), .088, .5)
     g = at(741, 1424, 4.30)
     S["glassy"].lathe(g - V(0, .04, 0), [(.026, 0), (.034, .088), (.031, .088), (.025, .01)], (.80, .62, .48), 14)
     S["food"].lathe(g - V(0, .04, 0), [(0, .008), (.027, .008), (.0325, .062), (0, .063)], (.76, .47, .25), 14)
@@ -735,7 +749,7 @@ def props():
     S["leather"].box(at(1018, 1392, 8.55), (.25, .27, .09), ink, RY(-.2), bevel=.02)
     S["leather"].tube([at(1000, 1360, 8.55), at(1004, 1348, 8.55), at(1032, 1348, 8.55), at(1036, 1360, 8.55)], .012, ink, 6)
     # the tiffin cycle at the right edge
-    wc = at(1136, 2165, 3.55)
+    wc = at(1124, 2165, 3.55)
     R_ = wc[1]
     fx = unit(V(.86, 0, -.51))                                      # the cycle's heading, away to the right
     a = np.linspace(0, 6.283, 41)

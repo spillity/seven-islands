@@ -185,6 +185,8 @@ def steel():
         glow = np.maximum(glow, a * np.exp(-(((xx - cx) / rx) ** 2 + ((yy - cy) / ry) ** 2)))
     glow = np.clip(glow * (0.55 + 0.5 * grain(h, w, 53, 5000, (10, 60), 0.9) + 1.0 * (noise(h, w, (5, 60), 57, 3, .6) - .5)), 0, 1)
     im = mix(im, rgb(232, 172, 112), glow * 0.75)
+    st = np.clip(noise(h, w, (2, 150), 58, 2, .5) * 3 - 2.1, 0, 1) * np.clip(noise(h, w, (4, 14), 59, 3) * 2 - .8, 0, 1)
+    im = mix(im, rgb(248, 190, 130), st * .55)                              # crisp upright glints
     im = mix(im, rgb(30, 22, 24), np.clip((yy / h - 0.72) * 2.2, 0, 0.75))
     for x in (235, 560):
         im[:, x:x + 3] *= 0.55; im[:, x + 3:x + 5] *= 1.25

@@ -11,7 +11,7 @@ const PLACES := {
 	"adi": [354, 4.34, 0.15, -58.0],
 	"friend": [714, 4.70, 0.15, 134.0],
 	"cook": [205, 6.40, 0.40, -156.0],
-	"chai": [526, 6.62, 0.36, -156.0],
+	"chai": [526, 6.62, 0.30, -156.0],
 	"auntie": [-22, 4.75, 0.15, -78.0],
 	"clerk_a": [826, 10.4, 0.0, -60.0],
 	"clerk_b": [958, 8.85, 0.0, -64.0],
@@ -74,7 +74,7 @@ func _cook(p: PaintedPerson) -> void:
 
 func _chai(p: PaintedPerson) -> void:
 	p.pose({"Spine": Vector3(-3, 0, -3), "Chest": Vector3(-3, 0, -4), "Neck": Vector3(-6, 0, 0), "Head": Vector3(-12, 4, -6)})
-	p.reach("L", _px(p, 536, 1010, 6.08), _px(p, 380, 1020, 6.5), _dir(p, 0.75, 0.5, 0.3), _dir(p, 0.3, -0.5, 0.8))
+	p.reach("L", _px(p, 520, 1030, 6.36), _px(p, 380, 1090, 6.5), _dir(p, 0.97, 0.15, 0.1), _dir(p, 0.3, -0.5, 0.8))
 	p.reach("R", _px(p, 590, 1290, 6.0), _px(p, 640, 1230, 6.4), _dir(p, 0.3, -0.6, 0.7), _dir(p, -0.8, -0.2, 0))
 
 
@@ -128,7 +128,7 @@ func _bridge_crowd() -> void:
 		mm.instance_count = mine.size()
 		for i in mine.size():
 			var s: Array = mine[i]
-			mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, s[3]).scaled(Vector3.ONE * 1.12), Vector3(s[0], s[1], s[2])))
+			mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, s[3]), Vector3(s[0], s[1], s[2])))
 		var mi := MultiMeshInstance3D.new()
 		mi.multimesh = mm
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

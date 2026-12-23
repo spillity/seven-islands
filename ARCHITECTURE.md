@@ -332,4 +332,14 @@ Kalbadevi or Colaba while driving. The aim is the feel, not a copy.
   calls (PC gate 1M).
 - Look at it: `tools/art/area_views.gd` (`--areas=`, `--type=`, `--special=`).
 - The world is still flat: hills, flyovers and the big rail bridges wait for a
-  height system. Worli proper needs a larger map crop.
+  height system.
+- The map reaches north to all of Worli, Prabhadevi and Dadar (lat 19.02694).
+  z counts from the north edge, so this moved every z by exactly +1600, eight
+  cells. `StoryState.MAP_ID` changed with it: an old save keeps its progress
+  and starts at home. Extra OSM downloads go in `data/osm/<name>_<part>.json.gz`.
+- `sea_side` in `areas.json` puts open sea beside a road (the Worli sea face,
+  without the land reclaimed since). An area with `packed` fills its blocks
+  with small houses drawn in full (the fishing village).
+- A full bake (`--month=12`) is 412 cells and about 1 GB; the June one is
+  about a third of that. Nearly all of it is vertices, already shared and
+  compressed.

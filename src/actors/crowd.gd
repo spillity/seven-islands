@@ -309,7 +309,7 @@ func _add_child_mm(mm: MultiMesh, label: String) -> void:
 	mi.multimesh = mm
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	mi.custom_aabb = AABB(Vector3(-100, -60, -100), Vector3(8000, 120, 8000))
+	mi.custom_aabb = AABB(Vector3(-100, -60, -100), Vector3(8000, 120, 10000))
 	add_child(mi)
 
 
@@ -380,7 +380,7 @@ func setup(n: int, seed_value: int, start_focus: Vector3, on_map := false, open_
 			_lead[i] = i - 1
 			_mate[i - 1] = i
 			_fresh[i] = 1
-	custom_aabb = AABB(Vector3(-100, -60, -100), Vector3(8000, 120, 8000))
+	custom_aabb = AABB(Vector3(-100, -60, -100), Vector3(8000, 120, 10000))
 
 
 ## Who this walker is: their walk, height and pace, for good.

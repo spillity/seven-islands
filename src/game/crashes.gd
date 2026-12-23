@@ -233,11 +233,11 @@ func claim(v: Vehicle) -> bool:
 ## The driver leaves the vehicle: thrown off a bike, or out of the door.
 func _put_out(w: Wreck, thrown: bool, push := Vector3.ZERO, dmg := 0.0) -> void:
 	var v := w.v
-	var variant := w.variant * 7 + 3       # as RoadTraffic dresses its drivers
+	var look := w.driver.outfit_worn
 	w.driver.queue_free()
 	w.driver = null
 	var at := v.global_position + (Vector3.ZERO if thrown else v.global_transform.basis.x * 1.7)
-	var who: Victim = world.combat._promote(Transform3D(Basis(Vector3.UP, v.global_rotation.y), at), posmod(variant, Humanoid.VARIANTS))
+	var who: Victim = world.combat._promote(Transform3D(Basis(Vector3.UP, v.global_rotation.y), at), look)
 	if thrown:
 		who.global_position.y = v.global_position.y + 0.35
 		who.velocity = push

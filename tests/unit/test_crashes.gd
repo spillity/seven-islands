@@ -201,3 +201,34 @@ func test_a_car_on_rails_comes_loose_and_nobody_somersaults():
 		assert_lt(back, 3.0, "%s does not bounce back" % row[0])
 		v.global_position.x += 200.0
 		loose[0].global_position.x -= 200.0
+
+
+class Street extends Node3D:
+	var combat: Combat
+
+
+## A rider knocked off a bike in traffic lands in the road, dressed as before.
+func test_a_rider_thrown_off_keeps_their_clothes():
+	var street := Street.new()
+	add_child_autofree(street)
+	street.combat = Combat.new()
+	street.combat.world = street
+	street.combat.process_mode = Node.PROCESS_MODE_DISABLED
+	street.add_child(street.combat)
+	var body := Victim.new()
+	body.setup(0)
+	street.combat.add_child(body)
+	body.retire()
+	street.combat.pool.append(body)
+	var crashes := Crashes.new()
+	crashes.world = street
+	autofree(crashes)
+	var w := Crashes.Wreck.new()
+	w.v = _on("scooter")
+	w.driver = Humanoid.create(10)
+	w.v.add_child(w.driver)
+	var look: Dictionary = w.driver.outfit_worn.duplicate()
+	crashes._put_out(w, true, Vector3(2, 3, 0), 5.0)
+	assert_null(w.driver, "nobody left on the bike")
+	assert_true(body.in_use, "they are in the road")
+	assert_eq(body.body.outfit_worn, look, "in the same clothes")

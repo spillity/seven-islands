@@ -461,8 +461,11 @@ Kalbadevi or Colaba while driving. The aim is the feel, not a copy.
   and a curve across each node. `Car.at` / `Car.fwd` are its true pose.
 - Speed follows the car in its path (Intelligent Driver Model). At junctions
   a car is let on only when no crossing car is, longest wait first.
-- A car never moves into another. If some end up each waiting on the next,
-  one respawns unseen, or noses past them when in view (the only overlap left).
+- A car never moves into another vehicle. If some end up each waiting on the
+  next, one respawns unseen, or reverses when in view.
+- Other vehicles (buses, the getaway car, hailed rides, physics vehicles) call
+  `RoadTraffic.join_rail(body, size)` to be solid to traffic; kinematic ones ask
+  `RoadTraffic.may_move(body, xf)` before each step.
 - Spawns are always clear of everything; with no free spot a slot waits
   hidden (`Car.parked`). Teleports are untouchable for three ticks.
 

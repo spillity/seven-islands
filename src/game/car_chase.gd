@@ -29,6 +29,7 @@ var _wait := 0.0
 var _burst := 0.0
 var _burst_cool := 0.0
 var _bursts := 0
+var _off := 0.0                ## metres right of the route, round something
 var _body: AnimatableBody3D
 var driver: Humanoid           ## the son at the wheel
 
@@ -54,6 +55,7 @@ func _ready() -> void:
 	cs.shape = box
 	cs.position.y = size.y * 0.5
 	_body.add_child(cs)
+	RoadTraffic.join_rail(_body, size)
 	var mesh := MeshInstance3D.new()
 	mesh.mesh = VehicleMeshes.get_mesh(CAR, VehicleMeshes.GETAWAY_RED)
 	_body.add_child(mesh)
@@ -125,19 +127,37 @@ func _physics_process(delta: float) -> void:
 		_bursts += 1
 	var want := wanted_speed()
 	speed = move_toward(speed, want, (7.0 if want > speed else 12.0) * delta)
-	_s = minf(_s + speed * delta, length())
+	var s := minf(_s + speed * delta, length())
+	# never through another vehicle: weave round it, or wait
+	var moved := false
+	for aim: float in [0.0, _off, 2.4, -2.4]:
+		var off := move_toward(_off, aim, maxf(speed, 3.0) * 0.4 * delta)
+		if RoadTraffic.may_move(_body, _xf_at(s, off)):
+			_s = s
+			_off = off
+			moved = true
+			break
+	if not moved:
+		speed = 0.0
 	if _s >= length():
 		finished = true
 		speed = 0.0
 	_place()
 
 
-func _place() -> void:
-	var p := point_at(_s)
-	var ahead := point_at(_s + 4.0) - point_at(_s - 2.0)
+## Where he is `s` metres along the route, `off` metres to the right of it.
+func _xf_at(s: float, off: float) -> Transform3D:
+	var ahead := point_at(s + 4.0) - point_at(s - 2.0)
 	ahead.y = 0.0
-	global_position = p - Vector3(0, CityLayout.KERB_H, 0)
+	var basis := _body.global_basis
+	var right := basis.x
 	if ahead.length() > 0.1:
-		_body.global_transform = Transform3D(Basis.looking_at(ahead.normalized(), Vector3.UP), global_position)
-	else:
-		_body.global_position = global_position
+		basis = Basis.looking_at(ahead.normalized(), Vector3.UP)
+		right = basis.x
+	return Transform3D(basis, point_at(s) - Vector3(0, CityLayout.KERB_H, 0) + right * off)
+
+
+func _place() -> void:
+	var xf := _xf_at(_s, _off)
+	global_position = xf.origin
+	_body.global_transform = xf

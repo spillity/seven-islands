@@ -146,6 +146,7 @@ func _ready() -> void:
 	var bs := profile.box
 	box.size = bs
 	cs.shape = box
+	RoadTraffic.join_rail(self, bs)     # traffic goes round it, not through
 	cs.position = Vector3(0, bs.y * 0.5 + 0.4 * (profile.rest / 0.45), 0)
 	add_child(cs)
 	body_node = Node3D.new()

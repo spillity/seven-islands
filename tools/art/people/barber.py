@@ -402,7 +402,9 @@ class Barber:
         lip = self.lip
         top = lip[:, 1].max(); w = np.abs(lip[:, 0]).max()
         u = np.linspace(-1, 1, 19); a = np.abs(u)
-        x = u * w * (1.06 + .20 * min(k, 1.4))
-        h = (.0046 + .0040 * k) * np.interp(a, [0, .08, .3, .75, 1], [.62, .86, 1.0, .68, .10])
-        y = top + .0012 + h * .5 - np.interp(a, [0, .5, .8, 1], [0, .0003, .0018, .0050 + .002 * k])
+        # clipped, bushy, turned up or drooping: each man his own
+        wide, turn, full = ((1.0, 0, 1.0), (.84, 0, 1.25), (1.10, .0050, .90), (1.02, -.0060, 1.15), (.92, -.0020, .85))[self.seed % 5]
+        x = u * w * (1.06 + .20 * min(k, 1.4)) * wide
+        h = full * (.0046 + .0040 * k) * np.interp(a, [0, .08, .3, .75, 1], [.62, .86, 1.0, .68, .10])
+        y = top + .0012 + h * .5 - np.interp(a, [0, .5, .8, 1], [0, .0003, .0018, .0050 + .002 * k]) + turn * a ** 3
         self.strip(x, y, h, .0012 + .0030 * k * np.interp(a, [0, .06, .3, .8, 1], [.45, .8, 1, .6, .05]), W1, rows=7)

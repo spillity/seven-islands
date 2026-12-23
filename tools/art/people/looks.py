@@ -121,7 +121,7 @@ m = "male"
 L[m + ".clerk"] = P(m, shirt(True, True), pants(), face=face(SOFT, "long"), extra=[SLING, LANYARD], moustache=.8, stubble=.4, locks=8)
 L[m + ".local"] = P(m, shirt(mat="plaid"), pants(), "sandals", face=face(SOFT, "broad", "square"), moustache=1.15, stubble=.5)
 L[m + ".student"] = P(m, tee(), JEANS, "sneaker", "quiff", face(GRIN, "oval"), [BACKPACK], locks=20, stubble=.2, volume=.022)
-L[m + ".lawyer"] = P(m, shirt(True, True, pocket=False), pants(), face=face(SOFT, "hook"), extra=[(ACCENT, "coat", {}), (FIXED, "bands", {})], glasses=True, stubble=.2)
+L[m + ".lawyer"] = P(m, dict(on=[(TOP, "tucked", dict(sleeve=0, pocket=False, collar=False))], sleeve=1.92, neck=.040), pants(), face=face(SOFT, "hook"), extra=[(ACCENT, "coat", {}), (FIXED, "bands", {})], stubble=.2)
 L[m + ".guard"] = P(m, shirt(True), pants(), hair="crop", face=face(HARD, "square", "brow"), extra=[(ACCENT, "peak_cap", dict(kind="police"))], moustache=1.3, stubble=.4)
 L[m + ".runner"] = P(m, tee(sleeve=.5), SHORTS, "sneaker", "crop", face(SOFT, "narrow"), leg=.50, stubble=.4)
 L[m + ".kurta_cap"] = P(m, kurta(hem=.48), SLIM, "sandals", "crop", face(SOFT, "long", "hook"), [(ACCENT, "skullcap", {})], beard=1.0)
@@ -188,7 +188,7 @@ L["tanvi"] = P("female", tee(hem=.86, ease=.012, taper=.30), JEANS, "sneaker", "
 L["bhau"] = P("male", kurta(hem=.50), SLIM, "sandals", "side", face(GRIN, "square", "broad"), [STOLE], moustache=1.4, stubble=.6, locks=8)
 L["zipzap"] = P("male", tee(), pants(), "sneaker", "crop", face(SOFT, "narrow"), [CAP, BACKPACK], stubble=.5)
 L["rider"] = P("male", tee(), JEANS, "sneaker", "quiff", face(SOFT, "square"), [BACKPACK], locks=16, volume=.02, stubble=.7)
-L["pinto"] = P(THIN, dict(on=[(FIXED, "shirt", dict(col=V(.085, .075, .085), hem=.86, sleeve=0, ease=.012))], sleeve=1.92, neck=.045), pants(), "shoe", "side", face(GRIN, "hook", "narrow"), [(FIXED, "chain", {}), (TOP, "coat", {})], moustache=.75, volume=.018, stubble=.4)
+L["pinto"] = P(THIN, dict(on=[(FIXED, "tee", dict(col=V(.085, .075, .085), hem=.90, sleeve=0, ease=.012))], sleeve=1.92, neck=.045), pants(), "shoe", "side", face(GRIN, "hook", "narrow"), [(FIXED, "chain", {}), (TOP, "coat", {})], moustache=.75, volume=.018, stubble=.4)
 L["raju"] = P(STRONG, dict(on=[(FIXED, "tee", dict(sleeve=0, hem=.90)), (TOP, "coat", dict(hem=.86, lapel=False, ease=.030)), (TOP, "collar", dict(col=W1 * .9, gap=.34))], sleeve=1.92, neck=.040), JEANS, "sneaker", "crop", face(HARD, "square", "broad"), stubble=1.0, moustache=1.0)
 L["shinde"] = P(FAT, shirt(True), pants(), "shoe", "crop", face(HARD, "jowl", "bags"), [STIFF_CAP], moustache=1.5, stubble=.5)
 L["constable"] = P("male", shirt(True), pants(), "shoe", "crop", face(HARD, "long", "brow"), [STIFF_CAP], moustache=1.1, stubble=.4)
@@ -253,7 +253,8 @@ def sink(skin, cloth, top):
     cv, cn = (np.vstack([a[k] for a in cloth]) for k in (0, 1))
     d, j = cKDTree(cv).query(skin.v)
     off = ((skin.v - cv[j]) * cn[j]).sum(1)
-    under = (np.sqrt(np.maximum(d * d - off * off, 0)) < .012) & (np.abs(off) < .02) & (skin.v[:, 1] < top) & (skin.w[:, [B.LLA, B.LH, B.RLA, B.RH]].sum(1) < .05)
+    faces = (skin.n * cn[j]).sum(1) > .3          # not the inside of a folded collar
+    under = faces & (np.sqrt(np.maximum(d * d - off * off, 0)) < .012) & (np.abs(off) < .02) & (skin.v[:, 1] < top) & (skin.w[:, [B.LLA, B.LH, B.RLA, B.RH]].sum(1) < .05)
     skin.v = skin.v - cn[j] * np.where(under, np.maximum(off + .009, 0), 0)[:, None]
 
 

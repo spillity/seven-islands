@@ -483,7 +483,7 @@ class Tailor:
         self.add("cloth", v - n * .0015, t[:, [0, 2, 1]], v[:, :2] / .45, cc * .62, w, -n)
         self.shell.append((v, n))
 
-    def neckband(self, scoop, w, tall=0.0):
+    def neckband(self, scoop, w, tall=0.0, col=np.ones(3)):
         if tall:
             th = np.linspace(-(math.pi - .06), math.pi - .06, 44)
             dip = lambda t: .010 - .034 * (np.abs(t) / math.pi) ** 1.7
@@ -494,4 +494,4 @@ class Tailor:
             rows = [(-.016, .010), (-.010, .0105), (.0, .008), (.002, .005), (-.006, .002)]
         g = self.ring_band(rows, th, dip, {0: .002, 1: .003} if not tall else {0: .002})
         c4 = np.interp(np.arange(len(rows)), [0, 1, 2, len(rows) - 1], [.80, 1.0, 1.08, .55])[:, None]
-        self.prim("cloth", self.torso_w, lambda m: m.loft(g, c4 * np.ones(3), uvm=.45))
+        self.prim("cloth", self.torso_w, lambda m: m.loft(g, c4 * np.asarray(col), uvm=.45))

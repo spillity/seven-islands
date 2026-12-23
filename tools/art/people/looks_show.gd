@@ -21,6 +21,7 @@ func _init() -> void:
 	var face := false
 	var level := ""
 	var views := PackedFloat64Array([0.45, -1.15])
+	var jaws := PackedFloat64Array()
 	var states := PackedStringArray()
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--out="):
@@ -35,8 +36,14 @@ func _init() -> void:
 			level = a.substr(8)
 		elif a.begins_with("--views="):
 			views = a.substr(8).split_floats(",")
+		elif a.begins_with("--jaws="):         # how far each mouth is open, one view each
+			jaws = a.substr(7).split_floats(",")
 		elif a.begins_with("--states="):
 			states = a.substr(9).split(",")
+	if jaws:
+		var yaw := views[0]
+		views.resize(jaws.size())
+		views.fill(yaw)
 	if states:
 		var yaw := views[0]
 		views.resize(states.size())
@@ -74,6 +81,8 @@ func _init() -> void:
 			var mi := MeshInstance3D.new()
 			mi.mesh = load("res://art/people/%s%s.res" % [names[i], level])
 			PeopleLooks.dye(mi, o)
+			if jaws:
+				mi.set_instance_shader_parameter("jaw", Vector3(0.0, -0.013, 0.004) * jaws[j])
 			root.add_child(mi)
 			mi.position = Vector3((i * k + j - (n * k - 1) * 0.5) * gap, 0, 0)
 			if face:
@@ -83,7 +92,7 @@ func _init() -> void:
 	var cam := Camera3D.new()
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
 	cam.size = (0.42 if face else 1.98) / _zoom
-	cam.position = Vector3(0, 1.60 if face else 0.92, 5)
+	cam.position = Vector3(0, (1.60 if _zoom < 3.0 else 1.555) if face else 0.92, 5)
 	root.add_child(cam)
 	cam.current = true
 

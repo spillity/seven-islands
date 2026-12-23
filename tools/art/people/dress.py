@@ -12,6 +12,8 @@ import sys
 import numpy as np
 from scipy.interpolate import PchipInterpolator
 from scipy.ndimage import gaussian_filter
+from scipy.sparse import coo_matrix
+from scipy.sparse.csgraph import connected_components, dijkstra
 from scipy.spatial import cKDTree
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -54,16 +56,16 @@ class Dressed(Tailor, Barber, C.Person):
         self.m[key].per.append(np.full(len(v), getattr(self, "_period", 0.0)))      # u of one turn round, for woven pieces
         self.m[key].jaw.append(getattr(self, "_jaw", None) if getattr(self, "_jaw", None) is not None and len(self._jaw) == len(v) else np.zeros(len(v)))
 
-    def emit_loft(self, mat, P, col, shade, W, uvm=.45, flip=True, keep=None, inside=True):
+    def emit_loft(self, mat, P, col, shade, W, uvm=.45, flip=True, keep=None, inside=True, lining=None, dark=.42):
         v = P.reshape(-1, 3)
         n = smooth_normals(v, grid_tris(*P.shape[:2])[:, [0, 2, 1]])
         self.shell.append((v, n))
         super().emit_loft(mat, P, col, shade, W, uvm, flip, keep, False)
         if inside:                            # the inside shows only at hems and cuffs, or through an open front
-            r = 0 if keep is not None and np.min(keep[len(P) // 2:]) < 0 else max(0, len(P) - 6)
+            r = 0 if keep is not None and np.min(keep[len(P) // 2:]) < 0 else max(0, len(P) - (lining or 6))
             v = P[r:].reshape(-1, 3)
             t = grid_tris(*P[r:].shape[:2]); n = smooth_normals(v, t)
-            c = (np.asarray(col) * np.asarray(shade)[r:, :, None] * .42).reshape(-1, 3)
+            c = (np.asarray(col) * np.asarray(shade)[r:, :, None] * dark).reshape(-1, 3)
             v = v + n * .003
             if keep is not None:
                 v, (n, c), t = B.clip(v, [n, c], t, keep[r:].reshape(-1))
@@ -131,10 +133,10 @@ class Dressed(Tailor, Barber, C.Person):
         return a[:, None] * (1 - s) + z[:, None] * s
 
     # ------------------------------------------------------------ tops
-    def tee(self, mat="cloth", hem=.84, sleeve=.62, **kw):
+    def tee(self, mat="cloth", hem=.84, sleeve=.62, col=W1, **kw):
         kw = {"ease": .016, "taper": .16, "flare": .01, "fold": .8, **kw}
-        self.shirt(W1, hem, sleeve, mat=mat, collar=False, placket=False, scoop=.016, **kw)
-        self.neckband(.016, .010)
+        self.shirt(col, hem, sleeve, mat=mat, collar=False, placket=False, scoop=.016, **kw)
+        self.neckband(.016, .010, col=col)
 
     def kurta(self, hem=.52, sleeve=1.86, neck="band", slits=True, mat="cloth", **kw):
         fem = self.s["body"].startswith("female")
@@ -255,10 +257,13 @@ class Dressed(Tailor, Barber, C.Person):
         sh[-2:] *= .80
         self.P2 = P
         cut = 4 if kind == "saree" else 0
-        self.emit_loft(mat, P[:-cut] if cut else P, W1, sh[:-cut] if cut else sh, self.skirt_w, inside=not cut)
+        # a long stride carries one side past the other: the inside must be there, in much the same colour
+        body = P[:-cut] if cut else P
+        rows = int((body[..., 1].mean(1) < self.hd[B.LLL][1] + .16).sum())
+        self.emit_loft(mat, body, W1, sh[:-cut] if cut else sh, self.skirt_w, inside=rows > 0, lining=max(rows, 2), dark=.80)
         if cut:                                       # woven border along the hem
             slot, self.slot = self.slot, ACCENT
-            self.emit_loft(mat, P[-cut - 1:], W1, np.array([1.0, .82, 1.0, .82, .9])[:, None] * sh[-cut - 1:], self.skirt_w)
+            self.emit_loft(mat, P[-cut - 1:], W1, np.array([1.0, .82, 1.0, .82, .9])[:, None] * sh[-cut - 1:], self.skirt_w, dark=.80)
             self.slot = slot
 
     def saree(self, hem=.045, sleeve=.60, pallu=True):
@@ -434,15 +439,52 @@ class Dressed(Tailor, Barber, C.Person):
         self.slot = s
 
     # ------------------------------------------------------------ face and hair
+    def part_lips(self):
+        """Which skin belongs to the lower lip and chin, told by walking over the
+        surface: smiles and full lips move the mouth, but the two lips only ever
+        meet at its corners. Sets the height where they part and the half width."""
+        b = self.b; lip = self.lip
+        my, mz = np.median(lip[:, 1]), lip[:, 2].min()
+        near = np.linalg.norm(b.v - V(0, my, mz + .02), axis=1) < .085
+        p, at = np.unique(np.round(b.v, 5), axis=0, return_inverse=True)
+        at = at.ravel()
+        e = at[b.t[near[b.t].all(1)]]
+        e = np.vstack([e[:, [0, 1]], e[:, [1, 2]], e[:, [2, 0]]])
+        e = np.unique(np.sort(e[e[:, 0] != e[:, 1]], 1), axis=0)
+        n = np.zeros(len(p)); n[at] = b.n[:, 2]
+        hollow = (np.abs(p[:, 0]) < .036) & (np.abs(p[:, 1] - my) < .020) & (p[:, 2] > mz + .005) & (n > .12)
+
+        n_in = e[hollow[e].all(1)]                            # one hollow behind the lips, not folds in the cheeks
+        group = connected_components(coo_matrix((np.ones(len(n_in)), (n_in[:, 0], n_in[:, 1])), (len(p), len(p))), directed=False)[1]
+        hollow &= np.isin(group, group[hollow & (np.abs(p[:, 0]) < .006)])
+
+        def walk(e, start):
+            g = coo_matrix((np.linalg.norm(p[e[:, 0]] - p[e[:, 1]], axis=1) + 1e-7, (e[:, 0], e[:, 1])), (len(p), len(p))).tocsr()
+            return dijkstra(g, directed=False, indices=start, min_only=True)
+        face = e[~hollow[e].any(1)]                           # not the short cut through the mouth
+        used = np.unique(face); ends = []
+        for y in (-.028, .017):                               # the chin, and right under the nose
+            m = used[(np.abs(p[used, 0]) < .004) & (np.abs(p[used, 1] - my - y) < .009)]
+            ends.append([m[(np.abs(p[m, 1] - my - y) + p[m, 2] * 2).argmin()]])
+        lo, up = (walk(face, q) for q in ends)
+        lo, up = (np.where(a & ~hollow)[0] for a in (np.isfinite(lo) & (lo < up), np.isfinite(up) & (up <= lo)))
+        low = (walk(e, lo) < walk(e, up))[at]                 # and the inside goes with the nearer lip
+        front = (np.abs(b.v[:, 0]) < .004) & (b.v[:, 2] < mz + .011) & near & ~hollow[at]
+        self.part_y = (b.v[front & low, 1].max() + b.v[front & ~low, 1].min()) / 2
+        meet = np.isin(face, lo).any(1) & np.isin(face, up).any(1)          # the corners
+        self.part_w = float(np.median(np.sort(np.abs(p[face[meet], 0]).mean(1))[:6]))
+        self.low, self.hollow = low, hollow[at] & near
+
     def jaw_at(self, p):
         """How far each point goes with the chin when the mouth opens."""
-        lip = self.lip
-        my = float(np.median(lip[:, 1])) if lip is not None else self.eye_y - .07
-        mz = float(lip[:, 2].min()) if lip is not None else -.1
-        x = np.abs(p[:, 0]); dy = my - p[:, 1]; dz = p[:, 2] - mz
+        if self.lip is None:
+            return np.zeros(len(p))
+        low = self.low[cKDTree(self.b.v).query(p)[1]]
+        x = np.abs(p[:, 0]); dy = np.maximum(self.part_y - p[:, 1], 0); dz = p[:, 2] - self.lip[:, 2].min()
         st = lambda e0, e1, q: (lambda t: t * t * (3 - 2 * t))(np.clip((q - e0) / np.maximum(e1 - e0, 1e-6), 0, 1))
-        side = 1 - st(.016 + np.clip(dy, 0, .03) * 1.1, .034 + np.clip(dy, 0, .05) * .9, x)
-        return np.where(dy < -.0005, 0, side * (1 - st(.03, .075, dz)) * (1 - st(.055, .085, dy)) * st(-.0005, .0015, dy))
+        w = self.part_w
+        side = np.clip(1 - (x / (w + np.clip(dy, 0, .05) * .7)) ** 3, 0, 1) ** (1 + np.clip(dy, 0, .03) / .03)
+        return low * side * (1 - st(.03, .075, dz)) * (1 - st(.055, .085, dy))
 
     def skin_all(self, show):
         """Head, hands and whatever else shows, painted as ratios of skin."""
@@ -455,10 +497,11 @@ class Dressed(Tailor, Barber, C.Person):
         c = c * (V(.76, .70, .70) * (1 - k) + V(1.16, 1.18, 1.16) * k)
         c = self.paint_face(c, col)
         # inside of the mouth
-        lp = self.lip
-        if lp is not None:
-            my, mz = np.median(lp[:, 1]), lp[:, 2].min()
-            ins = (b.dom == B.HEAD) & (np.abs(b.v[:, 0]) < .030) & (np.abs(b.v[:, 1] - my) < .014) & (b.v[:, 2] > mz + .014) & (n[:, 2] > -.35)
+        if self.lip is not None:
+            self.part_lips()
+            my, mz = self.part_y, self.lip[:, 2].min()
+            ins = (np.abs(b.v[:, 0]) < self.part_w * .8) & (np.abs(b.v[:, 1] - my) < .014) & (b.v[:, 2] > mz + .014) & (b.v[:, 2] < mz + .06) & (n[:, 2] > -.35)
+            ins = (b.dom == B.HEAD) & (self.hollow | ins)
             c = np.where(ins[:, None], V(.20, .07, .06), c)
         k = (self.scalp_shade(b.v, self.s["style"]) * (b.dom == B.HEAD))[:, None]          # roots showing at the hairline
         c = c * (1 - .86 * k)
@@ -485,12 +528,19 @@ class Dressed(Tailor, Barber, C.Person):
                 t = t[:, [0, 2, 1]]
             self.add("eye", v, t, (v - e)[:, :2] / r, np.tile(np.asarray(s.get("iris", (.20, .115, .075))), (len(v), 1)), B.HEAD, n)
         for i, (p, t) in enumerate(b.teeth or []):
-            col = (.62, .58, .52) if i < 2 else (.40, .14, .12)
-            p = p * V(.88, 1, 1) + V(0, 0, .0022)
+            col = (.95, .90, .80) if i < 2 else (.40, .14, .12)
+            p = p * V(.88, 1, 1) + (V(0, 0, .0022) if i else V(0, -.0035, .0010))      # the upper row shows when they talk
             if i:
                 self._jaw = np.ones(len(p))
             self.add("skin", p, t, None, np.tile(col, (len(p), 1)), B.HEAD, smooth_normals(p, t))
             self._jaw = None
+        if self.lip is not None:                              # the dark behind the teeth
+            u = np.linspace(-1, 1, 9); mz = self.lip[:, 2].min()
+            g = np.array([[V(q * self.part_w * 1.15 * wide, self.part_y + y, mz + .0175 + .012 * q * q + dz) for q in u] for y, dz, wide in ((.012, .001, .9), (0, .003, 1), (-.010, .006, .85), (-.021, .008, .55))])
+            v = g.reshape(-1, 3); t = grid_tris(4, 9); n = smooth_normals(v, t)
+            if n[:, 2].mean() > 0:
+                t = t[:, [0, 2, 1]]; n = -n
+            self.add("skin", v, t, None, np.tile((.13, .045, .04), (len(v), 1)), B.HEAD, n)
         self.slot = HAIR
         self.brows()
         fem = s.get("body", "male").startswith("female")

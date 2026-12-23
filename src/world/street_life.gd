@@ -543,14 +543,16 @@ static func build_streets(c: Vector2i, o: Vector3, props: Array[MeshBuilder], cu
 		var half: float = map.e_w[e] * 0.5
 		var ta := map.node_radius(map.e_a[e]) + MapData.FOOT + 0.6 if map.node_degree(map.e_a[e]) > 1 else 0.0
 		var tb := map.node_radius(map.e_b[e]) + MapData.FOOT + 0.6 if map.node_degree(map.e_b[e]) > 1 else 0.0
+		var mid := map.edge_point(e, L * 0.5)
+		var ar := Areas.at(mid.x, mid.z)
 		# electric poles on the side streets, wires to the next pole
-		if rank >= 2 and rank <= 4 and L - ta - tb > 8.0:
+		if float(hash(e * 31 + 7) & 0xFF) / 256.0 < float(ar.wires) and rank >= 2 and rank <= 4 and L - ta - tb > 8.0:
 			var side := 1.0 if hash(e) % 2 == 0 else -1.0
 			var k := 0
 			var s := ta + 3.0
 			while s < L - tb - 2.0:
 				var p := map.walk_pos(e, side, s, -MapData.FOOT * 0.5 + 0.3)
-				if cell_rect.has_point(Vector2(p.x, p.z)) and map.off_road(p, 0.2) and not map.near_rail(p, 4.0):
+				if cell_rect.has_point(Vector2(p.x, p.z)) and map.off_road(p, 0.2) and not map.near_rail(p, 4.0) and not Areas.is_clear(p.x, p.z, 0.5):
 					var nxt := minf(s + POLE_GAP, L - tb - 2.0)
 					var pn := map.walk_pos(e, side, nxt, -MapData.FOOT * 0.5 + 0.3) if nxt - s > 6.0 else Vector3.INF
 					var opp := map.walk_pos(e, -side, s + 4.0, MapData.FOOT * 0.5) if map.walk_side_ok(e, -side) else Vector3.INF
@@ -560,15 +562,18 @@ static func build_streets(c: Vector2i, o: Vector3, props: Array[MeshBuilder], cu
 					stats.poles += 1
 				s += POLE_GAP
 				k += 1
-		# stalls, carts, crates, bins and dogs, one roll per 12 m per side
+		# stalls, carts, crates, bins and dogs, one roll per 12 m per side;
+		# a market street is packed closer
 		if rank <= 4 and L - ta - tb > 6.0:
-			var n := int((L - ta - tb) / 12.0)
+			var dense: float = ar.stalls
+			var gap := 12.0 if dense <= 1.2 else 9.6 / dense
+			var n := int((L - ta - tb) / gap)
 			for k in n:
 				var s := ta + (k + 0.5) * (L - ta - tb) / n
 				for side: float in [-1.0, 1.0]:
 					var rng := _rng(e, k, int(side))
 					var roll := rng.randf()
-					if roll > 0.42:
+					if roll > minf(0.96, 0.42 * dense):
 						continue
 					var lat := rng.randf_range(0.1, 0.55)
 					var p := map.walk_pos(e, side, s, lat)
@@ -583,7 +588,7 @@ static func build_streets(c: Vector2i, o: Vector3, props: Array[MeshBuilder], cu
 					if not clear:
 						continue
 					var lp := p - o
-					if _near(hash_busy, lp, 4.5):
+					if Areas.is_clear(p.x, p.z, 1.0) or _near(hash_busy, lp, 4.5 if gap > 6.0 else 2.4):
 						continue
 					stats.spots.append(p)
 					var fr := map.edge_frame(e, s)
@@ -591,8 +596,8 @@ static func build_streets(c: Vector2i, o: Vector3, props: Array[MeshBuilder], cu
 					var out := Vector3(f.y, 0, -f.x) * side
 					var xf := _frame(out, lp)
 					var q := CityCell._quad_of(lp)
-					var what := rng.randi() % 100
-					if what < 14:
+					var what := _what(ar.stall_mix, rng)
+					if what == "cart":
 						_handcart(props[q], xf, rng)
 						stats.errands.append(["block", e, side, s, lat, 1.0])
 						stats.errands.append(["stall", "stall", p - out * 0.85, out, e, side, s])
@@ -600,9 +605,13 @@ static func build_streets(c: Vector2i, o: Vector3, props: Array[MeshBuilder], cu
 						if rng.randf() < 0.6:
 							_vendor(life[q], xf * Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(-1.3, 0, 0.1)), rng)
 							stats.people += 1
-					elif what < 24:
-						var kind: String = ["paan", "news", "chai", "fruit"][rng.randi() % 4]
-						_stall(props[q], boards[q], xf * Transform3D(Basis.IDENTITY, Vector3(0, 0, 0.45 - lat)), kind, rng)
+					elif what == "stall":
+						var kind: String = ar.stall_kinds[rng.randi() % ar.stall_kinds.size()]
+						var sxf := xf * Transform3D(Basis.IDENTITY, Vector3(0, 0, 0.45 - lat))
+						if AreaProps.STALLS.has(kind):
+							AreaProps.stall(props[q], boards[q], cuts[q], sxf, kind, rng)
+						else:
+							_stall(props[q], boards[q], sxf, kind, rng)
 						solids.append([Transform3D(xf.basis, xf * Vector3(0, 1.0, 0.45 - lat)), Vector3(1.6, 2.0, 1.1)])
 						_vendor(life[q], xf * Transform3D(Basis(Vector3.UP, PI), Vector3(rng.randf_range(-0.3, 0.3), 0, 0.95 - lat)), rng, true)
 						var by := 0.0            # where a baked customer already stands
@@ -616,7 +625,7 @@ static func build_streets(c: Vector2i, o: Vector3, props: Array[MeshBuilder], cu
 						stats.errands.append(["stall", use, p + xf.basis * Vector3(by - 0.75 if by > 0.0 else by + 0.75, 0, -0.55 - lat * 0.5), out, e, side, s])
 						stats.people += 1
 						stats.stalls += 1
-					elif what < 46:
+					elif what == "crates":
 						for j in rng.randi_range(1, 4):
 							var cp := Vector3(rng.randf_range(-0.8, 0.8), 0, rng.randf_range(0.0, 0.4))
 							_crate(props[q], xf * cp, rng, rng.randf() < 0.6)
@@ -624,10 +633,10 @@ static func build_streets(c: Vector2i, o: Vector3, props: Array[MeshBuilder], cu
 								stats.errands.append(["block", e, side, s, lat + 0.2, 0.9])
 							if rng.randf() < 0.3:
 								_crate(props[q], xf * (cp + Vector3(0, 0.34, 0)), rng, rng.randf() < 0.7)
-					elif what < 60:
+					elif what == "bin":
 						_bin(props[q], xf * Vector3(0, 0, 0.3), rng)
 						stats.errands.append(["block", e, side, s, lat + 0.3, 0.2])
-					elif what < 80:
+					elif what == "dog":
 						_dog(props[q], xf * Transform3D(Basis(Vector3.UP, rng.randf() * TAU), Vector3(rng.randf_range(-1, 1), 0, 0)), rng)
 						stats.dogs += 1
 					else:
@@ -673,6 +682,19 @@ static func build_streets(c: Vector2i, o: Vector3, props: Array[MeshBuilder], cu
 					_bollards(map, ee, from_a, nd, o, props)
 	stats["busy"] = hash_busy
 	return stats
+
+
+## One key of a {name: weight} table.
+static func _what(mix: Dictionary, rng: RandomNumberGenerator) -> String:
+	var sum := 0.0
+	for k: String in mix:
+		sum += mix[k]
+	var r := rng.randf() * sum
+	for k: String in mix:
+		r -= mix[k]
+		if r < 0.0:
+			return k
+	return mix.keys()[0]
 
 
 ## Largest cosine between edge e's direction out of node nd and any other arm.

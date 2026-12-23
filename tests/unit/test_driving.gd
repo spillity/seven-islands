@@ -181,3 +181,28 @@ func test_a_knocked_traffic_car_moves_and_eases_back():
 	await wait_physics_frames(20)
 	assert_between(c.shove.length(), 0.3, 1.6)
 	assert_gt(c.body.global_position.distance_to(was), 0.2, "pushed as it is hit, not later")
+
+
+func test_traffic_loops_round_at_a_dead_end():
+	var t := RoadTraffic.new()
+	add_child_autofree(t)
+	t.setup(1, 0, 0, 5, Places.pos("tapri"))
+	await wait_physics_frames(2)
+	var c := t.cars[0]
+	while c.turning or t._map.e_oneway[c.e]:
+		t._spawn(c, 20.0)
+	t.focus = c.body.global_position
+	var e := c.e
+	var dir := c.dir
+	t._start_u_turn(c)
+	var yaw := c.body.global_rotation.y
+	var worst := 0.0
+	for i in 300:
+		await wait_physics_frames(1)
+		worst = maxf(worst, absf(angle_difference(yaw, c.body.global_rotation.y)))
+		yaw = c.body.global_rotation.y
+		if not c.turning:
+			break
+	assert_false(c.turning, "gets round")
+	assert_eq([c.e, c.dir], [e, -dir], "heads back up the same road")
+	assert_lt(worst, 0.9, "turns, does not flip")

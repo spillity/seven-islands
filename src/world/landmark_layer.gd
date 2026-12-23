@@ -21,6 +21,7 @@ var month := 6
 var focus := Vector3.ZERO
 var camera: Camera3D
 var _sites: Array[Dictionary] = []
+var _tall: Array[Dictionary] = []   ## one-off tall buildings, see _find_tall
 var _near := {}          ## id -> Node3D
 var _proxies := {}       ## id -> MeshInstance3D
 var _linear: Array[Node3D] = []
@@ -29,7 +30,24 @@ var _tick := 0.0
 
 func _ready() -> void:
 	name = "Landmarks"
+	_find_tall()
 	rebuild(month)
+
+
+## One-off buildings of the areas that mark the skyline (areas.json specials).
+## Their cell draws them up close; past the far plane they need a stand-in too.
+func _find_tall() -> void:
+	var map := MapData.get_map()
+	for row: Array in map.buildings:
+		if not CityCell.SKYLINE_STYLES.has(CityCell.STYLE_NAMES[int(row[6])]):
+			continue
+		var bd := CityCell._building_of(row, Vector3.ZERO)
+		var m := MeshBuilder.new()
+		Facades.far(bd, Areas.at(float(row[0]), float(row[1])), m)
+		var mesh := m.build(null)
+		var box := mesh.get_aabb()
+		_tall.append({"id": bd.style, "mesh": mesh, "xf": bd.xf,
+			"info": {"min": [box.position.x, box.position.y, box.position.z], "max": [box.end.x, box.end.y, box.end.z]}})
 
 
 func rebuild(m: int) -> void:
@@ -121,13 +139,13 @@ func _update_proxies() -> void:
 	var eye := cam.global_position
 	var far := cam.far
 	var proxy_d := far * 0.78
-	for s in _sites:
-		if s.placement == "linear":
+	for s in _sites + _tall:
+		if s.get("placement", "") == "linear":
 			continue
-		var inf := Landmarks.info(s.id)
+		var inf: Dictionary = s.info if s.has("info") else Landmarks.info(s.id)
 		if inf.is_empty() or float(inf.max[1]) < SKYLINE_MIN_H:
 			continue
-		var xf := site_transform(s)
+		var xf: Transform3D = s.xf if s.has("xf") else site_transform(s)
 		var ctr: Vector3 = xf * Vector3((inf.min[0] + inf.max[0]) * 0.5, 0, (inf.min[2] + inf.max[2]) * 0.5)
 		var d := eye.distance_to(ctr)
 		var want := d > far * 0.82 and d < SKYLINE_MAX_D
@@ -141,7 +159,7 @@ func _update_proxies() -> void:
 		if pm == null:
 			pm = MeshInstance3D.new()
 			pm.name = "Skyline_" + s.id
-			pm.mesh = Landmarks.mesh(s.id)
+			pm.mesh = s.mesh if s.has("mesh") else Landmarks.mesh(s.id)
 			pm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			pm.material_override = Landmarks.skyline_material()
 			add_child(pm)

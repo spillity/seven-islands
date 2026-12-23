@@ -19,13 +19,22 @@ const ELBOW := 0.85                  ## how close two strangers pass
 
 enum Job { WALK, GO, DO, IN }        ## on the path, turning off it, busy, indoors
 
-## Who walks where: how much likelier a walk is in a district (1 = as usual).
+## Who walks where: how much likelier a walk is there (1 = as usual).
+const CROWDS := {
+	"business": {"office": 4.0, "rush": 4.0, "call": 2.0, "straps": 2.0, "w_brisk": 4.0, "headload": 0.4, "slouch": 0.4, "saree_load": 0.3},
+	"bazaar": {"shopping": 4.0, "w_bag": 4.0, "saree": 2.5, "saree_load": 2.5, "headload": 5.0, "old_stick": 1.2, "office": 0.5},
+	"homes": {"shopping": 2.5, "w_bag": 3.0, "saree": 2.5, "saree_load": 1.5, "headload": 1.5, "straps": 1.5, "old_stick": 1.8, "old_walk": 1.5, "office": 0.6},
+	"visitors": {"bouncy": 2.0, "phone": 2.0, "w_phone": 3.0, "one_pocket": 2.0, "straps": 3.0, "headload": 0.4, "saree_load": 0.3},
+	"works": {"headload": 3.0, "pockets": 2.0, "slouch": 2.0, "saree_load": 2.0, "call": 1.5, "straps": 0.5},
+	"stroll": {"easy": 4.0, "w_easy": 4.0, "old_back": 3.0, "pockets": 2.0, "headload": 0.1, "saree_load": 0.1, "shopping": 0.3, "rush": 0.4},
+}
+## Which of those crowds each area of the city has (areas.json ids).
 const MIX := {
-	"fort": {"office": 4.0, "rush": 4.0, "call": 2.0, "straps": 2.0, "w_brisk": 4.0, "headload": 0.4, "slouch": 0.4, "saree_load": 0.3},
-	"girgaon": {"shopping": 3.0, "w_bag": 3.0, "saree": 2.5, "saree_load": 2.0, "headload": 2.0, "old_stick": 1.5, "office": 0.6},
-	"colaba": {"bouncy": 2.0, "phone": 2.0, "w_phone": 3.0, "one_pocket": 2.0, "straps": 3.0, "headload": 0.4, "saree_load": 0.3},
-	"mill": {"headload": 3.0, "pockets": 2.0, "slouch": 2.0, "saree_load": 2.0, "call": 1.5, "straps": 0.5},
-	"seafront": {"easy": 4.0, "w_easy": 4.0, "old_back": 3.0, "pockets": 2.0, "headload": 0.1, "saree_load": 0.1, "shopping": 0.3, "rush": 0.4},
+	"fort": "business", "ballard": "business", "churchgate": "business", "nariman_point": "business",
+	"lower_parel": "business", "kalbadevi": "bazaar", "bhendi_bazaar": "bazaar",
+	"girgaon": "homes", "tardeo": "homes", "byculla": "homes", "mahalaxmi": "works", "worli_edge": "homes",
+	"colaba": "visitors", "causeway": "visitors",
+	"marine_drive": "stroll", "breach_candy": "stroll", "malabar_hill": "stroll", "cuffe_parade": "stroll",
 }
 
 var count := 150
@@ -463,10 +472,10 @@ func _dress(i: int, walk: int) -> void:
 	_stand[i] = st[0].find(Gait.stand_for(st[0][walk]))
 
 
-## Somebody new for this street: a walk that belongs in the district.
-func _recast(i: int, district: String) -> void:
+## Somebody new for this street: a walk that belongs in the area.
+func _recast(i: int, area: String) -> void:
 	var st: Array = _styles[i % _styles.size()]
-	var mix: Dictionary = MIX.get(district, {})
+	var mix: Dictionary = CROWDS.get(MIX.get(area, ""), {})
 	var total := 0.0
 	for k: int in st[2]:
 		total += float(mix.get(st[0][k], 1.0))
@@ -539,7 +548,8 @@ func _place_map(i: int, anywhere: bool) -> void:
 		_e[i] = pick[0]
 		_ws[i] = pick[1]
 		_s[i] = s
-		_recast(i, StreetKit.for_edge(map, pick[0]).district)
+		var here := map.walk_pos(pick[0], pick[1], s, 0.0)
+		_recast(i, map.area_id(here.x, here.z))
 		_carry(i, _walk[i])
 		_speed[i] = _new_speed(i)
 		_side[i] = _rng.randf_range(0.1, 0.9)

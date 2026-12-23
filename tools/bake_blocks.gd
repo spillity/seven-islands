@@ -81,6 +81,10 @@ func _bake_cells(only: String, month: int) -> void:
 			total += FileAccess.get_file_as_bytes(path).size() + FileAccess.get_file_as_bytes(far_path).size()
 			count += 1
 			node.free()
+	if only == "":
+		var stamp := Resource.new()
+		stamp.set_meta("map", FileAccess.get_md5(MapData.MAP_JSON))
+		ResourceSaver.save(stamp, dir + "/stamp.res")
 	print("baked %d cells, %.1f MB in %.1f s" % [count, total / 1048576.0, (Time.get_ticks_msec() - t_all) / 1000.0])
 	quit(0)
 

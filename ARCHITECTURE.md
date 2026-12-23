@@ -237,3 +237,19 @@ Crowd detail: on PC each crowd body has two MultiMeshes. Walkers within
 triangle one, packed with `visible_instance_count`. This took the walk bench
 from 1.17M to 0.34M triangles a frame. Read walker positions with
 `Crowd.walker_xf(i)`, not from the MultiMeshes.
+
+## Map fixes (Dec 23 2026)
+
+- `build_map.py` `part_roads`: dual carriageways take the narrower `DUAL`
+  widths and every pair of side-by-side roads is pushed apart, because half
+  scale halves the gap but not the widths. `lanes_way` in an edge is its lanes
+  in one direction (`MapData.e_way`); `st` numbers the real street
+  (`e_street`), so `StreetKit` keeps one look along it.
+- Short bridges over the railway are kept as level crossings
+  (`crossing_bridges`). Long flyovers are still left out: there is no height.
+- Anything placed beside a road asks `MapData.off_road` and `near_rail` first.
+- `CityCell.road_y`: roads that still meet at a narrow angle are layered, not
+  coplanar. Paint stops where another road crosses.
+- After a map change run, in this order, `tools/osm/build_map.py`,
+  `tools/landmarks/place_landmarks.py`, `tools/transit/build_transit.py`, then
+  rebake. Cells baked from another map are ignored (`stamp.res`).

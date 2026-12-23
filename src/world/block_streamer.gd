@@ -72,6 +72,16 @@ func use_real_map() -> void:
 	if source == "baked" and not DirAccess.dir_exists_absolute(CELL_DIR):
 		push_warning("BlockStreamer: %s missing, generating cells on the main thread. Run tools/bake_blocks.gd -- --cells." % CELL_DIR)
 		source = "generate"
+	elif source == "baked" and baked_map() != FileAccess.get_md5(MapData.MAP_JSON):
+		# old cells would show last month's roads under today's traffic
+		push_warning("BlockStreamer: %s was baked from another map, generating cells live. Run tools/bake_blocks.gd -- --cells." % CELL_DIR)
+		source = "generate"
+
+
+## Fingerprint of the map the cells in CELL_DIR were baked from ("" unknown).
+static func baked_map() -> String:
+	var path := CELL_DIR + "/stamp.res"
+	return str(load(path).get_meta("map", "")) if ResourceLoader.exists(path) else ""
 
 
 func _cell_loadable(b: Vector2i) -> bool:

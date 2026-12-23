@@ -16,7 +16,8 @@ extends RefCounted
 const C := MapData.CELL
 const PIECE := 20.0             ## road and footpath pieces, assigned by midpoint
 const ROAD_Y := 0.02
-const DASH_Y := 0.035
+const DASH_Y := 0.048
+const DISC_Y := 0.035           ## junction discs, over every road surface
 const SKIRT := 2.6              ## coast face depth below ground
 const FLOOR_H := BlockGenerator.FLOOR_H
 const QUADS := [Vector2(0, 0), Vector2(100, 0), Vector2(0, 100), Vector2(100, 100)]
@@ -380,7 +381,7 @@ static func _build_roads(map: MapData, c: Vector2i, o: Vector3, m: MeshBuilder, 
 				var mt := map.edge_miter(e, st)
 				cps.append(Vector3(mt[0].x, 0, mt[0].y) - o)
 				sides.append(Vector3(mt[1].x, 0, mt[1].y))
-			var up := Vector3(0, ROAD_Y, 0)
+			var up := Vector3(0, road_y(map, e), 0)
 			m.tile(kit.road_tile, StreetKit.tile_m(kit.road_tile))
 			for t in ss.size() - 1:
 				_flat(m, [cps[t] - sides[t] * half + up, cps[t + 1] - sides[t + 1] * half + up,
@@ -472,7 +473,9 @@ static func _build_roads(map: MapData, c: Vector2i, o: Vector3, m: MeshBuilder, 
 						var db := Vector3(mb[0].x, DASH_Y, mb[0].y) - o
 						var wa := Vector3(ma[1].x, 0, ma[1].y).normalized() * 0.08
 						var wb := Vector3(mb[1].x, 0, mb[1].y).normalized() * 0.08
-						_flat(m, [da - wa, db - wb, db + wb, da + wa], Palette.MARKING)
+						var dm := (da + db) * 0.5 + o
+						if not map.on_other_road(dm.x, dm.z, e, 0.2):
+							_flat(m, [da - wa, db - wb, db + wb, da + wa], Palette.MARKING)
 					sd += 6.0
 	# junction discs at nodes in the cell
 	for e in map.edges_in_rect(cell_rect):
@@ -486,12 +489,18 @@ static func _build_roads(map: MapData, c: Vector2i, o: Vector3, m: MeshBuilder, 
 				continue   # draw each node once, from its first edge
 			var jk := StreetKit.for_edge(map, e)
 			m.tile(jk.road_tile if jk.road_tile != "cobble" else "asphalt_patch", Vector2(4, 4))
-			_disc(m, Vector3(np.x, ROAD_Y, np.y) - o, map.node_radius(nd) + 0.4, jk.road_col)
+			_disc(m, Vector3(np.x, DISC_Y, np.y) - o, map.node_radius(nd) + 0.4, jk.road_col)
 			m.tile()
 
 
-const DECAL_Y := 0.027
-const PATCH_Y := 0.024
+const DECAL_Y := 0.041
+const PATCH_Y := 0.038
+
+
+## Surface height of road e. Where two roads still meet at a narrow angle one
+## lies cleanly over the other, bigger road on top, instead of flickering.
+static func road_y(map: MapData, e: int) -> float:
+	return ROAD_Y + (4 - clampi(map.e_rank[e], 0, 4)) * 0.003 + (e % 2) * 0.0015
 
 
 ## Street lamp in one of StreetKit.LAMPS' looks, foot at p (cell space),
@@ -551,6 +560,14 @@ static func _dress_road(map: MapData, e: int, s0: float, s1: float, live0: float
 					if rng.randf() < 0.75:   # some dashes worn away completely
 						_strip(map, e, sd, sd + 3.0, -0.07, 0.07, DECAL_Y + 0.004, Palette.MARKING.darkened(0.25 + rng.randf() * 0.2), o, g)
 					sd += 7.0
+	# one side of a dual road: broken lines between its lanes
+	if not two_way and map.e_way[e] >= 2 and map.e_rank[e] <= 1:
+		for ln in range(1, map.e_way[e]):
+			var u := -half + half * 2.0 * ln / map.e_way[e]
+			var ld := ceilf(a / 6.0) * 6.0
+			while ld + 2.0 <= b:
+				_strip(map, e, ld, ld + 2.0, u - 0.06, u + 0.06, DECAL_Y + 0.004, Palette.MARKING, o, g)
+				ld += 6.0
 	if kit.edge_lines:
 		for sg: float in [-1.0, 1.0]:
 			_strip(map, e, a, b, sg * (half - 0.45), sg * (half - 0.33), DECAL_Y + 0.004, Palette.MARKING, o, g)
@@ -578,6 +595,8 @@ static func _dress_road(map: MapData, e: int, s0: float, s1: float, live0: float
 				"paan_stain", "puddle": lat = (half - rng.randf_range(0.5, 1.4)) * (1.0 if rng.randf() < 0.5 else -1.0)
 				_: lat = rng.randf_range(-0.85, 0.85) * half
 			var cc := Vector3(c2.x + sd2.x * lat, 0, c2.y + sd2.y * lat) - o
+			if map.on_other_road(cc.x + o.x, cc.z + o.z, e, 0.4):
+				continue
 			var q := _quad_of(cc)
 			match sp[0]:
 				"patch":
@@ -612,7 +631,7 @@ static func _dress_road(map: MapData, e: int, s0: float, s1: float, live0: float
 
 ## Ribbon along e between lateral offsets u0..u1, from s0 to s1, at height y.
 static func _strip(map: MapData, e: int, s0: float, s1: float, u0: float, u1: float, y: float, col: Color, o: Vector3, m: MeshBuilder) -> void:
-	var ss := _stations(map, e, s0, s1)
+	var ss := _refine(_stations(map, e, s0, s1), 5.0)
 	for t in ss.size() - 1:
 		var ma := map.edge_miter(e, ss[t])
 		var mb := map.edge_miter(e, ss[t + 1])
@@ -620,6 +639,10 @@ static func _strip(map: MapData, e: int, s0: float, s1: float, u0: float, u1: fl
 		var pb: Vector2 = mb[0]
 		var na: Vector2 = ma[1]
 		var nb: Vector2 = mb[1]
+		# paint and gutters stop where another road joins or runs across
+		var mid := (pa + pb + (na + nb) * (u0 + u1) * 0.5) * 0.5
+		if map.on_other_road(mid.x, mid.y, e, 0.1):
+			continue
 		_flat(m, [Vector3(pa.x + na.x * u0, y, pa.y + na.y * u0) - o, Vector3(pb.x + nb.x * u0, y, pb.y + nb.y * u0) - o,
 			Vector3(pb.x + nb.x * u1, y, pb.y + nb.y * u1) - o, Vector3(pa.x + na.x * u1, y, pa.y + na.y * u1) - o], col)
 

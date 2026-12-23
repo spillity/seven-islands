@@ -83,7 +83,7 @@ static func pose(name: String) -> Dictionary:
 			p["Hips"] = q.call(0.0, 0.0, 3.0)
 			return p
 		"water":
-			var p := Humanoid._idle_hips(0.3)
+			var p := _pose_hips(0.3)
 			p["Spine"] = q.call(-10.0)
 			p["Head"] = q.call(20.0, 0.0, 0.0)
 			p["R_UpperArm"] = q.call(52.0, 0.0, -8.0)
@@ -100,11 +100,11 @@ static func pose(name: String) -> Dictionary:
 			p["Chest"] = q.call(3.0)
 			return p
 		"cross":
-			return Humanoid._idle_cross(0.7)
+			return _pose_cross(0.7)
 		"back":
-			return Humanoid._idle_back(0.4)
+			return _pose_back(0.4)
 		"phone":
-			return Humanoid._idle_phone(0.5)
+			return _pose_phone(0.5)
 		"wave":
 			return Humanoid._wave(0.8)
 		"talk":
@@ -115,10 +115,62 @@ static func pose(name: String) -> Dictionary:
 			var p := Humanoid._sit(1.2)
 			p["R_UpperArm"] = q.call(30.0, 0.0, -12.0)
 			p["R_LowerArm"] = q.call(100.0, 0.0, -20.0)
-			p["Neck"] = q.call(14.0)
-			p["Head"] = q.call(20.0)
+			p["Neck"] = q.call(-14.0)
+			p["Head"] = q.call(-18.0)
 			return p
 	return Humanoid._idle(0.0)
+
+
+## Looking at a phone held in the right hand, thumb scrolling, weight on one leg.
+static func _pose_phone(ph: float) -> Dictionary:
+	var p := Humanoid._idle(ph)
+	var s := sin(ph * 3.0)
+	p["R_UpperArm"] = Humanoid._q(28.0, 0, -12.0)
+	p["R_LowerArm"] = Humanoid._q(95.0, 0, -20.0)
+	p["R_Hand"] = Humanoid._q(-20.0 + 4.0 * s, 0, 0)
+	p["L_UpperArm"] = Humanoid._q(6.0, 0, 6.0)
+	p["Neck"] = Humanoid._q(-14.0, 0, 0)
+	p["Head"] = Humanoid._q(-16.0 + 2.0 * sin(ph), 4.0 * sin(ph * 0.5), 0)
+	p["Hips"] = Humanoid._q(0, 0, 4.0)
+	p["R_UpperLeg"] = Humanoid._q(-2.0, 0, -3.0)
+	p["L_LowerLeg"] = Humanoid._q(-10.0)
+	return p
+
+
+## Hands on the hips, looking around.
+static func _pose_hips(ph: float) -> Dictionary:
+	var p := Humanoid._idle(ph)
+	p["L_UpperArm"] = Humanoid._q(-12.0, 0, 38.0)
+	p["R_UpperArm"] = Humanoid._q(-12.0, 0, -38.0)
+	p["L_LowerArm"] = Humanoid._q(95.0, 0, 0)
+	p["R_LowerArm"] = Humanoid._q(95.0, 0, 0)
+	p["Head"] = Humanoid._q(0, 28.0 * sin(ph), 0)
+	p["Chest"] = Humanoid._q(2.0, 6.0 * sin(ph), 0)
+	return p
+
+
+## Arms folded across the chest, weight shifting.
+static func _pose_cross(ph: float) -> Dictionary:
+	var p := Humanoid._idle(ph)
+	p["L_UpperArm"] = Humanoid._q(22.0, 0, 14.0)
+	p["R_UpperArm"] = Humanoid._q(22.0, 0, -14.0)
+	p["L_LowerArm"] = Humanoid._q(110.0, 0, 52.0)
+	p["R_LowerArm"] = Humanoid._q(110.0, 0, -52.0)
+	p["Hips"] = Humanoid._q(0, 0, 3.5 * sin(ph))
+	p["Head"] = Humanoid._q(-3.0, 12.0 * sin(ph * 0.5), 3.0 * sin(ph))
+	return p
+
+
+## Hands clasped behind the back (uncles at the sea wall).
+static func _pose_back(ph: float) -> Dictionary:
+	var p := Humanoid._idle(ph)
+	p["L_UpperArm"] = Humanoid._q(-22.0, 0, 10.0)
+	p["R_UpperArm"] = Humanoid._q(-22.0, 0, -10.0)
+	p["L_LowerArm"] = Humanoid._q(40.0, 0, -40.0)
+	p["R_LowerArm"] = Humanoid._q(40.0, 0, 40.0)
+	p["Spine"] = Humanoid._q(-4.0, 0, 0)
+	p["Head"] = Humanoid._q(-4.0, 18.0 * sin(ph * 0.5), 0)
+	return p
 
 
 ## Global bone transforms (model space) for a pose on a body's rest heads.

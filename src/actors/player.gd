@@ -1,17 +1,25 @@
 class_name Player
 extends CharacterBody3D
 ## The player on foot: CharacterBody3D with the same rig as the NPCs.
-## Movement is relative to the camera yaw. Gets on and off any Vehicle:
-## seated and visible in every vehicle.
+## Movement is relative to the camera yaw. Adi has weight: he takes a moment
+## to get up to speed and to stop, turns through an arc instead of snapping
+## round, always moves the way he faces (so he never slides), leans into turns
+## and looks where he is about to go. Gets on and off any Vehicle: seated and
+## visible in every vehicle.
 
 const WALK := 2.2
 const SPRINT := 6.0
 const GRAVITY := 18.0
+const ACCEL := 9.0              ## m/s2 getting going
+const BRAKE := 13.0             ## m/s2 letting go of the stick
+const TURN_WALK := 11.0         ## rad/s on the spot or walking
+const TURN_RUN := 6.0           ## rad/s flat out
 
 var input := PlayerInput.new()
 var camera_yaw := 0.0
 var body: Humanoid
 var in_vehicle: Vehicle = null
+var _lean := Vector2.ZERO       ## pitch, roll now
 var aiming := false            ## combat: gun up, walk slower facing the crosshair
 
 
@@ -48,7 +56,29 @@ func _physics_process(delta: float) -> void:
 		spd = lerpf(WALK, SPRINT, 0.25)
 	if aiming:
 		spd = minf(spd, WALK * 1.05)
-	var hv := wish * spd
+	var was := Vector3(velocity.x, 0, velocity.z)
+	var hv: Vector3
+	var turned := 0.0
+	var look := 0.0
+	if aiming:
+		# face where the crosshair is, legs walk whichever way
+		hv = was.move_toward(wish * spd, (ACCEL if wish.length() > 0.1 else BRAKE) * delta)
+	else:
+		# speed along the way he faces; the facing turns towards the stick
+		var yaw := body.basis.get_euler().y
+		var speed := was.length()
+		var goal := 0.0
+		if m.length() > 0.05:
+			var off := angle_difference(yaw, atan2(-wish.x, -wish.z))
+			var rate := lerpf(TURN_WALK, TURN_RUN, clampf(speed / SPRINT, 0.0, 1.0))
+			turned = clampf(off * minf(1.0, 14.0 * delta), -rate * delta, rate * delta)
+			yaw += turned
+			look = off - turned
+			# big changes of direction: plant, swing round, then go
+			goal = spd * minf(m.length(), 1.0) * clampf(cos(off - turned) * 1.15 + 0.1, 0.0, 1.0)
+			body.basis = Basis(Vector3.UP, yaw)
+		speed = move_toward(speed, goal, (ACCEL if goal > speed else BRAKE) * delta)
+		hv = Vector3(-sin(yaw), 0, -cos(yaw)) * speed
 	velocity.x = hv.x
 	velocity.z = hv.z
 	if is_on_floor():
@@ -58,12 +88,18 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 	var flat := Vector3(velocity.x, 0, velocity.z)
 	if aiming:
-		# face where the crosshair is, legs walk whichever way
 		body.basis = body.basis.slerp(Basis(Vector3.UP, camera_yaw), 0.4).orthonormalized()
-	elif flat.length() > 0.3:
-		var target := Basis.looking_at(flat.normalized(), Vector3.UP)
-		body.basis = body.basis.slerp(target, 0.25).orthonormalized()
-	body.set_speed(flat.length())
+	var fwd := -body.basis.z
+	var sp := flat.length()
+	# backing away with the gun up: the feet go backwards too
+	body.set_speed(-sp if aiming and flat.dot(fwd) < -0.3 * sp else sp)
+	# weight: tip forward to push off, back to stop, into the turn when quick
+	var push := (sp - was.length()) / delta
+	var want := Vector2(-push * 0.010, 0.0) if not aiming else Vector2.ZERO
+	want.y = turned / delta * sp * 0.012
+	_lean = _lean.lerp(want.clamp(Vector2(-0.10, -0.24), Vector2(0.10, 0.24)), 1.0 - exp(-9.0 * delta))
+	body.lean(_lean.x, _lean.y)
+	body.look(look * 0.7 if sp > 0.3 else 0.0)
 
 
 func enter(v: Vehicle) -> void:
@@ -72,6 +108,9 @@ func enter(v: Vehicle) -> void:
 	visible = true
 	body.basis = Basis.IDENTITY     # sit facing the way the vehicle points, not the way he walked up
 	body.set_speed(0.0)
+	body.lean(0.0, 0.0)
+	body.look(0.0)
+	_lean = Vector2.ZERO
 	# seated with hands on the bars (two-wheelers) or the wheel (cars)
 	var pose := v.profile.pose if v.profile.pose != "" else "drive"
 	match v.kind:

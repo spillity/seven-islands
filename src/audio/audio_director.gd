@@ -610,7 +610,7 @@ func _footsteps(delta: float, player: Node) -> void:
 		return
 	_step_t -= delta
 	if _step_t <= 0.0:
-		_step_t = clampf(1.6 / sp, 0.26, 0.6)
+		_step_t = clampf((player as Player).body.step_time(), 0.22, 0.7) if player is Player else clampf(1.6 / sp, 0.26, 0.6)
 		_step_i = (_step_i + 1) % 4
 		var wet := _month() == 7
 		play_at(stream("footstep_%s_%d" % ["wet" if wet else "concrete", _step_i + 1]),

@@ -23,6 +23,7 @@ var state := State.IDLE
 var time_left := 0.0
 var chase_pos := Vector3.ZERO      ## where the chased NPC is now (set by the world)
 var chase_at_end := false          ## the world sets this when the runner reaches its path end
+var rattle := 0.0                  ## car chase: seconds spent on his tail
 var snapped := {}                  ## target id -> true
 var flags := {}                    ## flags picked in this mission's dialogue
 var reps: Array[String] = []
@@ -89,6 +90,7 @@ func _next() -> void:
 		"chase":
 			chase_at_end = false
 			chase_pos = s.path[0]
+			rattle = 0.0
 		"escape":
 			_escape_t = 0.0
 		"pay":
@@ -185,7 +187,9 @@ func tick(delta: float, focus: Vector3, vehicle_kind: String) -> void:
 				_next()
 		"chase":
 			var d := _flat_dist(focus, chase_pos)
-			if d <= s.catch:
+			if s.has("car"):
+				_tick_car(delta, d, s)
+			elif d <= s.catch:
 				_next()
 			elif d > s.lose:
 				_fail("You lost him in the lanes.")
@@ -202,6 +206,36 @@ func tick(delta: float, focus: Vector3, vehicle_kind: String) -> void:
 			if was != _fight_shown:
 				_fight_shown = was
 				_emit_objective()
+
+
+## A car can't be grabbed: stay on his tail until his nerve goes.
+func _tick_car(delta: float, d: float, s: Dictionary) -> void:
+	rattle = clampf(rattle + (delta if d <= s.catch else -delta * 0.4), 0.0, s.hold)
+	if rattle >= s.hold:
+		_next()
+	elif d > s.lose:
+		_fail("The car is gone. Get back on his tail.")
+	else:
+		var bars := int(round(rattle / s.hold * 10.0))
+		var tip := "H to honk" if d <= s.catch else "get closer"
+		objective.emit("%s  [%s%s]  %s" % [s.text, "|".repeat(bars), ".".repeat(10 - bars), tip], chase_pos, true)
+
+
+## A horn blast right behind him shakes him more.
+func honked_at(distance: float) -> void:
+	if state == State.RUNNING and step_type() == "chase" and step().has("car") and distance <= step().catch:
+		rattle = minf(rattle + 0.6, step().hold)
+
+
+## A reel take finished: how well Adi kept her in frame (0..1). A bad take is
+## just shot again.
+func reel_done(score: float) -> void:
+	if state != State.RUNNING or step_type() != "reel":
+		return
+	if score >= step().get("pass", 0.68):
+		_next()
+	else:
+		step_started.emit(step())
 
 
 func _need_ok(s: Dictionary, vehicle_kind: String) -> bool:

@@ -75,12 +75,7 @@ func _set_up(row: Array) -> void:
 	var c: RoadTraffic.Car = tr.cars[_take]
 	c.roster = false
 	tr._dress(c, row[1])
-	c.e = best
-	c.dir = 1
-	c.lane = 0
-	c.s = 45.0
-	c.turning = false
-	tr._apply(c, at, dir)
+	tr._place(c, best, 1, 0, 45.0)
 	c.body.reset_physics_interpolation()
 	tr.hold(c, 30.0)
 	var right := dir.cross(Vector3.UP)

@@ -435,3 +435,15 @@ Kalbadevi or Colaba while driving. The aim is the feel, not a copy.
 - Checks: `-- --new-game --crash-bot [--crash-hits=N --crash-from=N]`,
   `-- --new-game --crash-film=DIR [--crash-take=N]`,
   `tools/crash/damage_sheet.gd`, `tests/unit/test_crashes.gd`.
+
+## Street traffic (`src/traffic/road_traffic.gd`)
+
+- Each car drives along its own `path`: lane stretches with rounded bends,
+  and a curve across each node. `Car.at` / `Car.fwd` are its true pose.
+- Speed follows the car in its path (Intelligent Driver Model). At junctions
+  a car is let on only when no crossing car is, longest wait first.
+- A car never moves into another. If some end up each waiting on the next,
+  one respawns unseen, or noses past them when in view (the only overlap left).
+- Spawns are always clear of everything; with no free spot a slot waits
+  hidden (`Car.parked`). Teleports are untouchable for three ticks.
+

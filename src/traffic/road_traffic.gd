@@ -1,18 +1,62 @@
 class_name RoadTraffic
 extends Node3D
 ## AI traffic on the real-street road graph (MapData). Each vehicle is a
-## kinematic body that follows its lane along an edge's polyline, keeps its
-## distance from whatever is ahead, yields at busy junctions and turns onto
-## a connected edge with a smooth curve. Lanes keep left (India).
+## kinematic body that drives along its own smooth path: a lane, a curve
+## through the junction, the next lane. It follows whatever is in that path,
+## waits its turn at junctions, swings out to pass slower things and lets
+## two-wheelers slip through. Lanes keep left (India).
 ##
 ## Vehicles live between SPAWN_MIN and RADIUS of the player: they are placed
-## out past the fog (and preferably behind the camera), never in view, and
-## recycled when they fall behind. A car the player hits stops, is shoved
-## aside and honks; it does not drive through the player.
+## out past the fog (and preferably behind the camera), never in view and
+## never on top of another, and recycled when they fall behind. A slot with no
+## free spot waits, hidden. A car the player hits stops, is shoved aside and
+## honks; it does not drive through the player.
+##
+## `Car.at` / `Car.fwd` are where the car really is; use them, not the body.
 
 const RADIUS := 230.0
 const SPAWN_MIN := 135.0           ## the fog starts at 120 m
 const SETBACK := 1.5               ## metres short of the junction disc where a turn starts
+const LOOK := 28.0                 ## how far down its path a driver watches, m
+const PLAN := 40.0                 ## path kept planned ahead of each car, m
+const PERSONAL := 0.25             ## spare room kept at each side, m
+const COLOURS := 6                 ## paint jobs per kind, so meshes get reused
+
+## One piece of a car's path: a stretch of lane, or the curve across a node.
+class Seg:
+	var pts := PackedVector3Array()
+	var cum := PackedFloat32Array()
+	var u0 := 0.0                 ## path distance where it starts
+	var length := 0.0
+	var turn := false
+	var e := 0
+	var dir := 1
+	var lane := 0
+	var d0 := 0.0                 ## lane: metres along the edge, in travel direction
+	var d1 := 0.0
+	var node := -1                ## lane: node it runs into; curve: node it crosses
+	var vmax := 99.0              ## curve: speed it can be taken at
+
+	func add(p: Vector3) -> void:
+		if pts.is_empty():
+			cum.append(0.0)
+		else:
+			var d := pts[pts.size() - 1].distance_to(p)
+			if d < 0.01:
+				return
+			length += d
+			cum.append(length)
+		pts.append(p)
+
+	func at(d: float) -> Vector3:
+		var n := pts.size()
+		if n == 1:
+			return pts[0]
+		var i := 0
+		while i < n - 2 and cum[i + 1] < d:
+			i += 1
+		return pts[i].lerp(pts[i + 1], (d - cum[i]) / (cum[i + 1] - cum[i]))
+
 
 class Car:
 	var kind := "car"
@@ -26,15 +70,23 @@ class Car:
 	var pull_away := 2.5          ## m/s² from rest
 	var length := 4.0
 	var turning := false
-	var t := 0.0
-	var turn_len := 1.0
-	var p0 := Vector3.ZERO
-	var pc := Vector3.ZERO
-	var p1 := Vector3.ZERO
-	var ne := 0
-	var nd := 1
-	var ns := 0.0
+	var path: Array[Seg] = []
+	var u := 0.0                  ## distance travelled along the path
+	var at := Vector3.ZERO        ## where the car is now
+	var fwd := Vector3.FORWARD
+	var side := 0.0               ## metres right of its path, to pass something
+	var side_want := 0.0
+	var holding: Seg              ## the junction curve it has been let onto
+	var holding_node := -1
+	var wait := 0.0               ## seconds spent waiting at a junction
+	var asking: Seg               ## the junction curve it is waiting to be let onto
+	var turn_only := false        ## refused only for the traffic crossing: could go
+	var ghost := 0                ## ticks left untouchable after a teleport
+	var parked := false           ## no free spot yet: hidden until one opens
 	var stuck := 0.0
+	var blocker: Car              ## the car it is queued behind
+	var squeeze := 0.0            ## seconds left nosing out of a tangle
+	var tangle: Array[Car] = []   ## the cars it noses past meanwhile
 	var hit_t := 0.0              ## seconds left stopped after a knock
 	var shove := Vector3.ZERO     ## how far off its lane a knock has pushed it
 	var knock := Vector3.ZERO     ## speed of that push, m/s, dying away
@@ -56,11 +108,16 @@ var month := 12
 var allow_autos := true           ## old fixed mix only: the roster mix has its own rule
 var hour := 18.5                  ## time of day for the roster mix (golden hour by default)
 var drivers := true               ## people at the wheel, on the saddle, behind the carts
+var squeezes := 0                 ## tangles nosed out of in view
 var honked := 0                   ## horn events, for the HUD / audio
 var sirens: Array = []            ## [{pos, fwd}] police with the siren on; traffic ahead pulls over
 var _rng := RandomNumberGenerator.new()
 var _map: MapData
 var _by_body := {}
+var _junctions := {}              ## node -> cars let onto it
+var _retry := 0.0
+var _next_parked := 0
+var _dead := {}                   ## Vector2i(edge, dir): one-way roads that lead nowhere
 
 
 ## n_cars + n_small slots of roster traffic (data/vehicles/roster.json):
@@ -74,6 +131,7 @@ func setup(n_cars: int, n_buses: int, n_small: int, seed_value: int, start_focus
 	_map = MapData.get_map()
 	_rng.seed = seed_value
 	focus = start_focus
+	_find_dead_ends()
 	var kinds: Array[String] = []
 	for i in n_cars: kinds.append("car" if i % 3 != 2 else "taxi")
 	for i in n_buses: kinds.append("bus")
@@ -85,11 +143,11 @@ func setup(n_cars: int, n_buses: int, n_small: int, seed_value: int, start_focus
 	for i in kinds.size():
 		var c := Car.new()
 		c.kind = kinds[i]
-		c.variant = i
+		c.variant = i % COLOURS
 		c.roster = use_roster and kinds[i] != "bus"
 		c.body = AnimatableBody3D.new()
 		c.body.name = "traffic_%d" % i
-		c.body.sync_to_physics = true
+		c.body.sync_to_physics = false   # so the pose can be read back at once
 		c.body.collision_layer = 2
 		c.body.collision_mask = 0
 		c.shape_node = CollisionShape3D.new()
@@ -99,15 +157,16 @@ func setup(n_cars: int, n_buses: int, n_small: int, seed_value: int, start_focus
 		c.mesh = MeshInstance3D.new()
 		c.body.add_child(c.mesh)
 		add_child(c.body)
+		_dress(c, c.kind)
 		cars.append(c)
 		_by_body[c.body] = c
-		_dress(c, c.kind)
+		c.parked = true
 		_spawn(c, 25.0, false)
 
 
 ## Puts a kind's mesh, collision box, cruising speed and driver on a slot.
 func _dress(c: Car, kind: String) -> void:
-	var same := kind == c.kind and c.mesh.mesh != null
+	var same := kind == c.kind and c.mesh.mesh != null and (c.driver != null or not drivers)
 	c.kind = kind
 	var size := VehicleMeshes.size_of(kind)
 	c.length = size.z
@@ -228,30 +287,57 @@ func lanes_of(e: int) -> int:
 
 
 func _edge_ok(c: Car, e: int) -> bool:
-	if _map.e_rank[e] > 3:
-		return false
 	if (c.kind == "bus" or c.length > 7.0) and _map.e_rank[e] > 1:
+		return false
+	return _open_edge(e)
+
+
+## One-way stretches with no way on: a car sent down one could only sit at the
+## end while a queue built behind it, so none is.
+func _find_dead_ends() -> void:
+	_dead.clear()
+	var open: Array[bool] = []
+	for e in _map.edge_count():
+		open.append(_open_edge(e))
+	var changed := true
+	while changed:
+		changed = false
+		for e in _map.edge_count():
+			if not _map.e_oneway[e] or not open[e] or _dead.has(Vector2i(e, 1)):
+				continue
+			var way_on := false
+			for o: Vector2i in _map.node_out[_map.e_b[e]]:
+				if o.x != e and open[o.x] and not _dead.has(o):
+					way_on = true
+					break
+			if not way_on:
+				_dead[Vector2i(e, 1)] = true
+				changed = true
+
+
+func _open_edge(e: int) -> bool:
+	if _map.e_rank[e] > 3:
 		return false
 	var mid := _map.edge_point(e, _map.edge_length(e) * 0.5)
 	return _map.district_open(mid, month) and _map.is_land_at(mid)
 
 
 ## Puts a car on a free lane point between min_r and RADIUS from the focus,
-## out of the camera's view where it can.
+## out of the camera's view where it can. With nowhere free it waits, hidden.
 func _spawn(c: Car, min_r: float, hide := true) -> void:
+	_leave_junction(c)
+	VehicleDamage.clean(c.mesh)
 	var edges := _map.edges_in_rect(Rect2(focus.x - RADIUS, focus.z - RADIUS, RADIUS * 2.0, RADIUS * 2.0))
-	if edges.is_empty():
-		c.body.visible = false
-		return
-	c.body.visible = true
-	for attempt in 40:
+	for attempt in (40 if not edges.is_empty() else 0):
 		var e: int = edges[_rng.randi() % edges.size()]
-		if not _edge_ok(c, e) and attempt < 39:
+		if not _edge_ok(c, e):
 			continue
 		var L := _map.edge_length(e)
-		if L < 12.0 and attempt < 39:
+		if L < 12.0:
 			continue
 		var dir := 1 if _map.e_oneway[e] or _rng.randf() < 0.5 else -1
+		if _dead.has(Vector2i(e, dir)):
+			continue
 		var kind := c.kind
 		if c.roster:
 			var district := str(_map.district_at(_map.edge_point(e, L * 0.5)).id)
@@ -267,50 +353,243 @@ func _spawn(c: Car, min_r: float, hide := true) -> void:
 		var s := _rng.randf_range(6.0, maxf(6.5, L - 6.0))
 		var p := _map.lane_point(e, dir, lane, s)
 		var d := p.distance_to(Vector3(focus.x, 0, focus.z))
-		if (d < min_r or d > RADIUS) and attempt < 39:
+		if d < min_r or d > RADIUS:
 			continue
-		if hide and view_dir != Vector3.ZERO and attempt < 30:
+		if hide and view_dir != Vector3.ZERO:
 			var to := (p - focus)
 			to.y = 0.0
 			if to.normalized().dot(view_dir) > 0.3 and d < 190.0:
 				continue
-		if not _clear_at(p, c, 10.0) and attempt < 39:
+		var length := VehicleMeshes.size_of(kind).z
+		if not _clear_at(p, c, length):
 			continue
 		if kind != c.kind or c.mesh.mesh == null:
 			_dress(c, kind)
-		c.e = e
-		c.dir = dir
-		c.lane = lane
-		c.s = s
+		_place(c, e, dir, lane, s if dir > 0 else L - s)
 		c.speed = c.max_speed * 0.6
-		c.turning = false
-		c.stuck = 0.0
-		c.hit_t = 0.0
-		c.shove = Vector3.ZERO
-		c.knock = Vector3.ZERO
-		_apply(c, p, _fwd(c))
 		c.body.reset_physics_interpolation()
+		if _gap_ahead(c, c.side).gap < 8.0:
+			c.speed = 0.0
 		return
+	_park(c, true)
+
+
+## Sets a slot down `d` metres along a lane (in its travel direction), at rest.
+func _place(c: Car, e: int, dir: int, lane: int, d: float) -> void:
+	_park(c, false)
+	c.e = e
+	c.dir = dir
+	c.lane = lane
+	c.s = d if dir > 0 else _map.edge_length(e) - d
+	c.path.clear()
+	c.path.append(_lane_seg(e, dir, lane, d))
+	c.u = 0.0
+	c.speed = 0.0
+	# a kinematic body moved in one tick sweeps everything on the way, so it
+	# is untouchable until it has landed
+	c.ghost = 3
+	c.body.collision_layer = 0
+	c.turning = false
+	c.stuck = 0.0
+	c.blocker = null
+	c.squeeze = 0.0
+	c.tangle = []
+	c.wait = 0.0
+	c.asking = null
+	c.hit_t = 0.0
+	c.side = 0.0
+	c.side_want = 0.0
+	c.pull = 0.0
+	c.shove = Vector3.ZERO
+	c.knock = Vector3.ZERO
+	_extend(c)
+	_apply(c)
+
+
+func _park(c: Car, on: bool) -> void:
+	c.parked = on
+	c.body.visible = not on
+	c.shape_node.disabled = on
+	if on:
+		c.speed = 0.0
 
 
 func _fwd(c: Car) -> Vector3:
-	var f: Vector2 = _map.edge_frame(c.e, c.s)[1] * float(c.dir)
-	return Vector3(f.x, 0, f.y)
+	return c.fwd
 
 
-func _clear_at(p: Vector3, self_car: Car, r: float) -> bool:
+## Room for a vehicle `length` long at p: nothing else close, moving or not.
+func _clear_at(p: Vector3, self_car: Car, length: float) -> bool:
 	for o in cars:
-		if o != self_car and o.body.global_position.distance_to(p) < r:
+		if o != self_car and not o.parked and o.at.distance_to(p) < (o.length + length) * 0.5 + 5.0:
+			return false
+	for ob in obstacles:
+		if ob.pos.distance_to(p) < ob.radius + length * 0.5 + 3.0:
 			return false
 	return true
 
 
-func _apply(c: Car, p: Vector3, f: Vector3) -> void:
+## Puts the body where the car's path says it is.
+func _apply(c: Car) -> void:
+	var h := clampf(c.length * 0.35, 1.2, 2.0)
+	var f := _path_at(c, c.u + h) - _path_at(c, c.u - h)
+	f.y = 0.0
 	if f.length_squared() < 0.0001:
-		f = Vector3.FORWARD
-	var fn := f.normalized()
-	var left := Vector3(fn.z, 0, -fn.x)
-	c.body.global_transform = Transform3D(Basis.looking_at(fn, Vector3.UP), p + c.shove + left * c.pull * 1.3)
+		f = c.fwd
+	f = f.normalized()
+	var right := Vector3(-f.z, 0, f.x)
+	c.at = _path_at(c, c.u) + right * (c.side - c.pull * 1.3) + c.shove
+	c.fwd = f
+	# nose a little into a swerve rather than sliding sideways
+	var lean := clampf((c.side_want - c.side) * 0.15, -0.2, 0.2) if c.speed > 0.5 else 0.0
+	c.body.global_transform = Transform3D(Basis.looking_at((f + right * lean).normalized(), Vector3.UP), c.at)
+
+
+## The point `u` metres down a car's path (straight on past its ends).
+func _path_at(c: Car, u: float) -> Vector3:
+	var seg: Seg = c.path[0]
+	for s2 in c.path:
+		if u < s2.u0:
+			break
+		seg = s2
+	var d := u - seg.u0
+	var n := seg.pts.size()
+	if n < 2:
+		return seg.pts[0]
+	if d < 0.0:
+		return seg.pts[0] + (seg.pts[1] - seg.pts[0]).normalized() * d
+	if d > seg.length:
+		return seg.pts[n - 1] + (seg.pts[n - 1] - seg.pts[n - 2]).normalized() * (d - seg.length)
+	return seg.at(d)
+
+
+## Metres of lane before and after a node where the curve across it runs.
+func _setback(node: int) -> float:
+	return _map.node_radius(node) + SETBACK if _map.node_degree(node) > 1 else 0.5
+
+
+## A stretch of lane from d0 metres (in travel direction) up to the next node,
+## with its bends rounded off.
+func _lane_seg(e: int, dir: int, lane: int, d0: float) -> Seg:
+	var seg := Seg.new()
+	seg.e = e
+	seg.dir = dir
+	seg.lane = lane
+	seg.node = _map.e_b[e] if dir > 0 else _map.e_a[e]
+	var L := _map.edge_length(e)
+	seg.d0 = clampf(d0, 0.0, L)
+	seg.d1 = maxf(L - _setback(seg.node), maxf(L * 0.55, seg.d0 + 0.5))
+	# sample the lane and average it, which rounds the bends and irons out the
+	# kinks where two short pieces of road meet
+	var n := maxi(1, ceili((seg.d1 - seg.d0) / 1.5))
+	var raw := PackedVector3Array()
+	for i in n + 1:
+		var d := lerpf(seg.d0, seg.d1, float(i) / n)
+		raw.append(_map.lane_point(e, dir, lane, d if dir > 0 else L - d))
+	var along := raw[n] - raw[0]
+	for i in n + 1:
+		var w := mini(3, mini(i, n - i))
+		var p := Vector3.ZERO
+		for k in range(i - w, i + w + 1):
+			p += raw[k]
+		p /= float(2 * w + 1)
+		# never double back
+		if seg.pts.is_empty() or i == n or (p - seg.pts[seg.pts.size() - 1]).dot(raw[mini(i + 1, n)] - raw[maxi(i - 1, 0)]) > 0.0:
+			seg.add(p)
+	if seg.pts.size() < 2:
+		seg.add(raw[n] + along.normalized() * 0.1)
+	return seg
+
+
+func _curve_seg(p0: Vector3, f0: Vector3, p1: Vector3, f1: Vector3, h0: float, h1: float) -> Seg:
+	var seg := Seg.new()
+	seg.turn = true
+	var c0 := p0 + f0 * h0
+	var c1 := p1 - f1 * h1
+	for k in 13:
+		var t := k / 12.0
+		var a := p0.lerp(c0, t).lerp(c0.lerp(c1, t), t)
+		var b := c0.lerp(c1, t).lerp(c1.lerp(p1, t), t)
+		seg.add(a.lerp(b, t))
+	var bend := f0.angle_to(f1)
+	if bend > 0.2:
+		seg.vmax = clampf(sqrt(2.2 * seg.length / bend), 2.5, 7.0)
+	return seg
+
+
+func _append(c: Car, seg: Seg) -> void:
+	var last: Seg = c.path[c.path.size() - 1]
+	seg.u0 = last.u0 + last.length
+	c.path.append(seg)
+
+
+static func _end_dir(seg: Seg) -> Vector3:
+	var n := seg.pts.size()
+	return (seg.pts[n - 1] - seg.pts[n - 2]).normalized() if n > 1 else Vector3.FORWARD
+
+
+static func _start_dir(seg: Seg) -> Vector3:
+	return (seg.pts[1] - seg.pts[0]).normalized() if seg.pts.size() > 1 else Vector3.FORWARD
+
+
+## Keeps the path planned well ahead of the car.
+func _extend(c: Car) -> void:
+	for guard in 8:
+		var last: Seg = c.path[c.path.size() - 1]
+		if last.u0 + last.length - c.u >= PLAN:
+			return
+		var choice := _pick_exit(c, last)
+		if choice.x < 0:
+			return
+		var ne := choice.x
+		var nd := choice.y
+		var lane := 0 if kerb_kind(c.kind) else mini(last.lane, lanes_of(ne) - 1)
+		var nl := _map.edge_length(ne)
+		var next := _lane_seg(ne, nd, lane, minf(_setback(last.node), nl * 0.45))
+		var p0 := last.pts[last.pts.size() - 1]
+		var p1 := next.pts[0]
+		var h := p0.distance_to(p1) * 0.38
+		var curve := _curve_seg(p0, _end_dir(last), p1, _start_dir(next), h, h)
+		curve.node = last.node
+		curve.e = last.e
+		curve.dir = last.dir
+		curve.lane = last.lane
+		_append(c, curve)
+		_append(c, next)
+
+
+## Picks the next edge at the end of a lane stretch: (edge, dir), or (-1, -1).
+## Straight on and bigger roads are likelier; dead ends are left alone.
+func _pick_exit(c: Car, from: Seg) -> Vector2i:
+	var here := _end_dir(from)
+	var options: Array = []
+	var weights: Array[float] = []
+	for o: Vector2i in _map.node_out[from.node]:
+		if o.x == from.e or _dead.has(o) or not _edge_ok(c, o.x):
+			continue
+		var start_s := 0.0 if o.y > 0 else _map.edge_length(o.x)
+		var f2: Vector2 = _map.edge_frame(o.x, start_s)[1] * float(o.y)
+		var d := here.dot(Vector3(f2.x, 0, f2.y))
+		var w := 1.0 + maxf(d, 0.0) * 2.5
+		if d < -0.6:
+			w = 0.01        # a hairpin only if there is nothing else
+		w *= 1.6 if _map.e_rank[o.x] <= _map.e_rank[from.e] else 0.6
+		var far_node := _map.e_b[o.x] if o.y > 0 else _map.e_a[o.x]
+		if _map.node_degree(far_node) < 2:
+			w *= 0.02       # a dead end
+		options.append(o)
+		weights.append(w)
+	if options.is_empty():
+		return Vector2i(-1, -1)
+	var total := 0.0
+	for w in weights:
+		total += w
+	var pick := _rng.randf() * total
+	for i in options.size():
+		pick -= weights[i]
+		if pick <= 0.0:
+			return options[i]
+	return options[0]
 
 
 ## A siren close behind, coming this way: edge left and crawl.
@@ -326,11 +605,27 @@ func _siren_behind(c: Car, pos: Vector3, fwd: Vector3) -> bool:
 func _physics_process(delta: float) -> void:
 	if _map == null:
 		return
+	var recycled := false      # one a frame: a new kind's mesh takes milliseconds
 	for c in cars:
-		if c.body.global_position.distance_to(focus) > RADIUS + 30.0:
-			_spawn(c, SPAWN_MIN)
+		if c.ghost > 0:
+			c.ghost -= 1
+			if c.ghost == 0:
+				c.body.collision_layer = 2
+		if c.parked:
 			continue
-		_drive(c, delta)
+		if c.at.distance_to(focus) <= RADIUS + 30.0:
+			_drive(c, delta)
+		elif not recycled:
+			recycled = true
+			_spawn(c, SPAWN_MIN)
+	_retry -= delta
+	if _retry <= 0.0 and not recycled:
+		for i in cars.size():
+			_next_parked = (_next_parked + 1) % cars.size()
+			if cars[_next_parked].parked:
+				_spawn(cars[_next_parked], SPAWN_MIN)
+				break
+		_retry = 0.1
 
 
 ## The player hit this traffic body: it stops for a few seconds, is shoved
@@ -353,9 +648,9 @@ func nearest_car(p: Vector3, r: float) -> Car:
 	var best: Car = null
 	var bd := r
 	for c in cars:
-		if c.kind == "bus" or not c.body.visible or (VehicleRoster.has(c.kind) and not VehicleRoster.drivable(c.kind)):
+		if c.kind == "bus" or c.parked or not c.body.visible or (VehicleRoster.has(c.kind) and not VehicleRoster.drivable(c.kind)):
 			continue
-		var d := c.body.global_position.distance_to(p)
+		var d := c.at.distance_to(p)
 		if d < bd:
 			bd = d
 			best = c
@@ -385,23 +680,23 @@ func take(c: Car) -> Dictionary:
 ## played there. Only call it on a cut: they go at once.
 func clear_around(p: Vector3, r: float) -> void:
 	for c in cars:
-		if c.body.global_position.distance_to(p) < r:
+		if not c.parked and c.at.distance_to(p) < r:
 			_spawn(c, SPAWN_MIN)
 
 
-## Vehicles standing inside each other (two that met at a dead end) within `r`:
-## one of each pair goes back into the flow elsewhere. For cuts and loads.
+## Vehicles standing inside each other within `r`: one of each pair goes back
+## into the flow elsewhere. For cuts and loads.
 func untangle(p: Vector3, r: float) -> void:
 	for i in cars.size():
 		var a := cars[i]
-		var pa: Vector3 = a.body.global_position
-		if pa.distance_to(p) > r:
+		if a.parked or a.at.distance_to(p) > r:
 			continue
 		for j in i:
 			var b := cars[j]
-			var rel: Vector3 = b.body.global_position - pa
-			var f := -a.body.global_transform.basis.z
-			if absf(rel.dot(f)) < (a.length + b.length) * 0.45 and absf(rel.cross(f).y) < 1.5:
+			if b.parked:
+				continue
+			var rel := b.at - a.at
+			if absf(rel.dot(a.fwd)) < (a.length + b.length) * 0.45 and absf(rel.cross(a.fwd).y) < 1.5:
 				_spawn(a, SPAWN_MIN)
 				break
 
@@ -416,187 +711,433 @@ func _drive(c: Car, delta: float) -> void:
 			var was := c.shove
 			c.shove = (c.shove + c.knock * delta).limit_length(1.6)
 			c.knock = c.knock.move_toward(Vector3.ZERO, 7.0 * delta)
-			c.body.global_position += c.shove - was
+			c.at += c.shove - was
+			c.body.global_position = c.at
 		return
 	c.shove = c.shove.move_toward(Vector3.ZERO, c.speed * 0.15 * delta)   # eases back into its lane
-	var target := c.max_speed
-	var pos := c.body.global_position
-	var fwd := -c.body.global_transform.basis.z
-	var yielding := not sirens.is_empty() and _siren_behind(c, pos, fwd)
+	_extend(c)
+	var yielding := not sirens.is_empty() and _siren_behind(c, c.at, c.fwd)
 	c.pull = move_toward(c.pull, 1.0 if yielding else 0.0, delta * 0.8)
+	var target := c.max_speed
 	if yielding:
 		target = minf(target, 2.5)
-	var gap := _gap_ahead(c, pos, fwd)
+	# slow for the curves and crossings coming up
+	var stop := INF
+	var front := c.u + c.length * 0.5
+	for seg in c.path:
+		if not seg.turn or seg.u0 + seg.length < c.u:
+			continue
+		var to := maxf(0.0, seg.u0 - c.u)
+		var junction := _map.node_degree(seg.node) > 2 if seg.node >= 0 else false
+		var vt := minf(seg.vmax, 7.0) if junction else seg.vmax
+		target = minf(target, sqrt(vt * vt + 4.0 * to))
+		if junction and seg != c.holding and c.holding == null:
+			var line := seg.u0 - front     # the stop line, ahead of the bumper
+			if line < 12.0 and line > -1.0:
+				if _may_enter(c, seg):
+					_enter(c, seg)
+				else:
+					stop = maxf(0.0, line) + 0.4
+					c.wait += delta
+					c.asking = seg
+			elif line >= 12.0 and line < LOOK:
+				stop = line + 0.4
+		if to > LOOK:
+			break
+	var ahead := _gap_ahead(c, c.side_want)
+	if c.holding == null or not c.turning:
+		ahead = _steer_round(c, ahead, delta)
+	c.blocker = ahead.car
+	c.squeeze -= delta
+	if c.squeeze > 0.0:
+		target = minf(target, 1.5)
+	var gap: float = ahead.gap
+	var lead: float = ahead.speed
+	if stop < gap:
+		gap = stop
+		lead = 0.0
+	# Intelligent Driver Model: ease up behind, never run into
+	var a_max := c.pull_away
+	var v := c.speed
+	var acc := a_max * (1.0 - pow(v / maxf(target, 0.5), 4.0)) if v < target else -minf(6.0, (v - target) * 3.0)
 	if gap < INF:
-		target = minf(target, maxf(0.0, (gap - 2.5) * 0.9))
-	if not c.turning:
-		var L := _map.edge_length(c.e)
-		var to_end := (L - c.s) if c.dir > 0 else c.s
-		var node := _map.e_b[c.e] if c.dir > 0 else _map.e_a[c.e]
-		var rad := _map.node_radius(node) + SETBACK
-		if to_end < rad + 14.0 and _map.node_degree(node) > 2:
-			target = minf(target, 7.0)
-			if _junction_busy(c, node) and to_end > rad - 0.5:
-				target = minf(target, maxf(0.0, (to_end - rad) * 0.8))
-	else:
-		target = minf(target, 6.5 if c.ne != c.e else 2.5)
-	var acc := c.pull_away if target > c.speed else 7.0
-	c.speed = move_toward(c.speed, target, acc * delta)
-	if c.speed < 0.2 and target < 0.2:
+		var want := 1.0 + maxf(0.0, v * 0.8 + v * (v - lead) / (2.0 * sqrt(a_max * 3.0)))
+		acc = minf(acc, a_max * (1.0 - pow(want / maxf(gap, 0.3), 2.0)))
+	c.speed = maxf(0.0, v + clampf(acc, -9.0, a_max) * delta)
+	if gap < 0.5 and lead < 0.5:
+		c.speed = 0.0
+	var step := c.speed * delta
+	if gap < INF:
+		step = minf(step, maxf(0.0, gap - 0.3))
+	var last: Seg = c.path[c.path.size() - 1]
+	var room := last.u0 + last.length - c.u
+	step = minf(step, maxf(0.0, room))
+	var side := move_toward(c.side, c.side_want, minf(1.6, c.speed * 0.3) * delta)
+	var was_u := c.u
+	var was_side := c.side
+	var was := Transform2D(Vector2(c.fwd.x, c.fwd.z), Vector2(-c.fwd.z, c.fwd.x), Vector2(c.at.x, c.at.z))
+	c.u += step
+	c.side = side
+	_apply(c)
+	# the last word: never drive into a car it wasn't already touching
+	var hit := _runs_into(c, was)
+	if hit:
+		c.u = was_u
+		c.side = was_side
+		c.speed = 0.0
+		c.blocker = hit
+		_apply(c)
+	_follow(c)
+	if c.speed < 0.2:
 		c.stuck += delta
 	else:
 		c.stuck = 0.0
-	if c.stuck > 20.0:
-		var far := c.body.global_position.distance_to(focus) > 120.0
-		if far:
+		if c.holding == null:
+			c.wait = 0.0
+	if room < 0.3 and not c.turning:
+		# the end of the road: go round, or out of sight start somewhere else
+		if c.at.distance_to(focus) > 120.0:
 			_spawn(c, SPAWN_MIN)
-			return
-		c.stuck = 12.0   # in view: wait it out rather than vanish
-	var step := c.speed * delta
-	if c.turning:
-		c.t += step / c.turn_len
-		if c.t >= 1.0:
-			c.turning = false
-			c.e = c.ne
-			c.dir = c.nd
-			c.s = c.ns
-			c.lane = mini(c.lane, lanes_of(c.e) - 1)
-			_apply(c, _map.lane_point(c.e, c.dir, c.lane, c.s), _fwd(c))
-		else:
-			var t := c.t
-			var p := c.p0.lerp(c.pc, t).lerp(c.pc.lerp(c.p1, t), t)
-			var tan := ((c.pc - c.p0) * (1.0 - t) + (c.p1 - c.pc) * t)
-			_apply(c, p, tan)
+		elif c.stuck > 2.0 or not _map.e_oneway[c.e]:
+			_start_u_turn(c)
 		return
-	c.s += step * c.dir
-	var L2 := _map.edge_length(c.e)
-	var end_node := _map.e_b[c.e] if c.dir > 0 else _map.e_a[c.e]
-	var trig := _map.node_radius(end_node) + SETBACK if _map.node_degree(end_node) > 1 else 0.5
-	var left := (L2 - c.s) if c.dir > 0 else c.s
-	if left <= trig:
-		if not _start_turn(c, end_node, trig):
-			# dead end or closed district: turn round out of sight, else wait
-			if c.body.global_position.distance_to(focus) > 120.0:
-				_spawn(c, SPAWN_MIN)
-			elif _map.e_oneway[c.e]:
-				c.speed = 0.0
-				c.s = clampf(c.s, 0.0, L2)
-			else:
-				_start_u_turn(c)
-			return
-		return
-	_apply(c, _map.lane_point(c.e, c.dir, c.lane, c.s), _fwd(c))
+	if c.stuck > 3.0:
+		_untie(c)
+	if c.stuck > 6.0:
+		_leave_junction(c)     # whatever is wrong, don't hold the others up
+	if c.stuck > 12.0:
+		if _unseen(c, 45.0):
+			_spawn(c, SPAWN_MIN)
 
 
-func _junction_busy(c: Car, node: int) -> bool:
-	var np: Vector2 = _map.node_pos[node]
-	var r := _map.node_radius(node) + 1.0
+## Cars each waiting on the next, round in a ring (crossed paths at a bend or a
+## dead end), would sit for ever. One of them goes back into the flow if it can
+## do so unseen; otherwise it noses its way out, as drivers here do.
+func _untie(c: Car) -> void:
+	var ring: Array[Car] = [c]
+	var b := c.blocker
+	while b != null and b != c and ring.size() < 6:
+		if b.parked or b.speed > 0.2 or cars.find(b) < cars.find(c):
+			return       # it will move, or another of the ring takes the turn
+		ring.append(b)
+		b = b.blocker
+	if b != c:
+		return
+	if _unseen(c, 40.0):
+		_spawn(c, SPAWN_MIN)
+	else:
+		squeezes += 1
+		c.squeeze = 3.0
+		c.tangle = ring
+
+
+## Far away, or behind the camera and at least `near` metres off.
+func _unseen(c: Car, near: float) -> bool:
+	var to := c.at - focus
+	to.y = 0.0
+	if to.length() > 120.0:
+		return true
+	return view_dir != Vector3.ZERO and to.length() > near and to.normalized().dot(view_dir) < -0.2
+
+
+## The car `c` has just moved into (it was clear of it at pose `was`), or null.
+func _runs_into(c: Car, was: Transform2D) -> Car:
+	var at := Vector2(c.at.x, c.at.z)
+	var f := Vector2(c.fwd.x, c.fwd.z)
 	for o in cars:
-		if o == c or not o.turning:
+		if o == c or o.parked or o.at.distance_squared_to(c.at) > pow((o.length + c.length) * 0.5 + 1.0, 2.0):
 			continue
-		var p := o.body.global_position
-		if Vector2(p.x, p.z).distance_to(np) < r:
-			return true
+		if c.squeeze > 0.0 and c.tangle.has(o):
+			continue
+		if boxes_meet(at, f, c.shape.size, o, 0.0) and not boxes_meet(was.origin, was.x, c.shape.size, o, 0.0):
+			return o
+	return null
+
+
+## Whether a box of `size` at `at` facing `f` (on the ground) cuts into o's.
+static func boxes_meet(at: Vector2, f: Vector2, size: Vector3, o: Car, margin: float) -> bool:
+	var g := Vector2(o.fwd.x, o.fwd.z)
+	var d := Vector2(o.at.x, o.at.z) - at
+	var r := Vector2(-f.y, f.x)
+	var q := Vector2(-g.y, g.x)
+	for n: Vector2 in [f, r, g, q]:
+		var mine := size.z * 0.5 * absf(n.dot(f)) + size.x * 0.5 * absf(n.dot(r))
+		var theirs := o.shape.size.z * 0.5 * absf(n.dot(g)) + o.shape.size.x * 0.5 * absf(n.dot(q))
+		if absf(d.dot(n)) > mine + theirs + margin:
+			return false
+	return true
+
+
+## Keeps e / dir / lane / s / turning in step with the path, and drops what
+## is behind.
+func _follow(c: Car) -> void:
+	while c.path.size() > 1 and c.u >= c.path[1].u0:
+		var done: Seg = c.path[0]
+		if done == c.holding and c.u - c.length * 0.5 < done.u0 + done.length:
+			break
+		c.path.pop_front()
+	var seg: Seg = c.path[0]
+	for s2 in c.path:
+		if c.u < s2.u0:
+			break
+		seg = s2
+	c.turning = seg.turn
+	if not seg.turn:
+		c.e = seg.e
+		c.dir = seg.dir
+		c.lane = seg.lane
+		var d := lerpf(seg.d0, seg.d1, clampf((c.u - seg.u0) / maxf(seg.length, 0.01), 0.0, 1.0))
+		c.s = d if seg.dir > 0 else _map.edge_length(seg.e) - d
+	if c.holding and c.u - c.length * 0.5 > c.holding.u0 + c.holding.length:
+		_leave_junction(c)
+
+
+func _enter(c: Car, seg: Seg) -> void:
+	c.holding = seg
+	c.stuck = 0.0
+	c.asking = null
+	c.holding_node = seg.node
+	c.wait = 0.0
+	if not _junctions.has(seg.node):
+		_junctions[seg.node] = []
+	_junctions[seg.node].append(c)
+
+
+func _leave_junction(c: Car) -> void:
+	if c.holding == null:
+		return
+	_junctions.get(c.holding_node, []).erase(c)
+	c.holding = null
+	c.holding_node = -1
+
+
+## Whether nobody let onto the node is crossing the way this curve goes, and
+## there is room to get off it the other side.
+func _may_enter(c: Car, seg: Seg) -> bool:
+	c.turn_only = false
+	var exit_p := seg.pts[seg.pts.size() - 1]
+	for o in cars:
+		if o != c and not o.parked and o.speed < 1.0 and o.at.distance_to(exit_p) < (o.length + c.length) * 0.5 + 1.0 \
+				and o.fwd.dot(_end_dir(seg)) > 0.0:
+			return false       # don't block the box
+	# somebody stopped with a nose or a tail in the way we would sweep
+	for o in cars:
+		if o == c or o.parked or o.speed > 0.5 or o.at.distance_squared_to(exit_p) > 900.0 or o.fwd.dot(_end_dir(seg)) > 0.7:
+			continue
+		for i in range(1, seg.pts.size(), 2):
+			var p := seg.pts[i]
+			var f := p - seg.pts[i - 1]
+			if boxes_meet(Vector2(p.x, p.z), Vector2(f.x, f.z).normalized(), c.shape.size, o, 0.1):
+				return false
+	for o: Car in _junctions.get(seg.node, []):
+		if o != c and o.holding and _cross(c, seg, o, o.holding):
+			c.turn_only = true
+			return false
+	# whoever has waited longest goes first
+	for o in cars:
+		var other := o.asking
+		if o != c and not o.parked and other and other.node == seg.node and o.turn_only \
+				and o.wait > maxf(3.0, c.wait) and _cross(c, seg, o, other):
+			c.turn_only = true
+			return false
+	return true
+
+
+## Whether two cars' curves across a junction get in each other's way.
+func _cross(a: Car, sa: Seg, b: Car, sb: Seg) -> bool:
+	if sa.e == sb.e and sa.dir == sb.dir:
+		return false           # following the car in front is the gap's job
+	var room := (a.shape.size.x + b.shape.size.x) * 0.5 + 0.4
+	for p in sa.pts:
+		for q in sb.pts:
+			if p.distance_squared_to(q) < room * room:
+				return true
 	return false
+
+
+## The nearest thing in the car's way, `side` metres right of its path:
+## {gap: from the front bumper, speed: its speed along our way, car}.
+func _gap_ahead(c: Car, side: float) -> Dictionary:
+	var out := {"gap": INF, "speed": 0.0, "car": null}
+	var near: Array[Car] = []
+	for o in cars:
+		if o != c and not o.parked and o.at.distance_squared_to(c.at) < pow(LOOK + o.length, 2.0):
+			near.append(o)
+	var mine := c.shape.size.x * 0.5
+	var half := c.length * 0.5
+	var near_obs: Array = []
+	for ob in obstacles:
+		if ob.pos.distance_squared_to(c.at) < pow(LOOK + ob.radius + half, 2.0):
+			near_obs.append(ob)
+	if near.is_empty() and near_obs.is_empty():
+		return out
+	var d := 0.3
+	while d < LOOK:
+		var u := c.u + half + d
+		var p := _path_at(c, u)
+		var f := _path_at(c, u + 0.5) - p
+		f = f.normalized() if f.length_squared() > 0.0001 else c.fwd
+		var blend := clampf((d + half) / 5.0, 0.0, 1.0)
+		p += Vector3(-f.z, 0, f.x) * (lerpf(c.side, side, blend) - c.pull * 1.3)
+		for o in near:
+			var rel := p - o.at
+			var along := rel.dot(o.fwd)
+			var across := absf(rel.x * o.fwd.z - rel.z * o.fwd.x)
+			# oncoming cars pass closer than we would sit beside one going our way
+			var spare := -0.1 if o.fwd.dot(f) < -0.7 else PERSONAL
+			# anything already level with our nose or behind is not ahead
+			if absf(along) < o.length * 0.5 + 0.2 and across < o.shape.size.x * 0.5 + mine + spare \
+					and (o.at - c.at).dot(c.fwd) > 0.0 and not (c.squeeze > 0.0 and c.tangle.has(o)):
+				out.gap = d - 0.2
+				out.speed = maxf(0.0, o.speed * o.fwd.dot(f))
+				out.car = o
+				return out
+		for ob in near_obs:
+			var rel: Vector3 = p - ob.pos
+			rel.y = 0.0
+			if rel.length() < ob.radius + mine and (ob.pos - c.at).dot(c.fwd) > 0.0:
+				out.gap = d
+				var vel: Vector3 = ob.get("vel", Vector3.ZERO)
+				out.speed = maxf(0.0, vel.dot(f))
+				return out
+		d += 1.0 if d < 8.0 else 1.5
+	return out
+
+
+## Swings out round something slow or stopped when the road has room, and
+## comes back when the way in is clear. Returns what is ahead either way.
+func _steer_round(c: Car, ahead: Dictionary, _delta: float) -> Dictionary:
+	if absf(c.side_want) > 0.01:
+		if _beside_clear(c, 0.0):
+			var back := _gap_ahead(c, 0.0)
+			if back.gap > 16.0:
+				c.side_want = 0.0
+				return back
+		return ahead
+	var nimble := c.shape.size.x < 1.2
+	var slow: bool = ahead.speed < c.max_speed * (0.75 if nimble else 0.45)
+	if ahead.gap > (12.0 if nimble else 9.0) or not slow or c.turning or c.kind == "bus":
+		return ahead
+	# only go round a queue at a junction if we are small enough to filter
+	var seg: Seg = c.path[0]
+	var to_node := seg.u0 + seg.length - c.u
+	if not nimble and (to_node < 25.0 or (ahead.car == null and ahead.speed > 0.5)):
+		return ahead
+	var o: Car = ahead.car
+	var need := (c.shape.size.x + (o.shape.size.x if o else 1.2)) * 0.5 + PERSONAL + 0.35
+	var tries: Array[float] = [need]
+	if nimble:
+		tries.append(-need)
+	for want in tries:
+		if not _on_road(c, want) or not _beside_clear(c, want):
+			continue
+		var out := _gap_ahead(c, want)
+		if out.gap > ahead.gap + 8.0:
+			c.side_want = want
+			return out
+	return ahead
+
+
+## Whether a car `side` metres right of its lane is still on its own road,
+## and, past the middle of a two-way street, has nothing coming.
+func _on_road(c: Car, side: float) -> bool:
+	var w: float = _map.e_w[c.e]
+	var oneway := _map.e_oneway[c.e]
+	var lw := (w if oneway else w * 0.5) / float(lanes_of(c.e))
+	var from_left := lw * (mini(c.lane, lanes_of(c.e) - 1) + 0.5) + side
+	var half := c.shape.size.x * 0.5
+	if from_left - half < 0.1 or from_left + half > w - 0.1:
+		return false
+	if oneway or from_left + half <= w * 0.5:
+		return true
+	for o in cars:
+		if o != c and not o.parked and o.fwd.dot(c.fwd) < -0.5:
+			var rel := o.at - c.at
+			if rel.dot(c.fwd) > 0.0 and rel.dot(c.fwd) < 45.0 and absf(rel.cross(c.fwd).y) < w:
+				return false
+	return true
+
+
+## Nothing alongside where the car would be at `side`.
+func _beside_clear(c: Car, side: float) -> bool:
+	var right := Vector3(-c.fwd.z, 0, c.fwd.x)
+	var p := c.at + right * (side - c.side)
+	for o in cars:
+		if o == c or o.parked:
+			continue
+		var rel := o.at - p
+		if absf(rel.dot(c.fwd)) < (c.length + o.length) * 0.5 + 0.8 \
+				and absf(rel.dot(right)) < (c.shape.size.x + o.shape.size.x) * 0.5 + 0.15:
+			return false
+	return true
 
 
 ## Loops round onto the other side of the same road, at a dead end in view.
 func _start_u_turn(c: Car) -> void:
-	var f := _fwd(c)
-	c.s = clampf(c.s, 0.0, _map.edge_length(c.e))
-	c.p0 = c.body.global_position - c.shove
-	c.p1 = _map.lane_point(c.e, -c.dir, c.lane, c.s)
-	c.pc = (c.p0 + c.p1) * 0.5 + f * maxf(4.0, c.length * 1.2)
-	c.turn_len = c.p0.distance_to(c.pc) + c.pc.distance_to(c.p1)
+	_leave_junction(c)
+	var f := c.fwd
+	var L := _map.edge_length(c.e)
+	var d := clampf(c.s if c.dir > 0 else L - c.s, 0.0, L)
+	var back := _lane_seg(c.e, -c.dir, c.lane, L - d)
+	var h := maxf(4.0, c.length * 1.2)
+	var curve := _curve_seg(c.at - c.shove, f, back.pts[0], _start_dir(back), h, h)
+	curve.vmax = 2.5
+	curve.e = c.e
+	curve.dir = c.dir
+	curve.lane = c.lane
+	curve.u0 = c.u
+	c.path.clear()
+	c.path.append(curve)
+	_append(c, back)
 	c.speed = minf(c.speed, 2.5)
-	c.t = 0.0
-	c.ne = c.e
-	c.nd = -c.dir
-	c.ns = c.s
+	c.side = 0.0
+	c.side_want = 0.0
+	c.pull = 0.0
 	c.turning = true
 
 
-## Picks the next edge at `node` and sets up the curve onto it.
-func _start_turn(c: Car, node: int, setback: float) -> bool:
-	var here: Vector3 = _fwd(c)
-	var options: Array = []
-	var weights: Array[float] = []
-	for o: Vector2i in _map.node_out[node]:
-		if o.x == c.e:
-			continue
-		if not _edge_ok(c, o.x):
-			continue
-		var start_s := 0.0 if o.y > 0 else _map.edge_length(o.x)
-		var f2: Vector2 = _map.edge_frame(o.x, start_s)[1] * float(o.y)
-		var d := here.dot(Vector3(f2.x, 0, f2.y))
-		if d < -0.6:
-			continue        # no hairpins
-		var w := 1.0 + maxf(d, 0.0) * 2.5
-		w *= 1.6 if _map.e_rank[o.x] <= _map.e_rank[c.e] else 0.6
-		options.append(o)
-		weights.append(w)
-	if options.is_empty():
-		return false
-	var total := 0.0
-	for w in weights:
-		total += w
-	var pick := _rng.randf() * total
-	var choice: Vector2i = options[0]
-	for i in options.size():
-		pick -= weights[i]
-		if pick <= 0.0:
-			choice = options[i]
-			break
-	var ne := choice.x
-	var nd := choice.y
-	var nlanes := lanes_of(ne)
-	var nlane := mini(c.lane, nlanes - 1)
-	var nset := _map.node_radius(node) + SETBACK if _map.node_degree(node) > 1 else 0.5
-	var nl := _map.edge_length(ne)
-	var ns := minf(nset, nl * 0.5) if nd > 0 else maxf(nl - nset, nl * 0.5)
-	c.p0 = c.body.global_position - c.shove
-	c.p1 = _map.lane_point(ne, nd, nlane, ns)
-	var f1 := here
-	var f2v: Vector2 = _map.edge_frame(ne, ns)[1] * float(nd)
-	var f2 := Vector3(f2v.x, 0, f2v.y)
-	# control point: where the two lane lines cross, or the midpoint
-	var denom := f1.x * f2.z - f1.z * f2.x
-	if absf(denom) > 0.15:
-		var d := c.p1 - c.p0
-		var tt := (d.x * f2.z - d.z * f2.x) / denom
-		c.pc = c.p0 + f1 * clampf(tt, 0.0, 30.0)
-	else:
-		c.pc = (c.p0 + c.p1) * 0.5
-	c.turn_len = maxf(1.0, c.p0.distance_to(c.pc) + c.pc.distance_to(c.p1)) * 0.9
-	c.t = 0.0
-	c.ne = ne
-	c.nd = nd
-	c.ns = ns
-	c.lane = nlane
-	c.turning = true
-	return true
+## The traffic slot that owns `body`, or null.
+func car_of(body: Node) -> Car:
+	return _by_body.get(body)
 
 
-func _gap_ahead(c: Car, pos: Vector3, fwd: Vector3) -> float:
-	var best := INF
-	var half := c.length * 0.5
-	for o in cars:
-		if o == c:
-			continue
-		var rel := o.body.global_position - pos
-		var ahead := rel.dot(fwd)
-		if ahead <= 0.0 or ahead > 30.0:
-			continue
-		var lateral := absf(rel.cross(fwd).y)
-		if lateral > 1.5:
-			continue
-		best = minf(best, ahead - half - o.length * 0.5)
-	for ob in obstacles:
-		var rel: Vector3 = ob.pos - pos
-		var ahead := rel.dot(fwd)
-		if ahead <= 0.0 or ahead > 30.0:
-			continue
-		if absf(rel.cross(fwd).y) > 1.4 + ob.radius:
-			continue
-		best = minf(best, ahead - half - ob.radius)
-	return best
+## A lightly damaged car drives off again: a hidden or far-off slot takes it
+## over at `xf`, if that is close to a lane, facing along it, with room.
+## The leftover offset eases out like a knock. Returns null if it can't.
+func rejoin(kind: String, variant: int, xf: Transform3D) -> Car:
+	var p := Vector3(xf.origin.x, 0.0, xf.origin.z)
+	var f := -xf.basis.z
+	f.y = 0.0
+	f = f.normalized()
+	var slot: Car = null
+	for c in cars:
+		if c.kind != "bus" and (c.parked or (c.at.distance_to(focus) > 150.0 and (slot == null or not slot.parked))):
+			slot = c
+	var road := _map.nearest_road(p, 14.0)
+	if slot == null or road.is_empty():
+		return null
+	var e: int = road.e
+	var dir := 1 if f.dot(road.dir) > 0.0 else -1
+	if _map.e_oneway[e] and dir < 0:
+		return null
+	var L := _map.edge_length(e)
+	var lane := -1
+	var best := 1.2
+	for l in lanes_of(e):
+		var d := p.distance_to(_map.lane_point(e, dir, l, road.s))
+		if d < best:
+			best = d
+			lane = l
+	var length := VehicleMeshes.size_of(kind).z
+	if lane < 0 or (f.dot(road.dir * dir)) < cos(deg_to_rad(20.0)) or not _clear_at(p, slot, length - 8.0):
+		return null
+	_leave_junction(slot)
+	VehicleDamage.clean(slot.mesh)
+	slot.variant = variant
+	slot.mesh.mesh = null
+	_dress(slot, kind)
+	_place(slot, e, dir, lane, road.s if dir > 0 else L - road.s)
+	slot.speed = 0.0
+	slot.shove = p - slot.at
+	_apply(slot)
+	return slot

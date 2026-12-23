@@ -629,7 +629,15 @@ static func _build_extras(bb: BodyBuilder, o: Dictionary, hd: Array[Vector3]) ->
 	var neck := hd[4]
 	var chest := hd[3]
 	if o["cap"]:
-		bb.box(5, head + Vector3(0, 0.1, -0.13), Vector3(0.17, 0.018, 0.1), 5, "cloth", 0.2, false, Basis(Vector3.RIGHT, -0.12))
+		# the crown sits over the hair, band to button, with a rounded peak in front
+		var c := head + Vector3(0, 0.105, 0.012)
+		bb.loft([
+			R.ring(c, 0.099, 0.122, {5: 1.0}),
+			R.ring(c + Vector3(0, 0.05, 0.0), 0.096, 0.118, {5: 1.0}),
+			R.ring(c + Vector3(0, 0.09, 0.0), 0.076, 0.094, {5: 1.0}),
+			R.ring(c + Vector3(0, 0.112, 0.0), 0.034, 0.042, {5: 1.0}),
+		], [5, 5, 5], [["cloth", 0.2], ["cloth", 0.2], ["cloth", 0.2]], false, true)
+		bb.pillow(5, c + Vector3(0, 0.006, -0.135), Vector3(0.165, 0.016, 0.13), 5, "cloth", 0.2, 0.55, Basis(Vector3.RIGHT, -0.16))
 	if o["bun"]:
 		bb.loft([
 			R.ring(head + Vector3(0, 0.07, 0.08), 0.05, 0.035, {5: 1.0}),

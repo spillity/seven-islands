@@ -414,6 +414,7 @@ func throw_adi(v: Vehicle) -> void:
 	player.body.global_basis = Basis(Vector3.UP, v.global_rotation.y)
 	player.reset_physics_interpolation()
 	player.set_physics_process(false)
+	player.settle()
 	player.collision_layer = 0
 	player.collision_mask = 0
 	player.velocity = Vector3.ZERO

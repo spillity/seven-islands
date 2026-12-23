@@ -282,6 +282,10 @@ tests of a particular model.
 
 ## On-foot movement
 
+- `Player` steps up kerbs and stairs up to `STEP` (0.3 m) by itself: a capsule
+  meets a 15 cm edge as a wall, so `_step_up` lifts him to its top and holds him
+  there until he stands over it, while the drawn body eases up. Ask
+  `Player.on_ground()`, not `is_on_floor()`, whether his feet are down.
 - Walks are recorded human strides: `tools/anim/cmu_walks.py` averages the steady
   strides of CMU motion-capture takes into `data/anim/walks.json` (source and
   terms in `data/anim/README.md`). `Gait` fits a take to each body by two-bone IK,

@@ -35,6 +35,9 @@ class Building:
 	var depth: float
 	var floors: int
 	var style: String
+	var seed_v := 0            ## colours and variants on the real-street map
+	var lane := Vector2i.ZERO  ## which 70 m patch of the city, for shop trades
+	var yard := 0.0            ## front yard depth behind a compound wall, metres
 
 
 static func generate(b: Vector2i, world_seed: int) -> Node3D:

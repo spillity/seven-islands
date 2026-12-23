@@ -4,6 +4,8 @@ extends RefCounted
 ## road class and a per-street seed, so every street is different but the
 ## same street always looks the same (research/realism/realism-plan.md 7b).
 ##
+## Which kit an area uses is `kit` in data/map/areas.json.
+##
 ## A kit picks the road surface, footpath surface, kerb paint, centre and
 ## edge markings, lamp style, how often trees, lamps and bollards come, open
 ## gutters, and the density of wear decals (patches, potholes, manholes, oil
@@ -15,6 +17,9 @@ extends RefCounted
 ##   girgaon  patched tar, red-tile shop fronts, open gutters, tube lights on
 ##            poles, potholes and puddles, side lanes with no markings at all
 ##   mill     white-topped concrete mains, mud edges, broken kerbs, sodium lamps
+##   bazaar   Kalbadevi and round it: worn grey slabs, no trees, open gutters
+##   maidan   smooth tar, painted kerbs, wide pavers, tall lamps
+##   hill     clean dark tar, narrow pavers, black and yellow kerbs, few lamps
 ##   seafront the coast road: smooth new tar, white edge lines, tall deco lamps
 
 const DISTRICTS := ["mill", "girgaon", "fort", "colaba"]
@@ -28,7 +33,7 @@ const RULES := {
 		"kerb": ["kerb", "kerb", "kerb_wb"],
 		"centre": ["dash", "dash", "double_yellow"],
 		"lamp": ["victorian", "victorian", "modern"],
-		"tree": 0.4, "lamp_chance": 0.6, "bollard": 0.2, "gutter": 0.0,
+		"lamp_chance": 0.6, "bollard": 0.2, "gutter": 0.0,
 		"patch": 0.15, "pothole": 0.03, "manhole": 0.35, "stain": 0.25, "puddle": 0.05, "paan": 0.1,
 	},
 	"fort": {
@@ -38,7 +43,7 @@ const RULES := {
 		"kerb": ["kerb_wb", "kerb_wb", "kerb", "kerb_plain"],
 		"centre": ["dash", "faded_dash", "solid"],
 		"lamp": ["victorian", "victorian", "modern"],
-		"tree": 0.3, "lamp_chance": 0.55, "bollard": 0.45, "gutter": 0.1,
+		"lamp_chance": 0.55, "bollard": 0.45, "gutter": 0.1,
 		"patch": 0.25, "pothole": 0.06, "manhole": 0.4, "stain": 0.3, "puddle": 0.08, "paan": 0.25,
 	},
 	"girgaon": {
@@ -48,7 +53,7 @@ const RULES := {
 		"kerb": ["kerb", "kerb_plain", "kerb_rw", "kerb_plain"],
 		"centre": ["faded_dash", "none", "dash"],
 		"lamp": ["tube", "tube", "modern"],
-		"tree": 0.15, "lamp_chance": 0.45, "bollard": 0.05, "gutter": 0.55,
+		"lamp_chance": 0.45, "bollard": 0.05, "gutter": 0.55,
 		"patch": 0.55, "pothole": 0.22, "manhole": 0.3, "stain": 0.5, "puddle": 0.3, "paan": 0.6,
 	},
 	"mill": {
@@ -58,8 +63,36 @@ const RULES := {
 		"kerb": ["kerb_plain", "kerb_plain", "kerb", "kerb_rw"],
 		"centre": ["none", "faded_dash", "dash"],
 		"lamp": ["sodium", "sodium", "tube"],
-		"tree": 0.12, "lamp_chance": 0.4, "bollard": 0.0, "gutter": 0.4,
+		"lamp_chance": 0.4, "bollard": 0.0, "gutter": 0.4,
 		"patch": 0.45, "pothole": 0.3, "manhole": 0.2, "stain": 0.55, "puddle": 0.35, "paan": 0.3,
+	},
+	"bazaar": {
+		"road": [["asphalt_patch", Color(0.50, 0.49, 0.48)], ["asphalt_faded", Color(0.55, 0.53, 0.51)], ["concrete_road", Color(0.70, 0.68, 0.65)]],
+		"lane_road": [["shahabad", Color(0.66, 0.65, 0.63)], ["concrete_road", Color(0.66, 0.64, 0.61)], ["asphalt_patch", Color(0.48, 0.47, 0.46)], ["pavers", Color(0.66, 0.63, 0.60)]],
+		"foot": [["shahabad", Color(0.74, 0.72, 0.68)], ["concrete_foot", Color(0.72, 0.68, 0.63)], ["paving", Color(0.70, 0.66, 0.61)]],
+		"kerb": ["kerb_plain", "kerb_plain", "kerb_plain", "kerb"],
+		"centre": ["none", "faded_dash"],
+		"lamp": ["tube", "tube", "sodium"],
+		"lamp_chance": 0.35, "bollard": 0.0, "gutter": 0.7,
+		"patch": 0.5, "pothole": 0.25, "manhole": 0.45, "stain": 0.5, "puddle": 0.35, "paan": 0.8,
+	},
+	"maidan": {
+		"road": [["asphalt_new", Color(0.48, 0.47, 0.48)], ["asphalt", Color(0.52, 0.51, 0.51)]],
+		"foot": [["pavers", Color(0.84, 0.80, 0.76)], ["shahabad", Color(0.88, 0.84, 0.77)], ["pavers", Color(0.78, 0.68, 0.62)]],
+		"kerb": ["kerb_wb", "kerb", "kerb"],
+		"centre": ["dash", "solid", "double_yellow"],
+		"lamp": ["deco", "modern", "victorian"],
+		"lamp_chance": 0.7, "bollard": 0.1, "gutter": 0.0,
+		"patch": 0.1, "pothole": 0.02, "manhole": 0.3, "stain": 0.2, "puddle": 0.05, "paan": 0.1,
+	},
+	"hill": {
+		"road": [["asphalt_new", Color(0.44, 0.43, 0.44)], ["asphalt_new", Color(0.48, 0.47, 0.47)]],
+		"foot": [["pavers", Color(0.76, 0.72, 0.66)], ["pavers", Color(0.70, 0.62, 0.56)], ["shahabad", Color(0.78, 0.76, 0.70)]],
+		"kerb": ["kerb", "kerb", "kerb_wb"],
+		"centre": ["dash", "double_yellow"],
+		"lamp": ["modern", "victorian"],
+		"lamp_chance": 0.3, "bollard": 0.0, "gutter": 0.0,
+		"patch": 0.08, "pothole": 0.02, "manhole": 0.2, "stain": 0.1, "puddle": 0.1, "paan": 0.02,
 	},
 	"seafront": {
 		"road": [["asphalt_new", Color(0.47, 0.46, 0.47)], ["asphalt_new", Color(0.50, 0.49, 0.50)]],
@@ -67,7 +100,7 @@ const RULES := {
 		"kerb": ["kerb", "kerb_wb"],
 		"centre": ["dash", "solid"],
 		"lamp": ["deco", "deco"],
-		"tree": 0.1, "lamp_chance": 0.9, "bollard": 0.0, "gutter": 0.0,
+		"lamp_chance": 1.0, "bollard": 0.0, "gutter": 0.0,
 		"patch": 0.05, "pothole": 0.0, "manhole": 0.25, "stain": 0.15, "puddle": 0.04, "paan": 0.05,
 	},
 }
@@ -103,7 +136,8 @@ static func for_edge(map: MapData, e: int) -> Dictionary:
 		return _cache[e]
 	var mid := map.edge_point(e, map.edge_length(e) * 0.5)
 	var rank: int = map.e_rank[e]
-	var district: String = str(map.district_at(mid).get("id", "girgaon"))
+	var area := Areas.at(mid.x, mid.z)
+	var district: String = area.kit
 	if rank <= 1 and _on_sea(map, e):
 		district = "seafront"
 	var rules: Dictionary = RULES.get(district, RULES["girgaon"])
@@ -125,7 +159,9 @@ static func for_edge(map: MapData, e: int) -> Dictionary:
 		"edge_lines": district == "seafront" or (district == "colaba" and rank <= 1),
 		"lamp": rules.lamp[_pick(h, 6, rules.lamp.size())],
 		"lamp_chance": float(rules.lamp_chance) * (1.0 if rank <= 1 else 0.6),
-		"tree": float(rules.tree) * (0.6 + 0.8 * _unit(h, 7)),
+		"tree": float(area.tree) * (0.7 + 0.6 * _unit(h, 7)),
+		"tree_kind": area.tree_kind,
+		"sea_wall": bool(area.sea_wall),
 		"bollard": float(rules.bollard),
 		"gutter": _unit(h, 8) < float(rules.gutter) and rank >= 1,
 		"seed": _hash(e),

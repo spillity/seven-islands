@@ -40,7 +40,9 @@ CLASSES = {"sea": 0, "land": 1, "sand": 2, "grass": 3, "rail": 4, "water": 5, "p
 FOOT = 2.6                  # footpath width each side of a road
 # story districts by latitude band, north to south (month the district opens)
 DISTRICTS = [("mill", 9, 18.968, 90.0), ("girgaon", 6, 18.942, 18.968), ("fort", 7, 18.925, 18.942), ("colaba", 8, 0.0, 18.925)]
-STYLES = ["chawl", "art_deco", "colonial", "shop_house", "mill", "tower"]
+STYLES = ["chawl", "art_deco", "colonial", "shop_house", "mill", "tower", "timber", "office", "apartment", "cottage"]
+AREAS = os.path.join(ROOT, "data", "map", "areas.json")   # what each area looks like
+AREA_RES = 20.0             # game metres per area grid square
 
 # road classes: game width (kerb to kerb), lanes per direction, rank
 ROAD = {
@@ -431,7 +433,8 @@ def main():
     prom = ns & near_major & ((a == CLASSES["land"]) | (a == CLASSES["walk"]) | (a == CLASSES["grass"]))
     a[prom] = CLASSES["prom"]
 
-    buildings = place_buildings(a, out_edges, P)
+    areas, area_grid = load_areas(size, P, out_edges, streets)
+    buildings = place_buildings(a, out_edges, areas, area_grid)
     print("buildings", len(buildings), file=sys.stderr)
 
     # ------------------------------------------------------------- rail
@@ -473,7 +476,10 @@ def main():
     with open(os.path.join(OUT, "map.json"), "w") as f:
         json.dump({"meta": meta, "nodes": out_nodes, "edges": out_edges,
                    "rail": [[[round(p[0], 1), round(p[1], 1)] for p in r] for r in rail],
-                   "stations": stations, "anchors": anchors, "buildings": buildings}, f, separators=(",", ":"))
+                   "stations": stations, "anchors": anchors,
+                   "areas": {"res": AREA_RES, "w": area_grid.shape[1], "h": area_grid.shape[0], "ids": [r["id"] for r in areas],
+                             "rows": ["".join(chr(65 + v) for v in row) for row in area_grid]},
+                   "buildings": buildings}, f, separators=(",", ":"))
     import gzip
     import struct
     with open(os.path.join(OUT, "ground.bin"), "wb") as f:
@@ -675,19 +681,77 @@ def part_roads(nodes, edges):
         ed["pts"][0], ed["pts"][-1] = list(nodes[ed["a"]]), list(nodes[ed["b"]])
 
 
-def place_buildings(a, edges, P):
-    """Street-front buildings along every road side, major roads first.
+def load_areas(size, P, edges, streets):
+    """The area rules with defaults and parents filled in, and the grid that
+    says which area each AREA_RES square is in: the nearest seed, then the
+    strips along an area's own streets on top."""
+    spec = json.load(open(AREAS))
+    by_id = {}
+    areas = []
+    for raw in spec["areas"]:
+        rules = dict(spec["defaults"])
+        rules.update({k: v for k, v in by_id.get(raw.get("parent"), {}).items() if k not in ("seeds", "streets", "reach", "within")})
+        rules.update(raw)
+        by_id[raw["id"]] = rules
+        areas.append(rules)
+    W, H = int(math.ceil(size[0] / AREA_RES)), int(math.ceil(size[1] / AREA_RES))
+    zz, xx = np.mgrid[0:H, 0:W]
+    px, pz = (xx + 0.5) * AREA_RES, (zz + 0.5) * AREA_RES
+    best = np.full((H, W), 1e12)
+    grid = np.zeros((H, W), np.uint8)
+    for i, ar in enumerate(areas):
+        for la, lo in ar["seeds"]:
+            x, z = P({"lat": la, "lon": lo})
+            d = (px - x) ** 2 + (pz - z) ** 2
+            grid[d < best] = i
+            best = np.minimum(best, d)
+    for i, ar in enumerate(areas):
+        ids = {streets[n] for n in ar.get("streets", []) if n in streets}
+        if not ids:
+            continue
+        near = np.zeros((H, W), bool)
+        for ed in edges:
+            if ed["st"] not in ids:
+                continue
+            for a, b in zip(ed["pts"], ed["pts"][1:]):
+                n = max(1, int(math.dist(a, b) / 8.0))
+                for k in range(n + 1):
+                    x, z = a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n
+                    near |= (px - x) ** 2 + (pz - z) ** 2 < ar["reach"] ** 2
+        if "within" in ar:
+            s, w, n, e = ar["within"]
+            x0, z0 = P({"lat": n, "lon": w})
+            x1, z1 = P({"lat": s, "lon": e})
+            near &= (px > x0) & (px < x1) & (pz > z0) & (pz < z1)
+        grid[near] = i
+    return areas, grid
 
-    Returns [x, z, yaw, width, depth, floors, style, seed]: front-centre on
-    the footpath's back edge, yaw so local +Z faces the street.
+
+def pick(rnd, weights):
+    r = rnd.random() * sum(weights.values())
+    for k, v in weights.items():
+        r -= v
+        if r < 0:
+            return k
+    return next(iter(weights))
+
+
+def place_buildings(a, edges, areas, area_grid):
+    """Street-front buildings along every road side, major roads first, each
+    from its own area's rules (areas.json).
+
+    Returns [x, z, yaw, width, depth, floors, style, seed, set]: front-centre,
+    yaw so local +Z faces the street, and `set`, the metres of front yard
+    between the building and its compound wall (0: the front is on the
+    footpath). Neighbours in a joined row share their corners, so an old
+    street is one unbroken wall that bends with the road.
     """
     import random
     H, W = a.shape
     occ = np.zeros_like(a, dtype=bool)
     free = (a == CLASSES["land"])
     # keep the sea front open: promenades, sea walls and rocks, no buildings
-    sea = (a == CLASSES["sea"])
-    near_sea = sea.copy()
+    near_sea = a == CLASSES["sea"]
     for _ in range(int(22.0 / GROUND_RES)):
         g = near_sea.copy()
         g[1:, :] |= near_sea[:-1, :]
@@ -698,88 +762,117 @@ def place_buildings(a, edges, P):
     free &= ~near_sea
     rnd = random.Random(71995)
     out = []
-    zb = [(d[0], project(d[2], LON0)[1], project(d[3] if d[3] < 89 else 89, LON0)[1]) for d in DISTRICTS]
-    off_z = P({"lat": LAT0, "lon": LON0})[1]
 
-    def district(z):
-        for name, zs, zn in zb:
-            if zn + off_z <= z <= zs + off_z:
-                return name
-        return "girgaon"
+    def area_at(x, z):
+        gx = min(max(int(x / AREA_RES), 0), area_grid.shape[1] - 1)
+        gz = min(max(int(z / AREA_RES), 0), area_grid.shape[0] - 1)
+        return areas[area_grid[gz, gx]]
 
     def ok_rect(cx, cz, ux, uz, w, d):
-        # sample the footprint at 1.5 m: all free land, none taken
+        # sample the footprint at 1.5 m: all free land, none taken. The rim
+        # may share its ground pixel with a neighbour or the footpath.
         nx, nz = uz, -ux  # into the lot, away from the street
+        rim = min(1.3, w * 0.2)
         steps_w = max(2, int(w / 1.5))
         steps_d = max(2, int(d / 1.5))
         cells = []
         for i in range(steps_w + 1):
             for j in range(steps_d + 1):
-                px = cx + ux * (-w / 2 + w * i / steps_w) + nx * (d * j / steps_d)
-                pz = cz + uz * (-w / 2 + w * i / steps_w) + nz * (d * j / steps_d)
+                u, v = -w / 2 + w * i / steps_w, d * j / steps_d
+                px, pz = cx + ux * u + nx * v, cz + uz * u + nz * v
                 gx, gz = int(px / GROUND_RES), int(pz / GROUND_RES)
+                if abs(u) > w / 2 - rim or v < rim:
+                    if 0 <= gx < W and 0 <= gz < H:
+                        cells.append((gz, gx))
+                    continue
                 if not (0 <= gx < W and 0 <= gz < H) or not free[gz, gx] or occ[gz, gx]:
                     return None
                 cells.append((gz, gx))
         return cells
+
+    def add(cx, cz, yaw, w, d, style, ar, set_back):
+        lo, hi = ar["floors"].get(style, (2, 4))
+        out.append([round(cx, 2), round(cz, 2), round(yaw, 4), round(w, 2), round(d, 2), rnd.randint(lo, hi),
+                    STYLES.index(style), rnd.randrange(1 << 30), round(set_back, 2)])
 
     order = sorted(range(len(edges)), key=lambda i: (ROAD[edges[i]["cls"]][2], -plen(edges[i]["pts"])))
     for ei in order:
         ed = edges[ei]
         pts = ed["pts"]
         rank = ROAD[ed["cls"]][2]
+        cum = [0.0]
+        for p, q in zip(pts, pts[1:]):
+            cum.append(cum[-1] + math.dist(p, q))
+        total = cum[-1]
+        if total < 8.0:
+            continue
+
+        def front(s, side, back):
+            """Point `back` metres off the centre line at arc length s; the
+            normal is averaged over 5 m, so a row turns smoothly."""
+            def at(t):
+                t = min(max(t, 0.0), total)
+                k = 0
+                while k < len(cum) - 2 and cum[k + 1] < t:
+                    k += 1
+                f = (t - cum[k]) / max(1e-6, cum[k + 1] - cum[k])
+                p, q = pts[k], pts[k + 1]
+                return p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f
+            p, q = at(s - 2.5), at(s + 2.5)
+            m = at(s)
+            L = max(1e-6, math.dist(p, q))
+            ux, uz = (q[0] - p[0]) / L, (q[1] - p[1]) / L
+            return m[0] + uz * side * back, m[1] - ux * side * back
+
         for side in (1, -1):
-            for a0, b0 in zip(pts, pts[1:]):
-                L = math.dist(a0, b0)
-                if L < 6.0:
+            t = 2.0
+            while t < total - 4.0:
+                ax, az = front(t + 4.0, side, ed["w"] * 0.5 + FOOT + 6.0)
+                ar = area_at(ax, az)
+                if ar["open"] and rnd.random() < ar["open"] * 0.5:
+                    t += rnd.uniform(6.0, 16.0)      # trees and garden here
                     continue
-                ux, uz = (b0[0] - a0[0]) / L, (b0[1] - a0[1]) / L
-                # left normal of travel (x,z) -> (uz, -ux); side picks the side
-                nx, nz = uz * side, -ux * side
-                back = ed["w"] * 0.5 + FOOT + 0.8
-                t = 2.0
-                while t < L - 4.0:
-                    w = rnd.uniform(8.0, 18.0) if rank >= 2 else rnd.uniform(10.0, 22.0)
-                    w = min(w, L - t - 1.0)
-                    if w < 6.0:
-                        break
-                    d = rnd.uniform(9.0, 15.0)
-                    cx = a0[0] + ux * (t + w / 2) + nx * back
-                    cz = a0[1] + uz * (t + w / 2) + nz * back
-                    # building frame: +Z local faces the street (= -n), so the
-                    # along-street axis is chosen so that cross(x, up) = into lot
-                    bx, bz = -nz, nx          # local +X in world
-                    got = None
-                    for ww, dd in ((w, d), (w, d * 0.7), (w * 0.6, d), (w * 0.6, 7.0), (6.5, 7.0)):
-                        cx = a0[0] + ux * (t + ww / 2) + nx * back
-                        cz = a0[1] + uz * (t + ww / 2) + nz * back
-                        got = ok_rect(cx, cz, bx, bz, ww - 0.4, dd)
-                        if got:
-                            w, d = ww, dd
-                            break
-                    if not got:
-                        t += 1.5
+                style = pick(rnd, ar["main"] if rank <= 1 and "main" in ar else ar["mix"])
+                yard = ar["compound"].get(style, 0.0)
+                want = rnd.uniform(*ar["w"])
+                if style == "tower":
+                    want = min(want, 24.0)
+                if style == "cottage":
+                    want = rnd.uniform(6.0, 9.0)
+                want = min(want, total - t - 1.0)
+                if want < 5.0:
+                    break
+                depth = rnd.uniform(*ar["d"])
+                got = None
+                for ww, dd, yy in ((want, depth, yard), (want, depth * 0.7, yard), (want * 0.6, depth, yard * 0.6), (want * 0.6, 7.0, 0.0), (5.6, 7.0, 0.0)):
+                    if ww < 5.0:
                         continue
-                    for c in got:
-                        occ[c] = True
-                    dist = district(cz)
-                    roll = rnd.random()
-                    if dist == "fort":
-                        style = "colonial" if roll < 0.45 else ("art_deco" if roll < 0.75 else "shop_house")
-                    elif dist == "colaba":
-                        style = "colonial" if roll < 0.3 else ("shop_house" if roll < 0.6 else ("art_deco" if roll < 0.8 else "chawl"))
-                    elif dist == "mill":
-                        style = "chawl" if roll < 0.45 else ("mill" if roll < 0.65 else ("shop_house" if roll < 0.85 else "tower"))
-                    else:
-                        style = "chawl" if roll < 0.5 else ("shop_house" if roll < 0.75 else ("art_deco" if roll < 0.9 else "colonial"))
-                    if ed["cls"] in ("trunk", "primary") and roll < 0.25:
-                        style = "art_deco"
-                    floors = {"chawl": (3, 5), "art_deco": (4, 7), "colonial": (3, 5), "shop_house": (2, 4),
-                              "mill": (2, 3), "tower": (10, 18)}[style]
-                    yaw = math.atan2(-nx, -nz)   # local +Z = -n (toward the street)
-                    out.append([round(cx, 2), round(cz, 2), round(yaw, 4), round(w - 0.4, 2), round(d, 2),
-                                rnd.randint(*floors), STYLES.index(style), rnd.randrange(1 << 30)])
-                    t += w
+                    back = ed["w"] * 0.5 + FOOT + ar["set"] + yy
+                    A = front(t, side, back)
+                    B = front(t + ww, side, back)
+                    w = math.dist(A, B)
+                    if w < 4.5 or w > ww * 1.6:
+                        continue
+                    ux, uz = (B[0] - A[0]) / w, (B[1] - A[1]) / w
+                    nx, nz = uz * side, -ux * side
+                    cx, cz = (A[0] + B[0]) / 2, (A[1] + B[1]) / 2
+                    got = ok_rect(cx, cz, -nz, nx, w, dd)
+                    if got:
+                        break
+                if not got:
+                    t += 1.5
+                    continue
+                for c in got:
+                    occ[c] = True
+                small = ww < 9.0 and style in ("tower", "office", "mill", "apartment")
+                if small:      # no room for a big building: the area's usual small one
+                    style = pick(rnd, ar["back"] if "back" in ar else ar["mix"])
+                    if style in ("tower", "office", "mill", "apartment"):
+                        style = "art_deco" if ar["balcony"] > 0.6 else "shop_house"
+                add(cx, cz, math.atan2(-nx, -nz), w, dd, style, ar, yy if yy > 1.0 else 0.0)
+                t += ww
+                if rnd.random() > ar["join"]:
+                    t += rnd.uniform(1.6, 4.5)
     # back rows: fill block interiors so no street looks onto empty ground.
     # Each faces away from the nearest taken frontage, on a 16 m lattice.
     step = 16.0
@@ -792,6 +885,9 @@ def place_buildings(a, edges, P):
             gx, gz = int(cx / GROUND_RES), int(cz / GROUND_RES)
             if not free[gz, gx] or occ[gz, gx]:
                 continue
+            ar = area_at(cx, cz)
+            if rnd.random() < ar["open"]:
+                continue
             yaw = rnd.choice([0.0, math.pi * 0.5, math.pi, -math.pi * 0.5]) + rnd.uniform(-0.05, 0.05)
             bx, bz = math.cos(yaw), -math.sin(yaw)
             nx, nz = -math.sin(yaw), -math.cos(yaw)
@@ -801,10 +897,7 @@ def place_buildings(a, edges, P):
                 if got:
                     for c in got:
                         occ[c] = True
-                    dist = district(cz)
-                    style = "chawl" if dist in ("girgaon", "mill") and rnd.random() < 0.7 else ("colonial" if dist == "fort" else "shop_house")
-                    floors = rnd.randint(2, 5)
-                    out.append([round(fx, 2), round(fz, 2), round(yaw, 4), w, d, floors, STYLES.index(style), rnd.randrange(1 << 30)])
+                    add(fx, fz, yaw, w, d, pick(rnd, ar.get("back", ar["mix"])), ar, 0.0)
                     break
     return out
 

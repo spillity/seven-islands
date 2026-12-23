@@ -12,6 +12,7 @@ var npcs: Array[Npc] = []
 var _rng := RandomNumberGenerator.new()
 var use_map := false
 var month := 12
+var hour := 18.5
 var view := Vector3.ZERO         ## where the camera looks, flat
 var _was := Vector3.ZERO         ## focus last tick
 signal jostled(pos: Vector3)
@@ -40,24 +41,26 @@ func _respawn(npc: Npc, focus: Vector3, min_r: float, anywhere := false) -> void
 		var map := MapData.get_map()
 		var last := []
 		for attempt in 8:
-			var pick := Footways.pick(focus, RADIUS - 5.0, _rng, month)
+			var pick := Footways.pick_near(focus, RADIUS - 5.0, _rng, month)
 			if pick.is_empty():
 				continue
-			var sp := Footways.span(pick[0], pick[1])
-			var s := _rng.randf_range(sp.x, sp.y)
+			var s: float = pick[2]
 			var d := map.walk_pos(pick[0], pick[1], s, 0.0) - focus
 			d.y = 0.0
 			if d.length() >= min_r and (anywhere or (view != Vector3.ZERO and d.dot(view) < 0.3 * d.length())):
 				npc.place_on_edge(pick[0], pick[1], s)
+				_suit(npc, map)
 				return
 			var doors := Footways.spots(pick[0], pick[1]).filter(func(x: Footways.Spot) -> bool:
 				return x.kind == "door" and x.users < 2 and x.pos.distance_squared_to(focus) > 100.0)
 			if not doors.is_empty():
 				npc.place_in_shop(pick[0], pick[1], doors[_rng.randi() % doors.size()])
+				_suit(npc, map)
 				return
 			last = [pick[0], pick[1], s, d.length()]
 		if not last.is_empty() and (anywhere or last[3] > 45.0):
 			npc.place_on_edge(last[0], last[1], last[2])
+			_suit(npc, map)
 		return
 	for attempt in 12:
 		var ang := _rng.randf() * TAU
@@ -70,6 +73,11 @@ func _respawn(npc: Npc, focus: Vector3, min_r: float, anywhere := false) -> void
 		if CityLayout.lot_loop_point(lot, u).distance_to(focus) >= min_r or attempt == 11:
 			npc.place_on_lot(lot, u)
 			return
+
+
+func _suit(npc: Npc, map: MapData) -> void:
+	var p := map.walk_pos(npc.edge, npc.wside, npc.ws, 0.0)
+	npc.suit(map.area_id(p.x, p.z), hour)
 
 
 ## Combat promoted this NPC to a Victim in its place: move it out of sight.

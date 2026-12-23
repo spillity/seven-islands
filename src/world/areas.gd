@@ -75,8 +75,18 @@ static func wall(ar: Dictionary, seed_v: int) -> Color:
 ## the painted lane; walls with a colour of their own keep it.
 static func limewash(c: Color) -> Color:
 	var v := c.v
-	var k := 0.36 * clampf(1.0 - c.s / 0.34, 0.0, 1.0)
+	var k := 0.5 * clampf(1.0 - c.s / 0.34, 0.0, 1.0)
 	return c.lerp(Color(v * 1.08, v * 0.86, v * 0.54), k)
+
+
+## Woodwork and trim after years of soot: pale trim goes the colour of old
+## putty and brown goes to charcoal (a true brown turns red at dusk). Painted
+## greens and blues stay.
+static func sooty(c: Color) -> Color:
+	if c.s < 0.25:
+		return c.lerp(Color(0.40, 0.37, 0.34), 0.5)
+	var brown := c.h < 0.12 or c.h > 0.95
+	return c.lerp(Color(0.17, 0.165, 0.17), 0.72 if brown else 0.25)
 
 
 static func _wall(ar: Dictionary, seed_v: int) -> Color:

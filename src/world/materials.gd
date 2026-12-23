@@ -31,6 +31,7 @@ static func world() -> ShaderMaterial:
 	if _world == null:
 		_world = _make("res://src/art/city.gdshader", "city_atlas")
 		_world.set_shader_parameter("grime", 0.65)
+		_world.set_shader_parameter("weather", load("res://art/lane/weather.png"))
 	return _world
 
 

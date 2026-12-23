@@ -54,9 +54,14 @@ Needs numpy, scipy, Pillow, scikit-image, and a MakeHuman checkout for people.
   wall (`counter`, `room`). Up and down faces are left alone. After changing the atlas run `--import`.
 - **Cloth on side walls**: `Facade._side_washing`, by the area's `laundry`. The busiest cell sits just
   under its 450 thousand triangle limit, so anything added there must replace something.
-- A separate agent scored the streets 5.5 to 6 of 10 against the lane over five rounds; the last two
-  did not move the score. It asks for real goods and awnings in front of shops, finer leaves, softer
-  road patches and fewer bare boxes.
+- **Wall weathering**: `art/lane/weather.png` (`lane_textures.py <repo> weather`) carries the lane facade's
+  mould, worn lime and rain runs on a 12 m tile; `dabs()` lays it over every upright face. It fades above
+  24 m and on blue glass. This was the change that moved the score: flat mid-tone walls were the biggest gap.
+- **Trim**: `Areas.sooty` takes pale trim to old putty and brown to charcoal.
+- **Goods**: `StreetLife._display`, a sloping stand with a `goods_*` tile, 8 triangles, by the shop's trade.
+- A separate agent put the streets at 5.5 to 6 of 10 against the lane for five rounds, then 6 against 5.5
+  for the round before, shown side by side without being told which was newer. What it still asks for is
+  modelled relief on plain blocks, finer leaves and signs, not more paint.
 
 ## Known gaps to the reel
 Faces and hands are plainer, the tarp is rounder, leaves are squarer, the counter reads less like

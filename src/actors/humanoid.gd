@@ -51,7 +51,7 @@ const SKINS := [Color(0.71, 0.55, 0.46), Color(0.62, 0.47, 0.39), Color(0.78, 0.
 const TOPS := [Color(0.90, 0.85, 0.75), Color(0.80, 0.56, 0.22), Color(0.66, 0.27, 0.22), Color(0.44, 0.52, 0.62),
 	Color(0.36, 0.22, 0.34), Color(0.28, 0.38, 0.34), Color(0.82, 0.70, 0.52), Color(0.30, 0.32, 0.42)]
 const BOTTOMS := [Color(0.17, 0.16, 0.18), Color(0.34, 0.36, 0.42), Color(0.80, 0.72, 0.60), Color(0.15, 0.14, 0.16), Color(0.36, 0.31, 0.28)]
-const VARIANTS := 24
+const VARIANTS := 30        ## Wardrobe.CAST
 
 ## Outfit: skin, top, bottom, hair, shoes, bag colours plus style flags.
 ## `top_tile` "plaid" or "cloth", `bottom_tile` "denim" or "cloth", `face` an
@@ -159,6 +159,7 @@ var _blend := 0.0
 var _pace := 0.0                    ## loops per second
 var _state := "loco"
 var _look: LookModifier
+var _jump: JumpModifier
 var _acting: Acting
 
 ## Poses the animation tree can switch to besides walking.
@@ -370,6 +371,15 @@ func look(yaw: float, pitch := 0.0) -> void:
 	_look.want = Vector2(clampf(yaw, -1.1, 1.1), clampf(pitch, -0.5, 0.4))
 
 
+## Jump poses: made the first time someone jumps.
+func jumper() -> JumpModifier:
+	if _jump == null:
+		_jump = JumpModifier.new()
+		skeleton.add_child(_jump)
+		skeleton.move_child(_jump, _look.get_index())
+	return _jump
+
+
 ## Hand gestures, held poses and lip movement (made the first time it's asked for).
 func acting() -> Acting:
 	if _acting == null:
@@ -448,65 +458,9 @@ static func _ensure_shared() -> void:
 
 
 ## One street person: body type, clothes, hair and carried things picked
-## together so they fit (an old uncle in a vest and lungi, a college girl in
-## kurti and jeans with a tote, a porter in a vest...).
+## together so they fit (Wardrobe).
 static func street_outfit(v: int, rng: RandomNumberGenerator) -> Dictionary:
-	var types := ["male", "female", "male_thin", "male_heavy", "female", "male_old", "female_heavy",
-		"male_strong", "female_old", "male", "female", "male_thin"]
-	var body: String = types[v % types.size()]
-	var female := body.begins_with("female")
-	var old := body.ends_with("_old")
-	var skin: Color = SKINS[rng.randi() % SKINS.size()]
-	var top: Color = TOPS[rng.randi() % TOPS.size()]
-	var bottom: Color = BOTTOMS[rng.randi() % BOTTOMS.size()]
-	var opts := {"body": body, "face": "face_f" if female else ("face_mo" if old or rng.randf() < 0.4 else "face_m"),
-		"top_tile": "plaid" if rng.randf() < 0.35 else "cloth",
-		"bottom_tile": "denim" if not old and rng.randf() < 0.35 else "cloth",
-		"sleeves": "long" if rng.randf() < 0.35 else "short"}
-	if female:
-		var saree := old or rng.randf() < 0.35
-		opts["kurta"] = true
-		opts["hem"] = 0.1 if saree else rng.randf_range(0.45, 0.62)
-		opts["sash"] = false   # the pallu box reads as a slab at street scale; Aai keeps hers
-		opts["bun"] = old or rng.randf() < 0.4
-		opts["braid"] = not opts["bun"]
-		opts["tote"] = rng.randf() < 0.35
-		if saree:
-			bottom = top
-	else:
-		match body:
-			"male_old":
-				opts["kurta"] = rng.randf() < 0.5
-				opts["hem"] = 0.5
-				opts["bottom_tile"] = "plaid" if rng.randf() < 0.5 else "cloth"
-				opts["cap"] = rng.randf() < 0.3
-				if not opts["cap"] and rng.randf() < 0.35:
-					opts["hair_style"] = "none"   # bald uncle
-			"male_strong":   # porters and labourers: vest, rolled trousers, head cloth
-				opts["sleeves"] = "none"
-				opts["scarf"] = rng.randf() < 0.5
-			"male_heavy":
-				opts["kurta"] = rng.randf() < 0.3
-				opts["hem"] = 0.45
-			_:
-				opts["backpack"] = rng.randf() < 0.35
-				opts["cap"] = rng.randf() < 0.2
-	var o := outfit(skin, top, bottom, opts)
-	if old:
-		o["cols"][3] = Color(0.66, 0.65, 0.62) if rng.randf() < 0.7 else Color(0.2, 0.18, 0.17)
-	elif rng.randf() < 0.2:
-		o["cols"][3] = Color(0.24, 0.15, 0.10)   # henna-brown
-	o["cols"][5] = TOPS[rng.randi() % TOPS.size()].darkened(0.3)
-	# how they walk goes with age, build, clothes and what they carry
-	var walks: Array = Gait.WALKS_FOR[body]
-	var walk: String = walks[(v / types.size() + v) % walks.size()]
-	if body == "male_thin" and opts.get("backpack", false):
-		walk = "straps"
-	elif female and opts.get("hem", 1.0) < 0.2 and not walk.begins_with("old") and walk != "saree_load":
-		walk = "saree"
-	o["walk"] = walk
-	o["prop"] = Gait.style(walk).prop
-	return o
+	return Wardrobe.spec(v, rng)
 
 
 static func _spec(spec: Variant) -> Dictionary:

@@ -186,3 +186,37 @@ func test_adi_gets_up_to_speed_stops_and_turns_with_weight():
 	await wait_physics_frames(30)
 	assert_lt(p.velocity.length(), 0.6)
 	assert_lt(p.global_position.distance_to(at), 1.9, "stops within two steps")
+
+
+func test_adi_jumps_from_standing_and_running():
+	var p := _adi()
+	await wait_physics_frames(5)
+	watch_signals(p)
+	for run in [false, true]:
+		p.input.move = Vector2(0, 1) if run else Vector2.ZERO
+		p.input.sprint = run
+		await wait_physics_frames(40)
+		var from := p.global_position
+		p.input.jump = true
+		var top := 0.0
+		var ticks := 0
+		for i in 60:
+			await wait_physics_frames(1)
+			top = maxf(top, p.global_position.y - from.y)
+			ticks += 1
+			if i > 5 and p.is_on_floor():
+				break
+		assert_between(top, 0.7, 1.0, "clears a low wall")
+		assert_lt(ticks, 50, "comes down again")
+		assert_true(p.body.jumper().active, "knees give on landing")
+		if run:
+			assert_gt(from.distance_to(p.global_position), 2.8, "carries his speed over a gap")
+	assert_signal_emit_count(p, "landed", 2)
+	await wait_physics_frames(60)
+	assert_false(p.body.jumper().active)
+	# held in the air: one press is one jump
+	p.input.jump = true
+	await wait_physics_frames(12)
+	p.jump()
+	await wait_physics_frames(3)
+	assert_lt(p.global_position.y, 1.0, "no second jump in the air")

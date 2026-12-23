@@ -8,6 +8,7 @@ extends RefCounted
 
 const CLEAR_M := 0.85          ## how far to keep from the middle of a cart or stall
 const POST := 0.21             ## half length of a pole, lamp or trunk: thin, passed closer
+const LOOK_M := 3.8             ## start going round something this far before it
 const ROOM_STEP := 2.5
 const POSTS_PER_FRAME := 40
 const SPOT_REACH := 7.0        ## a shop further than this from the path is not on it
@@ -41,6 +42,11 @@ static func reset() -> void:
 	_queue.clear()
 	_posts.clear()
 	_room.clear()
+	_bits.clear()
+	_later.clear()
+	_nears.clear()
+	_jobs.clear()
+	_survey_at = Vector3(INF, 0, INF)
 
 
 static func key(e: int, side: float) -> int:
@@ -88,41 +94,140 @@ static func _bad(map: MapData, e: int, side: float, s: float) -> bool:
 static func ok(e: int, side: float) -> bool:
 	var k := key(e, side)
 	if not _ok.has(k):
-		var map := MapData.get_map()
-		var good := map.e_rank[e] <= 4 and map.walk_side_ok(e, side)
-		if good:
-			var sp := span(e, side)
-			var n := maxi(1, int((sp.y - sp.x) / 3.0))
-			var bad := 0
-			for j in n:
-				if _bad(map, e, side, lerpf(sp.x, sp.y, (j + 0.5) / n)):
-					bad += 1
-			good = bad * 25 <= n
-			if good:
-				_room[k] = _measure_room(map, e, side)
-		_ok[k] = good
+		_measure({"e": e, "side": side, "j": 0, "bad": 0, "wide": PackedFloat32Array()})
 	return _ok[k]
 
 
-## A path to walk within r of p: [edge, side] or [].
-static func pick(p: Vector3, r: float, rng: RandomNumberGenerator, month := 12) -> Array:
+## Measures one side of an edge (is it fit, and how much room there is beside
+## the houses), until `until` in microseconds if given. True when finished:
+## call it again with the same job to go on.
+static func _measure(w: Dictionary, until := 0) -> bool:
 	var map := MapData.get_map()
-	var edges := map.edges_in_rect(Rect2(p.x - r, p.z - r, r * 2.0, r * 2.0))
-	if edges.is_empty():
-		return []
-	for attempt in 24:
-		var e: int = edges[rng.randi() % edges.size()]
-		# a lane of five metres should not draw as many people as a long street
-		if map.edge_length(e) < rng.randf() * 70.0:
-			continue
-		var side := 1.0 if rng.randf() < 0.5 else -1.0
-		if not ok(e, side):
-			side = -side
-			if not ok(e, side):
+	var e: int = w.e
+	var side: float = w.side
+	var k := key(e, side)
+	if _ok.has(k):
+		return true
+	if w.j == 0 and not (map.e_rank[e] <= 4 and map.walk_side_ok(e, side)):
+		_ok[k] = false
+		return true
+	var sp := span(e, side)
+	var n := maxi(1, int((sp.y - sp.x) / 3.0))
+	var rooms := int(map.edge_length(e) / ROOM_STEP) + 2
+	while w.j < n + rooms:
+		if w.j < n:
+			w.bad += int(_bad(map, e, side, lerpf(sp.x, sp.y, (w.j + 0.5) / n)))
+		else:
+			if w.bad * 25 > n:
+				break
+			w.wide.append(_room_at(map, e, side, minf((w.j - n) * ROOM_STEP, map.edge_length(e))))
+		w.j += 1
+		if until > 0 and w.j % 4 == 0 and Time.get_ticks_usec() > until:
+			return false
+	if w.bad * 25 <= n:
+		# keep in well before the wall begins
+		var wide: PackedFloat32Array = w.wide
+		var room := wide.duplicate()
+		for j in room.size():
+			room[j] = minf(wide[j], minf(wide[maxi(j - 1, 0)], wide[mini(j + 1, wide.size() - 1)]))
+		_room[k] = room
+	_ok[k] = w.bad * 25 <= n
+	return true
+
+
+static func _room_at(map: MapData, e: int, side: float, s: float) -> float:
+	for lat: float in [1.15, 0.7, 0.3, -0.05]:
+		if not map.in_building(map.walk_pos(e, side, s, lat), 0.35):
+			return lat
+	return -0.4
+
+
+const PIECE_M := 16.0
+const FULL_M := 40.0                 ## people are thickest within this of the player
+static var _bits := {}               ## edge * 2 + side > 0 -> [[edge, side, s, middle], ..]
+static var _nears := {}              ## radius -> [middle, bits, running weights, month, _measured then]
+static var _measured := 0            ## goes up as paths are measured
+static var _fresh_at := 0
+const SURVEY_M := 210.0
+const SURVEY_USEC := 700
+const PREPARE_USEC := 600
+static var _later := {}              ## path key -> shops waiting for it to be measured
+static var _survey_at := Vector3(INF, 0, INF)
+static var _jobs := []
+
+
+static func _bits_of(e: int, side: float) -> Array:
+	var key := e * 2 + int(side > 0.0)
+	if not _bits.has(key):
+		var map := MapData.get_map()
+		var out := []
+		var sp := span(e, side)
+		var n := maxi(1, roundi((sp.y - sp.x) / PIECE_M))
+		for k in n if sp.y > sp.x and ok(e, side) else 0:
+			var s := lerpf(sp.x, sp.y, (k + 0.5) / n)
+			out.append([e, side, s, map.walk_pos(e, side, s, 0.0), (sp.y - sp.x) / n])
+		_bits[key] = out
+	return _bits[key]
+
+
+## A random place on the footpaths round `p`: [edge, side, s], or [] when there
+## are none. Every metre counts the same, but near ones and the bigger streets
+## fill up before far ones and back lanes. Paths not measured yet (see _survey)
+## are left out, except when `p` has only just got here.
+static func pick_near(p: Vector3, r: float, rng: RandomNumberGenerator, month := 12) -> Array:
+	var nears: Array = _nears.get(r, [Vector3(INF, 0, INF), [], PackedFloat32Array(), month, -1])
+	var moved: float = nears[0].distance_squared_to(p)
+	if moved > 400.0 or nears[3] != month or (nears[4] != _measured and Time.get_ticks_msec() > _fresh_at):
+		var all := not moved < 3600.0
+		if all:
+			_measured += 1
+		_fresh_at = Time.get_ticks_msec() + 400
+		var bits := []
+		var sums := PackedFloat32Array()
+		var map := MapData.get_map()
+		var sum := 0.0
+		for e: int in map.edges_in_rect(Rect2(p.x - r, p.z - r, r * 2.0, r * 2.0)):
+			if not map.district_open(map.edge_point(e, map.edge_length(e) * 0.5), month):
 				continue
-		if map.district_open(map.edge_point(e, map.edge_length(e) * 0.5), month):
-			return [e, side]
-	return []
+			for side: float in [1.0, -1.0]:
+				if not all and not _ok.has(key(e, side)):
+					continue
+				for bit: Array in _bits_of(e, side):
+					var d := Vector2(bit[3].x - p.x, bit[3].z - p.z).length()
+					if d > r:
+						continue
+					sum += bit[4] * minf(1.0, pow(FULL_M / maxf(d, 1.0), 1.5)) * (2.0 if map.e_rank[e] <= 3 else 1.0)
+					bits.append(bit)
+					sums.append(sum)
+		nears = [p, bits, sums, month, _measured]
+		_nears[r] = nears
+	if nears[1].is_empty():
+		return []
+	var bit: Array = nears[1][mini(nears[2].bsearch(rng.randf() * nears[2][-1]), nears[1].size() - 1)]
+	return [bit[0], bit[1], bit[2] + rng.randf_range(-0.5, 0.5) * bit[4]]
+
+
+## Measure the paths Adi is getting near before anyone is put on them, a little
+## each frame: a long street takes several milliseconds in one go.
+static func _survey(p: Vector3) -> void:
+	if _survey_at.distance_squared_to(p) > 400.0:
+		_survey_at = p
+		_jobs.clear()
+		var r := SURVEY_M
+		var map := MapData.get_map()
+		for e: int in map.edges_in_rect(Rect2(p.x - r, p.z - r, r * 2.0, r * 2.0)):
+			for side: float in [1.0, -1.0]:
+				if not _ok.has(key(e, side)):
+					_jobs.append({"e": e, "side": side, "j": 0, "bad": 0, "wide": PackedFloat32Array()})
+	var until := Time.get_ticks_usec() + SURVEY_USEC
+	while not _jobs.is_empty() and Time.get_ticks_usec() < until:
+		if not _measure(_jobs[-1], until):
+			return
+		var done: Dictionary = _jobs.pop_back()
+		_bits_of(done.e, done.side)
+		_queue.append_array(_later.get(key(done.e, done.side), []))
+		_later.erase(key(done.e, done.side))
+		_measured += 1
 
 
 ## Where someone goes on reaching the end of a path: Vector3(edge, direction,
@@ -181,42 +286,35 @@ static func lane(e: int, side: float, s: float, lat: float) -> float:
 	var list: Variant = _blocks.get(k)
 	if list == null:
 		return lat
+	# mind whichever stands closest: carts, poles and trees crowd together
+	var at_b := Vector3.INF
+	var least := LOOK_M
 	for b: Vector3 in list:
 		var near := absf(s - b.x) - b.z
-		var thin := b.z <= POST
-		var clear := CLEAR_M * 0.65 if thin else CLEAR_M
-		if near < 2.6 and absf(lat - b.y) < clear:
-			var over := b.y + clear
-			var under := b.y - clear
-			# past a pole on the nearer side, round a cart on the wider one
-			var go_over := lat > b.y if thin else b.y <= -0.05
-			if over > hi:
-				go_over = false
-			elif under < -1.15:
-				go_over = true
-			return lerpf(clampf(over if go_over else under, -1.15, hi), lat, smoothstep(0.7, 2.6, near))
-	return lat
+		if near < least and absf(lat - b.y) < _clear(b):
+			least = near
+			at_b = b
+	if at_b == Vector3.INF:
+		return lat
+	var clear := _clear(at_b)
+	var over := at_b.y + clear
+	var under := at_b.y - clear
+	# past a pole on the nearer side, round a cart on the wider one
+	var go_over := lat > at_b.y if at_b.z <= POST else at_b.y <= -0.05
+	if over > hi:
+		go_over = false
+	elif under < -1.15:
+		go_over = true
+	return lerpf(clampf(over if go_over else under, -1.15, hi), lat, smoothstep(1.1, LOOK_M, least))
 
 
-static func _measure_room(map: MapData, e: int, side: float) -> PackedFloat32Array:
-	var out := PackedFloat32Array()
-	for j in int(map.edge_length(e) / ROOM_STEP) + 2:
-		var s := minf(j * ROOM_STEP, map.edge_length(e))
-		var r := -0.4
-		for lat: float in [1.15, 0.7, 0.3, -0.05]:
-			if not map.in_building(map.walk_pos(e, side, s, lat), 0.35):
-				r = lat
-				break
-		out.append(r)
-	# keep in well before the wall begins
-	var wide := out.duplicate()
-	for j in out.size():
-		out[j] = minf(wide[j], minf(wide[maxi(j - 1, 0)], wide[mini(j + 1, wide.size() - 1)]))
-	return out
+static func _clear(b: Vector3) -> float:
+	return CLEAR_M * 0.76 if b.z <= POST else CLEAR_M
 
 
 ## Read the errands of the cells round `p`, a few at a time.
 static func prepare(p: Vector3, budget := ROWS_PER_FRAME) -> void:
+	_survey(p)
 	var c := Vector2i(floori(p.x / MapData.CELL), floori(p.z / MapData.CELL))
 	for dx in range(-1, 2):
 		for dz in range(-1, 2):
@@ -233,10 +331,16 @@ static func prepare(p: Vector3, budget := ROWS_PER_FRAME) -> void:
 						_posts.append(it)
 					else:
 						_queue.append(it)
+	var rush := budget > ROWS_PER_FRAME          # nobody is watching yet
+	var until := Time.get_ticks_usec() + (1 << 40 if rush else PREPARE_USEC)
 	for n in mini(POSTS_PER_FRAME, _posts.size()):
 		_tie(_posts.pop_back())
+		if Time.get_ticks_usec() > until:
+			return
 	for n in mini(budget, _queue.size()):
-		_tie(_queue.pop_back())
+		_tie(_queue.pop_back(), not rush)
+		if Time.get_ticks_usec() > until:
+			return
 
 
 ## A cell's own list once it is loaded; without the world running (tests, the
@@ -272,7 +376,7 @@ static func note(entry: Array) -> void:
 ## Entries: ["shop", middle of the opening, unit out, bay width],
 ## ["stall", kind, where a customer stands, unit to face, edge, side, s] ["block",
 ## edge, side, s, lateral, half length] and ["post", where].
-static func _tie(it: Array) -> void:
+static func _tie(it: Array, patient := false) -> void:
 	match it[0]:
 		"block":
 			var k := key(it[1], it[2])
@@ -309,6 +413,10 @@ static func _tie(it: Array) -> void:
 			var e: int = r.e
 			var d := Vector2(at.x - r.pos.x, at.z - r.pos.z)
 			var side := 1.0 if d.dot(Vector2(r.dir.z, -r.dir.x)) > 0.0 else -1.0
+			var k := key(e, side)
+			if patient and not _ok.has(k):
+				_later.get_or_add(k, []).append(it)   # once _survey has been there
+				return
 			var gap: float = d.length() - map.e_w[e] * 0.5 - MapData.FOOT * 0.5
 			var sp := span(e, side)
 			if gap > SPOT_REACH or gap < 0.2 or r.s < sp.x or r.s > sp.y or not ok(e, side):
@@ -317,7 +425,7 @@ static func _tie(it: Array) -> void:
 				return                                # its front looks at another street
 			at.y = MapData.KERB_H
 			var along := Vector3(out.z, 0, -out.x)
-			_spot("door", at - out * 0.15, atan2(out.x, out.z), e, side, r.s)
+			_spot("door", at + out * 0.32, atan2(out.x, out.z), e, side, r.s)
 			var off := float(it[3]) * 0.22
 			_spot("window", at + out * 0.95 + along * off, atan2(out.x, out.z), e, side, r.s)
 			# the pier between two shops is where people lean and sit

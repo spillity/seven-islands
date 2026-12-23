@@ -62,6 +62,7 @@ var _bark_global := 0.0
 var _zone_pos := []              ## [Vector3, bed, radius]
 var _zone_t := 0.0
 var _shot_t := 4.0
+var _air_t := 0.0
 var _step_t := 0.0
 var _step_i := 0
 var _scan_t := 0.0
@@ -619,16 +620,19 @@ func _footsteps(delta: float, player: Node) -> void:
 		return
 	var body := player as CharacterBody3D
 	var sp := Vector2(body.velocity.x, body.velocity.z).length()
-	if sp < 0.6 or not body.is_on_floor():
+	var down := body.is_on_floor()
+	var thud := down and _air_t > 0.2             # both feet at once after a jump
+	_air_t = 0.0 if down else _air_t + delta
+	if not down or (sp < 0.6 and not thud):
 		_step_t = 0.0
 		return
 	_step_t -= delta
-	if _step_t <= 0.0:
+	if _step_t <= 0.0 or thud:
 		_step_t = clampf((player as Player).body.step_time(), 0.22, 0.7) if player is Player else clampf(1.6 / sp, 0.26, 0.6)
 		_step_i = (_step_i + 1) % 4
 		var wet := _month() == 7
 		play_at(stream("footstep_%s_%d" % ["wet" if wet else "concrete", _step_i + 1]),
-			body.global_position, -6.0 if sp < 3.0 else -2.0, 0.1)
+			body.global_position, 1.0 if thud else -6.0 if sp < 3.0 else -2.0, 0.1)
 
 
 ## Street reactions: walkers near a speeding vehicle shout, the crowd panics

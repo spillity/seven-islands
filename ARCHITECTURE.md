@@ -46,7 +46,7 @@ with physics interpolation, `max_fps = 30`.
   "On-foot movement"). Bone names match a Rigify export so Blender
   characters can drop in.
 - `Npc` (CharacterBody3D, wander / idle / flee) and `NpcManager` (keeps 20
-  within 60m, recycles, never frees). `Crowd`: one MultiMesh, 150 walkers,
+  within 60m, recycles, never frees). `Crowd`: one MultiMesh per body, 150 walkers (285 on PC),
   posed in `crowd.gdshader` from a pose texture.
 - `TrafficManager`: kinematic `AnimatableBody3D` vehicles on lanes, car-ahead
   gap keeping, red-light stops, Bezier turns at junctions, recycling within
@@ -294,9 +294,21 @@ tests of a particular model.
   obstacles in their root meta `errands`, so rebake after changing them.
 - `Crowd` and `Npc` people have jobs: walk, go to a spot, do something there
   (buy, sip, sweep, lean, chat), or be indoors. They react to being bumped, to a
-  raised gun and to Adi passing. `MIX` sets who is about in each district.
+  raised gun and to Adi passing.
+- `Wardrobe` is who is on the street and what they wear and carry: `OUTFITS` per
+  body, weighted by area, kind of area (`KIND`) and hour; `BUSY` is how full each
+  area is. Every garment of a body is in its one mesh and hidden in the shader by
+  an outfit bitmask, so a crowd stays one draw per body. `CAST` gives the smart
+  NPCs near Adi the same clothes.
+- People are spread per metre of footpath, thickest near Adi (`Footways.pick_near`).
+  A path must be measured before anyone walks it, which is slow for long streets:
+  `Footways._survey` does it a little each frame ahead of Adi. Never call
+  `Footways.ok` for many new edges in one frame.
+- `Player.jump()` (Space, JUMP on phones) with poses from `JumpModifier`, which
+  sits on top of the walk clips; `PlayerInput.jump` is the edge.
 - `StreetCam` films passers-by close up in the real game: `-- --new-game
   --story-from=a4_visarjan --street-film=DIR --film-places=a,b --film-secs=N`.
+  `--film-wide` takes still pictures down the street and counts who is about.
 - `Humanoid` turns styles into clips on first use. All moving clips last one
   second and stay in step (`gait` blend space, `sync`); `set_speed` sets the
   `pace` time scale from ground speed over stride length. `set_walk("limp")`

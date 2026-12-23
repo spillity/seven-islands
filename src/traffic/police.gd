@@ -19,6 +19,11 @@ const MAX_JEEPS := 4             ## heat 5 (Encounter Squad) adds armed men, not
 
 signal caught
 
+## Pinto's men drive the same way in their own cars, without lights: while he
+## moves they ram and drop back, once he stops they box him in (StoryPlay).
+var car := "police_jeep"
+var ram := false
+
 class Unit:
 	var body: AnimatableBody3D
 	var lights: PoliceLights
@@ -29,6 +34,7 @@ class Unit:
 	var replan := 0.0
 	var leaving := false
 	var leave_t := 0.0
+	var back_off := 0.0
 	var audio: VehicleAudio
 
 
@@ -95,8 +101,8 @@ func _spawn() -> Unit:
 	u.body.sync_to_physics = true
 	u.body.collision_layer = 2
 	u.body.collision_mask = 0
-	u.body.set_meta("police", true)
-	var size := Vector3(1.7, 1.9, 4.2)
+	u.body.set_meta("goon" if ram else "police", true)
+	var size := VehicleMeshes.size_of(car) if ram else Vector3(1.7, 1.9, 4.2)
 	var cs := CollisionShape3D.new()
 	var box := BoxShape3D.new()
 	box.size = size
@@ -104,17 +110,19 @@ func _spawn() -> Unit:
 	cs.position.y = size.y * 0.5
 	u.body.add_child(cs)
 	var mi := MeshInstance3D.new()
-	mi.mesh = VehicleMeshes.get_mesh("police_jeep", 0)
+	mi.mesh = VehicleMeshes.get_mesh(car, 0)
 	u.body.add_child(mi)
 	var roof := mi.mesh.get_aabb().end.y if mi.mesh != null and mi.mesh.get_surface_count() > 0 else 1.6
 	u.lights = PoliceLights.make(roof, -0.2)
+	u.lights.visible = not ram
 	u.body.add_child(u.lights)
 	var au := VehicleAudio.new()
 	au.setup("horn_air", true)
 	u.body.add_child(au)
 	u.audio = au
 	add_child(u.body)
-	au.set_siren(true)
+	if not ram:
+		au.set_siren(true)
 	u.heading = at.dir
 	_put(u, at.pos)
 	u.body.reset_physics_interpolation()
@@ -234,6 +242,8 @@ func _physics_process(delta: float) -> void:
 				u.wi += 1
 			goal = u.path[u.wi] if u.wi < u.path.size() else target
 		var want := SPEED if d > 30.0 else clampf((d - 5.0) * 0.8, 0.0, SPEED)
+		if ram and target_speed > 2.0:
+			want = _ram_speed(u, d, delta)
 		_drive(u, delta, goal, want)
 		if d < CATCH_R and u.speed < 1.0:
 			near_stopped = true
@@ -241,11 +251,22 @@ func _physics_process(delta: float) -> void:
 		_was_seen = seen
 	if near_stopped and target_speed < 2.0 and _wanted > 0:
 		_catch_t += delta
-		if _catch_t >= CATCH_HOLD:
+		if _catch_t >= (3.5 if ram else CATCH_HOLD):
 			_catch_t = 0.0
 			caught.emit()
 	else:
 		_catch_t = maxf(0.0, _catch_t - delta)
+
+
+## Quick when far, a shove a few m/s faster than him when near, then a few
+## seconds of dropping back so he gets a chance to swing away.
+func _ram_speed(u: Unit, d: float, delta: float) -> float:
+	u.back_off = maxf(0.0, u.back_off - delta)
+	if u.back_off > 0.0:
+		return target_speed * 0.55
+	if d < 6.5:
+		u.back_off = 3.5
+	return minf(target_speed + 4.5, SPEED * 1.35) if d < 40.0 else SPEED * 1.35
 
 
 var _was_seen := false

@@ -97,7 +97,7 @@ const DRIVE := {
 	"nawab": [3.4, 8.2, 6.8, 6], "police_jeep": [4.3, 7.0, 6.2, 7.5],
 	"dibba_van": [7.6, 5.8, 5.2, 8], "yatri": [8.6, 5.4, 4.8, 8], "bail_pickup": [6.8, 6.0, 5.4, 7.5],
 	"tempo": [8.6, 5.2, 4.8, 8.5], "bail_bada": [12.5, 4.8, 4.2, 7.5], "paani_tanker": [16.0, 4.2, 3.4, 8],
-	"hathi": [17.0, 4.2, 3.4, 7], "safai_truck": [18.0, 4.2, 3.4, 7],
+	"team_bus": [9.0, 5.6, 5.0, 6], "hathi": [17.0, 4.2, 3.4, 7], "safai_truck": [18.0, 4.2, 3.4, 7],
 }
 
 
@@ -280,6 +280,13 @@ func _init() -> void:
 			"reverse": 5.0, "drag": 0.42, "grip_cap": 7.0, "steer_rate": 2.4,
 			"axles": [Vector3(0.72, -1.3, 1), Vector3(0.72, 1.3, 0)], "torque": _curve([Vector2(0, 1.0), Vector2(0.5, 0.85), Vector2(1, 0.4)]),
 			"gears": 5, "shift_dip": 0.15, "roll_per_g": 3.5, "dive_per_g": 2.0, "horn": "horn_air", "siren": true, "passengers": 3},
+		# the visitors' team bus (story, "The Wrong Bus"): heavy, but quick for its size
+		{"steer_ramp": 2.0, "lane_assist": true, "kind": "team_bus", "label": "Team bus", "mesh": "sbt_single", "mesh_has_wheels": true,
+			"mass": 7000.0, "top_speed": 19.0, "accel": 3.4, "brake": 6.0, "max_steer": 40.0, "min_steer": 9.0,
+			"wheel_r": 0.5, "rest": 0.62, "box": Vector3(2.4, 1.6, 10.6), "seat": Vector3(0.62, 0.75, -4.3),
+			"reverse": 4.5, "drag": 0.7, "grip_cap": 6.0, "steer_rate": 2.0,
+			"axles": [Vector3(1.0, -3.1, 1), Vector3(1.0, 2.7, 0)], "torque": _torque("flat"), "gears": 5, "shift_dip": 0.2,
+			"roll_per_g": 5.0, "dive_per_g": 2.0, "horn": "horn_air", "camera": "tall", "passengers": 1},
 	]
 	var legacy := {}
 	for d in all:

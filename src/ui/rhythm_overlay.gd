@@ -11,6 +11,11 @@ var _font: Font
 var _pulse := [0.0, 0.0]
 var _last_result := ""
 var _result_t := 0.0
+var labels := ["DHA", "TIN"]
+var sounds := ["dhol_dha", "dhol_tin"]
+var title := "Keep the beat"
+var veil := 0.45                 ## how dark the picture behind gets
+var centre := 0.5                ## where the lanes stand, as a share of the width
 
 
 func _ready() -> void:
@@ -22,6 +27,14 @@ func _ready() -> void:
 
 
 func open(step: Dictionary) -> void:
+	labels = step.get("labels", ["DHA", "TIN"])
+	sounds = step.get("sounds", ["dhol_dha", "dhol_tin"])
+	title = step.get("title", "Keep the beat")
+	var parade: bool = step.has("parade")
+	veil = 0.0 if parade else 0.45
+	centre = 0.84 if parade else 0.5
+	_last_result = ""
+	_result_t = 0.0
 	chart = RhythmChart.make(step.get("bpm", 100.0), step.get("bars", 8))
 	visible = true
 
@@ -48,8 +61,8 @@ func _tap(lane: int) -> void:
 	var ok := chart.tap(lane)
 	var audio := get_node_or_null("/root/Audio")
 	if audio:
-		audio.sfx(["dhol_dha", "dhol_tin"][lane] if ok else "dhol_tin")
-	_last_result = (["DHA!", "TIN!"][lane]) if ok else "off beat"
+		audio.sfx(sounds[lane] if ok else "ui_back")
+	_last_result = (labels[lane] + "!") if ok else "off beat"
 	_result_t = 0.4
 
 
@@ -72,16 +85,17 @@ func _draw() -> void:
 		return
 	var vs := get_viewport_rect().size
 	var u := minf(vs.x / 1280.0, vs.y / 720.0)
-	draw_rect(Rect2(Vector2.ZERO, vs), Color(0.05, 0.03, 0.02, 0.45))
+	draw_rect(Rect2(Vector2.ZERO, vs), Color(0.05, 0.03, 0.02, veil))
 	var hit_y := vs.y - 170 * u
 	var speed := 260.0 * u
-	var lane_x := [vs.x * 0.5 - 110 * u, vs.x * 0.5 + 110 * u]
+	var lane_x := [vs.x * centre - 84 * u, vs.x * centre + 84 * u]
 	var cols := [Color(0.92, 0.55, 0.2), GameHud.TEAL]
 	for lane in 2:
+		var tw := _font.get_string_size(labels[lane], HORIZONTAL_ALIGNMENT_LEFT, -1, int(26 * u)).x
 		draw_rect(Rect2(Vector2(lane_x[lane] - 70 * u, 0), Vector2(140 * u, vs.y)), Color(0, 0, 0, 0.25))
 		draw_circle(Vector2(lane_x[lane], hit_y), (46 + 10 * _pulse[lane]) * u, Color(cols[lane], 0.35 + 0.4 * _pulse[lane]))
 		draw_arc(Vector2(lane_x[lane], hit_y), 46 * u, 0, TAU, 32, GameHud.CREAM, 3 * u)
-		draw_string(_font, Vector2(lane_x[lane] - 30 * u, hit_y + 90 * u), ["DHA", "TIN"][lane], HORIZONTAL_ALIGNMENT_LEFT, -1, int(26 * u), GameHud.CREAM)
+		draw_string(_font, Vector2(lane_x[lane] - tw * 0.5, hit_y + 90 * u), labels[lane], HORIZONTAL_ALIGNMENT_LEFT, -1, int(26 * u), GameHud.CREAM)
 	for n in chart.notes:
 		if n.judged:
 			continue
@@ -91,5 +105,6 @@ func _draw() -> void:
 		draw_circle(Vector2(lane_x[n.lane], y), 34 * u, cols[n.lane])
 		draw_arc(Vector2(lane_x[n.lane], y), 34 * u, 0, TAU, 24, Color(0.1, 0.06, 0.04), 3 * u)
 	if _result_t > 0.0:
-		draw_string(_font, Vector2(vs.x * 0.5 - 60 * u, hit_y - 120 * u), _last_result, HORIZONTAL_ALIGNMENT_LEFT, -1, int(34 * u), Color(GameHud.CREAM, _result_t * 2.5))
-	draw_string(_font, Vector2(vs.x * 0.5 - 200 * u, 150 * u), "Keep the beat   %d hit  ·  %d missed" % [chart.hits, chart.misses], HORIZONTAL_ALIGNMENT_LEFT, -1, int(22 * u), GameHud.CREAM)
+		draw_string(_font, Vector2(vs.x * centre - 50 * u, hit_y - 120 * u), _last_result, HORIZONTAL_ALIGNMENT_LEFT, -1, int(34 * u), Color(GameHud.CREAM, _result_t * 2.5))
+	var tally := "%s   %d hit  ·  %d missed" % [title, chart.hits, chart.misses]
+	draw_string(_font, Vector2(vs.x * centre - _font.get_string_size(tally, HORIZONTAL_ALIGNMENT_LEFT, -1, int(22 * u)).x * 0.5, 40 * u), tally, HORIZONTAL_ALIGNMENT_LEFT, -1, int(22 * u), GameHud.CREAM)

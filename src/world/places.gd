@@ -35,6 +35,8 @@ const SPOTS := {
 	"racecourse": ["racecourse", 0.0, 0.0],
 	"haji_ali": ["haji_ali", 0.0, 0.0],
 	"byculla": ["byculla", 0.0, 0.0],
+	"stadium": ["azad_maidan", -409.0, 20.0],      # the road outside Sagar Stadium
+	"kapda_ghat": ["racecourse", 202.0, -51.0],    # the open-air laundry
 }
 
 static var _cache := {}
@@ -139,6 +141,19 @@ static func street_route(start: Vector3, length: float, seed_value: int, month :
 		e = best.x
 		dir = best.y
 		s = 0.0 if dir > 0 else map.edge_length(e)
+	return out
+
+
+## A street_route moved onto the footpath, for somebody on foot.
+static func walk_route(start: Vector3, length: float, seed_value: int, month := 12) -> Array[Vector3]:
+	var map := MapData.get_map()
+	var out: Array[Vector3] = []
+	for p in street_route(start, length, seed_value, month):
+		var q := _street_point(map, p)
+		if map.in_building(q, 0.2):
+			q = p
+		if out.is_empty() or out[-1].distance_to(q) > 1.0:
+			out.append(q)
 	return out
 
 

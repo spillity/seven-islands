@@ -17,6 +17,10 @@ var _font: Font
 var _choice_rects: Array[Rect2] = []
 var _reveal := 0.0
 var cinema := false                 ## a directed scene: subtitles in the picture, no box
+var timer := 0.0                    ## a timed talk: seconds to answer, 0 = no hurry
+var slow := -1                      ## the answer that is given for him when time runs out
+var nerve := 0.0                    ## how close the other person is to not believing him
+var _time_left := 0.0
 var skip_part := 0.0                ## 0..1 how long E has been held to skip
 
 
@@ -33,6 +37,8 @@ func open(step: Dictionary) -> void:
 	choices = step.get("choices", [])
 	index = 0
 	showing_choices = false
+	timer = float(step.get("timer", 0.0))
+	slow = int(step.get("slow", choices.size() - 1))
 	_reveal = 1.0 if cinema else 0.0
 	visible = true
 	_voice_line()
@@ -67,6 +73,7 @@ func advance(choice := -1) -> bool:
 			return true
 		index = lines.size() - 1
 		showing_choices = true
+		_time_left = timer
 		_reveal = 1.0
 	queue_redraw()
 	return false
@@ -129,6 +136,11 @@ func _process(delta: float) -> void:
 	if visible and _reveal < 1.0:
 		_reveal = minf(1.0, _reveal + delta * 2.5)
 		queue_redraw()
+	if visible and showing_choices and timer > 0.0:
+		_time_left -= delta
+		queue_redraw()
+		if _time_left <= 0.0:
+			_close(clampi(slow, 0, choices.size() - 1))
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -211,6 +223,14 @@ func _draw_choices(vs: Vector2, u: float, fs: int) -> void:
 			cw = maxf(cw, _font.get_string_size("%d  %s" % [i + 1, choices[i].text], HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 44 * u)
 		cw = minf(cw, vs.x - 40 * u)
 		var top := vs.y - (maxf(420.0, 262.0 + choices.size() * 58.0) if not cinema else 96.0 + choices.size() * 58.0) * u
+		if timer > 0.0:
+			var share := clampf(_time_left / timer, 0.0, 1.0)
+			draw_rect(Rect2((vs.x - cw) * 0.5, top - 16 * u, cw, 7 * u), Color(0.07, 0.05, 0.04, 0.8))
+			draw_rect(Rect2((vs.x - cw) * 0.5, top - 16 * u, cw * share, 7 * u), TEAL if share > 0.4 else Color(0.93, 0.3, 0.2))
+			var label := "suspicion"
+			draw_string(_font, Vector2((vs.x - cw) * 0.5, top - 28 * u), label, HORIZONTAL_ALIGNMENT_LEFT, -1, int(16 * u), CREAM)
+			draw_rect(Rect2((vs.x - cw) * 0.5 + 90 * u, top - 38 * u, 170 * u, 9 * u), Color(0.07, 0.05, 0.04, 0.8))
+			draw_rect(Rect2((vs.x - cw) * 0.5 + 90 * u, top - 38 * u, 170 * u * clampf(nerve, 0.0, 1.0), 9 * u), Color(0.95, 0.55, 0.2))
 		for i in choices.size():
 			var r := Rect2(Vector2((vs.x - cw) * 0.5, top + i * 58 * u), Vector2(cw, 50 * u))
 			_choice_rects.append(r)

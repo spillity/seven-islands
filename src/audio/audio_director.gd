@@ -294,6 +294,7 @@ func music(id: String, fade := 1.5) -> void:
 			return
 		_music.stream = stream(id)
 		_music.volume_db = -40.0
+		_music.pitch_scale = 1.0
 		_music.play()
 	)
 	if id != "":
@@ -407,15 +408,18 @@ func _on_step(s: Dictionary) -> void:
 	if world and int(world.runner.step_index) == 0:
 		sting("sting_mission_start")
 	match t:
-		"chase", "run", "escape":
+		"chase", "run", "escape", "haul", "serve":
 			music("loop_chase", 0.6)
 		"rhythm":
 			music("", 0.3)
 			_music_name = ""
 			_music.stream = stream("dhol_practice_100")
 			_music.volume_db = 0.0
+			_music.pitch_scale = float(s.get("bpm", 100.0)) / 100.0
 			_music.play()
 			_music_name = "dhol_practice_100"
+		"tail", "sneak", "stall":
+			music("loop_tension", 1.0)
 		"talk", "cutscene":
 			if _music_name == "loop_chase":
 				music("loop_tension", 1.0)

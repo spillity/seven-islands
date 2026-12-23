@@ -9,7 +9,16 @@ extends RefCounted
 ##            and hold, the player stays within catch metres for hold seconds
 ##   reel     {id, name, pos, seconds, pass, text}
 ##   snap     {targets: [{id, name, pos, range}], text}
-##   rhythm   {bpm, bars, pass, text}
+##   rhythm   {bpm, bars, pass, text}; labels, title and fail rename it, and
+##            parade: {kind, from, to, who, banner} plays it over a procession
+##   tail     {who, path, text, near, far, spotted}: follow without being seen
+##   stall    {minutes, spots: [{name, pos, minutes, lines}], text, spotted}
+##   sneak    {who, item, text}, serve {orders, seconds, who, text} and
+##   haul     {load, seconds, text}: the hands-on games in src/ui/games/
+## goto and run also take banter: [[who, text]...] (said on the way),
+## load: {name, meter, fragile, tip, lost} (it spills) and pursuit: n (cars
+## that ram). A talk with timer: seconds is a bluff: choices carry sus (0..1)
+## and then: lines said back.
 ## Positions are story places on the real-street map (Places), moved onto
 ## footpaths. Names are placeholders from story v2.
 
@@ -39,7 +48,7 @@ static func sight(id: String) -> Vector3:
 
 ## Every mission giver (also the speaker name on their lines).
 const GIVERS := ["Aai", "Tanvi", "Juhi", "ZipZap", "Pandu-kaka", "Bhau", "Pinto", "Havaldar Shinde",
-	"Rhea", "Salim-chacha", "Mehta-sir"]
+	"Rhea", "Salim-chacha", "Mehta-sir", "Dhobi-mama"]
 
 static var _all: Array[Dictionary] = []
 
@@ -49,12 +58,10 @@ static var _all: Array[Dictionary] = []
 static func all() -> Array[Dictionary]:
 	if _all.is_empty():
 		_all = [home_1(), rider_1(), tapri_1(), creator_1(), dhol_1()]
-		for n in range(1, 5):
-			var path := "res://src/game/story/act%d.gd" % n
-			if ResourceLoader.exists(path):
-				var scr: GDScript = load(path)
-				for m in scr.missions():
-					_all.append(m)
+		for path in ["act1", "act2", "act3", "act4"]:
+			var scr: GDScript = load("res://src/game/story/%s.gd" % path)
+			for m in scr.missions():
+				_all.append(m)
 	return _all
 
 
@@ -71,6 +78,8 @@ static func by_id(id: String) -> Dictionary:
 static func available(state: StoryState) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for m in all():
+		if m.has("until") and state.is_done(m.until):
+			continue            # its moment has passed
 		# a reworked mission ("redo") is offered once more to saves that
 		# finished the old version
 		if state.is_done(m.id) and (not m.has("redo") or state.flags.has(m.redo)):
@@ -122,12 +131,18 @@ static func rider_1() -> Dictionary:
 				["ZipZap", "NEW ORDER: 2 masala chai + 1 bun maska. Sea-facing flat, Marine Drive. Promise: 10 minutes."],
 				["Adi", "Ten minutes in app time is about three in real life. Fine."],
 			]},
-			{"type": "run", "need": "vehicle", "text": "Deliver to the sea-facing flat on Marine Drive", "pos": at("sea_flat"), "radius": 8.0, "time": 120.0},
+			{"type": "run", "need": "vehicle", "text": "Deliver to the sea-facing flat on Marine Drive", "pos": at("sea_flat"), "radius": 8.0, "time": 120.0,
+				"load": {"name": "chai", "meter": "SPILLED", "fragile": 0.8, "tip": 40, "lost": "Both chais are now part of Marine Drive. Start again."}},
 			{"type": "talk", "speaker": "Uncle", "lines": [
 				["Uncle", "Chai is hot. Good boy. No tip, but I'll give you five stars."],
 				["Adi", "Five stars. My mother will be thrilled."],
 			]},
-			{"type": "run", "need": "vehicle", "text": "Second drop: bhel for a family at Chowpatty", "pos": at("chowpatty"), "radius": 9.0, "time": 130.0},
+			{"type": "run", "need": "vehicle", "text": "Second drop: bhel for a family at Chowpatty", "pos": at("chowpatty"), "radius": 9.0, "time": 130.0,
+				"banter": [
+					["ZipZap", "You are 40 seconds behind the average rider."],
+					["Adi", "The average rider doesn't stop for cows."],
+					["ZipZap", "Cows are not a valid delay reason."],
+				]},
 		],
 	}
 

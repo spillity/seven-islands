@@ -33,7 +33,12 @@ static func pillion_promise() -> Dictionary:
 				["Adi", "Pakad ke baith. Hold on. Pothole season."],
 			]},
 			{"type": "run", "need": "vehicle", "text": "Get Juhi to Chowpatty before the casting tent closes",
-				"pos": MissionDefs.at("chowpatty"), "radius": 10.0, "time": 150.0},
+				"pos": MissionDefs.at("chowpatty"), "radius": 10.0, "time": 150.0,
+				"banter": [
+					["Juhi", "Faster! No, slower! My hair is part of the pitch!"],
+					["Adi", "Your hair is in my mouth, Juhi."],
+					["Juhi", "Then stop talking and lean!"],
+				]},
 			{"type": "cutscene", "shots": [
 				{"cam": MissionDefs.cam("chowpatty", -14.0, 10.0, 3.0), "look": MissionDefs.sight("chowpatty"), "lines": [
 					["Casting guy", "Next! Name, experience, one line. Fast, my phone is at four percent."],
@@ -163,7 +168,12 @@ static func sea_curve_night() -> Dictionary:
 			{"type": "goto", "need": "vehicle", "vehicle": "motorbike", "text": "Take the motorbike parked near Tanvi",
 				"pos": MissionDefs.at("tanvi", 6.0, 4.0), "radius": 7.0},
 			{"type": "run", "need": "vehicle", "text": "Get to Marine Drive before Raju moves",
-				"pos": curve, "radius": 25.0, "time": 140.0},
+				"pos": curve, "radius": 25.0, "time": 140.0,
+				"banter": [
+					["Tanvi", "(on the laptop) He's still there. He has bought a second corn."],
+					["Adi", "Who eats two corns with a stolen phone in his pocket?"],
+					["Tanvi", "(on the laptop) Somebody who has done this many times, dada."],
+				]},
 			{"type": "cutscene", "shots": [
 				{"cam": MissionDefs.cam("sea_curve", -18.0, 6.0, 2.2), "look": MissionDefs.sight("sea_curve"), "lines": [
 					["Raju", "(on the phone) Haan, boss. Phone collected. Girl's crying, brother's useless, mother is scary. Standard family."],
@@ -195,7 +205,9 @@ static func sea_curve_night() -> Dictionary:
 					["Raju", "But listen. Phones I don't need. KhataKhat has your address, your building, your mother's number."],
 					["Raju", "₹40,000 by Visarjan, hero. Not one day late. Ganpati Bappa Morya!"],
 				]},
-				{"cam": MissionDefs.cam("chowpatty", 60.0, 40.0, 30.0), "look": MissionDefs.at("sea_curve"), "time": 4.0},
+				{"cam": MissionDefs.cam("chowpatty", 60.0, 40.0, 30.0), "look": MissionDefs.at("sea_curve"), "time": 4.0, "lines": [
+					["Raju", "(on the phone, riding off) Boss? Girgaon, Shanti Niwas. Yes. That makes nineteen doors."],
+				]},
 			]},
 			{"type": "talk", "speaker": "Tanvi", "lines": [
 				["Tanvi", "(on a borrowed phone) Dada?! The dot moved! Did you... is that you?"],

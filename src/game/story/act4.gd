@@ -6,7 +6,10 @@ extends RefCounted
 
 
 static func missions() -> Array[Dictionary]:
-	return [StoryGuns.mill_compound(), mandal_night(), rider_convoy(), balcony(), visarjan()]
+	var out: Array[Dictionary] = [StoryGuns.mill_compound(), mandal_night(), rider_convoy(), balcony()]
+	out.append_array(StoryMatch.missions())
+	out.append(visarjan())
+	return out
 
 
 static func mandal_night() -> Dictionary:
@@ -52,7 +55,14 @@ static func rider_convoy() -> Dictionary:
 				["Rider", "Six of us are free. Split the boxes. ZipZap can't see who rides together."],
 				["Adi", "A convoy? Bhai, that's the most organised thing I've ever done."],
 			]},
-			{"type": "run", "need": "vehicle", "text": "Lead the convoy with the modak boxes to the racecourse mandal", "pos": MissionDefs.at("racecourse"), "radius": 10.0, "time": 150.0},
+			{"type": "run", "need": "vehicle", "text": "Lead the convoy with the modak boxes to the racecourse mandal", "pos": MissionDefs.at("racecourse"), "radius": 10.0, "time": 150.0,
+				"load": {"name": "modaks", "meter": "SQUASHED", "fragile": 0.75, "tip": 90, "lost": "That is no longer forty boxes of modak. That is one large modak. Again!"},
+				"banter": [
+					["Rider", "Behind you, bhai! All six! We look like a wedding!"],
+					["Adi", "Nobody brake hard! There are forty boxes of happiness here!"],
+					["ZipZap", "Unusual rider activity detected. Are you... helping each other?"],
+					["Adi", "Mute. Mute. How do you mute this thing?"],
+				]},
 			{"type": "talk", "speaker": "Auntie", "lines": [
 				["Auntie", "Seven boys, seven boxes, all on time? Arre, who trained you people?"],
 				["Adi", "Nobody, Auntie. We just hate the countdown timer."],
@@ -126,7 +136,7 @@ static func visarjan() -> Dictionary:
 	return {
 		"id": "a4_visarjan", "title": "Visarjan", "strand": "Home", "type": "Finale",
 		"giver": "Bhau", "start": MissionDefs.at("mills"), "reward": 15000,
-		"month": 9, "requires": ["a4_aai", "a4_dhol"], "final": true,
+		"month": 9, "requires": ["a4_aai", "a4_dhol", "a4_parade"], "final": true, "sets": ["hero"],
 		"steps": [
 			# --- The procession leaves the mills ---
 			{"type": "cutscene", "shots": [
@@ -134,6 +144,7 @@ static func visarjan() -> Dictionary:
 				{"cam": MissionDefs.cam("mills", -12.0, 8.0, 3.0), "look": mills, "lines": [
 					["Bhau", "Old mill gate. My father played here when the sirens still meant shift change."],
 					["Bhau", "Today the chimney doesn't smoke. Today the street does the work."],
+					["Bhau", "And look at the banner, front-row boy. The mandal voted. It says 'Led by Adi of Shanti Niwas'. Don't cry on my dhol."],
 				]},
 				{"cam": MissionDefs.cam("mills", 15.0, -10.0, 2.2), "look": mills + Vector3(-6, 0, 4), "lines": [
 					["Juhi", "Gulal, flowers, a thousand people and one very nervous delivery boy. I should be filming this."],
@@ -144,7 +155,14 @@ static func visarjan() -> Dictionary:
 					["Bhau", "Dhols up. Tashas ready. We walk all the way to the sea, and nobody drops the beat."],
 				]},
 			]},
-			{"type": "rhythm", "text": "Play in the procession: keep the dhol-tasha together", "bpm": 120.0, "bars": 12, "pass": 0.6},
+			{"type": "rhythm", "text": "Lead the procession: keep the dhol-tasha together", "title": "Front row", "bpm": 120.0, "bars": 14, "pass": 0.55,
+				"parade": {"kind": "truck", "from": MissionDefs.at("mills"), "to": MissionDefs.at("byculla"), "who": ["Bhau", "Adi", "Rider", "Spot boy", "Fruitwala", "Peon", "Dhobi-mama", "Ramesh", "Raju"]},
+				"banter": [
+					["Crowd", "Ganpati Bappa... MORYA!"],
+					["Auntie", "That's him! The boy with the bus! Adi! ADI! Look here!"],
+					["Crowd", "Dus minute! Dus minute! Dus minute!"],
+					["Bhau", "Don't look at them! Look at the beat! ...Okay. Look at them once."],
+				]},
 			# --- Raju and the collection box ---
 			{"type": "talk", "speaker": "Juhi", "lines": [
 				["Juhi", "Adi. ADI. The collection box. The man in the KhataKhat jacket just walked off with it."],
@@ -156,7 +174,7 @@ static func visarjan() -> Dictionary:
 			{"type": "talk", "speaker": "Raju", "lines": [
 				["Raju", "Ok ok ok! Stop! I have asthma. Emotional asthma."],
 				["Adi", "You stole a mandal's box, Raju. Today."],
-				["Raju", "KhataKhat fired me! Via push notification! \"Your services are no longer required 🙏\". With the folded-hands emoji, bro!"],
+				["Raju", "KhataKhat is finished, thanks to you! And the app STILL fired me. By itself! Push notification! \"Your services are no longer required 🙏\". With the folded-hands emoji, bro!"],
 				["Raju", "No salary, no incentive, and my bike EMI is with... another loan app. I am a recovery agent who needs recovering."],
 				["Adi", "So you thought, let me rob the one thing everyone in the street is watching."],
 				["Raju", "In hindsight, the planning was weak."],
@@ -202,13 +220,13 @@ static func visarjan() -> Dictionary:
 				["Aai", "So. Visarjan. Sea, sunset, your mother, your sister, your best friend, one sweaty dhol man."],
 				["Bhau", "Present."],
 				["Aai", "You promised an answer by today. What are you going to DO, Adi?"],
-				["Adi", "ZipZap offered me hub supervisor. Fixed salary. PF. A chair. An actual chair, Aai."],
-				["Adi", "Pinto messaged too. \"Partnership setting.\" Big money, fast. He says it's legal. Mostly. Spiritually."],
+				["Adi", "ZipZap offered me hub supervisor. Fixed salary. PF. A chair. An actual chair, Aai. And from a chair I can kill the ten-minute timer."],
+				["Adi", "Pinto is out on bail. He sent a cake. He wants to sell ME now. Adi biscuits, Adi loans, my face on every bus. Big money. He says it's legal. Mostly. Spiritually."],
 				["Juhi", "And there's the film school form I filled for you and you pretended not to see. Mehta-sir needs an AD trainee. With me."],
 				["Tanvi", "Dada, whatever it is, don't say \"yes\" to all three. I'm begging."],
 			], "choices": [
-				{"text": "\"I'll take the hub job. Pay off the debt. Stay with you all.\"", "flag": "ending_family", "rep": "Home"},
-				{"text": "\"Pinto's partnership. Money now. I'll fix the rest later.\"", "flag": "ending_pinto", "rep": "Fixer"},
+				{"text": "\"I'll take the hub job. Fix it from the inside. Stay with you all.\"", "flag": "ending_family", "rep": "Home"},
+				{"text": "\"Pinto's cake. Sell the face while it's famous. I'll fix the rest later.\"", "flag": "ending_pinto", "rep": "Fixer"},
 				{"text": "\"Film school. AD work with Juhi. My own thing.\"", "flag": "ending_own", "rep": "Extra"},
 			]},
 			# --- Ending: family ---
@@ -218,7 +236,7 @@ static func visarjan() -> Dictionary:
 					["Adi", "I have a lanyard. I have a chair. The chair has wheels. I am a king."],
 				]},
 				{"cam": MissionDefs.cam("adi_chawl", -16.0, 10.0, 6.0), "look": MissionDefs.sight("adi_chawl") + Vector3(0, 4, 0), "lines": [
-					["Tanvi", "Last instalment. KhataKhat says \"Thank you for your loyalty.\" I say goodbye forever."],
+					["Tanvi", "It's official. The court cancelled every KhataKhat loan. All nineteen doors. Mine says \"Balance: zero.\" I took a screenshot."],
 					["Aai", "Frame that screenshot. Next to your college photo. Above the TV."],
 				]},
 				{"cam": MissionDefs.cam("sea_curve", 10.0, -6.0, 2.0), "look": MissionDefs.sight("sea_curve") + Vector3(-40, 0, 60), "lines": [
@@ -233,12 +251,12 @@ static func visarjan() -> Dictionary:
 			# --- Ending: Pinto ---
 			{"type": "cutscene", "if_flag": "ending_pinto", "shots": [
 				{"cam": MissionDefs.cam("fort_fountain", -8.0, 6.0, 2.5), "look": MissionDefs.sight("fort_fountain"), "lines": [
-					["Pinto", "Partner! Welcome to the setting of settings. Visiting cards, with gold font. You are now \"Consultant\"."],
-					["Adi", "Consultant of what, Pinto?"],
-					["Pinto", "Of not asking that question, my dear."],
+					["Pinto", "Partner! Welcome back to the setting of settings. Adi Biscuits. Adi Helmets. And this one, my favourite: Adi Instant Loans."],
+					["Adi", "Loans, Pinto?"],
+					["Pinto", "Your face, my small letters. People trust that face. That's the whole beauty of it."],
 				]},
 				{"cam": MissionDefs.cam("adi_chawl", -14.0, 8.0, 6.0), "look": MissionDefs.sight("adi_chawl") + Vector3(0, 4, 0), "lines": [
-					["Tanvi", "Debt cleared. In one go. KhataKhat sent a thank-you sticker."],
+					["Tanvi", "There's a new app going round my college. It has your photo on it, dada. Two of my friends have already taken a loan."],
 					["Aai", "New fridge, new phone, new shoes. And a son who comes home at two in the night and doesn't say where from."],
 				]},
 				{"cam": MissionDefs.cam("sea_flat", 0.0, -12.0, 3.0), "look": MissionDefs.sight("sea_flat") + Vector3(-30, 0, 40), "lines": [
@@ -263,7 +281,7 @@ static func visarjan() -> Dictionary:
 					["Adi", "Muscle memory. It'll pass. Mostly."],
 				]},
 				{"cam": MissionDefs.cam("adi_chawl", -16.0, 10.0, 6.0), "look": MissionDefs.sight("adi_chawl") + Vector3(0, 4, 0), "lines": [
-					["Tanvi", "Instalment from Dada's stipend, instalment from my reels. Slow, but it's ours."],
+					["Tanvi", "Loans cancelled, nineteen doors safe, fees paid from Dada's stipend and my reels. Slow, but it's ours."],
 					["Aai", "Night shoots, day classes, no money. You've chosen the hardest one, you idiot. I'm so proud I could slap you."],
 				]},
 			]},
@@ -310,9 +328,9 @@ static func visarjan() -> Dictionary:
 			]},
 			{"type": "cutscene", "if_flag": "flood_ledger", "shots": [
 				{"cam": MissionDefs.cam("tapri", -8.0, 6.0, 2.5), "look": MissionDefs.sight("tapri"), "lines": [
-					["Pandu-kaka", "The seal is still on my tapri. I make chai on a stove in my brother's kitchen now. Same chai. Different view."],
+					["Pandu-kaka", "This morning the ward officer came himself and cut the red tape. With my own bun knife. He asked for a selfie and a cutting."],
 					["Adi", "Kaka... the ledger. That was me."],
-					["Pandu-kaka", "I know, beta. Drink. Being sorry also goes better with chai."],
+					["Pandu-kaka", "I know, beta. I always knew. You broke it, and then you fixed it for the whole city. Drink. Being sorry also goes better with chai."],
 				]},
 			]},
 			{"type": "talk", "speaker": "Tanvi", "if_flag": "forgave_tanvi", "lines": [

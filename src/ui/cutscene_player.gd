@@ -182,7 +182,8 @@ func _next_beat() -> void:
 		_cut("wide", "")
 		return
 	_hold = 0.0
-	dialogue.open({"lines": b.lines, "choices": b.choices})
+	dialogue.open({"lines": b.lines, "choices": b.choices, "timer": _step.get("timer", 0.0), "slow": _step.get("slow", b.choices.size() - 1)})
+	dialogue.nerve = world.runner.suspicion if world else 0.0
 
 
 func _far(where: Vector3, b: Dictionary) -> bool:

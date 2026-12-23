@@ -43,6 +43,8 @@ static func street_material() -> ShaderMaterial:
 		_street_mat = ShaderMaterial.new()
 		_street_mat.shader = load("res://src/art/sign.gdshader")
 		_street_mat.set_shader_parameter("atlas", load("res://art/street_atlas.png"))
+		_street_mat.set_shader_parameter("strokes", load("res://art/lane/strokes.png"))
+		_street_mat.set_shader_parameter("dab", 0.14)
 		_street_mat.set_shader_parameter("grid", float(StreetTiles.GRID))
 		_street_mat.set_shader_parameter("texel_per_tile", 64.0)
 		_street_mat.set_shader_parameter("max_lod", 3.0)
@@ -261,9 +263,13 @@ static func dress_building(bd: BlockGenerator.Building, spots: Array, seed_v: in
 				if people < budget and rng.randf() < 0.4:
 					var kind: String = BALCONY_KINDS[rng.randi() % BALCONY_KINDS.size()]
 					var zz := 0.62 if kind.begins_with("lean") else 0.5
+					if sp.has("rail"):
+						zz += float(sp.rail) - 1.02
 					var lp := Transform3D(_yaw180(), Vector3(x + rng.randf_range(-w * 0.2, w * 0.2), y, zz))
 					_person(life, kind, bd.xf * lp, rng)
 					people += 1
+				if sp.has("rail"):
+					continue      # a recessed balcony hangs its own washing
 				if rng.randf() < 0.25:
 					_clothesline(lm, Vector3(x - w * 0.45, y + 1.95, 0.8), Vector3(x + w * 0.45, y + 1.95, 0.8), rng)
 				if rng.randf() < 0.3:
@@ -530,6 +536,7 @@ static func build_streets(c: Vector2i, o: Vector3, props: Array[MeshBuilder], cu
 	var stats := {"poles": 0, "stalls": 0, "signals": 0, "dogs": 0, "people": 0, "spots": PackedVector3Array(),
 		"errands": []}       ## for Footways: stalls people use, things they walk round
 	var hash_busy := {}
+	var hash_hot := {}
 	for p in busy:
 		_mark(hash_busy, p)
 		stats.errands.append(["post", p + o])      # lamps and trees
@@ -607,12 +614,25 @@ static func build_streets(c: Vector2i, o: Vector3, props: Array[MeshBuilder], cu
 							stats.people += 1
 					elif what == "stall":
 						var kind: String = ar.stall_kinds[rng.randi() % ar.stall_kinds.size()]
+						if kind == "vada_pav" or kind == "chai":
+							# one hot stall every few shops, not a row of them
+							if _near(hash_hot, lp, 9.0):
+								kind = ar.stall_kinds[0]
+							else:
+								_mark(hash_hot, lp)
+						if kind == "vada_pav":
+							# its roof is 2.7 m wide: take the room, or be the small one
+							if _near(hash_busy, lp, 3.6):
+								kind = "chai"
+							else:
+								for along: float in [-1.1, 1.1]:
+									_mark(hash_busy, lp + xf.basis.x * along)
 						var sxf := xf * Transform3D(Basis.IDENTITY, Vector3(0, 0, 0.45 - lat))
 						if AreaProps.STALLS.has(kind):
 							AreaProps.stall(props[q], boards[q], cuts[q], sxf, kind, rng)
 						else:
 							_stall(props[q], boards[q], sxf, kind, rng)
-						solids.append([Transform3D(xf.basis, xf * Vector3(0, 1.0, 0.45 - lat)), Vector3(1.6, 2.0, 1.1)])
+						solids.append([Transform3D(xf.basis, xf * Vector3(0, 1.0, 0.45 - lat)), Vector3(2.4 if kind == "vada_pav" else 1.6, 2.0, 1.1)])
 						_vendor(life[q], xf * Transform3D(Basis(Vector3.UP, PI), Vector3(rng.randf_range(-0.3, 0.3), 0, 0.95 - lat)), rng, true)
 						var by := 0.0            # where a baked customer already stands
 						if rng.randf() < 0.55:

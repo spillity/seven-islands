@@ -15,7 +15,6 @@ shader_type spatial;
 // subsurface fake, soft sheen. Eyes: wet highlight. Hair: banded anisotropic
 // sheen. Cloth: matte with a soft fuzz rim.
 render_mode cull_back, diffuse_burley, specular_schlick_ggx;
-#define SMOOTH_ATLAS
 #define ATLAS_OWN_VERTEX
 #include "res://src/art/city.gdshaderinc"
 
@@ -33,12 +32,12 @@ varying vec4 v_hair;
 varying vec3 v_obj;
 
 void vertex() {
-	COLOR.rgb = srgb_to_linear(COLOR.rgb);
+	// COLOR stays sRGB, see city.gdshaderinc
 	vec2 span = floor(UV2 / 64.0);
 	v_tile = vec4(UV2 - span * 64.0, max(span, vec2(1.0)));
 	v_kind = CUSTOM0.z;
 	v_mh = CUSTOM0;
-	v_hair = vec4(srgb_to_linear(CUSTOM1.rgb), CUSTOM1.a);
+	v_hair = CUSTOM1;
 	v_obj = VERTEX;
 	VERTEX += jaw * (1.0 - COLOR.a);
 	COLOR.a = 1.0;
@@ -98,7 +97,7 @@ void fragment() {
 			}
 		}
 	}
-	ALBEDO = base;
+	ALBEDO = dusk_tint(base * 0.94 + 0.06);      // painted blacks stay brown
 	ROUGHNESS = rough;
 	SPECULAR = spec;
 	// fuzz rim on cloth and skin, picks up the warm sky at grazing angles

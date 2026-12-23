@@ -93,17 +93,35 @@ for i in range(6):
     a[T - 2:T] *= 0.78
     place("wall_%d" % i, to_img(a))
 
-# side and back walls: plaster with one small painted barred window per bay
+side_x = []
+# side and back walls: plaster with one framed, shuttered window per bay,
+# under a sunshade, with its rain marks
 for i in range(3):
     a = flat((236, 230, 222), 0)
     a += (noise(T, T, 8, 16) + noise(T, T, 3, 7))[:, :, None]
     x0 = 11 + int(rng.integers(-3, 4)); y0 = 9
-    a[y0:y0 + 12, x0:x0 + 10] = np.array([46, 40, 40], np.float32)
-    a[y0:y0 + 12, x0:x0 + 10:3] = np.array([20, 18, 18], np.float32)
-    a[y0 + 12:y0 + 13, x0 - 1:x0 + 11] = np.array([200, 190, 176], np.float32)
+    c3 = lambda *c: np.array(c, np.float32)
+    a[y0 - 1:y0 + 13, x0 - 1:x0 + 11] = c3(84, 74, 68)              # frame
+    if i == 0:                                                        # louvred leaves, one ajar
+        a[y0:y0 + 12, x0:x0 + 10] = c3(96, 104, 88)
+        a[y0:y0 + 12:2, x0:x0 + 10] = c3(62, 68, 58)
+        a[y0:y0 + 12, x0 + 5:x0 + 8] = c3(34, 30, 34)
+    elif i == 1:                                                      # panes behind bars, a curtain
+        a[y0:y0 + 12, x0:x0 + 10] = c3(58, 62, 72)
+        a[y0:y0 + 9, x0:x0 + 4] = c3(150, 96, 74)
+        a[y0:y0 + 12, [x0 + 4, x0 + 7]] = c3(84, 74, 68)
+        a[y0 + 4, x0:x0 + 10] = c3(84, 74, 68)
+    else:                                                             # wooden leaves, upper lights open
+        a[y0:y0 + 12, x0:x0 + 10] = c3(122, 88, 62)
+        a[y0:y0 + 4, x0:x0 + 10] = c3(40, 36, 42)
+        a[y0 + 5:y0 + 12:2, x0:x0 + 10] = c3(92, 64, 46)
+        a[y0:y0 + 12, x0 + 5] = c3(56, 46, 42)
+    a[y0 - 4:y0 - 2, x0 - 3:x0 + 13] = c3(206, 196, 182)             # sunshade and its shadow
+    a[y0 - 2:y0, x0 - 2:x0 + 12] *= 0.62
+    a[y0 + 13:y0 + 14, x0 - 2:x0 + 12] = c3(208, 198, 184)
     st = np.zeros((T, T), np.float32)
-    for yy in range(y0 + 13, T):
-        st[yy, x0:x0 + 10] = (1 - (yy - y0 - 13) / (T - y0 - 13)) * 0.35
+    for yy in range(y0 + 14, T):
+        st[yy, x0:x0 + 10] = (1 - (yy - y0 - 14) / (T - y0 - 14)) * 0.5
     for s2 in range(2):
         xx = int(rng.integers(0, T - 3)); L = int(rng.integers(8, 26))
         for yy in range(L):
@@ -111,6 +129,7 @@ for i in range(3):
     a = a * (1 - st[:, :, None]) + np.array([70, 74, 52], np.float32) * st[:, :, None]
     a[T - 2:T] *= 0.8
     place("side_%d" % i, to_img(a))
+    side_x.append(x0)
 
 # plain plaster for parapets, sides and backs
 a = flat((238, 232, 224), 10, 4)
@@ -309,9 +328,9 @@ for k in range(2):
     for y in range(0, T, 2):
         for x in range(0, T, 2):
             dd = (((x - 15) ** 2 + (y - 15) ** 2) ** 0.5) / 16
-            if r.random() > dd * 1.05 - 0.35 and r.random() < 0.92:
-                shade = 0.6 + 0.55 * r.random() * (1 - y / T) + 0.1
-                base = np.array([[120, 132, 52], [86, 112, 46]][k], np.float32)
+            if r.random() > dd * 1.3 - 0.62 and r.random() < 0.97:
+                shade = 0.64 + 0.70 * r.random() ** 1.6 * (1 - y / T) + 0.1
+                base = np.array([[112, 116, 50], [80, 98, 46]][k], np.float32)
                 col[y:y + 2, x:x + 2] = np.clip(base * shade, 0, 255)
                 al[y:y + 2, x:x + 2] = 255
     place("leaves_%d" % k, to_img(col, al))
@@ -447,12 +466,12 @@ place("asphalt_faded", to_img(a))
 a = sflat((232, 230, 228), 14, 3)
 for _ in range(3):
     x, y = srng.integers(0, T - 8, 2); w, h = srng.integers(6, 14, 2)
-    a[y:y + h, x:x + w] *= 0.78
-    a[y:y + h, x:x + 1] *= 0.8; a[y:y + 1, x:x + w] *= 0.8
+    a[y:y + h, x:x + w] *= 0.88
+    a[y:y + h, x:x + 1] *= 0.9; a[y:y + 1, x:x + w] *= 0.9
 place("asphalt_patch", to_img(a))
 # white-topped concrete road: panels with dark joints
 a = sflat((246, 244, 238), 8, 2)
-a[:, 0:1] *= 0.6; a[0:1, :] *= 0.6
+a[:, 0:1] *= 0.8; a[0:1, :] *= 0.8
 a[srng.integers(4, 28), :] *= 0.9
 place("concrete_road", to_img(a))
 # basalt setts (Fort lanes)
@@ -526,7 +545,7 @@ a[r > 10] = (120, 112, 104)
 place("pothole", to_img(a, al))
 r = np.hypot(xx - 15.5, yy - 15.5) + snoise(T, T, 4, 9)
 al = np.clip((14 - r) * 60, 0, 255) * (srng.random((T, T)) < np.clip((14 - r) / 6, 0, 1))
-place("oil_stain", to_img(sflat((40, 38, 40), 6, 2), al))
+place("oil_stain", to_img(sflat((86, 78, 84), 8, 2), al))
 al = np.zeros((T, T)); 
 for _ in range(9):
     cx, cy = srng.integers(6, 26, 2); rr = srng.integers(1, 5)
@@ -534,8 +553,8 @@ for _ in range(9):
 place("paan_stain", to_img(sflat((150, 36, 30), 10, 2), al))
 r = np.hypot((xx - 15.5) * 0.8, yy - 15.5) + snoise(T, T, 4, 7)
 al = (r < 13).astype(np.float32) * 255
-a = sflat((120, 112, 118), 6, 3)
-a[(r > 10.5)] *= 0.8
+a = sflat((176, 150, 172), 8, 3)          # the evening sky in it
+a[(r > 10.5)] *= 0.6
 place("puddle", to_img(a, al))
 im = Image.new("RGBA", (T, T), (26, 24, 22, 255)); d = ImageDraw.Draw(im)
 for x in range(2, T, 4):
@@ -708,6 +727,39 @@ place("eave", im)
 
 # ------------------------------------------------------------------ write
 os.makedirs(os.path.join(ROOT, "art"), exist_ok=True)
+# ------------------------------------------------------------------ depth
+# Panes that sit back in the wall: alpha 160 tells city.gdshader to look into
+# them. (Still above 0.5, so the cutout material draws them as solid.)
+def sunk(name, *shapes):
+    x, y, w, h = tiles[name]
+    m = Image.new("L", (T * w, T * h), 0); d = ImageDraw.Draw(m)
+    for kind, box in shapes:
+        if kind == "arch":
+            d.pieslice(box, 180, 360, fill=255)
+        else:
+            d.rectangle(box, fill=255)
+    px = np.asarray(atlas).copy()
+    part = px[y * T:(y + h) * T, x * T:(x + w) * T]
+    part[np.asarray(m) > 0, 3] = 160
+    atlas.paste(Image.fromarray(px, "RGBA"))
+
+
+for i in range(3):
+    sunk("side_%d" % i, ("rect", [side_x[i], 9, side_x[i] + 9, 20]))
+for i in range(10):
+    sunk("win_%d" % i, ("rect", [2, 2, 29, 28]))
+sunk("bay_plain", ("rect", [10, 9, 21, 21]))
+sunk("bay_arch", ("arch", [10, 6, 21, 17]), ("rect", [10, 11, 21, 23]))
+sunk("bay_band", ("rect", [3, 11, 28, 21]))
+sunk("bay_louvre", ("rect", [9, 7, 22, 27]))
+sunk("win_deco", ("rect", [3, 4, 28, 27]))
+sunk("win_arch", ("arch", [6, 3, 25, 22]), ("rect", [6, 12, 25, 30]))
+sunk("win_louvre", ("rect", [2, 2, 29, 30]))
+sunk("win_slide", ("rect", [3, 4, 28, 27]))
+sunk("ribbon", ("rect", [0, 9, 31, 22]))
+sunk("flats", ("rect", [2, 5, 17, 18]), ("rect", [21, 9, 29, 21]))
+sunk("podium", ("rect", [2, 6, 15, 13]), ("rect", [18, 6, 31, 13]), ("rect", [2, 20, 15, 27]), ("rect", [18, 20, 31, 27]))
+
 atlas.save(os.path.join(ROOT, "art", "city_atlas.png"))
 lines = [
     "class_name AtlasTiles",

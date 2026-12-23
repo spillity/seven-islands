@@ -5,6 +5,8 @@ shader_type spatial;
 // weight. UV2 = per-person code: x = shirt colour (4 bits a channel, r g b)
 // + 4096 * skin tone index, y = trouser colour + 4096 * phase step.
 render_mode cull_back, diffuse_lambert, specular_disabled;
+#include "res://src/art/dusk.gdshaderinc"
+#include "res://src/art/soft_light.gdshaderinc"
 
 const float TONES[4] = float[](0.86, 0.94, 1.0, 1.08);
 
@@ -33,6 +35,6 @@ void vertex() {
 }
 
 void fragment() {
-	ALBEDO = pow(COLOR.rgb * v_tint, vec3(2.2));
+	ALBEDO = dusk_tint(COLOR.rgb * v_tint);
 	ROUGHNESS = 0.85;
 }

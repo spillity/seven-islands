@@ -177,7 +177,7 @@ func _ready() -> void:
 	add_child(landmarks)
 	reel_site = ReelSite.new()
 	add_child(reel_site)
-	reel_site.use_light(sun, (get_node("WorldEnvironment") as WorldEnvironment).environment, (get_node("Grade/GradeRect") as ColorRect).material)
+	reel_site.use_light(sun)
 
 	for spec in PARKED:
 		var v := Vehicle.create(spec[0])

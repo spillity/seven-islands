@@ -38,24 +38,49 @@ func test_the_lane_loads_near_and_frees_far():
 	assert_null(s.lane)
 
 
-func test_the_light_fades_in_and_comes_back_exactly():
+func test_the_sun_turns_to_the_reels_side_and_back():
+	var root := Node3D.new()
+	add_child_autofree(root)
+	var sun := Lighting.golden_hour(root, get_node("/root/Config"))
+	var was := sun.basis
+	var s := _site()
+	s.use_light(sun)
+	s.update_focus(ReelSite.ORIGIN)
+	assert_false(sun.basis.is_equal_approx(was), "turned at the lane")
+	s.update_focus(ReelSite.ORIGIN + Vector3(400, 0, 0))
+	assert_true(sun.basis.is_equal_approx(was), "sun direction restored")
+
+
+## Node properties are single precision.
+func _same(a: Variant, b: Variant) -> bool:
+	return is_equal_approx(a, b) if b is float else a == b
+
+
+func test_the_city_has_the_lanes_light():
 	var root := Node3D.new()
 	add_child_autofree(root)
 	var sun := Lighting.golden_hour(root, get_node("/root/Config"))
 	var env := (root.get_node("WorldEnvironment") as WorldEnvironment).environment
-	var grade := (root.get_node("Grade/GradeRect") as ColorRect).material as ShaderMaterial
-	var was := [sun.light_energy, sun.basis, env.ambient_light_color, env.tonemap_mode, env.sky, env.fog_depth_end]
-	var s := _site()
-	s.use_light(sun, env, grade)
-	s.update_focus(ReelSite.ORIGIN)
-	assert_almost_eq(sun.light_energy, 0.74, 0.001)
-	assert_almost_eq(float(grade.get_shader_parameter("strength")), 0.0, 0.001)
-	assert_ne(env.sky, was[4])
-	s.update_focus(ReelSite.ORIGIN + Vector3(400, 0, 0))
-	assert_almost_eq(sun.light_energy, was[0], 0.0001)
-	assert_true(sun.basis.is_equal_approx(was[1]), "sun direction restored")
-	assert_eq(env.ambient_light_color, was[2])
-	assert_eq(env.tonemap_mode, was[3])
-	assert_eq(env.sky, was[4])
-	assert_almost_eq(env.fog_depth_end, was[5], 0.001)
-	assert_false(env.adjustment_enabled)
+	for k: String in LaneLight.SUN:
+		assert_true(_same(sun.get(k), LaneLight.SUN[k]), "sun " + k)
+	for k: String in LaneLight.ENV:
+		if not k.begins_with("fog_depth"):
+			assert_true(_same(env.get(k), LaneLight.ENV[k]), "environment " + k)
+	assert_null(root.get_node_or_null("Grade"), "no screen-wide grade")
+
+
+func test_lane_files_load_ahead_while_walking_up():
+	var s := ReelSite.new()
+	add_child_autofree(s)
+	var out := s.transform * Vector3(4, 0, 4 + 200)
+	s.update_focus(out)
+	assert_null(s.lane)
+	assert_gt(s._warming.size(), 10, "files are being read on a thread")
+	var until := Time.get_ticks_msec() + 20000
+	while not s._warming.is_empty() and Time.get_ticks_msec() < until:
+		s.update_focus(out)
+		await wait_process_frames(1)
+	assert_true(s._warming.is_empty())
+	s.update_focus(s.transform * Vector3(4, 0, 4 + 140))
+	assert_not_null(s.lane)
+	assert_true(s._held.is_empty())

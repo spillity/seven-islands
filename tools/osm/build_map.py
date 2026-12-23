@@ -413,6 +413,8 @@ def main():
     # map has no fake coast; the game walls them off instead
     print("ground", W, "x", H, "sea %.0f%%" % (100.0 * (a == 0).mean()), file=sys.stderr)
 
+    open_sea_side(a, out_edges, streets, P)
+
     # roads only where there is land
     def on_land(p):
         x, z = int(p[0] / GROUND_RES), int(p[1] / GROUND_RES)
@@ -431,8 +433,9 @@ def main():
         rd.line(pts, fill=7, width=max(1, int(round(ed["w"] / GROUND_RES))), joint="curve")
     r = np.array(rimg)
     landish = a != CLASSES["sea"]
-    a[(r == 8) & landish & (a != CLASSES["water"])] = CLASSES["walk"]
-    a[(r == 7) & landish & (a != CLASSES["water"])] = CLASSES["road"]
+    # a street over a canal is a low bridge: solid ground, the water stops at it
+    a[(r == 8) & landish] = CLASSES["walk"]
+    a[(r == 7) & landish] = CLASSES["road"]
 
     # sea front promenade: land within 18 m of the sea and beside a major road
     mimg = Image.new("L", (W, H), 0)
@@ -698,6 +701,30 @@ def part_roads(nodes, edges):
             nodes[n] = [round(float(c), 2) for c in (P0[q[0]] + D[q[0]])]
     for ed in edges:
         ed["pts"][0], ed["pts"][-1] = list(nodes[ed["a"]]), list(nodes[ed["b"]])
+
+
+def open_sea_side(a, edges, streets, P):
+    """Sea right up to the sea wall beside the `sea_side` roads of areas.json:
+    whatever lies further west (new land, a motorway on it) is water, so the
+    drive looks the way people know it. `walk` is the promenade's width."""
+    for sp in json.load(open(AREAS)).get("sea_side", []):
+        st = streets.get(sp["street"])
+        z0, z1 = P({"lat": sp["north"], "lon": LON0})[1], P({"lat": sp["south"], "lon": LON0})[1]
+        for gz in range(int(z0 / GROUND_RES), int(z1 / GROUND_RES)):
+            z = (gz + 0.5) * GROUND_RES
+            west = None
+            for ed in edges:
+                if ed["st"] != st:
+                    continue
+                for p, q in zip(ed["pts"], ed["pts"][1:]):
+                    if p[1] != q[1] and min(p[1], q[1]) <= z <= max(p[1], q[1]):
+                        x = p[0] + (q[0] - p[0]) * (z - p[1]) / (q[1] - p[1])
+                        # the road may run at a slant: measure across it
+                        slant = math.dist(p, q) / abs(q[1] - p[1])
+                        x -= (ed["w"] * 0.5 + FOOT + sp["walk"]) * min(slant, 2.0)
+                        west = x if west is None else min(west, x)
+            if west is not None:
+                a[gz, :max(0, int(west / GROUND_RES))] = CLASSES["sea"]
 
 
 def load_specials(P):

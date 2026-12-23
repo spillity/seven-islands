@@ -156,6 +156,7 @@
    "floors": {"art_deco": [3, 4], "chawl": [3, 4], "shop_house": [2, 3], "apartment": [4, 7]}, "w": [12, 20], "join": 0.75,
    "sign": 0.9, "awning": 0.8, "stalls": 1.5, "stall_kinds": ["fruit", "chai", "sandwich"], "tree": 0.6}
  ],
+  "sea_side": [{"street": "Khan Abdul Gaffar Khan Marg", "south": 18.9990, "north": 19.0158, "walk": 5.0}],
   "specials": [
     {"style": "cottage_lane", "near": [18.9560, 72.8196], "w": 26.0, "d": 30.0, "floors": 2},
     {"style": "theatre", "near": [18.9562, 72.8157], "w": 24.0, "d": 28.0, "floors": 4, "yard": 3.0},

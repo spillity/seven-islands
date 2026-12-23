@@ -11,6 +11,7 @@ extends SceneTree
 ## Props: every tree and stall of AreaProps in two rows.
 ##   ... -- --out=/tmp/areas --type=props
 ##   ... --type=sea_fort --size=40,30,2,0       (one building: w, d, floors, yard)
+##   ... -- --out=/tmp/areas --at=967,1300,20    (the road nearest a spot: both ways, and from 20 m up)
 ##   ... -- --out=/tmp/areas --special=theatre   (a one-off building, in place)
 
 var _frame := 0
@@ -33,6 +34,7 @@ class Cfg:
 
 
 var _size := PackedFloat64Array()
+var _spots: Array[PackedFloat64Array] = []
 
 
 func _init() -> void:
@@ -47,6 +49,8 @@ func _init() -> void:
 			_type = a.substr(7)
 		if a.begins_with("--size="):
 			_size = a.substr(7).split_floats(",")
+		if a.begins_with("--at="):
+			_spots.append(a.substr(5).split_floats(","))
 		if a.begins_with("--special="):
 			_special(a.substr(10))
 	if _areas.is_empty():
@@ -61,8 +65,10 @@ func _init() -> void:
 	_cam.fov = 62
 	_cam.far = cfg.far_plane
 	_root.add_child(_cam)
+	for v in _spots:
+		_at(v)
 	if not _shots.is_empty():
-		pass      # --special
+		pass      # --at, --special
 	elif _type == "":
 		_pick_streets()
 	elif _type == "props":
@@ -79,6 +85,23 @@ func _init() -> void:
 		for id in _areas:
 			_shots.append(["%s_%s_front" % [_type, id], Vector3(0, 9, 46), Vector3(0, 8, 0), id])
 			_shots.append(["%s_%s_corner" % [_type, id], Vector3(-34, 1.7, 13), Vector3(0, 6.5, -1), id])
+
+
+## The road nearest a spot, looking along it both ways, with the skyline.
+func _at(v: PackedFloat64Array) -> void:
+	var map := MapData.get_map()
+	var r := map.nearest_road(Vector3(v[0], 0, v[1]), 150.0)
+	var id := map.area_id(v[0], v[1])
+	var tag := "at_%d_%d" % [int(v[0]), int(v[1])]
+	for k: float in [1.0, -1.0]:
+		var to: Vector3 = r.pos + r.dir * k * 45.0
+		_shots.append([tag + ("_a" if k > 0.0 else "_b"), r.pos + Vector3(0, 1.9, 0), to + Vector3(0, 4.2, 0), id])
+		if v.size() > 2:
+			_shots.append([tag + ("_a_high" if k > 0.0 else "_b_high"), r.pos + Vector3(0, v[2], 0), to + Vector3(0, v[2] * 0.6, 0), id])
+	var sky := LandmarkLayer.new()
+	sky.month = 12
+	sky.camera = _cam
+	_root.add_child(sky)
 
 
 ## A one-off building where it stands: from across the street, from along the

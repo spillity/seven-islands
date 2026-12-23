@@ -7,7 +7,7 @@ extends SceneTree
 ##   xvfb-run -a godot --path . --rendering-driver opengl3 --resolution 1280x720 -s res://tools/art/landmark_views.gd -- --out=/tmp/lmv [--only=id,id] [--skyline]
 
 const SKYLINE := {
-	"skyline_sea_link": [Vector3(930, 3.0, 900), Vector3(800, 40, -270)],
+	"skyline_sea_link": [Vector3(930, 3.0, 900), Vector3(620, 40, 60)],
 	"skyline_island": [Vector3(1990, 4.0, 5965), Vector3(3600, 25, 6900)],
 	"skyline_fort_from_oval": [Vector3(1674, 1.7, 5680), Vector3(1900, 30, 4930)],
 	"skyline_marine_drive": [Vector3(1330, 1.7, 5300), Vector3(1380, 10, 4700)],

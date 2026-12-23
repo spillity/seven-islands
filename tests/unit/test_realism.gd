@@ -94,6 +94,10 @@ func test_every_district_gets_its_own_look_and_neighbours_differ():
 			var ki := StreetKit.for_edge(map, es[i])
 			seen[ki.district] = true
 			for j in range(i + 1, es.size()):
+				if map.e_street[es[i]] >= 0 and map.e_street[es[i]] == map.e_street[es[j]]:
+					assert_true(StreetKit.signature(ki) == StreetKit.signature(StreetKit.for_edge(map, es[j])) or ki.district != StreetKit.for_edge(map, es[j]).district
+						or (map.e_rank[es[i]] >= 3) != (map.e_rank[es[j]] >= 3), "a street keeps its look past a junction")
+					continue
 				pairs += 1
 				if StreetKit.signature(ki) == StreetKit.signature(StreetKit.for_edge(map, es[j])):
 					same += 1

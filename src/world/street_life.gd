@@ -112,7 +112,9 @@ static func _build_stops() -> void:
 				var side := float(dir)
 				var shelter := map.walk_pos(e, side, s, 0.2)
 				var travel := Vector3(f.x, 0, f.y)
-				var ok := map.is_land_at(shelter) and shelter.y > KH * 0.5
+				var ok := shelter.y > KH * 0.5
+				for along: float in [-2.6, 0.0, 2.6]:
+					ok = ok and map.off_road(shelter + travel * along, 0.6)
 				if ok:
 					var gk := Vector2i(floori(shelter.x / gs), floori(shelter.z / gs))
 					for dx in range(-1, 2):
@@ -121,7 +123,7 @@ static func _build_stops() -> void:
 								if o.pos.distance_to(shelter) < gs and (o.dir as Vector3).dot(travel) > 0.3:
 									ok = false
 					if ok:
-						var lanes := map.e_lanes[e] * (2 if map.e_oneway[e] else 1)
+						var lanes := map.e_way[e]
 						var st := {"id": "stop_%d" % n, "pos": shelter, "stop": map.lane_point(e, dir, 0, s),
 							"dir": travel, "heading": atan2(-travel.x, -travel.z), "e": e, "s": s, "side": side, "lanes": lanes}
 						n += 1
@@ -525,7 +527,7 @@ static func _cyl(m: MeshBuilder, p: Vector3, r: float, h: float, col: Color, n: 
 static func build_streets(c: Vector2i, o: Vector3, props: Array[MeshBuilder], cuts: Array[MeshBuilder], boards: Array[MeshBuilder], life: Array[MeshBuilder], ground: MeshBuilder, solids: Array, busy: Array[Vector3]) -> Dictionary:
 	var map := MapData.get_map()
 	var cell_rect := Rect2(o.x, o.z, MapData.CELL, MapData.CELL)
-	var stats := {"poles": 0, "stalls": 0, "signals": 0, "dogs": 0, "people": 0}
+	var stats := {"poles": 0, "stalls": 0, "signals": 0, "dogs": 0, "people": 0, "spots": PackedVector3Array()}
 	var hash_busy := {}
 	for p in busy:
 		_mark(hash_busy, p)
@@ -542,7 +544,7 @@ static func build_streets(c: Vector2i, o: Vector3, props: Array[MeshBuilder], cu
 			var s := ta + 3.0
 			while s < L - tb - 2.0:
 				var p := map.walk_pos(e, side, s, -MapData.FOOT * 0.5 + 0.3)
-				if cell_rect.has_point(Vector2(p.x, p.z)) and map.is_land_at(p):
+				if cell_rect.has_point(Vector2(p.x, p.z)) and map.off_road(p, 0.2) and not map.near_rail(p, 4.0):
 					var nxt := minf(s + POLE_GAP, L - tb - 2.0)
 					var pn := map.walk_pos(e, side, nxt, -MapData.FOOT * 0.5 + 0.3) if nxt - s > 6.0 else Vector3.INF
 					var opp := map.walk_pos(e, -side, s + 4.0, MapData.FOOT * 0.5) if map.walk_side_ok(e, -side) else Vector3.INF
@@ -563,11 +565,20 @@ static func build_streets(c: Vector2i, o: Vector3, props: Array[MeshBuilder], cu
 						continue
 					var lat := rng.randf_range(0.1, 0.55)
 					var p := map.walk_pos(e, side, s, lat)
-					if not cell_rect.has_point(Vector2(p.x, p.z)) or not map.is_land_at(p) or p.y < KH * 0.5:
+					if not cell_rect.has_point(Vector2(p.x, p.z)) or p.y < KH * 0.5:
+						continue
+					# a dual road's inner kerb has another carriageway right behind
+					# it: no cart, stall or crate may stand out on that
+					var fd: Vector2 = map.edge_frame(e, s)[1]
+					var clear := not map.near_rail(p)
+					for along: float in [-1.6, 0.0, 1.6]:
+						clear = clear and map.off_road(p + Vector3(fd.x, 0, fd.y) * along, 0.5)
+					if not clear:
 						continue
 					var lp := p - o
 					if _near(hash_busy, lp, 4.5):
 						continue
+					stats.spots.append(p)
 					var fr := map.edge_frame(e, s)
 					var f: Vector2 = fr[1]
 					var out := Vector3(f.y, 0, -f.x) * side
@@ -753,6 +764,9 @@ static func _crossing(map: MapData, e: int, from_a: bool, r: float, o: Vector3, 
 		var B := pa + la * u1
 		var C2 := pb + lb * u1
 		var D := pb + lb * u0
+		var mid := (A + C2) * 0.5
+		if map.on_other_road(mid.x, mid.y, e):
+			continue
 		CityCell._flat(g, [Vector3(A.x, y, A.y) - o, Vector3(B.x, y, B.y) - o, Vector3(C2.x, y, C2.y) - o, Vector3(D.x, y, D.y) - o], Palette.MARKING)
 	# stop line across the approach lanes (left of the incoming traffic)
 	var ss := r + 4.6 if from_a else L - r - 4.6
@@ -783,7 +797,7 @@ static func _signal(map: MapData, e: int, from_a: bool, r: float, o: Vector3, pr
 	var half: float = map.e_w[e] * 0.5
 	var p2: Vector2 = fr[0] + lin * (half + 0.45)
 	var p := Vector3(p2.x, KH, p2.y)
-	if not map.is_land_at(p):
+	if not map.off_road(p, 0.1):
 		return false
 	p -= o
 	var q := CityCell._quad_of(p)
@@ -821,7 +835,7 @@ static func _bollards(map: MapData, e: int, from_a: bool, nd: int, o: Vector3, p
 			continue
 		for k in 2:
 			var p := map.walk_pos(e, side, s, -0.8 + k * 1.4)
-			if p.y < KH * 0.5 or not map.is_land_at(p):
+			if p.y < KH * 0.5 or not map.off_road(p, 0.1):
 				continue
 			p -= o
 			var m := props[CityCell._quad_of(p)]

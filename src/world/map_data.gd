@@ -33,6 +33,8 @@ var e_a := PackedInt32Array()
 var e_b := PackedInt32Array()
 var e_w := PackedFloat32Array()
 var e_lanes := PackedInt32Array()
+var e_way := PackedInt32Array()   ## lanes in one travel direction (see lanes_way)
+var e_street := PackedInt32Array()  ## number shared by all edges of one street, -1 unnamed
 var e_oneway: Array[bool] = []
 var e_rank := PackedInt32Array()
 var e_cls: Array[String] = []
@@ -41,6 +43,7 @@ var e_cum: Array[PackedFloat32Array] = []
 var e_len := PackedFloat32Array()
 var _hash := {}                   ## Vector2i -> Array[Vector2i(edge, seg)]
 
+var _rail_hash := {}              ## Vector2i -> {Vector2i(line, seg): true}
 var _side_ok := {}                ## walk_side_ok answers, edge * 2 + side
 
 var rail: Array[PackedVector2Array] = []
@@ -82,6 +85,8 @@ func _load() -> void:
 		e_w.append(float(e.w))
 		e_lanes.append(int(e.lanes))
 		e_oneway.append(bool(e.oneway))
+		e_way.append(int(e.get("lanes_way", int(e.lanes) * (2 if e.oneway else 1))))
+		e_street.append(int(e.get("st", -1)))
 		e_cls.append(e.cls)
 		e_rank.append(RANK.get(e.cls, 3))
 		var pts := PackedVector2Array()
@@ -192,7 +197,7 @@ func lane_point(e: int, dir: int, lane: int, s: float) -> Vector3:
 	var f: Vector2 = fr[1] * float(dir)
 	var left := Vector2(f.y, -f.x)
 	var half := e_w[e] * 0.5
-	var lanes := e_lanes[e] * (2 if e_oneway[e] else 1)
+	var lanes := e_way[e]
 	var lw := (e_w[e] if e_oneway[e] else half) / float(lanes)
 	var off := half - lw * (mini(lane, lanes - 1) + 0.5)
 	var q := p + left * off
@@ -282,6 +287,20 @@ func buildings_in_cell(c: Vector2i) -> PackedInt32Array:
 	return _cell_buildings.get(c, PackedInt32Array())
 
 
+## Is a generated building (grown by `pad`) standing at p?
+func in_building(p: Vector3, pad := 0.4) -> bool:
+	var c := Vector2i(floori(p.x / CELL), floori(p.z / CELL))
+	for dx in range(-1, 2):
+		for dz in range(-1, 2):
+			for i in buildings_in_cell(c + Vector2i(dx, dz)):
+				var b: Array = buildings[i]
+				# front centre, yaw (+Z faces the street), width, depth
+				var q := Vector2(p.x - b[0], p.z - b[1]).rotated(b[2])
+				if absf(q.x) < b[3] * 0.5 + pad and q.y < pad and q.y > -b[4] - pad:
+					return true
+	return false
+
+
 func cells() -> Vector2i:
 	return Vector2i(ceili(size.x / CELL), ceili(size.y / CELL))
 
@@ -337,8 +356,16 @@ const ROAD_Y_WALK := 0.03
 func walk_side_ok(e: int, side: float) -> bool:
 	var key := e * 2 + (1 if side > 0.0 else 0)
 	if not _side_ok.has(key):
-		var p := walk_pos(e, side, e_len[e] * 0.5, 0.0)
-		_side_ok[key] = is_land_at(p) and not on_other_road(p.x, p.z, e)
+		# look along the whole path between the junctions, not only its middle
+		var ta := node_radius(e_a[e]) + FOOT + 0.6
+		var tb := e_len[e] - node_radius(e_b[e]) - FOOT - 0.6
+		var n := maxi(1, int((tb - ta) / 6.0))
+		var bad := 0
+		for k in n:
+			var p := walk_pos(e, side, lerpf(ta, tb, (k + 0.5) / n) if tb > ta else e_len[e] * 0.5, 0.0)
+			if not is_land_at(p) or on_other_road(p.x, p.z, e):
+				bad += 1
+		_side_ok[key] = bad * 8 <= n
 	return _side_ok[key]
 
 
@@ -351,6 +378,37 @@ func on_other_road(x: float, z: float, e: int, margin := 0.0) -> bool:
 		var pts: PackedVector2Array = e_pts[es.x]
 		var c := Geometry2D.get_closest_point_to_segment(q, pts[es.y], pts[es.y + 1])
 		if c.distance_to(q) < e_w[es.x] * 0.5 + margin:
+			return true
+	return false
+
+
+## Is there room for something `r` metres across at this point: on land and
+## clear of every carriageway?
+func off_road(p: Vector3, r := 0.5) -> bool:
+	return is_land_at(p) and not on_other_road(p.x, p.z, -1, r)
+
+
+## Within r metres of a railway track's centre line?
+func near_rail(p: Vector3, r := 5.0) -> bool:
+	var q := Vector2(p.x, p.z)
+	if _rail_hash.is_empty():
+		for i in rail.size():
+			for k in rail[i].size() - 1:
+				var a := rail[i][k]
+				var b := rail[i][k + 1]
+				var n := maxi(1, ceili(a.distance_to(b) / HASH))
+				for j in n + 1:
+					var m := a.lerp(b, float(j) / n)
+					var c := Vector2i(floori(m.x / HASH), floori(m.y / HASH))
+					for dx in range(-1, 2):
+						for dz in range(-1, 2):
+							var h := c + Vector2i(dx, dz)
+							if not _rail_hash.has(h):
+								_rail_hash[h] = {}
+							_rail_hash[h][Vector2i(i, k)] = true
+	for ik: Vector2i in _rail_hash.get(Vector2i(floori(q.x / HASH), floori(q.y / HASH)), {}):
+		var c := Geometry2D.get_closest_point_to_segment(q, rail[ik.x][ik.y], rail[ik.x][ik.y + 1])
+		if c.distance_to(q) < r:
 			return true
 	return false
 

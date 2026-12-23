@@ -71,7 +71,12 @@ func test_crowd_pose_texture_matches_the_skeleton():
 func _crowd_on_map() -> Crowd:
 	var c := Crowd.new()
 	add_child_autofree(c)
-	c.setup(120, 3, MapData.get_map().edge_point(0, 1.0), true, 6)
+	# a street open in June, whatever number the map gives it
+	var map := MapData.get_map()
+	var e := 0
+	while map.edge_length(e) < 60.0 or not map.walk_side_ok(e, 1.0) or not map.district_open(map.edge_point(e, 30.0), 6):
+		e += 1
+	c.setup(120, 3, map.edge_point(e, 30.0), true, 6)
 	return c
 
 

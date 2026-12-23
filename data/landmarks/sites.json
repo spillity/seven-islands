@@ -8,26 +8,26 @@
    "placement": "map",
    "district": "girgaon",
    "month": 6,
-   "x": 231.44,
+   "x": 223.31,
    "y": 0.0,
-   "z": 2841.05,
-   "yaw": -2.6194,
+   "z": 2845.84,
+   "yaw": -2.6491,
    "zone": "sacred",
    "zone_r": 36,
-   "moved": 68.0,
+   "moved": 52.0,
    "clear": [
     [
-     231.44,
-     2841.05,
+     223.31,
+     2845.84,
      30.0,
      22.0,
-     -2.6194
+     -2.6491
     ]
    ],
    "zones": [
     [
-     231.44,
-     2841.05,
+     223.31,
+     2845.84,
      36
     ]
    ],
@@ -40,20 +40,20 @@
    "placement": "map",
    "district": "girgaon",
    "month": 6,
-   "x": 1708.75,
+   "x": 1708.18,
    "y": 0.0,
-   "z": 2228.8,
-   "yaw": 1.5975,
+   "z": 2222.74,
+   "yaw": 1.5974,
    "zone": "",
    "zone_r": 0,
    "moved": 32.0,
    "clear": [
     [
-     1707.4,
-     2228.83,
+     1706.82,
+     2222.78,
      17.06,
      8.64,
-     1.5975
+     1.5974
     ]
    ],
    "zones": []
@@ -122,20 +122,20 @@
    "placement": "map",
    "district": "girgaon",
    "month": 6,
-   "x": 1988.81,
+   "x": 1984.42,
    "y": 0.0,
-   "z": 2938.6,
-   "yaw": 1.4306,
+   "z": 2942.99,
+   "yaw": 1.4159,
    "zone": "",
    "zone_r": 0,
    "moved": 12.0,
    "clear": [
     [
-     1985.14,
-     2938.08,
+     1980.76,
+     2942.42,
      32.16,
      16.45,
-     1.4306
+     1.4159
     ]
    ],
    "zones": []
@@ -147,20 +147,20 @@
    "placement": "map",
    "district": "girgaon",
    "month": 6,
-   "x": 1662.47,
+   "x": 1666.71,
    "y": 0.0,
-   "z": 3204.71,
-   "yaw": 0.2924,
+   "z": 3192.41,
+   "yaw": -2.7568,
    "zone": "",
    "zone_r": 0,
-   "moved": 20.0,
+   "moved": 16.0,
    "clear": [
     [
-     1661.68,
-     3201.01,
+     1667.84,
+     3196.02,
      15.39,
      12.3,
-     0.2924
+     -2.7568
     ]
    ],
    "zones": []
@@ -175,7 +175,7 @@
    "x": 598.55,
    "y": 0.0,
    "z": 2322.23,
-   "yaw": 1.0002,
+   "yaw": 1.0104,
    "zone": "sacred",
    "zone_r": 28,
    "moved": 0.0,
@@ -185,7 +185,7 @@
      2322.23,
      13.0,
      16.0,
-     1.0002
+     1.0104
     ]
    ],
    "zones": [
@@ -557,20 +557,20 @@
    "placement": "map",
    "district": "girgaon",
    "month": 6,
-   "x": 836.41,
+   "x": 832.41,
    "y": 0.0,
    "z": 2539.66,
-   "yaw": 2.7193,
+   "yaw": 2.7077,
    "zone": "",
    "zone_r": 0,
    "moved": 4.0,
    "clear": [
     [
-     839.54,
-     2532.63,
+     835.62,
+     2532.66,
      36.02,
      19.73,
-     2.7193
+     2.7077
     ]
    ],
    "zones": []
@@ -624,7 +624,7 @@
     ]
    ],
    "zones": [],
-   "note": "4% of the footprint still on street or rail"
+   "note": "3% of the footprint still on street or rail"
   },
   {
    "id": "bada_maidan",
@@ -649,8 +649,7 @@
      1.5708
     ]
    ],
-   "zones": [],
-   "note": "0% of the footprint still on street or rail"
+   "zones": []
   },
   {
    "id": "bazaar_exchange_tower",
@@ -709,24 +708,23 @@
    "placement": "map",
    "district": "fort",
    "month": 7,
-   "x": 1318.7,
+   "x": 1311.52,
    "y": 0.0,
-   "z": 4006.17,
-   "yaw": 1.7398,
+   "z": 3979.86,
+   "yaw": -1.6272,
    "zone": "",
    "zone_r": 0,
-   "moved": 32.0,
+   "moved": 8.0,
    "clear": [
     [
-     1318.29,
-     3991.1,
+     1308.55,
+     3994.64,
      34.92,
      15.93,
-     1.7398
+     -1.6272
     ]
    ],
-   "zones": [],
-   "note": "1% of the footprint still on street or rail"
+   "zones": []
   },
   {
    "id": "kaala_ashwa_chowk",
@@ -738,17 +736,17 @@
    "x": 1781.83,
    "y": 0.0,
    "z": 4076.13,
-   "yaw": 1.5449,
+   "yaw": 1.5192,
    "zone": "",
    "zone_r": 0,
    "moved": 44.0,
    "clear": [
     [
      1781.46,
-     4076.12,
+     4076.11,
      26.2,
      12.82,
-     1.5449
+     1.5192
     ]
    ],
    "zones": []
@@ -760,17 +758,17 @@
    "placement": "map",
    "district": "fort",
    "month": 7,
-   "x": 1919.66,
+   "x": 1872.58,
    "y": 0.0,
-   "z": 3376.1,
+   "z": 3404.35,
    "yaw": 0.5632,
    "zone": "",
    "zone_r": 0,
-   "moved": 28.0,
+   "moved": 68.0,
    "clear": [
     [
-     1919.54,
-     3375.91,
+     1872.47,
+     3404.16,
      22.16,
      16.94,
      0.5632
@@ -813,7 +811,7 @@
    "x": 1812.37,
    "y": 0.0,
    "z": 3771.86,
-   "yaw": -1.9682,
+   "yaw": -2.0285,
    "zone": "",
    "zone_r": 0,
    "moved": 4.0,
@@ -823,7 +821,7 @@
      3771.86,
      10.32,
      8.78,
-     -1.9682
+     -2.0285
     ]
    ],
    "zones": []
@@ -854,26 +852,51 @@
    "zones": []
   },
   {
+   "id": "royal_talkies",
+   "name": "Royal Talkies",
+   "tier": "B",
+   "placement": "map",
+   "district": "fort",
+   "month": 7,
+   "x": 1895.15,
+   "y": 0.0,
+   "z": 4176.98,
+   "yaw": -1.1082,
+   "zone": "",
+   "zone_r": 0,
+   "moved": 44.0,
+   "clear": [
+    [
+     1895.63,
+     4176.74,
+     16.7,
+     17.54,
+     -1.1082
+    ]
+   ],
+   "zones": []
+  },
+  {
    "id": "sagar_stadium",
    "name": "Sagar Stadium",
    "tier": "B",
    "placement": "map",
    "district": "fort",
    "month": 7,
-   "x": 1493.54,
+   "x": 1495.54,
    "y": 0.0,
-   "z": 3448.13,
-   "yaw": -1.5415,
+   "z": 3443.6,
+   "yaw": -1.5416,
    "zone": "",
    "zone_r": 0,
-   "moved": 8.0,
+   "moved": 4.0,
    "clear": [
     [
-     1493.54,
-     3448.13,
+     1495.54,
+     3443.6,
      70.0,
      61.67,
-     -1.5415
+     -1.5416
     ]
    ],
    "zones": [],
@@ -886,30 +909,30 @@
    "placement": "map",
    "district": "fort",
    "month": 7,
-   "x": 1945.17,
+   "x": 1921.68,
    "y": 0.0,
-   "z": 3302.11,
-   "yaw": -0.6147,
+   "z": 3368.18,
+   "yaw": 0.5632,
    "zone": "memorial",
    "zone_r": 58,
    "moved": 88.0,
    "clear": [
     [
-     1945.17,
-     3302.11,
+     1921.68,
+     3368.18,
      38.16,
      25.0,
-     -0.6147
+     0.5632
     ]
    ],
    "zones": [
     [
-     1945.17,
-     3302.11,
+     1921.68,
+     3368.18,
      58
     ]
    ],
-   "note": "9% of the footprint still on street or rail"
+   "note": "10% of the footprint still on street or rail"
   },
   {
    "id": "town_hall_library",
@@ -1021,7 +1044,7 @@
    "x": 1826.66,
    "y": 0.0,
    "z": 4316.56,
-   "yaw": 2.7592,
+   "yaw": 2.7577,
    "zone": "memorial",
    "zone_r": 20,
    "moved": 8.0,
@@ -1031,7 +1054,7 @@
      4316.52,
      9.3,
      7.34,
-     2.7592
+     2.7577
     ]
    ],
    "zones": [
@@ -1041,31 +1064,6 @@
      20
     ]
    ]
-  },
-  {
-   "id": "royal_talkies",
-   "name": "Royal Talkies",
-   "tier": "B",
-   "placement": "map",
-   "district": "colaba",
-   "month": 8,
-   "x": 1874.44,
-   "y": 0.0,
-   "z": 4238.16,
-   "yaw": -0.9171,
-   "zone": "",
-   "zone_r": 0,
-   "moved": 36.0,
-   "clear": [
-    [
-     1874.87,
-     4237.83,
-     16.7,
-     17.54,
-     -0.9171
-    ]
-   ],
-   "zones": []
   },
   {
    "id": "sagar_mahal_hotel",
@@ -1097,7 +1095,7 @@
      48
     ]
    ],
-   "note": "1% of the footprint still on street or rail"
+   "note": "0% of the footprint still on street or rail"
   },
   {
    "id": "st_judes_by_the_sea",
@@ -1201,7 +1199,7 @@
    "x": 1378.65,
    "y": 0.0,
    "z": 955.56,
-   "yaw": 0.9978,
+   "yaw": 0.999,
    "zone": "",
    "zone_r": 0,
    "moved": 104.0,
@@ -1211,7 +1209,7 @@
      954.64,
      44.38,
      33.51,
-     0.9978
+     0.999
     ]
    ],
    "zones": []
@@ -1341,7 +1339,7 @@
    "x": 1739.93,
    "y": 0.0,
    "z": -894.92,
-   "yaw": -0.1341,
+   "yaw": -0.132,
    "zone": "sacred",
    "zone_r": 30,
    "moved": 0.0,

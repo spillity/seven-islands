@@ -107,7 +107,8 @@ static func for_edge(map: MapData, e: int) -> Dictionary:
 	if rank <= 1 and _on_sea(map, e):
 		district = "seafront"
 	var rules: Dictionary = RULES.get(district, RULES["girgaon"])
-	var h := _hash(e)
+	# one look per real street, so it runs on past each junction
+	var h := _hash(100000 + map.e_street[e]) if map.e_street[e] >= 0 else _hash(e)
 	var lane := rank >= 3
 	var roads: Array = rules.get("lane_road", rules.road) if lane else rules.road
 	var road: Array = roads[_pick(h, 0, roads.size())]
@@ -127,7 +128,7 @@ static func for_edge(map: MapData, e: int) -> Dictionary:
 		"tree": float(rules.tree) * (0.6 + 0.8 * _unit(h, 7)),
 		"bollard": float(rules.bollard),
 		"gutter": _unit(h, 8) < float(rules.gutter) and rank >= 1,
-		"seed": h,
+		"seed": _hash(e),
 	}
 	# wear densities per 20 m piece, scaled by a per-street "upkeep" roll so
 	# one street of a district is freshly resurfaced and the next is a mess

@@ -124,6 +124,7 @@ func _draw() -> void:
 		if vy1 - vy0 > 50 * u:
 			_text(Vector2(s.x * 0.5, (vy0 + vy1) * 0.5), label, int(26 * u), Color(CREAM, 0.9 if open else 0.6))
 	TransitMap.draw(self, _to_screen, u, zoom, _font)   # transit: lines, stations, bus routes
+	_draw_landmarks(u)
 	for g in givers:
 		var gp := _to_screen(Vector2(g.pos.x, g.pos.z))
 		draw_circle(gp, 8 * u, GOLD)
@@ -147,6 +148,20 @@ func _draw() -> void:
 	draw_rect(cr, Color(0.05, 0.05, 0.05, 0.7))
 	_text(cr.get_center() + Vector2(0, 9 * u), "CLOSE", int(24 * u), CREAM)
 	_text(Vector2(s.x * 0.5, s.y - 18 * u), "M / Esc close  ·  drag or arrows to move  ·  wheel or + - to zoom  ·  Map data © OpenStreetMap contributors", int(15 * u), Color(CREAM, 0.7))
+
+
+## Landmarks of the open districts: a small diamond and the invented name
+## (names show once zoomed in a little; the hero ones always).
+func _draw_landmarks(u: float) -> void:
+	for s in Landmarks.open_by(month):
+		if s.placement == "skyline" or String(s.name) == "":
+			continue
+		var p := _to_screen(Vector2(s.x, s.z))
+		var r := (7.0 if s.tier == "A" else 5.0) * u
+		draw_colored_polygon(PackedVector2Array([p + Vector2(0, -r), p + Vector2(r, 0), p + Vector2(0, r), p + Vector2(-r, 0)]), Color(0.98, 0.86, 0.6))
+		draw_polyline(PackedVector2Array([p + Vector2(0, -r), p + Vector2(r, 0), p + Vector2(0, r), p + Vector2(-r, 0), p + Vector2(0, -r)]), Color(0.1, 0.07, 0.05), 1.5 * u)
+		if s.tier == "A" or zoom >= 0.45:
+			_text(p + Vector2(0, -r - 6 * u), String(s.name), int((15 if s.tier == "A" else 13) * u), Color(0.98, 0.9, 0.75))
 
 
 func _text(p: Vector2, t: String, size: int, col: Color, align := HORIZONTAL_ALIGNMENT_CENTER) -> void:

@@ -54,7 +54,7 @@ const NOTES := {
 		"I was going to pay it back": {"to": "Aai", "pose": {"Raju": "cross"}, "act": [[0.3, "open"], [2.4, "count"]], "shot": [[0.0, "master"], [2.0, "close Tanvi"]]},
 		"Eleven thousand followers and": {"to": "Tanvi", "act": [[0.1, "both"], [2.0, "chop"]], "shot": "close"},
 		"They called me. Every day": {"to": "Adi", "pose": {"Tanvi": "cry"}, "act": [[0.2, "count"], [3.4, "wipe"]], "acts": {"Adi": [[2.6, "sigh"]]}, "shot": [[0.0, "close"], [2.8, "close Adi"], [4.4, "tight Tanvi"]]},
-		"And you said nothing": {"to": "Tanvi", "go": {"Aai": [-1.1, -0.45]}, "act": [[0.6, "shake"], [2.0, "point_self"], [4.0, "finger"]], "shot": [[0.0, "medium"], [2.8, "close Tanvi"], [4.4, "close Aai"]]},
+		"And you said nothing": {"to": "Tanvi", "go": {"Aai": [-1.5, -0.4]}, "act": [[0.6, "shake"], [2.0, "point_self"], [4.0, "finger"]], "shot": [[0.0, "medium"], [2.8, "close Tanvi"], [4.4, "close Aai"]]},
 		"I'm sorry, Aai": {"to": "Aai", "act": [[0.1, "heart"], [1.6, "wipe"]], "shot": "tight", "after": 0.8},
 		"Very emotional. Beautiful": {"to": "Tanvi", "pose": {"Raju": "", "Tanvi": "phone"}, "hold": {"Raju": "", "Tanvi": "phone"}, "go": {"Raju": [0.40, -0.20]},
 			"act": [[0.1, "clap"], [1.2, "clap"], [4.6, "snatch"]], "shot": [[0.0, "medium"], [2.8, "master"]]},

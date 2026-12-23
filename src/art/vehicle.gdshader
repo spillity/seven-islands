@@ -17,6 +17,7 @@ render_mode cull_back, diffuse_lambert, specular_schlick_ggx;
 
 instance uniform float wear = 0.45;
 uniform float coat = 0.9;
+uniform float lift = 0.0;           // paint brightness under LaneLight's softer light; 0 = unchanged
 
 varying vec3 v_obj;
 varying vec3 v_obj_n;
@@ -40,7 +41,7 @@ float vn3(vec3 p) {
 }
 
 void vertex() {
-	COLOR.rgb = srgb_to_linear(COLOR.rgb);
+	COLOR.rgb = mix(srgb_to_linear(COLOR.rgb), COLOR.rgb, lift);
 	v_obj = VERTEX;
 	v_obj_n = NORMAL;
 }

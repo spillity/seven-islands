@@ -10,7 +10,7 @@ uniform sampler2D strokes : filter_linear_mipmap, repeat_enable, hint_default_wh
 uniform float use_tex = 0.0;
 uniform vec2 tex_scale = vec2(1.0);
 uniform float tex_gain = 1.0;
-uniform float dab = 0.4;            // strength of the brush dabs
+uniform float dab = 0.26;            // strength of the brush dabs
 uniform float dab_scale = 1.0;      // dab tiles per metre
 uniform float wrap = 0.25;          // light carried past the terminator
 uniform float warm_edge = 0.0;      // skin: the terminator goes warm red

@@ -8,8 +8,8 @@ const PIECES := ["street", "chawl", "stall", "bridge", "green", "props"]
 const EYE := Vector3(0, 2.22, 0)
 
 ## Reel frame 1180 x 2300 px, focal length 2000 px, horizon at y 1032.
-const REEL_FOV := 59.8
-const REEL_PITCH := -3.38
+## The camera is level; the frame is cut lower instead of tilting it.
+const NEAR := 0.05
 
 
 func _ready() -> void:
@@ -69,8 +69,6 @@ static func at(x: float, y: float, d: float) -> Vector3:
 ## The reel's camera, for side-by-side checks and the stall cutscene.
 static func reel_camera() -> Camera3D:
 	var c := Camera3D.new()
-	c.fov = REEL_FOV
+	c.set_frustum(NEAR * 2300.0 / 2000.0, Vector2(0, -NEAR * (1150.0 - 1032.0) / 2000.0), NEAR, 400.0)
 	c.position = EYE
-	c.rotation_degrees.x = REEL_PITCH
-	c.far = 400.0
 	return c

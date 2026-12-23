@@ -36,7 +36,7 @@ def mh_base(mh):
 
 
 class Body:
-    def __init__(self, kind, mh=None, level="_hd", slim=1.0):
+    def __init__(self, kind, mh=None, level="_hd", slim=1.0, head=1.0):
         d = json.load(open(os.path.join(ROOT, "art/people", kind + level + ".json")))
         b = d["parts"]["body"]
         self.kind = kind
@@ -56,6 +56,11 @@ class Body:
             for a in [self.v, self.heads]:
                 q = k(a[:, 1])
                 a[:, 0] *= q; a[:, 2] *= q
+        if head != 1.0:                                  # smaller head, scaled about the top of the neck
+            o = self.heads[HEAD].copy()
+            for a in [self.v, self.heads] + self.eyes:
+                k = np.clip((a[:, 1] - o[1] + .06) / .07, 0, 1)[:, None]
+                a += (a - o) * (head - 1) * k
         self.weld()
         self.normals()
         if mh:

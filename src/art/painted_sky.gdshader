@@ -3,11 +3,11 @@ shader_type sky;
 // at the roofs, with a few long orange clouds. The warm side follows the view,
 // not the sun, so every street gets a good sky.
 uniform sampler2D strokes : filter_linear_mipmap, repeat_enable;
-uniform vec3 top : source_color = vec3(0.50, 0.42, 0.74);
-uniform vec3 upper : source_color = vec3(0.74, 0.50, 0.76);
-uniform vec3 mid : source_color = vec3(0.90, 0.56, 0.68);
-uniform vec3 low : source_color = vec3(0.94, 0.66, 0.60);
-uniform vec3 cloud : source_color = vec3(0.98, 0.64, 0.40);
+uniform vec3 top : source_color = vec3(0.56, 0.50, 0.86);
+uniform vec3 upper : source_color = vec3(0.80, 0.58, 0.84);
+uniform vec3 mid : source_color = vec3(0.95, 0.62, 0.70);
+uniform vec3 low : source_color = vec3(0.98, 0.68, 0.56);
+uniform vec3 cloud : source_color = vec3(1.0, 0.68, 0.42);
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float vn(vec2 p) {
@@ -23,12 +23,12 @@ void sky() {
 	vec3 c = mix(low, mid, smoothstep(0.06, 0.20, el));
 	c = mix(c, upper, smoothstep(0.18, 0.36, el));
 	c = mix(c, top, smoothstep(0.34, 0.62, el));
-	vec2 uv = vec2(az * 2.2 + el * 2.0, el * 11.0 - az * 1.6);
+	vec2 uv = vec2(az * 3.4, (el - 0.33 * az) * 15.0);
 	float n = vn(uv * 1.3 + 3.0) * 0.55 + vn(uv * 3.1 + 9.0) * 0.3 + vn(uv * 7.0) * 0.15;
-	float m = smoothstep(0.52, 0.74, n) * smoothstep(0.10, 0.2, el) * (1.0 - smoothstep(0.42, 0.7, el));
+	float m = smoothstep(0.60, 0.74, n) * smoothstep(0.10, 0.2, el) * (1.0 - smoothstep(0.42, 0.7, el));
 	c = mix(c, cloud, m * 0.85);
 	float s = texture(strokes, vec2(az * 1.2, el * 1.6)).r;
-	c *= 0.95 + 0.10 * s;
+	c *= 0.985 + 0.03 * s;
 	if (el < 0.0) { c = low * 0.7; }
 	COLOR = c;
 }

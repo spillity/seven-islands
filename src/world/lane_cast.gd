@@ -10,19 +10,19 @@ const DEG := PI / 180.0
 const PLACES := {
 	"adi": [352, 4.22, 0.15, -82.0],
 	"friend": [684, 4.52, 0.15, 134.0],
-	"cook": [205, 6.05, 0.33, -150.0],
-	"chai": [520, 6.40, 0.32, -156.0],
-	"auntie": [-22, 4.75, 0.15, -78.0],
-	"clerk_a": [835, 10.4, 0.0, -98.0],
-	"clerk_b": [958, 8.85, 0.0, -96.0],
-	"yellow": [1235, 5.0, 0.0, -100.0],
+	"cook": [192, 6.22, 0.33, -150.0],
+	"chai": [505, 6.62, 0.36, -156.0],
+	"auntie": [-58, 4.75, 0.15, -78.0],
+	"clerk_a": [826, 10.4, 0.0, -60.0],
+	"clerk_b": [958, 8.85, 0.0, -64.0],
+	"yellow": [1182, 5.0, 0.0, -100.0],
 }
 
 ## Far walkers: crowd mesh, column, depth, yaw, stride phase
 const FAR := [
-	[0, 78, 20.0, 160.0, 0.2], [1, 268, 21.0, 30.0, 0.5], [0, 375, 19.0, 90.0, 0.8], [2, 425, 21.5, 20.0, 0.1],
-	[0, 340, 24.0, -60.0, 0.4], [1, 470, 25.0, 80.0, 0.7], [0, 612, 22.0, 5.0, 0.3], [0, 682, 21.0, -20.0, 0.9],
-	[3, 728, 20.5, 185.0, 0.6], [2, 200, 26.0, 0.0, 0.3], [1, 120, 25.0, 170.0, 0.6], [5, 545, 27.0, 190.0, 0.2],
+	[0, 78, 20.0, 20.0, 0.2], [1, 268, 21.0, 25.0, 0.5], [0, 375, 19.0, 40.0, 0.8], [2, 425, 21.5, 150.0, 0.1],
+	[0, 340, 24.0, 25.0, 0.4], [1, 470, 25.0, -75.0, 0.7], [0, 612, 22.0, 150.0, 0.3], [0, 682, 21.0, 15.0, 0.9],
+	[3, 728, 20.5, 15.0, 0.6], [2, 200, 26.0, -30.0, 0.3], [1, 120, 25.0, 20.0, 0.6], [5, 545, 27.0, -20.0, 0.2],
 ]
 
 
@@ -55,14 +55,14 @@ func _dir(p: Node3D, x: float, y: float, z: float) -> Vector3:
 func _adi(p: PaintedPerson) -> void:
 	p.pose({"_pos": Vector3(0, -0.012, 0), "Spine": Vector3(-3, 0, 1), "Chest": Vector3(-3, -6, 0), "Neck": Vector3(-6, 4, 0), "Head": Vector3(-3, 6, 0),
 		"L_UpperLeg": Vector3(5, 0, 2), "L_LowerLeg": Vector3(-6, 0, 0), "R_UpperLeg": Vector3(-5, 0, -3), "R_LowerLeg": Vector3(-3, 0, 0), "R_Foot": Vector3(6, 0, 0)})
-	p.reach("L", _px(p, 470, 1386, 4.06), _px(p, 380, 1560, 4.0), _dir(p, 0.75, 0.6, -0.1), _dir(p, -0.1, 0.2, -0.9))
-	p.reach("R", _px(p, 424, 1366, 4.42), _px(p, 440, 1560, 4.6), _dir(p, 0.45, 0.85, 0), _dir(p, -0.7, 0.2, 0.6))
+	p.reach("L", _px(p, 436, 1398, 4.02), _px(p, 380, 1560, 4.0), _dir(p, 0.75, 0.6, -0.1), _dir(p, -0.1, 0.2, -0.9))
+	p.reach("R", _px(p, 446, 1356, 4.42), _px(p, 440, 1560, 4.6), _dir(p, 0.45, 0.85, 0), _dir(p, -0.7, 0.2, 0.6))
 
 
 func _friend(p: PaintedPerson) -> void:
 	p.pose({"Spine": Vector3(5, 0, 0), "Chest": Vector3(4, 0, 0), "Neck": Vector3(6, 0, 0), "Head": Vector3(8, 0, 4),
 		"L_UpperLeg": Vector3(-3, 0, 3), "R_UpperLeg": Vector3(6, 0, -2), "R_LowerLeg": Vector3(-5, 0, 0)})
-	p.reach("L", _px(p, 682, 1396, 4.32), _px(p, 600, 1560, 4.7), _dir(p, -0.35, 0.85, 0.1), _dir(p, -0.2, 0.2, 0.95))
+	p.reach("L", _px(p, 682, 1396, 4.32), _px(p, 540, 1520, 4.3), _dir(p, -0.35, 0.85, 0.1), _dir(p, -0.2, 0.2, 0.95))
 	p.reach("R", _px(p, 756, 1436, 4.24), _px(p, 850, 1580, 4.5), _dir(p, -0.85, 0.3, 0.3), _dir(p, -0.3, 0.1, -0.9))
 
 
@@ -84,12 +84,12 @@ func _auntie(p: PaintedPerson) -> void:
 
 
 func _clerk_a(p: PaintedPerson) -> void:
-	_stride(p, 26.0, 1.0)
+	_stride(p, 17.0, 1.0)
 	p.pose({"Chest": Vector3(-3, 6, 0)})
 
 
 func _clerk_b(p: PaintedPerson) -> void:
-	_stride(p, 24.0, -1.0)
+	_stride(p, 16.0, -1.0)
 	p.reach("R", _px(p, 1018, 1352, 8.6), _px(p, 960, 1330, 9.2), _dir(p, 0.15, -1, 0), _dir(p, -0.1, 0, -1))
 
 
@@ -109,7 +109,7 @@ static func _stride(p: PaintedPerson, a: float, s: float) -> void:
 func _walker(who: String, f: Array) -> void:
 	var p := PaintedPerson.create(who)
 	add_child(p)
-	p.position = Vector3((f[1] - 590.0) / 2000.0 * f[2], 0.0, -f[2])
+	p.position = Vector3((f[1] - 590.0) / 2000.0 * f[2] * 0.8, 0.0, -f[2] * 0.8)
 	p.rotation.y = f[3] * DEG
 	_stride(p, 20.0 * sin(f[4] * TAU) + 6.0, 1.0 if f[4] > 0.4 else -1.0)
 

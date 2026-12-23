@@ -21,6 +21,7 @@ var _last := Vector3.ZERO
 var _off := 0.0
 var _hits := 0
 var _stuck := 0.0
+var _back := 0.0
 var _bad := 0
 var _shot := false
 var _rng := RandomNumberGenerator.new()
@@ -136,11 +137,13 @@ static func round_bus(world: Node, p: Vector3, fwd: Vector3) -> Vector3:
 	for b: BusService.Bus in world.transit.buses.buses:
 		if not b.near or b.speed > 3.0:
 			continue
-		var rel := b.xf.origin - p
-		rel.y = 0.0
-		var ahead := rel.dot(fwd)
-		var right := Vector3(-fwd.z, 0, fwd.x)
-		if ahead > -8.0 and ahead < 28.0 and absf(rel.dot(right)) < 4.5 and (-b.xf.basis.z).dot(fwd) > 0.5:
+		# measured along the bus, not the rider: a rider who is already swinging
+		# out must not lose sight of it and swing back in
+		var ahead := -b.xf.basis.z
+		var right := b.xf.basis.x
+		var rel := p - b.xf.origin
+		var along := rel.dot(ahead)
+		if along > -32.0 and along < 8.0 and absf(rel.dot(right)) < 6.0 and ahead.dot(fwd) > 0.0:
 			return right * 3.2
 	return Vector3.ZERO
 
@@ -191,8 +194,20 @@ func _steer(delta: float) -> void:
 		var ahead := rel.dot(fwd)
 		if ahead > 0.0 and ahead < 6.0 + sp * 1.4 and absf(rel.cross(fwd).y) < 1.6:
 			want = minf(want, maxf(0.0, c.speed + (ahead - 6.0) * 0.4))
+	# never up against the back of a bus; creep while there is still one in front
+	for b: BusService.Bus in game.transit.buses.buses:
+		if b.near:
+			var rel := b.xf.origin - p
+			var ahead := rel.dot(-b.xf.basis.z)
+			if ahead > 5.0 and ahead < 16.0 + sp * 1.4 and absf(rel.dot(b.xf.basis.x)) < 1.9:
+				want = minf(want, maxf(1.6 if pull != Vector3.ZERO else 0.0, b.speed + (ahead - 11.0) * 0.4))
 	game.input.throttle = 1.0 if sp < want else 0.0
 	game.input.brake = 1.0 if sp > want + 1.0 and sp > 0.5 else 0.0
+	if _stuck > 1.5 and _stuck < 6.0 and pull != Vector3.ZERO or _back > 0.0:
+		_back = 3.0 if _back <= 0.0 else _back - delta      # too close behind it to turn out: roll back first
+		game.input.throttle = 0.0
+		game.input.brake = 1.0
+		game.input.steer = clampf(-game.input.steer, -0.4, 0.4)
 	var road := map.nearest_road(p, 40.0)
 	if _t > 2.0 and not road.is_empty():
 		_off = maxf(_off, _aim(0.0).distance_to(Vector3(p.x, _aim(0.0).y, p.z)))

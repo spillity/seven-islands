@@ -35,7 +35,7 @@ const SPOTS := {
 	"racecourse": ["racecourse", 0.0, 0.0],
 	"haji_ali": ["haji_ali", 0.0, 0.0],
 	"byculla": ["byculla", 0.0, 0.0],
-	"stadium": ["azad_maidan", -409.0, 20.0],      # the road outside Sagar Stadium
+	"stadium": ["azad_maidan", -409.0, 60.0],      # the road outside Sagar Stadium
 	"kapda_ghat": ["racecourse", 202.0, -51.0],    # the open-air laundry
 }
 

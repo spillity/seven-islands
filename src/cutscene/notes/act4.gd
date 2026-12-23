@@ -156,6 +156,10 @@ const NOTES := {
 		"In real life, no": {"act": [[0.2, "shake"], [2.4, "point_self"], [4.4, "finger"]], "shot": [[0.0, "close"], [2.4, "low"]]},
 		"Boys! Seat belts!": {"to": "Team Manager", "act": [[0.0, "both"], [1.6, "point"]], "acts": {"Team Manager": [[2.0, "facepalm"]]}, "shot": [[0.0, "medium"], [2.0, "master"]], "after": 0.4},
 		# forty thousand witnesses
+		"Stop! Stop everything! That": {"cast": ["Adi", "Pinto", "Rhea", "Captain", "Aai"], "marks": {"Adi": [-0.8, 0.2], "Pinto": [0.6, 0.0], "Rhea": [1.6, -0.6], "Captain": [-1.8, -0.7], "Aai": [-0.4, -1.2]}, "to": "Adi",
+			"act": [[0.0, "stop"], [2.0, "point"], [4.6, "count"], [6.4, "both"]], "acts": {"Adi": [[2.4, "look_round"]]}, "shot": [[0.0, "master"], [2.0, "close Pinto"], [4.8, "close Adi"], [6.6, "medium Pinto"]]},
+		"Oh my god, hi! You're": {"to": "Pinto", "hold": {"Rhea": "phone"}, "pose": {"Rhea": "film"}, "act": [[0.2, "wave"], [2.6, "point"]], "acts": {"Pinto": [[1.4, "recoil"], [4.4, "wave"]]}, "shot": [[0.0, "medium"], [2.6, "close Pinto"]]},
+		"(No juicer. Everybody": {"act": [[0.4, "look_round"], [3.4, "nod"]], "shot": [[0.0, "close"], [3.0, "tight"]], "after": 0.5},
 		"...And that's a clip": {"cast": ["Adi", "Pinto", "Rhea", "Raju", "Havaldar Shinde"], "marks": {"Pinto": [0.3, 0.0], "Adi": [-1.0, 0.3], "Rhea": [-1.7, -0.6], "Raju": [1.4, -0.3], "Havaldar Shinde": [2.4, -0.9]}, "hold": {"Rhea": "phone"}, "to": "Pinto",
 			"act": [[0.6, "wave"]], "acts": {"Pinto": [[1.0, "recoil"], [2.4, "look_round"]]}, "shot": [[0.0, "close"], [1.4, "tight Pinto"]], "after": 0.8},
 		"Boss? You're the boss": {"to": "Pinto", "act": [[0.0, "tilt"], [1.6, "both"], [4.0, "point"]], "acts": {"Pinto": [[3.0, "stop"]]}, "shot": [[0.0, "medium"], [3.0, "two"], [4.6, "close Raju"]]},

@@ -3,7 +3,7 @@
 // and the engine converts. Converting again crushes the darks.
 // UV = repeat coordinates, UV2 = tile rect encoded as (tx + 64 * tw, ty + 64 * th).
 #include "res://src/art/dusk.gdshaderinc"
-uniform sampler2D atlas : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform sampler2D atlas : source_color, filter_linear_mipmap, repeat_disable;
 uniform sampler2D strokes : filter_linear_mipmap, repeat_enable, hint_default_white;
 uniform float dab = 0.26;            // strength of the brush dabs
 uniform float dab_scale = 0.55;      // dab tiles per metre
@@ -27,12 +27,13 @@ void vertex() {
 #endif
 
 vec4 atlas_sample(vec2 uv) {
-	vec2 local = clamp(fract(uv), vec2(0.016) / v_tile.zw, 1.0 - vec2(0.016) / v_tile.zw);
-	vec2 auv = (v_tile.xy + local * v_tile.zw) / grid;
 	vec2 texel = uv * v_tile.zw * texel_per_tile;
 	vec2 dx = dFdx(texel);
 	vec2 dy = dFdy(texel);
 	float lod = clamp(0.5 * log2(max(dot(dx, dx), dot(dy, dy))), 0.0, max_lod);
+	// half a texel of this mip inside the edge, or the next tile shows as a line
+	vec2 edge = 0.5 * exp2(ceil(lod)) / (texel_per_tile * v_tile.zw);
+	vec2 auv = (v_tile.xy + clamp(fract(uv), edge, 1.0 - edge) * v_tile.zw) / grid;
 	return textureLod(atlas, auv, lod);
 }
 

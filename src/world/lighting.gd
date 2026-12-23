@@ -14,5 +14,7 @@ static func golden_hour(parent: Node, cfg: Node) -> DirectionalLight3D:
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if cfg.shadow_splits >= 2 else DirectionalLight3D.SHADOW_ORTHOGONAL
 	sun.directional_shadow_fade_start = 0.8
 	var env := (parent.get_node("WorldEnvironment") as WorldEnvironment).environment
+	env.fog_depth_begin = 60.0      # longer streets than the lane's
 	env.fog_depth_end = cfg.far_plane
+	env.fog_depth_curve = 1.5
 	return sun

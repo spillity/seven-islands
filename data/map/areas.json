@@ -1,6 +1,6 @@
 {
  "_": "Rules for each area of the city: which area a point is in, and what its streets look like. Read by tools/osm/build_map.py (placement, building mix) and src/world/areas.gd (colours, clutter, trees). `seeds` are lat/lon points: a place belongs to the area with the nearest seed. `streets` are OSM street names that pull everything within `reach` game metres into the area. `parent` copies every rule it does not set itself. Mix weights need not add up to 1. Street names here are tool data and are never shown in the game.",
- "clear": [{"id": "reel_lane", "x": 1640.0, "z": 2710.3, "w": 38.0, "d": 66.0, "yaw": 4.7822}],
+ "clear": [{"id": "reel_lane", "x": 1640.0, "z": 4310.3, "w": 38.0, "d": 66.0, "yaw": 4.7822}],
  "defaults": {
   "walls": ["#e6ddca"], "trim": ["#f1ebdd"], "wood": ["#5b4130"], "roof": "#a8573c",
   "mix": {"shop_house": 1}, "floors": {},

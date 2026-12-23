@@ -64,6 +64,6 @@ func test_the_city_has_the_lanes_light():
 	for k: String in LaneLight.SUN:
 		assert_true(_same(sun.get(k), LaneLight.SUN[k]), "sun " + k)
 	for k: String in LaneLight.ENV:
-		if k != "fog_depth_end":
+		if not k.begins_with("fog_depth"):
 			assert_true(_same(env.get(k), LaneLight.ENV[k]), "environment " + k)
 	assert_null(root.get_node_or_null("Grade"), "no screen-wide grade")

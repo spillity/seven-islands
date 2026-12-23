@@ -7,7 +7,7 @@ extends Node3D
 
 ## Lane origin (the reel camera's foot) in the world, and the lane's yaw. The
 ## yaw keeps LaneLight's sun within 20 degrees of the city's.
-const ORIGIN := Vector3(1620.78, MapData.KERB_H + 0.02, 2707.61)
+const ORIGIN := Vector3(1620.78, MapData.KERB_H + 0.02, 4307.61)
 const YAW := deg_to_rad(274.0)
 ## Lane-space ground of the site: x, z, width, depth (as SITE in build_lane.py).
 const RECT := Rect2(-14, -50, 36, 54)

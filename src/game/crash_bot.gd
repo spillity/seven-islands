@@ -27,6 +27,7 @@ var _loosened := 0
 var _thrown := 0
 var _up := true
 var _slowest := 0.0
+var _tick_at := 0
 
 
 func _init(g: Node) -> void:
@@ -44,8 +45,15 @@ func _init(g: Node) -> void:
 
 func _physics_process(delta: float) -> void:
 	_t -= delta
-	if _t < 1.3 and _t > 0.1:      # not the jump to the next street
-		_slowest = maxf(_slowest, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0)
+	# Timed here, tick to tick: the engine's own monitor lags up to a second
+	# and blames the crash for the bot's jump to the next street.
+	var now := Time.get_ticks_usec()
+	var ms := (now - _tick_at) / 1000.0
+	_tick_at = now
+	if _t < 1.3 and _t > 0.1:      # not the jump itself
+		_slowest = maxf(_slowest, ms)
+		if ms > 100.0:
+			print("CrashBot: slow tick, %.0f ms, %.1f s after the start of run %d (%s)" % [ms, 1.6 - _t, _n, _what])
 	if game.crashes.is_adi_down() and _up:
 		_thrown += 1
 	_up = not game.crashes.is_adi_down()
@@ -69,7 +77,7 @@ func _physics_process(delta: float) -> void:
 		_check()
 	if _n >= _last:
 		print("CrashBot: %d people knocked down" % _down)
-		print("CrashBot: %d knocked off their rails, Adi thrown %d times, slowest physics tick %.0f ms" % [_loosened, _thrown, _slowest])
+		print("CrashBot: %d knocked off their rails, Adi thrown %d times, slowest tick %.0f ms" % [_loosened, _thrown, _slowest])
 		print("CrashBot: %d runs, %d crash events, %d bad. By target: %s" % [hits, _crashes, _bad, _seen])
 		game.quit_game(1 if _bad > 0 else 0)
 		return

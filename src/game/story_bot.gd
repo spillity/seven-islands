@@ -58,6 +58,7 @@ func _ready() -> void:
 
 
 func _on_completed(m: Dictionary) -> void:
+	_log("walk stats at completion %s: last step walked %.0f s, %.0f m" % [m.get("id", "?"), _wk_t, _wk_d])
 	_completed += 1
 	story_completed += 1
 	_wait = 1.0
@@ -103,6 +104,15 @@ func step(input: PlayerInput) -> void:
 		return
 	if (t > TIMEOUT and not world.story_mode) or story_t > STORY_TIMEOUT:
 		_finish("timeout")
+		return
+	if _wk != "" and world.runner.is_running() and "%s_%d" % [world.runner.mission.id, world.runner.step_index] != _wk:
+		_log("walk %s done in %.0f s, %.0f m walked, spill %.2f" % [_wk, _wk_t, _wk_d, world.runner.spill])
+		_wk = ""
+	if OS.get_environment("STAIRS") != "":
+		_stair_step(input, delta)
+		return
+	if OS.get_environment("KERB") != "":
+		_kerb_step(input, delta)
 		return
 	if _pending_interact:
 		_pending_interact = false
@@ -172,11 +182,18 @@ func step(input: PlayerInput) -> void:
 				shot("%s_cut%d" % [r.mission.id, r.step_index])
 			if world.dialogue.showing_choices:
 				shot("%s_cutchoice%d" % [r.mission.id, r.step_index])
-				world.dialogue.advance(_calmest(s))
+				var pick := _calmest(s)
+				for i in s.choices.size():
+					if OS.get_environment("PLAY_PICK") != "" and String(s.choices[i].get("flag", "")) == OS.get_environment("PLAY_PICK"):
+						pick = i
+				world.dialogue.advance(pick)
 			else:
 				world.dialogue.advance()
 				world.dialogue.advance()
 			_wait = 0.3
+		return
+	if OS.get_environment("WALK") != "" and not r.mission.is_empty() and (s.type == "chase" or (s.type == "run" and s.get("need", "") == "foot")):
+		_walk_step(r, s, input, delta)
 		return
 	match s.type:
 		"escape":
@@ -196,7 +213,11 @@ func step(input: PlayerInput) -> void:
 			if world.dialogue.is_open():
 				if world.dialogue.showing_choices:
 					shot("%s_choice" % r.mission.id)
-					world.dialogue.advance(_calmest(s))
+					var pick := _calmest(s)
+					for i in s.choices.size():
+						if OS.get_environment("PLAY_PICK") != "" and String(s.choices[i].get("flag", "")) == OS.get_environment("PLAY_PICK"):
+							pick = i
+					world.dialogue.advance(pick)
 				else:
 					if world.dialogue.index == 0 and world.dialogue._reveal >= 1.0:
 						shot("%s_talk%d" % [r.mission.id, r.step_index])
@@ -538,6 +559,258 @@ func _check_spot(what: String, p: Vector3) -> void:
 
 
 ## Moves Adi (or his vehicle) toward p. Returns true on arrival.
+var _wk := ""
+var _wk_t := 0.0
+var _wk_d := 0.0
+var _wk_last := Vector3.ZERO
+var _wk_still := 0.0
+var _wk_jink := 0.0
+var _wk_path := PackedVector2Array()
+
+
+## A way round walls and stalls: a 0.5 m grid of where Adi's body fits.
+func _foot_path(from: Vector3, to: Vector3) -> PackedVector2Array:
+	var cell := 0.5
+	var lo := Vector2(minf(from.x, to.x), minf(from.z, to.z)) - Vector2(30, 30)
+	var hi := Vector2(maxf(from.x, to.x), maxf(from.z, to.z)) + Vector2(30, 30)
+	var g := AStarGrid2D.new()
+	g.region = Rect2i(0, 0, int((hi.x - lo.x) / cell) + 1, int((hi.y - lo.y) / cell) + 1)
+	g.cell_size = Vector2(cell, cell)
+	g.offset = lo
+	g.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	g.update()
+	var shape := CapsuleShape3D.new()
+	shape.radius = 0.36
+	shape.height = 1.4
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = shape
+	q.collision_mask = world.player.collision_mask
+	q.exclude = [world.player.get_rid()]
+	var space: PhysicsDirectSpaceState3D = world.get_world_3d().direct_space_state
+	for x in g.region.size.x:
+		for y in g.region.size.y:
+			var p := g.get_point_position(Vector2i(x, y))
+			q.transform = Transform3D(Basis.IDENTITY, Vector3(p.x, 1.05, p.y))
+			var hits := space.intersect_shape(q, 4)
+			for h in hits:
+				if h.collider is PhysicsBody3D and not h.collider is CharacterBody3D:
+					g.set_point_solid(Vector2i(x, y), true)
+					break
+	var a := Vector2i(((Vector2(from.x, from.z) - lo) / cell).round())
+	var b := Vector2i(((Vector2(to.x, to.z) - lo) / cell).round())
+	g.set_point_solid(a, false)
+	var path := g.get_point_path(a, b, true)
+	var length := 0.0
+	for i in range(1, path.size()):
+		length += path[i].distance_to(path[i - 1])
+	_log("foot path %.0f m, ends %.1f m from goal (goal solid %s)" % [length, path[-1].distance_to(Vector2(to.x, to.z)) if path.size() else -1.0, g.is_point_solid(b)])
+	return path
+
+
+func _walk_step(r: MissionRunner, s: Dictionary, input: PlayerInput, delta: float) -> void:
+	var cur: Vector3 = world.player.global_position
+	var goal: Vector3 = s.pos if s.type == "run" else (world.chase.global_position if world.chase else cur)
+	var k := "%s_%d" % [r.mission.id, r.step_index]
+	if _wk != k:
+		_wk = k
+		_wk_t = 0.0
+		_wk_d = 0.0
+		_wk_last = cur
+		_wk_path = _foot_path(cur, goal) if s.type == "run" else PackedVector2Array()
+		_log("walk %s from %s to %s, straight %.0f m, route points %d, limit %s" % [k, cur.snapped(Vector3.ONE), goal.snapped(Vector3.ONE), Vector2(goal.x - cur.x, goal.z - cur.z).length(), _wk_path.size(), s.get("time", "-")])
+		shot("%s_walkstart%d" % [r.mission.id, r.step_index])
+	_wk_t += delta
+	var moved := Vector2(cur.x - _wk_last.x, cur.z - _wk_last.z).length()
+	_wk_d += moved
+	_wk_last = cur
+	_wk_still = _wk_still + delta if moved < 0.3 * delta else 0.0
+	if _wk_still > 1.0:
+		_wk_jink = 1.0
+		if OS.get_environment("HOP") != "":
+			input.jump = true
+		_wk_still = 0.0
+		var touching := []
+		for ci in world.player.get_slide_collision_count():
+			var col = world.player.get_slide_collision(ci).get_collider()
+			if col and absf(world.player.get_slide_collision(ci).get_normal().y) < 0.7:
+				touching.append("%s(%s)" % [col.name, col.get_class()])
+		_log("walk %s blocked at %s by %s" % [k, cur.snapped(Vector3.ONE * 0.1), touching])
+	var aim := goal
+	var c2 := Vector2(cur.x, cur.z)
+	if Vector2(goal.x, goal.z).distance_to(c2) > 2.0 and _wk_path.size() > 1:
+		var best := 0
+		for i in _wk_path.size():
+			if _wk_path[i].distance_to(c2) < _wk_path[best].distance_to(c2):
+				best = i
+		var j := mini(best + 1, _wk_path.size() - 1)
+		while j < _wk_path.size() - 1 and _wk_path[j].distance_to(c2) < 0.9:
+			j += 1
+		aim = Vector3(_wk_path[j].x, cur.y, _wk_path[j].y)
+	var to := aim - cur
+	if _wk_jink > 0.99:
+		var kc := KinematicCollision3D.new()
+		var d := Vector3(to.x, 0, to.z).normalized() * 0.4
+		var hit: bool = world.player.test_move(world.player.global_transform, d, kc)
+		var rays := []
+		var space: PhysicsDirectSpaceState3D = world.get_world_3d().direct_space_state
+		for h in [0.05, 0.2, 0.4, 0.8, 1.5]:
+			var q := PhysicsRayQueryParameters3D.create(cur + Vector3(0, h, 0), cur + Vector3(0, h, 0) + d * 3.0, world.player.collision_mask, [world.player.get_rid()])
+			var res := space.intersect_ray(q)
+			if res:
+				rays.append("h%.2f at %.2f" % [h, (res.position - cur - Vector3(0, h, 0)).length()])
+		print("BLOCK cur %s aim %s hit %s at %s normal %s y=%.2f rays %s" % [cur.snapped(Vector3.ONE * 0.01), aim.snapped(Vector3.ONE * 0.01), hit, kc.get_position().snapped(Vector3.ONE * 0.01) if hit else "-", kc.get_normal().snapped(Vector3.ONE * 0.01) if hit else "-", cur.y, rays])
+	world.cam.yaw = atan2(-to.x, -to.z)
+	_wk_jink -= delta
+	input.move = Vector2(1.0, 0.2) if _wk_jink > 0.0 else Vector2(0, 1.0)
+	input.sprint = s.type == "chase" or OS.get_environment("WALK") == "sprint"
+	if int(_wk_t / 10.0) != int((_wk_t - delta) / 10.0):
+		_log("walk %s %.0f s, at %s, %.0f m to go, spill %.2f, clock %.1f" % [k, _wk_t, cur.snapped(Vector3.ONE), Vector2(goal.x - cur.x, goal.z - cur.z).length(), r.spill, r.clock])
+		shot("%s_walk%d_%d" % [r.mission.id, r.step_index, int(_wk_t)])
+
+
+var _sl: Array = []
+var _sn := 0
+var _st := -1.0
+
+
+func _stair_step(input: PlayerInput, delta: float) -> void:
+	if _sl.is_empty():
+		var home := Places.pos("adi_chawl")
+		var all := []
+		for l in world.transit.net.lines:
+			for st in l.stations:
+				for side in [-1.0, 1.0]:
+					var sv := TransitWorld.stairs(l, st, side)
+					var fr := TransitWorld.line_frame(l, sv.x)
+					var out: Vector3 = fr[2] * side
+					var top: Vector3 = fr[0] + out * TransitWorld.platform_edge(l, st, sv.x, side)
+					all.append({"d": home.distance_to(top), "name": "%s side %d" % [st.id, int(side)], "len": sv.y, "top": top, "out": out})
+		all.sort_custom(func(a, b): return a.d < b.d)
+		_sl = all
+		var ends := []
+		for l in world.transit.net.lines:
+			for st in l.stations:
+				if st.id != "girgaon_halt":
+					continue
+				for side in [-1.0, 1.0]:
+					for end in [-1.0, 1.0]:
+						var se: float = float(st.s) + end * TransitNet.PLATFORM_LEN * 0.5
+						var a := TransitWorld.line_frame(l, se)
+						var out: Vector3 = -a[1] * end
+						var w: float = TransitWorld.platform_edge(l, st, se - end, side) - TransitNet.PLATFORM_EDGE
+						var top: Vector3 = a[0] + a[2] * side * (TransitNet.PLATFORM_EDGE + w * 0.5)
+						ends.append({"d": home.distance_to(top), "name": "%s side %d END RAMP %d" % [st.id, int(side), int(end)], "len": 9.0, "top": top, "out": -out})
+		_sl.append_array(ends)
+		for e in _sl:
+			_log("stairs %s %.0f m from chawl, length %.1f" % [e.name, e.d, e.len])
+		return
+	if _sn >= _sl.size():
+		_finish("ok")
+		return
+	var e: Dictionary = _sl[_sn]
+	var from: Vector3 = e.top + e.out * (e.len + 2.5)
+	if _st < 0.0:
+		BlockStreamer.update_focus(from)
+		BlockStreamer.flush()
+		world.player.global_position = from + Vector3(0, 0.3, 0)
+		world.player.velocity = Vector3.ZERO
+		_st = 0.0
+		return
+	if _st > 0.5 and _st - delta <= 0.5:
+		var space: PhysicsDirectSpaceState3D = world.get_world_3d().direct_space_state
+		var prof := []
+		for f in [1.0, 0.75, 0.5, 0.25, 0.0]:
+			var q: Vector3 = e.top + e.out * (e.len * f - 0.05 if f > 0.0 else 0.1)
+			var ray := PhysicsRayQueryParameters3D.create(q + Vector3(0, 2.2, 0), q + Vector3(0, -1, 0), 0xffffffff, [world.player.get_rid()])
+			var res := space.intersect_ray(ray)
+			prof.append("%.2f" % res.position.y if res else "-")
+		_log("stairs %s solid height from street end to platform: %s" % [e.name, prof])
+	var before := _st
+	_st += delta
+	world.cam.yaw = atan2(e.out.x, e.out.z)
+	if _st < 1.0:
+		return
+	if before < 1.0:
+		shot("stair%d_foot" % _sn)
+	var y: float = world.player.global_position.y
+	var inward: float = (from - world.player.global_position).dot(e.out)
+	if _st < 6.0 and inward < e.len + 4.0:
+		input.move = Vector2(0, 1)
+		if OS.get_environment("HOP") != "" and int(_st * 30.0) % 20 == 0:
+			input.jump = true
+		return
+	var hits := []
+	for ci in world.player.get_slide_collision_count():
+		var c = world.player.get_slide_collision(ci)
+		if absf(c.get_normal().y) < 0.7:
+			var o = c.get_collider()
+			var sh = o.shape_owner_get_shape(o.shape_find_owner(c.get_collider_shape_index()), 0) if o is CollisionObject3D else null
+			hits.append("%s at %s size %s parent %s" % [o.name, c.get_position().snapped(Vector3.ONE * 0.01), sh.size if sh is BoxShape3D else sh, o.get_parent().name])
+	_log("stairs %s blocked by %s, adi %s, top %s" % [e.name, hits, world.player.global_position.snapped(Vector3.ONE * 0.01), e.top.snapped(Vector3.ONE * 0.01)])
+	shot("stair%d_top" % _sn)
+	_log("stairs %s: walked %.1f m in, ended at height %.2f (platform %.2f) %s" % [e.name, inward, y, TransitWorld.PLAT_Y, "UP" if y > TransitWorld.PLAT_Y - 0.15 else "NOT UP"])
+	_sn += 1
+	_st = -1.0
+
+
+var _kn := 0
+var _kt := -1.0
+var _kfrom := Vector3.ZERO
+var _kdir := Vector3.ZERO
+var _kres := {"climbed": 0, "stopped at kerb": 0, "stopped by other": 0, "flat": 0}
+var _krng := RandomNumberGenerator.new()
+var _kmax := 0.0
+
+
+func _kerb_step(input: PlayerInput, delta: float) -> void:
+	var map := MapData.get_map()
+	if _kt < 0.0:
+		if _kn >= 60:
+			_log("kerb survey %s" % _kres)
+			_finish("ok")
+			return
+		var e := -1
+		var mid := Vector3.ZERO
+		while e < 0:
+			var p := Places.pos("adi_chawl") + Vector3(_krng.randf_range(-150, 150), 0, _krng.randf_range(-150, 150))
+			var rr := map.nearest_road(p, 25.0)
+			if rr.is_empty() or map.e_w[rr.e] > 14.0:
+				continue
+			e = rr.e
+			mid = rr.pos
+			var side := Vector3(-rr.dir.z, 0, rr.dir.x).normalized() * (1.0 if _krng.randf() < 0.5 else -1.0)
+			_kdir = side
+			_kfrom = mid + side * maxf(map.e_w[e] * 0.5 - 1.5, 0.0)
+		BlockStreamer.update_focus(_kfrom)
+		BlockStreamer.flush()
+		world.player.global_position = _kfrom + Vector3(0, 0.1, 0)
+		world.player.velocity = Vector3.ZERO
+		_kt = 0.0
+		_kmax = 0.0
+		return
+	_kt += delta
+	world.cam.yaw = atan2(-_kdir.x, -_kdir.z)
+	if _kt < 0.4:
+		return
+	input.move = Vector2(0, 1)
+	_kmax = maxf(_kmax, world.player.global_position.y)
+	if _kt < 2.4:
+		return
+	var went := Vector2(world.player.global_position.x - _kfrom.x, world.player.global_position.z - _kfrom.z).length()
+	if went > 3.2:
+		_kres["climbed" if _kmax > 0.1 else "flat"] += 1
+	else:
+		var kc := KinematicCollision3D.new()
+		if world.player.test_move(world.player.global_transform, _kdir * 0.3, kc) and kc.get_position().y > 0.05 and kc.get_position().y < 0.25:
+			_kres["stopped at kerb"] += 1
+			if _kres["stopped at kerb"] <= 6:
+				_log("kerb stop at %s" % world.player.global_position.snapped(Vector3.ONE * 0.1))
+		else:
+			_kres["stopped by other"] += 1
+	_kn += 1
+	_kt = -1.0
+
+
 func _travel(p: Vector3, delta: float) -> bool:
 	var v: Vehicle = world.player.in_vehicle
 	var cur: Vector3 = v.global_position if v else world.player.global_position

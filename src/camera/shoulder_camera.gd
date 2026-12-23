@@ -23,6 +23,7 @@ var target: Node3D
 var in_car := false
 var on_bike := false
 var vehicle_cam := "car"         ## profile camera of the vehicle being driven
+var lean := 0.0                  ## of the bike being ridden: the view tips a little with it
 var speed_t := 0.0               ## 0..1 of the vehicle's top speed
 var shake := 0.0                ## 0..1, decays; set by crashes
 var mode := "shoulder"
@@ -102,6 +103,7 @@ func update_camera(delta: float, look: Vector2) -> void:
 	var k := shake * shake * 0.35
 	camera.h_offset = randf_range(-k, k)
 	camera.v_offset = randf_range(-k, k)
+	camera.rotation.z = lerpf(camera.rotation.z, -lean * 0.18 if in_car else 0.0, 1.0 - exp(-6.0 * delta))
 
 
 ## A knock: strength in m/s of speed lost.

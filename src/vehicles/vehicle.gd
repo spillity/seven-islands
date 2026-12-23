@@ -24,6 +24,8 @@ const PARK_AFTER := 0.6       ## seconds still before an empty vehicle parks
 const TIP_HOLD := 0.5         ## seconds past tip_over before a three-wheeler goes over
 const RIGHT_AFTER := 2.5      ## seconds on its side before it is set upright again
 const G := 9.8
+const REVERSE_PULL := 1.6     ## m/s² backing up
+const HANDBRAKE := 4.0        ## m/s² of drag from locked rear wheels
 
 signal crashed(strength: float, other: Node)
 signal tipped
@@ -49,6 +51,9 @@ var occupied := false
 var steer_angle := 0.0
 var lean := 0.0
 var body_node: Node3D
+var handbrake := 0.0             ## 0..1, how far the rear wheels have let go
+var _pull := 0.0                 ## throttle and brake as the engine and drums feel them
+var _bite := 0.0
 var _wheels: Array = []          ## [mount: Vector3, front: bool]
 var _wheel_nodes: Array[MeshInstance3D] = []
 var _wheel_spin := 0.0
@@ -58,6 +63,7 @@ var _compress := [0.0, 0.0, 0.0, 0.0]
 var _grounded := 0
 var _still_t := 0.0
 var _prev_v := Vector3.ZERO
+var _hit_v := Vector3.ZERO        ## velocity just before the last tick's contacts
 var _crash_cool := 0.0
 var _shell: Node3D               ## the body mesh; rolls and dives on its springs
 var _driven := 2
@@ -84,7 +90,8 @@ func _ready() -> void:
 		name = kind.capitalize()
 	mass = profile.mass
 	collision_layer = 8
-	collision_mask = 1 | 2 | 4 | 32
+	# people (4) are not walls: GameWorld knocks them down as it goes through
+	collision_mask = 1 | 2 | 8 | 32
 	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
 	center_of_mass = Vector3(0, 0.35, 0.1)
 	angular_damp_mode = RigidBody3D.DAMP_MODE_REPLACE
@@ -95,6 +102,9 @@ func _ready() -> void:
 	continuous_cd = true
 	contact_monitor = true
 	max_contacts_reported = 4
+	# bodywork scrapes along walls and other cars instead of gripping them
+	physics_material_override = PhysicsMaterial.new()
+	physics_material_override.friction = 0.15
 	freeze_mode = RigidBody3D.FREEZE_MODE_STATIC
 	_lock_roll(profile.two_wheeler or profile.is_three_wheeler())
 	var my := profile.rest
@@ -239,7 +249,16 @@ func is_three_wheeler() -> bool:
 
 ## Where the driver sits, in world space.
 func seat_transform() -> Transform3D:
-	return global_transform * Transform3D(body_node.basis, spec.seat)
+	# through the lean, roll and dive of the bodywork, or the rider slides
+	# across the saddle whenever it tips
+	return global_transform * body_node.transform * _shell.transform * Transform3D(Basis.IDENTITY, spec.seat)
+
+
+## A key or thumb press eased toward full lock at this vehicle's own pace,
+## and back to centre twice as fast.
+func ramp_steer(now: float, want: float, delta: float) -> float:
+	var back := absf(want) < absf(now) or signf(want) != signf(now)
+	return move_toward(now, want, profile.steer_ramp * (2.0 if back else 1.0) * delta)
 
 
 ## Parks an empty vehicle: a frozen body cannot be shoved off down the road by
@@ -250,12 +269,20 @@ func set_occupied(on: bool) -> void:
 	if on:
 		freeze = false
 	input.clear()
+	_pull = 0.0
+	_bite = 0.0
 
 
 func _physics_process(delta: float) -> void:
 	if freeze:
 		return
 	_crash_check(delta)
+	if occupied and _pull > 0.3:
+		for b in get_colliding_bodies():
+			var pv := b as Vehicle
+			if pv != null and pv.freeze and not pv.occupied and pv.mass < mass * 1.4:
+				pv.freeze = false          # leaning on a parked one pushes it, against its handbrake
+				pv._still_t = 0.0
 	if tipped_over:
 		_while_tipped(delta)
 		return
@@ -274,8 +301,16 @@ func _physics_process(delta: float) -> void:
 	var m: float = spec.mass
 	var engine: float = spec.accel * m
 	var brake_f: float = spec.brake * m
-	var throttle := input.throttle if occupied else 0.0
-	var brake := input.brake if occupied else 0.0
+	_pull = _ease(_pull, input.throttle if occupied else 0.0, profile.throttle_rate * delta)
+	_bite = _ease(_bite, input.brake if occupied else 0.0, profile.brake_rate * delta)
+	var throttle := _pull
+	var brake := _bite
+	var pulled := input.handbrake and occupied
+	if pulled and (spec.two_wheeler or profile.is_three_wheeler()):
+		# a rear drum on its own: it slows you, it doesn't throw the tail out
+		brake = maxf(brake, 0.8)
+		pulled = false
+	handbrake = move_toward(handbrake, 1.0 if pulled else 0.0, delta * (6.0 if pulled else 2.0))
 	var steer_in := input.steer if occupied else 0.0
 	var speed_t := clampf(absf(v_fwd) / top, 0.0, 1.0)
 	var max_angle := lerpf(deg_to_rad(spec.max_steer), deg_to_rad(spec.min_steer), speed_t)
@@ -283,9 +318,12 @@ func _physics_process(delta: float) -> void:
 	var a_lat := profile.grip_cap
 	var v2 := maxf(v_fwd * v_fwd, 1.0)
 	max_angle = minf(max_angle, atan(2.0 * float(spec.half_base) * a_lat / v2))
-	var want := -steer_in * max_angle
-	var rate := STEER_OUT if absf(want) < absf(steer_angle) or signf(want) != signf(steer_angle) else profile.steer_rate
-	steer_angle = move_toward(steer_angle, want, rate * delta)
+	if spec.two_wheeler:
+		_lean_and_steer(delta, steer_in, max_angle, v_fwd)
+	else:
+		var want := -steer_in * max_angle
+		var rate := STEER_OUT if absf(want) < absf(steer_angle) or signf(want) != signf(steer_angle) else profile.steer_rate
+		steer_angle = move_toward(steer_angle, want, rate * delta)
 	var spring := SPRING_PER_KG * m
 	var damper := DAMPER_PER_KG * m
 	var grip := GRIP_PER_KG * m
@@ -318,21 +356,29 @@ func _physics_process(delta: float) -> void:
 		_compress[i] = compression
 		var force := up * fz
 		var lat_v := point_vel.dot(w_right)
-		var f_lat := clampf(-lat_v * grip, -FRICTION * fz, FRICTION * fz)
+		# the handbrake locks the rear wheels: they slide instead of tracking
+		var hold := 1.0 - 0.75 * handbrake if not is_front else 1.0
+		var f_lat := clampf(-lat_v * grip * hold, -FRICTION * fz * hold, FRICTION * fz * hold)
 		force += w_right * f_lat
 		var long_v := point_vel.dot(w_fwd)
 		var f_long := 0.0
 		if not is_front:
 			if throttle > 0.0 and v_fwd < top:
 				f_long += thrust
-			if brake > 0.0 and v_fwd < 0.5 and throttle <= 0.0 and occupied:
+			if input.brake > 0.0 and v_fwd < 0.5 and throttle <= 0.0 and occupied:
 				if v_fwd > -spec.reverse:
-					f_long -= brake * engine * 0.35 / _driven
+					f_long -= brake * REVERSE_PULL * m / _driven
+			if handbrake > 0.0:
+				f_long -= clampf(long_v * m, -1.0, 1.0) * handbrake * HANDBRAKE * m / _driven
 		if not occupied:
 			# handbrake on: stop whichever way it was rolling, forwards or back
 			f_long -= clampf(long_v * m * 2.0, -brake_f * 0.25, brake_f * 0.25)
 		elif brake > 0.0 and v_fwd > 0.5:
-			f_long -= brake * brake_f * 0.25
+			f_long -= brake * brake_f / _wheels.size()
+		elif brake > 0.0 and input.brake <= 0.0:
+			f_long -= clampf(long_v * m * 2.0, -brake_f, brake_f) * brake / _wheels.size()   # drum at a standstill
+		elif throttle < 0.05 and absf(v_fwd) > 0.3:
+			f_long -= signf(long_v) * profile.coast * m / _wheels.size()
 		f_long -= long_v * m * 0.007
 		f_long = clampf(f_long, -FRICTION * fz, FRICTION * fz)
 		force += w_fwd * f_long
@@ -343,17 +389,15 @@ func _physics_process(delta: float) -> void:
 		# front wheel angle asks for, so the vehicle goes where it points
 		var right := xf.basis.x
 		var slide := linear_velocity.dot(right)
-		apply_central_force(-right * slide * m * GRIP_ASSIST)
+		apply_central_force(-right * slide * m * GRIP_ASSIST * (1.0 - 0.9 * handbrake))
 		var want_yaw := v_fwd * tan(steer_angle) / (2.0 * float(spec.half_base))
+		want_yaw *= 1.0 + 0.9 * handbrake         # the tail comes round
 		var yaw_err := want_yaw - angular_velocity.dot(up)
-		apply_torque(up * yaw_err * m * float(spec.half_base) * float(spec.half_base) * 4.0)
+		apply_torque(up * yaw_err * m * float(spec.half_base) * float(spec.half_base) * profile.yaw_snap)
 	var corner := v_fwd * angular_velocity.dot(up)     # sideways accel, + turning left
 	if spec.two_wheeler:
-		# visual lean into turns: lean ~ v * yaw rate
-		var lim := deg_to_rad(profile.lean_max)
-		var target_lean := clampf(-corner * 0.06, -lim, lim)
-		lean = lerpf(lean, target_lean, 1.0 - exp(-profile.lean_rate * delta))
 		body_node.basis = Basis(Vector3.FORWARD, lean)
+		_fork_dive(delta, v_fwd)
 	else:
 		_body_roll(delta, corner, v_fwd)
 		if profile.is_three_wheeler():
@@ -361,16 +405,57 @@ func _physics_process(delta: float) -> void:
 	_update_wheels(delta, v_fwd)
 
 
+## A two-wheeler turns by leaning: the bars ask for a cornering force, the
+## bike tips in at the pace its weight allows, and the turn follows the lean.
+## Below walking pace it steers with the bars alone.
+func _lean_and_steer(delta: float, steer_in: float, max_angle: float, v_fwd: float) -> void:
+	var base := 2.0 * float(spec.half_base)
+	var v2 := v_fwd * v_fwd
+	var lat := v2 * tan(max_angle) / base * steer_in      # + = to the right
+	var lim := deg_to_rad(profile.lean_max)
+	var want_lean := clampf(atan(lat / G), -lim, lim)
+	# quick while far from the wanted angle, easing as it settles there
+	var gap := want_lean - lean
+	var pace := deg_to_rad(profile.lean_rate) * clampf(absf(gap) / 0.2, 0.15, 1.0)
+	lean = move_toward(lean, want_lean, pace * delta)
+	var slow := -steer_in * max_angle
+	var from_lean := -atan(base * G * tan(lean) / maxf(v2, 1.0))
+	var k := smoothstep(2.0, 5.0, absf(v_fwd))
+	steer_angle = move_toward(steer_angle, lerpf(slow, from_lean, k), STEER_OUT * delta)
+
+
+## The fork dips under braking and the tail squats pulling away.
+func _fork_dive(delta: float, v_fwd: float) -> void:
+	var a_long := (v_fwd - _prev_fwd) / maxf(delta, 0.001)
+	_prev_fwd = v_fwd
+	_dive = lerpf(_dive, deg_to_rad(profile.dive_per_g * clampf(a_long / G, -1.0, 1.0)), 1.0 - exp(-7.0 * delta))
+	_shell.basis = Basis(Vector3.RIGHT, _dive)
+
+
+## Presses build up at `step` per tick; letting go is instant.
+static func _ease(now: float, want: float, step: float) -> float:
+	return want if want <= now else minf(want, now + step)
+
+
 ## Thrust multiplier from the gearbox: a short dip on each upshift.
 func _gearbox(delta: float, speed_t: float, throttle: float) -> float:
 	if profile.gears <= 0:
 		return 1.0
-	var g := clampi(int(speed_t * profile.gears) + 1, 1, profile.gears)
+	var g := gear_for(speed_t, gear, profile.gears)
 	if g > gear and throttle > 0.0:
 		_shift_t = profile.shift_dip
 	gear = g
 	_shift_t = maxf(0.0, _shift_t - delta)
 	return 0.35 if _shift_t > 0.0 else 1.0
+
+
+## Gear for a fraction of top speed. It drops back only well below the change
+## point, or a loaded truck would hunt between two gears for ever.
+static func gear_for(speed_t: float, now: int, gears: int) -> int:
+	var up := clampi(int(speed_t * gears) + 1, 1, gears)
+	if up < now and speed_t * gears > now - 1 - 0.4:
+		return now
+	return up
 
 
 ## Body roll out of turns and dive under braking, on the shell only so the
@@ -436,6 +521,7 @@ func _crash_check(delta: float) -> void:
 	var v := linear_velocity
 	var lost := _prev_v.length() - v.length()
 	var dv := (_prev_v - v).length()
+	_hit_v = _prev_v
 	_prev_v = v
 	if _crash_cool > 0.0 or dv < 4.0 or lost < 2.5:
 		return
@@ -446,6 +532,16 @@ func _crash_check(delta: float) -> void:
 	if other == null:
 		return
 	_crash_cool = 0.8
+	var v2 := other as Vehicle
+	if v2 != null and v2.freeze and not v2.occupied:
+		# a parked one is shoved along by the hit, not a concrete block
+		var share := mass / (mass + v2.mass)
+		var before := _hit_v
+		v2.freeze = false
+		v2._still_t = 0.0
+		v2.linear_velocity = before * share * 0.7
+		linear_velocity = before * share * 0.5
+		_prev_v = linear_velocity
 	crashed.emit(dv, other)
 
 
@@ -460,6 +556,20 @@ func _update_wheels(delta: float, v_fwd: float) -> void:
 		var b := Basis(Vector3.UP, steer_angle if is_front else 0.0) * Basis(Vector3.RIGHT, -_wheel_spin) * _wheel_axis
 		b = b.scaled_local(_wheel_scale) if _wheel_axis == Basis.IDENTITY else b.scaled_local(Vector3(_wheel_scale.y, _wheel_scale.x, _wheel_scale.z))
 		_wheel_nodes[i].transform = Transform3D(b, Vector3(x, y, mount.z))
+
+
+## Is a point (someone's feet) inside the bodywork, `margin` metres fatter?
+func covers(p: Vector3, margin := 0.3) -> bool:
+	var q := global_transform.affine_inverse() * p
+	var half := profile.box * 0.5
+	return absf(q.x) < half.x + margin and absf(q.z) < half.z + margin and q.y > -1.2 and q.y < profile.box.y + 0.4
+
+
+## Hitting `kg` of something loose costs its share of the momentum.
+func lose_momentum(kg: float) -> void:
+	var keep := mass / (mass + kg)
+	linear_velocity *= keep
+	_prev_v = linear_velocity       # not a crash against a wall
 
 
 func is_grounded() -> bool:

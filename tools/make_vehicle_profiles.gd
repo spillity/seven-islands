@@ -31,7 +31,7 @@ func _make(d: Dictionary) -> VehicleProfile:
 	return p
 
 
-## Per vehicle character: [top km/h, accel m/s², mass kg, grip cap, roll °/g,
+## Per vehicle character: [top km/h, unused, mass kg, unused, unused,
 ## gears, horn, camera, steer_ramp, torque shape]. Torque shapes: "peaky"
 ## (pulls hard up high), "flat" (diesel or electric, strong from rest),
 ## "lazy" (old or loaded, fades early), "even".
@@ -74,6 +74,83 @@ const FEEL := {
 	"hathi": [80, 2.2, 9000, 5.0, 6.0, 5, "horn_air", "tall", 1.4, "flat"],
 	"safai_truck": [70, 1.9, 8500, 5.0, 6.0, 5, "horn_air", "tall", 1.4, "flat"],
 }
+
+
+## How each one goes, stops and corners, after road tests and spec sheets
+## (sources in ARCHITECTURE.md, "How vehicles should drive"), a little quicker
+## than life off the line because the map is half scale:
+## [seconds to 50 km/h (or to 80% of top speed if it can't), braking m/s²,
+## cornering m/s², body roll °/g].
+const DRIVE := {
+	"scooter": [5.6, 6.0, 6.2, 0], "hawa_plus": [5.4, 6.0, 6.2, 0], "chaska": [5.0, 6.3, 6.4, 0],
+	"phurti": [4.3, 6.6, 6.8, 0], "chingari": [3.8, 6.4, 6.4, 0], "kaka_moped": [9.0, 4.6, 5.2, 0],
+	"motorbike": [4.6, 6.4, 6.6, 0], "daudh_lite": [5.0, 6.2, 6.4, 0], "toofan": [3.3, 7.4, 7.4, 0],
+	"bijli": [3.0, 7.6, 7.8, 0], "garjana": [3.9, 6.6, 6.2, 0], "naag": [2.5, 8.2, 8.4, 0],
+	"cycle": [5.0, 3.8, 4.4, 0], "cargo_trike": [6.0, 2.6, 4.6, 7],
+	"auto": [11.0, 4.6, 6.2, 9], "bail_3w": [9.0, 4.2, 5.8, 9],
+	"taxi": [8.0, 5.0, 5.4, 8.5], "peeli_gilli": [6.6, 6.0, 6.2, 7], "purana_sahab": [9.0, 4.8, 5.0, 9.5],
+	"thanda_cab": [5.6, 7.4, 6.8, 6], "hatch": [4.4, 7.8, 7.6, 4.5], "chhotu": [5.4, 7.0, 6.8, 6.5],
+	"dabba": [4.9, 7.4, 6.6, 6.5], "bulao_sedan": [4.7, 7.8, 7.2, 5], "bulao_xl": [5.4, 7.4, 6.6, 6.5],
+	"shaan": [4.1, 8.0, 7.6, 4.5], "shaan_royale": [3.7, 8.4, 8.0, 4], "lamba": [5.0, 7.6, 6.8, 6],
+	"chabi": [3.9, 8.0, 7.8, 5], "shehzada": [3.5, 8.4, 8.0, 5], "raja": [4.8, 7.4, 6.2, 7],
+	"pahadi": [4.9, 7.0, 5.8, 8.5], "patthar": [4.3, 7.0, 5.6, 9], "bada_sahab": [2.7, 9.0, 9.0, 3],
+	"nawab": [3.4, 8.2, 6.8, 6], "police_jeep": [4.3, 7.0, 6.2, 7.5],
+	"dibba_van": [7.6, 5.8, 5.2, 8], "yatri": [8.6, 5.4, 4.8, 8], "bail_pickup": [6.8, 6.0, 5.4, 7.5],
+	"tempo": [8.6, 5.2, 4.8, 8.5], "bail_bada": [12.5, 4.8, 4.2, 7.5], "paani_tanker": [16.0, 4.2, 3.4, 8],
+	"hathi": [17.0, 4.2, 3.4, 7], "safai_truck": [18.0, 4.2, 3.4, 7],
+}
+
+
+## Fills in what DRIVE and the vehicle's size decide: thrust to match the
+## sprint time, brakes, grip, roll, engine braking and how fast the controls
+## and the body answer.
+func _drive_feel(p: VehicleProfile) -> void:
+	var d: Array = DRIVE[p.kind]
+	p.brake = d[1]
+	p.grip_cap = d[2]
+	p.roll_per_g = d[3]
+	p.dive_per_g = float(d[3]) * 0.55 if not p.two_wheeler else 3.0
+	var heavy := p.mass > 2500.0
+	var pedals := p.kind in ["cycle", "cargo_trike"]
+	p.coast = 0.35 if pedals else (0.9 if p.two_wheeler else (1.0 if heavy else 0.8))
+	p.throttle_rate = 7.0 if p.two_wheeler else (1.6 if heavy else 4.0)
+	p.brake_rate = 6.0 if p.two_wheeler else (2.2 if heavy else 5.0)
+	p.yaw_snap = 1.8 if heavy else (4.0 if p.mass < 1400.0 else 3.0)
+	if p.two_wheeler:
+		p.reverse = 1.2                 # paddled back with the feet
+		p.lean_max = rad_to_deg(atan(p.grip_cap / 9.8)) + 2.0
+		p.lean_rate = clampf(17000.0 / p.mass, 55.0, 110.0)
+	p.accel = _thrust_for(p, d[0])
+
+
+## The pull (m/s² at a full curve) that reaches 50 km/h in `seconds`, by
+## running the controller's own thrust, drag and gear-change sums.
+func _thrust_for(p: VehicleProfile, seconds: float) -> float:
+	var goal := minf(50.0 / 3.6, p.top_speed * 0.8)
+	var lo := 0.3
+	var hi := 20.0
+	for i in 24:
+		var a := (lo + hi) * 0.5
+		var v := 0.0
+		var t := 0.0
+		var g := 1
+		var dip := 0.0
+		while v < goal and t < 60.0:
+			var st := v / p.top_speed
+			if p.gears > 0:
+				var ng := Vehicle.gear_for(st, g, p.gears)
+				if ng > g:
+					dip = p.shift_dip
+				g = ng
+			dip = maxf(0.0, dip - 1.0 / 30.0)
+			var pull := minf(a * p.torque_at(st) * (0.35 if dip > 0.0 else 1.0), 7.0) * minf(1.0, t * p.throttle_rate)
+			v += (pull - v * v * p.drag / p.mass - v * 0.028) / 30.0
+			t += 1.0 / 30.0
+		if t > seconds:
+			lo = a
+		else:
+			hi = a
+	return snappedf((lo + hi) * 0.5, 0.01)
 
 
 ## Spec-sheet top speed (km/h) -> game top speed: the map is half scale and
@@ -211,6 +288,7 @@ func _init() -> void:
 		all.append(d)
 	for d in all:
 		var p := _make(d)
+		_drive_feel(p)
 		var path := "res://data/vehicles/%s.tres" % d.kind
 		var err := ResourceSaver.save(p, path)
 		print("%s -> %s (%d)" % [d.kind, path, err])

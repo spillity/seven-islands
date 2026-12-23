@@ -237,3 +237,33 @@ Crowd detail: on PC each crowd body has two MultiMeshes. Walkers within
 triangle one, packed with `visible_instance_count`. This took the walk bench
 from 1.17M to 0.34M triangles a frame. Read walker positions with
 `Crowd.walker_xf(i)`, not from the MultiMeshes.
+
+### How vehicles should drive
+
+`tools/make_vehicle_profiles.gd` holds two tables: `FEEL` (speed, weight, gears)
+and `DRIVE` (seconds to 50 km/h, braking, cornering, body roll). It works out
+the thrust that hits each sprint time. Edit the tables and rerun it, never the
+`.tres` files. `tools/handling_lab.gd` measures all 44 on a flat pad.
+
+Road-test figures the classes are tuned around, a little quicker than life off
+the line because the map is half scale:
+
+| Class | Real | Source |
+|---|---|---|
+| 110cc scooter | 0-60 in 10.3 s, 60-0 in 26 m | [ZigWheels](https://zigwheels.com/news-features/general-news/honda-activa-6g-vs-tvs-jupiter-performance-and-mileage-compared/46014) |
+| Old taxi | 40-0 in 13.9 m, very slow, vague steering | [Autocar India](https://www.autocarindia.com/auto-features/taxi-test-269395) |
+| Hatchback | 0-60 in 5.6 s, 80-0 in 28.9 m | [Autocar India](https://autocarindia.com/car-reviews-amp/maruti-swift-road-test-review-432976/tech-specs) |
+| Auto | 63 km/h, 2.88 m turning radius | [CarDekho](https://trucks.cardekho.com/en/trucks/bajaj/compact-4s/specifications) |
+
+The other classes are judged from these and from general knowledge, not from
+tests of a particular model.
+
+- Two-wheelers turn by leaning: steering sets a lean, the lean sets the turn
+  (`Vehicle._lean_and_steer`). Riders and drivers sit in the leaning, rolling
+  shell (`seat_transform`).
+- Off the throttle every vehicle slows by itself (`coast`). Space is a
+  handbrake: cars slide, two and three wheelers just brake.
+- Vehicles do not collide with people. `Combat.run_over` knocks down whoever is
+  in the way and takes that share of the vehicle's momentum.
+- Tests that play no story: `--crash-bot` (rams everything) and `--drive-bot`
+  (drives nine vehicles round the open streets), both with `--new-game`.

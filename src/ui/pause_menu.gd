@@ -8,7 +8,7 @@ const CREAM := GameHud.CREAM
 const TEAL := GameHud.TEAL
 const KEYS := [
 	["W A S D", "Walk, drive"], ["Shift", "Run"], ["Mouse", "Look around"],
-	["E", "Talk, get in, get off"], ["Space", "Brake"], ["H", "Horn"],
+	["E", "Talk, get in, get off"], ["Space", "Handbrake"], ["H", "Horn"],
 	["M", "Map"], ["C", "Take a photo"], ["R", "Radio (driving), reload (on foot)"],
 	["Q", "Take out or put away a gun"], ["Mouse buttons", "Right aims, left fires or punches"],
 	["F7", "Street language"], ["F8", "Blood on or off"],

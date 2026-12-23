@@ -23,6 +23,7 @@ class Car:
 	var s := 0.0
 	var speed := 0.0
 	var max_speed := 11.0
+	var pull_away := 2.5          ## m/s² from rest
 	var length := 4.0
 	var turning := false
 	var t := 0.0
@@ -35,7 +36,8 @@ class Car:
 	var ns := 0.0
 	var stuck := 0.0
 	var hit_t := 0.0              ## seconds left stopped after a knock
-	var shove := Vector3.ZERO     ## sideways knock still to apply
+	var shove := Vector3.ZERO     ## how far off its lane a knock has pushed it
+	var knock := Vector3.ZERO     ## speed of that push, m/s, dying away
 	var variant := 0
 	var pull := 0.0               ## 0..1 edged over to the kerb for a siren
 	var driver: Humanoid          ## seated driver or rider, or the man pushing a cart
@@ -112,6 +114,7 @@ func _dress(c: Car, kind: String) -> void:
 	c.shape.size = size
 	c.shape_node.position.y = size.y * 0.5
 	c.max_speed = cruise_speed(kind, _rng)
+	c.pull_away = pull_of(kind)
 	if same:
 		return
 	c.mesh.mesh = VehicleMeshes.get_mesh(kind, c.variant)
@@ -146,6 +149,16 @@ static func cruise_speed(kind: String, rng: RandomNumberGenerator) -> float:
 		"bus": return 9.0
 		"van": return rng.randf_range(9.0, 11.0)
 	return rng.randf_range(10.0, 13.0) * (1.08 if e.get("role", "") == "luxury" else 1.0)
+
+
+## How briskly a kind pulls away: bikes jump the queue, trucks lumber.
+static func pull_of(kind: String) -> float:
+	match str(VehicleRoster.entry(kind).get("class", "bus" if kind == "bus" else "car")):
+		"scooter", "bike": return 3.2
+		"moped", "car", "van": return 2.4
+		"auto", "goods3w": return 1.7
+		"truck", "bus": return 1.1
+	return 0.8
 
 
 ## Kerb-lane kinds: slow or narrow things that keep to the left edge.
@@ -274,6 +287,7 @@ func _spawn(c: Car, min_r: float, hide := true) -> void:
 		c.stuck = 0.0
 		c.hit_t = 0.0
 		c.shove = Vector3.ZERO
+		c.knock = Vector3.ZERO
 		_apply(c, p, _fwd(c))
 		c.body.reset_physics_interpolation()
 		return
@@ -329,7 +343,8 @@ func on_hit(body: Node, push: Vector3, strength: float) -> void:
 	c.speed = 0.0
 	var p := push
 	p.y = 0.0
-	c.shove += p.normalized() * clampf(strength * 0.12, 0.2, 1.4) if p.length() > 0.01 else Vector3.ZERO
+	if p.length() > 0.01:
+		c.knock = p.normalized() * clampf(strength * 0.4, 0.6, 4.0)
 	honked += 1
 
 
@@ -372,7 +387,13 @@ func _drive(c: Car, delta: float) -> void:
 	if c.hit_t > 0.0:
 		c.hit_t -= delta
 		c.speed = 0.0
+		if c.knock != Vector3.ZERO:
+			var was := c.shove
+			c.shove = (c.shove + c.knock * delta).limit_length(1.6)
+			c.knock = c.knock.move_toward(Vector3.ZERO, 7.0 * delta)
+			c.body.global_position += c.shove - was
 		return
+	c.shove = c.shove.move_toward(Vector3.ZERO, c.speed * 0.15 * delta)   # eases back into its lane
 	var target := c.max_speed
 	var pos := c.body.global_position
 	var fwd := -c.body.global_transform.basis.z
@@ -394,7 +415,7 @@ func _drive(c: Car, delta: float) -> void:
 				target = minf(target, maxf(0.0, (to_end - rad) * 0.8))
 	else:
 		target = minf(target, 6.5)
-	var acc := 2.5 if target > c.speed else 7.0
+	var acc := c.pull_away if target > c.speed else 7.0
 	c.speed = move_toward(c.speed, target, acc * delta)
 	if c.speed < 0.2 and target < 0.2:
 		c.stuck += delta

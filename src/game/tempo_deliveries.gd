@@ -91,7 +91,8 @@ func _load_at(v: Vehicle, to: Vector3) -> void:
 		rb.collision_layer = 64
 		rb.collision_mask = 1 | 8 | 64
 		var pm := PhysicsMaterial.new()
-		pm.friction = 0.4
+		pm.friction = 0.28
+		pm.rough = true              # grips the roof although the bodywork itself is slippery
 		rb.physics_material_override = pm
 		var cs := CollisionShape3D.new()
 		var bs := BoxShape3D.new()

@@ -306,6 +306,10 @@ func _ready() -> void:
 			add_child(ts)
 	if OS.get_cmdline_user_args().has("--transit-bot"):   # transit: ride test
 		add_child(TransitBot.new(self, shots_out))
+	elif OS.get_cmdline_user_args().has("--crash-bot"):   # collision soak
+		add_child(CrashBot.new(self))
+	elif OS.get_cmdline_user_args().has("--drive-bot"):   # street driving test
+		add_child(DriveBot.new(self, shots_out))
 	elif DisplayServer.get_name() != "headless" and not cfg.is_touch():
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		if not _window_set and cfg.quality != "" and not autoplay and OS.get_cmdline_user_args().is_empty():
@@ -875,6 +879,7 @@ func _process(delta: float) -> void:
 	cam.in_car = driving
 	cam.on_bike = driving and player.in_vehicle.is_two_wheeler()
 	if driving:
+		cam.lean = player.in_vehicle.lean
 		cam.vehicle_cam = player.in_vehicle.profile.camera
 		cam.speed_t = absf(player.in_vehicle.speed()) / player.in_vehicle.profile.top_speed
 	cam.target = player.in_vehicle if driving else player
@@ -961,6 +966,7 @@ func _physics_process(delta: float) -> void:
 	if input.horn:
 		threats.append({"pos": focus, "vel": Vector3.ZERO, "radius": 15.0})
 	npcs.update_npcs(delta, focus, threats)
+	_run_over_people(focus)
 	traffic.focus = focus
 	var vf := -cam.camera.global_transform.basis.z
 	traffic.view_dir = Vector3(vf.x, 0, vf.z).normalized()
@@ -977,10 +983,28 @@ func _physics_process(delta: float) -> void:
 	transit.add_obstacles(traffic.obstacles)   # transit: queue behind buses, wait at crossings
 
 
+## Anyone in the way of a moving vehicle goes down.
+func _run_over_people(focus: Vector3) -> void:
+	for v in vehicles:
+		if v.freeze or v.global_position.distance_to(focus) > 80.0:
+			continue
+		var mine := v == player.in_vehicle
+		var sp := v.linear_velocity.length()
+		if combat.run_over(v, mine) > 0 and mine:
+			cam.bump(clampf(sp * 0.5, 2.0, 7.0))
+			if has_node("/root/Audio"):
+				get_node("/root/Audio").bark("hit", v.global_position + Vector3(0, 1.4, 0), 2.0)
+			if sp > 5.0:
+				hud.toast(SHOUTS[randi() % SHOUTS.size()], 2.0)
+				meter.on_bump()
+
+
 func _gather_input(_delta: float) -> void:
 	if bot:
 		bot.step(input)
 		return
+	if has_node("DriveBot"):
+		return                  # it sets the controls itself
 	var keep_interact := input.interact
 	InputSetup.read_desktop(input)
 	if touch.visible:
@@ -1137,8 +1161,7 @@ func _steal_police_jeep(u: PoliceChase.Unit) -> void:
 ## road's heading while the thumb is near centre.
 func _shape_steering(v: Vehicle, delta: float) -> void:
 	var want := input.steer
-	var rate := v.profile.steer_ramp * (2.0 if absf(want) < absf(_steer) or signf(want) != signf(_steer) else 1.0)
-	_steer = move_toward(_steer, want, rate * delta)
+	_steer = v.ramp_steer(_steer, want, delta)
 	var out := _steer
 	if v.profile.lane_assist and absf(want) < 0.15 and absf(v.speed()) > 4.0:
 		out = clampf(out + _lane_nudge(v), -1.0, 1.0)

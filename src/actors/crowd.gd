@@ -498,6 +498,20 @@ func panic_from(pos: Vector3, radius: float) -> int:
 	return n
 
 
+## Which walkers are within `radius` of `pos`.
+func near(pos: Vector3, radius: float) -> PackedInt32Array:
+	var out := PackedInt32Array()
+	var r2 := radius * radius
+	for i in count:
+		if _xfs[i].origin.distance_squared_to(pos) < r2:
+			out.append(i)
+	return out
+
+
+func body_of(i: int) -> String:
+	return BODIES[i % _mms.size()][0]
+
+
 ## Walkers within `radius` of `pos` (witnesses).
 func count_near(pos: Vector3, radius: float) -> int:
 	var n := 0

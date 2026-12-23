@@ -116,7 +116,7 @@ static func rider_1() -> Dictionary:
 				["Uncle", "Chai is hot. Good boy. No tip, but I'll give you five stars."],
 				["Adi", "Five stars. My mother will be thrilled."],
 			]},
-			{"type": "run", "need": "vehicle", "text": "Second drop: bhel for a family at Chowpatty", "pos": at("chowpatty"), "radius": 9.0, "time": 90.0},
+			{"type": "run", "need": "vehicle", "text": "Second drop: bhel for a family at Chowpatty", "pos": at("chowpatty"), "radius": 9.0, "time": 130.0},
 		],
 	}
 

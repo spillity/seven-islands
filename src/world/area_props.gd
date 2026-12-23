@@ -7,7 +7,7 @@ extends RefCounted
 ## the seller on +Z.
 
 const TREES := ["rain", "palm", "peepal", "gulmohar"]
-const STALLS := ["bazaar", "bazaar_bags", "books", "electronics", "flowers", "utensils", "cloth", "sandwich", "vegetables", "bhel"]
+const STALLS := ["bazaar", "bazaar_bags", "books", "electronics", "flowers", "utensils", "cloth", "sandwich", "vegetables", "bhel", "vada_pav", "chai"]
 
 const BARK := Color(0.82, 0.74, 0.66)
 const PALM_BARK := Color(0.74, 0.68, 0.58)
@@ -62,6 +62,10 @@ static func stall(m: MeshBuilder, boards: MeshBuilder, cut: MeshBuilder, xf: Tra
 			_vegetables(l, rng)
 		"bhel":
 			_bhel(l, rng)
+		"vada_pav":
+			_vada_pav(l, rng)
+		"chai":
+			_chai(l, rng)
 	m.append_transformed(l, xf)
 
 
@@ -83,13 +87,14 @@ static func _rain(m: MeshBuilder, cut: MeshBuilder, rng: RandomNumberGenerator) 
 	m.tile()
 	var c := Vector3(lean.x, 5.6, lean.z)
 	var r := Vector3(rng.randf_range(4.3, 4.9), 2.0, rng.randf_range(4.1, 4.6))
-	_dome(cut, c, r, 32, 2.6, rng)
+	_dome(cut, c, r, 34, 3.1, rng)
+	_heart(cut, c, r, turn)
 	# a skirt of lower clumps under the rim
 	for k in 8:
 		var a := turn + k * TAU / 8.0 + rng.randf_range(-0.2, 0.2)
 		var dir := Vector3(cos(a), 0, sin(a))
 		var q := c + dir * r.x * rng.randf_range(0.62, 0.86) + Vector3(0, rng.randf_range(-0.35, 0.2), 0)
-		_card(cut, q, (dir + Vector3(0, 0.25, 0)).normalized(), rng.randf_range(1.8, 2.3), _leaf_tint(rng) * 0.88, rng)
+		_card(cut, q, (dir + Vector3(0, 0.25, 0)).normalized(), rng.randf_range(2.3, 2.9), _leaf_tint(rng) * 0.80, rng)
 
 
 ## Coconut palm: a slender curved trunk and a head of drooping fronds.
@@ -126,7 +131,7 @@ static func _palm(m: MeshBuilder, cut: MeshBuilder, rng: RandomNumberGenerator) 
 		var tint := Color(1, 1, 1) * rng.randf_range(0.82, 1.0)
 		if k % 3 == 1:
 			tint = Color(1.0, 0.92, 0.6)
-		_frond(cut, base, mid, tip, roll, 1.6, tint)
+		_frond(cut, base, mid, tip, roll, 1.6, tint * Color(0.80, 0.74, 0.72))
 	cut.tile()
 
 
@@ -139,16 +144,17 @@ static func _peepal(m: MeshBuilder, cut: MeshBuilder, rng: RandomNumberGenerator
 		StreetLife._cyl(m, Vector3(0, 0.5, 0), 1.45, 0.09, Color(0.90, 0.85, 0.74), 10)
 	var col := BARK * 0.95
 	m.tile("bark", Vector2(0.5, 1.4))
-	_limb(m, Vector3.ZERO, Vector3(0, 3.3, 0), 0.45, 0.32, col, 8)
+	_limb(m, Vector3.ZERO, Vector3(0, 3.3, 0), 0.38, 0.28, col, 8)
 	var turn := rng.randf() * TAU
 	for k in 4:
 		var a := turn + k * TAU / 4.0
 		var dir := Vector3(cos(a), 0, sin(a))
-		_limb(m, dir * 0.62, Vector3(0, 2.0, 0) + dir * 0.15, 0.24, 0.12, col * 0.92, 4)
+		_limb(m, dir * 0.46, Vector3(0, 1.5, 0) + dir * 0.18, 0.18, 0.10, col * 0.92, 4)
 		_limb(m, Vector3(0, 2.9, 0), dir * 2.0 + Vector3(0, 5.6 + (k % 2) * 0.8, 0), 0.2, 0.06, col, 4)
 	m.tile()
 	var c := Vector3(0, 6.6, 0)
-	_dome(cut, c, Vector3(3.3, 3.4, 3.3), 30, 2.3, rng)
+	_dome(cut, c, Vector3(3.5, 3.5, 3.5), 34, 2.8, rng)
+	_heart(cut, c, Vector3(3.5, 3.5, 3.5), turn)
 	# underside and heart of the crown, so it reads solid
 	for k in 10:
 		var a := turn + k * TAU / 10.0
@@ -172,7 +178,8 @@ static func _gulmohar(m: MeshBuilder, cut: MeshBuilder, rng: RandomNumberGenerat
 	m.tile()
 	var c := Vector3(fork.x, 4.5, fork.z)
 	var r := Vector3(4.0, 1.7, 3.8)
-	_dome(cut, c, r, 26, 2.2, rng, Color(1.0, 0.28, 0.12), 0.45)
+	_dome(cut, c, r, 32, 2.5, rng, Color(1.0, 0.28, 0.12), 0.45)
+	_heart(cut, c, r, turn)
 	# blossom clusters: small bright flecks over the top and rim
 	cut.tile()
 	for k in 56:
@@ -208,6 +215,20 @@ static func _dome(cut: MeshBuilder, c: Vector3, r: Vector3, n: int, s: float, rn
 		if rng.randf() < share:
 			tint = accent
 		_card(cut, q, out, s * rng.randf_range(0.85, 1.2), tint, rng)
+
+
+## The dark inside of a crown, so no sky shows through its middle.
+static func _heart(cut: MeshBuilder, c: Vector3, r: Vector3, turn: float) -> void:
+	var dark := Color(0.46, 0.50, 0.46)
+	for k in 5:
+		var a := turn + k * TAU / 5.0
+		var out := Vector3(cos(a), 0.0, sin(a))
+		var x := Vector3(-out.z, 0, out.x) * r.x * 0.62
+		var y := Vector3(0, r.y * 0.72, 0)
+		var q := c + out * r.x * 0.34 - Vector3(0, r.y * 0.12, 0)
+		cut.tile("leaves_%d" % (k % 2), Vector2(1.0, 1.0), Vector2.ZERO, true)
+		cut.face(q - x - y, q + x - y, q + x + y, q - x + y, dark)
+	cut.tile()
 
 
 ## One square leaf card centred at q, its front to `out`.
@@ -724,3 +745,410 @@ static func _bhel(m: MeshBuilder, rng: RandomNumberGenerator) -> void:
 	m.box(Vector3(0, 2.2, -0.4), Vector3(1.9, 0.22, 0.05), Color(0.98, 0.74, 0.10))
 	for k in 7:
 		_flat(m, Vector3(-0.78 + k * 0.26, 2.2, -0.43), 0.13, 0.13, red)
+
+
+# ------------------------------------------------------------------ painted-lane food stalls
+# Modelled on the stall of the hand-painted reel lane (tools/art/reel/
+# build_lane.py): dark steel, a worn blue tarpaulin, the food in the open.
+# The seller stands at z 0.5 and buyers from z -0.75 outwards: both stay free.
+
+const CHARCOAL := Color(0.15, 0.16, 0.18)
+const DARK_STEEL := Color(0.27, 0.30, 0.35)
+const BRIGHT_STEEL := Color(0.78, 0.80, 0.83)
+const IRON := Color(0.09, 0.09, 0.11)
+const WEATHERED := Color(0.45, 0.48, 0.38)    ## greyed wood: a true brown turns red at dusk
+
+
+## Four corners anticlockwise as seen, a colour and a normal for each.
+static func _quad4(m: MeshBuilder, p: Array, c: Array, n: Array) -> void:
+	var base := m.verts.size()
+	for k in 4:
+		var v: Vector3 = p[k]
+		var col: Color = c[k]
+		m.verts.append(v)
+		m.normals.append(n[k])
+		m.colors.append(Color(col.r, col.g, col.b))
+		var flat: bool = absf((n[k] as Vector3).y) > 0.7
+		m.uvs.append(Vector2(v.x, v.z) / m._tile_m if flat else Vector2(v.x + v.z, -v.y) / m._tile_m)
+		m.uv2s.append(m._tile)
+	# a corner doubled up (the tip of a cone) needs one triangle only
+	if (p[2] as Vector3).distance_squared_to(p[3]) > 1e-10:
+		m.indices.append_array([base, base + 3, base + 2])
+	if (p[0] as Vector3).distance_squared_to(p[1]) > 1e-10:
+		m.indices.append_array([base, base + 2, base + 1])
+
+
+## Smooth cloth or sheet metal through a grid of points, rows[j][i], with a
+## colour at each point. Seen from the side where i runs right and j runs down.
+## `under` > 0 adds the back, that much darker.
+static func _sheet(m: MeshBuilder, rows: Array, cols: Array, under := 0.0) -> void:
+	var nj := rows.size()
+	var ni: int = rows[0].size()
+	var nrm: Array = []
+	for j in nj:
+		var r: Array = []
+		for i in ni:
+			var dx: Vector3 = rows[j][mini(i + 1, ni - 1)] - rows[j][maxi(i - 1, 0)]
+			var dz: Vector3 = rows[mini(j + 1, nj - 1)][i] - rows[maxi(j - 1, 0)][i]
+			r.append(dz.cross(dx).normalized())
+		nrm.append(r)
+	for j in nj - 1:
+		for i in ni - 1:
+			var at := [[j + 1, i], [j + 1, i + 1], [j, i + 1], [j, i]]
+			var p: Array = []
+			var c: Array = []
+			var n: Array = []
+			for q: Array in at:
+				p.append(rows[q[0]][q[1]])
+				c.append(cols[q[0]][q[1]])
+				n.append(nrm[q[0]][q[1]])
+			_quad4(m, p, c, n)
+			if under > 0.0:
+				var drop := Vector3(0, -0.006, 0)
+				_quad4(m, [p[1] + drop, p[0] + drop, p[3] + drop, p[2] + drop],
+					[c[1] * under, c[0] * under, c[3] * under, c[2] * under], [-n[1], -n[0], -n[3], -n[2]])
+
+
+## Turned shape about the upright axis through p: `prof` is (radius, height)
+## going up the outside, `cols` one colour for each step of it. `dent` pushes
+## one side in.
+static func _turned(m: MeshBuilder, p: Vector3, prof: Array, cols: Array, n: int, dent := 0.0) -> void:
+	for s in prof.size() - 1:
+		var a: Vector2 = prof[s]
+		var b: Vector2 = prof[s + 1]
+		var col: Color = cols[mini(s, cols.size() - 1)]
+		var slope := Vector2(b.y - a.y, a.x - b.x).normalized()
+		for k in n:
+			var pts: Array = []
+			var nrm: Array = []
+			var shade: Array = []
+			for q: Array in [[k + 1, a], [k, a], [k, b], [k + 1, b]]:
+				var ang: float = TAU * (int(q[0]) % n) / n
+				var dir := Vector3(cos(ang), 0, sin(ang))
+				var rad: Vector2 = q[1]
+				var r := rad.x * (1.0 - (dent if int(q[0]) % n == n * 3 / 4 and s > 0 and s < 3 else 0.0))
+				pts.append(p + dir * r + Vector3(0, rad.y, 0))
+				nrm.append((dir * slope.x + Vector3(0, slope.y, 0)).normalized())
+				shade.append(col)
+			_quad4(m, pts, shade, nrm)
+
+
+## Soft spots of another colour: (u, v, radius, strength) in the sheet's 0..1.
+static func _blotches(rng: RandomNumberGenerator, n: int, r0: float, r1: float) -> Array:
+	var out := []
+	for k in n:
+		out.append([rng.randf(), rng.randf(), rng.randf_range(r0, r1), rng.randf_range(0.5, 1.0)])
+	return out
+
+
+static func _blotch(list: Array, u: float, v: float) -> float:
+	var t := 0.0
+	for b: Array in list:
+		var d := Vector2(u - float(b[0]), v - float(b[1])).length() / float(b[2])
+		t = maxf(t, float(b[3]) * clampf(1.0 - d * d, 0.0, 1.0))
+	return t
+
+
+## Dark steel counter `w` wide and `h` high from z0 to z1: a thin bright rim
+## and a front sheet mottled with soft warm patches.
+static func _counter(m: MeshBuilder, w: float, h: float, z0: float, z1: float, nx: int, rng: RandomNumberGenerator) -> void:
+	var zc := (z0 + z1) * 0.5
+	var d := z1 - z0
+	m.box(Vector3(0, 0.035, zc + 0.02), Vector3(w - 0.14, 0.07, d - 0.1), IRON)
+	m.box(Vector3(0, (h - 0.04 + 0.07) * 0.5, zc), Vector3(w - 0.04, h - 0.11, d - 0.04), DARK_STEEL * 0.85)
+	var spots := _blotches(rng, 6, 0.14, 0.3)
+	var rows := []
+	var cols := []
+	for j in 5:
+		var v := j / 4.0
+		var r := []
+		var c := []
+		for i in nx + 1:
+			var u := float(i) / nx
+			r.append(Vector3((0.5 - u) * (w - 0.04), lerpf(h - 0.05, 0.07, v), z0 + 0.012))
+			var base := DARK_STEEL * (rng.randf_range(0.8, 1.22) * (1.18 - 0.35 * v))
+			c.append(base.lerp(Color(0.50, 0.49, 0.46), _blotch(spots, u, v) * 0.7))
+		rows.append(r)
+		cols.append(c)
+	_sheet(m, rows, cols)
+	# corner angles and the middle seam
+	for x: float in [-w * 0.5 + 0.035, w * 0.08, w * 0.5 - 0.035]:
+		_flat(m, Vector3(x, (h + 0.02) * 0.5, z0 + 0.006), 0.022, h - 0.12, DARK_STEEL * 1.45)
+	m.box(Vector3(0, h - 0.025, zc), Vector3(w, 0.05, d), DARK_STEEL * 1.25)
+	m.box(Vector3(0, h - 0.012, z0 - 0.004), Vector3(w + 0.01, 0.018, 0.014), BRIGHT_STEEL)
+	_flat(m, Vector3(0, h - 0.052, z0 - 0.002), w, 0.014, CHARCOAL)
+	_flat(m, Vector3(0, 0.09, z0 + 0.004), w - 0.04, 0.02, BRIGHT_STEEL * 0.6)
+
+
+## Height of a tarpaulin at x (side to side) and z: `ridge` along z = zr,
+## falling to `front` at z0 and `back` at z1, `lift` higher at +x.
+static func _tarp_y(x: float, z: float, half: float, z0: float, z1: float, front: float, ridge: float, back: float, lift: float) -> float:
+	var zr := lerpf(z0, z1, 0.55)
+	var y := lerpf(front, ridge, pow((z - z0) / (zr - z0), 0.8)) if z < zr else lerpf(ridge, back, (z - zr) / (z1 - zr))
+	var u := clampf((x + half) / (half * 2.0), 0.0, 1.0)
+	# slack between the poles, most along the loose front
+	var slack := sin(PI * u) * (0.02 + 0.09 * clampf((zr - z) / (zr - z0), 0.0, 1.0))
+	return y + lift * u - slack
+
+
+## A slack, patched tarpaulin with a drooping front edge.
+static func _tarp(m: MeshBuilder, half: float, z0: float, z1: float, front: float, ridge: float, back: float, lift: float, col: Color, nx: int, rng: RandomNumberGenerator) -> void:
+	var pale := _blotches(rng, 9, 0.07, 0.2)
+	for k in 4:
+		# wear along the front, where the sheet is handled and sunned
+		pale.append([(k + rng.randf()) / 4.0, rng.randf_range(0.1, 0.55), rng.randf_range(0.1, 0.17), 1.0])
+	var dim := _blotches(rng, 5, 0.15, 0.3)
+	const T := [0.0, 0.0, 0.28, 0.55, 1.0]
+	var rows := []
+	var cols := []
+	for j in T.size():
+		var t: float = T[j]
+		var r := []
+		var c := []
+		for i in nx + 1:
+			var u := float(i) / nx
+			var x := lerpf(-half, half, u)
+			var z := lerpf(z0, z1, t)
+			# creases: every other point stands proud
+			var y := _tarp_y(x, z, half, z0, z1, front, ridge, back, lift) + (0.022 if (i + j / 2) % 2 == 0 else -0.012) * (1.0 - 0.5 * t)
+			if i == 0 or i == nx:
+				y -= 0.07
+			if j == 0:
+				# the hanging edge: ragged, deeper in places
+				y -= 0.09 + 0.07 * absf(sin(u * 9.3 + 1.0)) + rng.randf_range(0.0, 0.04)
+				z -= 0.015
+				x += rng.randf_range(-0.02, 0.02)
+			r.append(Vector3(x, y, z))
+			var k := col * (rng.randf_range(0.88, 1.08) * (0.86 if j == 0 else 1.0))
+			k = k.lerp(col * 0.62, _blotch(dim, u, t))
+			c.append(k.lerp(Color(0.64, 0.68, 0.68), _blotch(pale, u, t) * rng.randf_range(0.6, 1.0)))
+		rows.append(r)
+		cols.append(c)
+	m.tile("cloth", Vector2(0.9, 0.9))
+	_sheet(m, rows, cols, 0.55)
+	m.tile()
+
+
+## A soft square pav sitting at p: brown top, cream sides.
+static func _bun(m: MeshBuilder, p: Vector3, s: float, yaw: float, rng: RandomNumberGenerator) -> void:
+	var crust := Color(0.66, 0.42, 0.14) * rng.randf_range(0.9, 1.12)
+	var crumb := Color(0.97, 0.88, 0.66)
+	var bs := Basis(Vector3.UP, yaw)
+	var rings := []
+	for lv: Vector2 in [Vector2(0.92, 0.0), Vector2(1.0, 0.38), Vector2(0.8, 0.63)]:
+		var ring := []
+		for k in 8:
+			var a := TAU * k / 8.0
+			var d := Vector3(cos(a), 0, sin(a)) * (0.6 if k % 2 == 1 else 0.52)
+			ring.append(p + bs * (d * s * lv.x + Vector3(0, s * lv.y, 0)))
+		rings.append(ring)
+	var cols := [crumb * 0.82, crumb.lerp(crust, 0.12), crust]
+	var out := [-0.1, 0.35, 1.2]
+	for l in 2:
+		for k in 8:
+			var q: Array = []
+			var c: Array = []
+			var n: Array = []
+			for at: Array in [[l, (k + 1) % 8], [l, k], [l + 1, k], [l + 1, (k + 1) % 8]]:
+				var v: Vector3 = rings[at[0]][at[1]]
+				q.append(v)
+				c.append(cols[at[0]])
+				var side := Vector3(v.x - p.x, 0, v.z - p.z).normalized()
+				n.append((side + Vector3(0, out[at[0]], 0)).normalized())
+			_quad4(m, q, c, n)
+	var top := p + Vector3(0, s * 0.71, 0)
+	for k in 4:
+		var a: Vector3 = rings[2][k * 2]
+		var b: Vector3 = rings[2][k * 2 + 1]
+		var c: Vector3 = rings[2][(k * 2 + 2) % 8]
+		var up := Vector3.UP
+		_quad4(m, [c, b, a, top], [crust, crust, crust, crust * 1.12], [up, up, up, up])
+
+
+## A small fried ball, centre p.
+static func _ball(m: MeshBuilder, p: Vector3, r: float, col: Color, n := 6) -> void:
+	_turned(m, p, [Vector2(0, -r * 0.6), Vector2(r * 0.95, -r * 0.3), Vector2(r, r * 0.2), Vector2(r * 0.6, r * 0.62), Vector2(0, r * 0.75)],
+		[col * 0.75, col * 0.9, col, col * 1.1], n)
+
+
+## Tiffin boxes waiting on a board: two rows of steel dabbas with dark bands.
+static func _tiffin_rack(m: MeshBuilder, p: Vector3, rng: RandomNumberGenerator) -> void:
+	for z: float in [-0.26, 0.26]:
+		for x: float in [-0.13, 0.13]:
+			m.box(p + Vector3(x, 0.14, z), Vector3(0.04, 0.28, 0.04), CHARCOAL)
+	m.tile("bark", Vector2(0.4, 0.4))
+	m.box(p + Vector3(0, 0.3, 0), Vector3(0.36, 0.04, 0.66), WEATHERED)
+	m.tile()
+	for i in 6:
+		var q := p + Vector3(-0.085 + 0.17 * (i / 3), 0.32, -0.205 + 0.205 * (i % 3))
+		var r := 0.078
+		var h := 0.085 * rng.randf_range(0.92, 1.08)
+		var steel := BRIGHT_STEEL * rng.randf_range(0.8, 0.95)
+		var prof := [Vector2(r, 0)]
+		var cols := []
+		for t in 3:
+			prof.append(Vector2(r, h * (t + 1) - 0.018))
+			prof.append(Vector2(r, h * (t + 1)))
+			cols.append_array([steel, CHARCOAL])
+		prof.append(Vector2(0, h * 3 + 0.024))
+		cols.append(steel * 1.1)
+		_turned(m, q, prof, cols, 6)
+		# the carrying loop
+		var top := h * 3 + 0.065
+		for s: float in [-1.0, 1.0]:
+			_strip(m, q + Vector3(s * r * 0.9, h * 2.6, 0), q + Vector3(s * r * 0.7, top, 0), 0.012, DARK_STEEL)
+		_strip(m, q + Vector3(-r * 0.7, top, 0), q + Vector3(r * 0.7, top, 0), 0.012, DARK_STEEL)
+
+
+## Vada pav stall of the reel: karahi, a pile of pav, chillies and chutney
+## under a sagging blue tarpaulin.
+static func _vada_pav(m: MeshBuilder, rng: RandomNumberGenerator) -> void:
+	var rack := rng.randf() < 1.0 / 3.0
+	_counter(m, 2.2, 0.95, -0.47, 0.33, 9, rng)
+	# four wooden posts and the rails the sheet lies over, higher at +x
+	var wood := WEATHERED
+	var tops := {}
+	m.tile("bark", Vector2(0.25, 0.8))
+	for x: float in [-1.16, 1.16]:
+		for z: float in [-0.52, 0.56]:
+			var y := _tarp_y(x, z, 1.36, -0.76, 0.68, 2.08, 2.46, 2.3, 0.24) - 0.06
+			tops[Vector2(x, z)] = Vector3(x, y - 0.03, z)
+			m.box(Vector3(x, y * 0.5, z), Vector3(0.065, y, 0.065), wood * (1.15 if z < 0.0 else 0.85))
+	for x: float in [-1.16, 1.16]:
+		m.beam(tops[Vector2(x, -0.52)], tops[Vector2(x, 0.56)], 0.045, wood * 0.6)
+	m.beam(tops[Vector2(-1.16, 0.56)], tops[Vector2(1.16, 0.56)], 0.05, wood * 0.6)
+	m.tile()
+	_tarp(m, 1.36, -0.76, 0.68, 2.08, 2.46, 2.3, 0.24, Color(0.12, 0.35, 0.74), 10, rng)
+
+	# karahi on its burner: golden oil and vadas
+	var k := Vector3(0.34, 0.95, 0.05)
+	m.box(k + Vector3(0, 0.035, 0), Vector3(0.3, 0.07, 0.3), IRON * 1.6)
+	_turned(m, k + Vector3(0, 0.07, 0), [Vector2(0.13, 0), Vector2(0.11, 0.035)], [Color(1.0, 0.62, 0.12)], 6)
+	var b := k + Vector3(0, 0.085, 0)
+	_turned(m, b, [Vector2(0.07, 0), Vector2(0.21, 0.035), Vector2(0.29, 0.11), Vector2(0.32, 0.19), Vector2(0.292, 0.19), Vector2(0.27, 0.14)],
+		[IRON, IRON * 1.2, IRON * 1.4, Color(0.40, 0.40, 0.43), IRON * 1.1], 11)
+	_turned(m, b, [Vector2(0.272, 0.142), Vector2(0, 0.146)], [Color(0.93, 0.62, 0.10)], 11)
+	for i in 6:
+		var a := i * 2.39996
+		var r := 0.05 + 0.032 * i
+		_ball(m, b + Vector3(cos(a) * r, 0.158, sin(a) * r * 0.9), 0.052, Color(0.90, 0.60, 0.14) * rng.randf_range(0.85, 1.1), 4)
+	for i in 6:
+		var a := rng.randf() * TAU
+		var r := rng.randf_range(0.06, 0.24)
+		var q := b + Vector3(cos(a) * r, 0.149, sin(a) * r)
+		var s := rng.randf_range(0.014, 0.028)
+		m.face(q + Vector3(s, 0, 0), q + Vector3(0, 0, -s), q + Vector3(-s, 0, 0), q + Vector3(0, 0, s), Color(1.0, 0.86, 0.45))
+	for s: float in [-1.0, 1.0]:
+		var e := b + Vector3(s * 0.31, 0.175, 0)
+		var out := e + Vector3(s * 0.07, 0.05, 0)
+		m.beam(e + Vector3(0, 0, -0.06), out + Vector3(0, 0, -0.045), 0.02, IRON * 1.5)
+		m.beam(out + Vector3(0, 0, -0.045), out + Vector3(0, 0, 0.045), 0.02, IRON * 1.5)
+		m.beam(out + Vector3(0, 0, 0.045), e + Vector3(0, 0, 0.06), 0.02, IRON * 1.5)
+
+	# pav piled on a steel tray, front left as the buyer sees it
+	var t := Vector3(0.86, 0.95, -0.24)
+	m.box(t + Vector3(0, 0.008, 0), Vector3(0.45, 0.016, 0.34), BRIGHT_STEEL * 0.75)
+	for spot: Vector3 in [Vector3(-1, 0, -0.5), Vector3(0, 0, -0.5), Vector3(1, 0, -0.5), Vector3(-1, 0, 0.5), Vector3(0, 0, 0.5), Vector3(1, 0, 0.5),
+			Vector3(-0.5, 1, 0), Vector3(0.5, 1, 0), Vector3(0, 2, 0)]:
+		_bun(m, t + Vector3(spot.x * 0.14, 0.016 + spot.y * 0.086, spot.z * 0.148), 0.134, rng.randf_range(-0.12, 0.12), rng)
+
+	# a tray of green chillies
+	var c := Vector3(-0.04, 0.95, -0.27)
+	m.box(c + Vector3(0, 0.02, 0), Vector3(0.36, 0.04, 0.26), DARK_STEEL * 1.3)
+	for i in 9:
+		var q := c + Vector3(rng.randf_range(-0.11, 0.11), 0.048 + 0.05 * (1.0 - i / 14.0) * rng.randf(), rng.randf_range(-0.08, 0.08))
+		var a := rng.randf_range(-0.8, 0.8)
+		var d := Vector3(cos(a), 0, sin(a)) * 0.065
+		var g := Color(0.22, 0.52, 0.09) * rng.randf_range(0.75, 1.3)
+		var mid := q + Vector3(0, 0.018, 0)
+		_limb(m, q - d, mid, 0.008, 0.017, g, 3)
+		_limb(m, mid, q + d, 0.017, 0.003, g * 1.1, 3)
+	# green chutney in a steel bowl
+	var g := Vector3(0.3, 0.95, -0.34)
+	_turned(m, g, [Vector2(0.055, 0), Vector2(0.1, 0.075), Vector2(0.088, 0.078), Vector2(0.08, 0.055), Vector2(0, 0.058)],
+		[BRIGHT_STEEL * 0.8, BRIGHT_STEEL, BRIGHT_STEEL * 0.6, Color(0.36, 0.55, 0.10)], 6)
+	# newspaper to wrap them in
+	for i in 4:
+		m.box(Vector3(-0.53 + rng.randf_range(-0.01, 0.01), 0.963 + i * 0.026, -0.24 + rng.randf_range(-0.01, 0.01)), Vector3(0.28, 0.024, 0.24),
+			Color(0.88, 0.87, 0.82) * (1.0 if i % 2 == 0 else 0.76), Basis(Vector3.UP, rng.randf_range(-0.07, 0.07)))
+	for i in 4:
+		var ln := Vector3(-0.54, 1.056, -0.3 + i * 0.04)
+		m.face(ln + Vector3(-0.1, 0, 0.006), ln + Vector3(0.1, 0, 0.006), ln + Vector3(0.1, 0, -0.006), ln + Vector3(-0.1, 0, -0.006), Color(0.35, 0.36, 0.38))
+	# two tall steel canisters
+	for spec: Vector3 in [Vector3(-0.66, 0.095, 0.36), Vector3(-0.88, 0.08, 0.27)]:
+		var r := spec.y
+		var h := spec.z
+		var at := Vector3(spec.x, 0.95, 0.1)
+		_turned(m, at, [Vector2(r, 0), Vector2(r, h * 0.3), Vector2(r * 1.06, h * 0.34), Vector2(r, h * 0.38), Vector2(r, h * 0.92), Vector2(r * 1.06, h), Vector2(0, h * 1.05)],
+			[BRIGHT_STEEL * 0.82, BRIGHT_STEEL, BRIGHT_STEEL * 0.7, BRIGHT_STEEL * 0.9, BRIGHT_STEEL * 0.55, BRIGHT_STEEL], 6)
+	if rack:
+		_tiffin_rack(m, Vector3(-1.44, 0.0, -0.06), rng)
+
+
+## Tea stall: a small counter, kettle and pot on the flame, glasses of tea,
+## biscuit jars, a bench and an old tarp roped back on two posts.
+static func _chai(m: MeshBuilder, rng: RandomNumberGenerator) -> void:
+	_counter(m, 1.4, 0.9, -0.38, 0.3, 6, rng)
+	# two poles at the back; the sheet reaches forward, held up by ropes
+	var wood := WEATHERED * 0.92
+	m.tile("bark", Vector2(0.25, 0.8))
+	for x: float in [-0.74, 0.74]:
+		m.box(Vector3(x, 1.24, 0.44), Vector3(0.06, 2.48, 0.06), wood)
+	m.beam(Vector3(-0.78, 2.1, 0.41), Vector3(0.78, 2.17, 0.41), 0.045, wood * 0.7)
+	m.tile()
+	var old := Color(0.34, 0.45, 0.58)
+	_tarp(m, 0.88, -0.58, 0.62, 1.99, 2.25, 2.14, 0.08, old, 7, rng)
+	var rope := Color(0.72, 0.64, 0.45)
+	for x: float in [-1.0, 1.0]:
+		var y := _tarp_y(0.86 * x, -0.58, 0.88, -0.58, 0.62, 1.99, 2.25, 2.14, 0.08) - 0.07
+		m.beam(Vector3(0.86 * x, y, -0.57), Vector3(0.74 * x, 2.46, 0.43), 0.012, rope)
+	# the spare end rolled up and tied to one pole
+	m.tile("tarp", Vector2(0.5, 0.5))
+	_limb(m, Vector3(0.8, 1.35, 0.43), Vector3(0.79, 1.75, 0.43), 0.03, 0.085, old * 0.8, 6)
+	_limb(m, Vector3(0.79, 1.75, 0.43), Vector3(0.79, 2.16, 0.43), 0.085, 0.05, old * 0.95, 6)
+	m.tile()
+	_limb(m, Vector3(0.794, 1.72, 0.43), Vector3(0.793, 1.76, 0.43), 0.092, 0.092, rope, 6)
+
+	# stove with two rings, the pot and the kettle
+	m.box(Vector3(0.36, 0.93, 0.03), Vector3(0.56, 0.06, 0.3), IRON * 1.5)
+	for x: float in [0.23, 0.5]:
+		_turned(m, Vector3(x, 0.96, 0.03), [Vector2(0.095, 0), Vector2(0.075, 0.035)], [Color(1.0, 0.60, 0.10)], 6)
+		m.box(Vector3(x, 0.93, -0.125), Vector3(0.03, 0.03, 0.015), BRIGHT_STEEL)
+	_flat(m, Vector3(0.36, 0.93, -0.124), 0.09, 0.02, Color(1.0, 0.5, 0.08))
+	var p := Vector3(0.5, 0.99, 0.03)
+	_turned(m, p, [Vector2(0.09, 0), Vector2(0.13, 0.04), Vector2(0.122, 0.17), Vector2(0.135, 0.19), Vector2(0.11, 0.188), Vector2(0, 0.17)],
+		[BRIGHT_STEEL * 0.6, BRIGHT_STEEL * 0.85, BRIGHT_STEEL, BRIGHT_STEEL * 0.5, Color(0.62, 0.36, 0.16)], 10, 0.2)
+	var q := Vector3(0.21, 0.99, 0.03)
+	var al := Color(0.70, 0.72, 0.76)
+	_turned(m, q, [Vector2(0.08, 0), Vector2(0.11, 0.05), Vector2(0.095, 0.12), Vector2(0.05, 0.15), Vector2(0.025, 0.155), Vector2(0, 0.18)],
+		[al * 0.7, al, al * 1.1, al * 0.8, IRON], 6)
+	_limb(m, q + Vector3(-0.08, 0.05, 0), q + Vector3(-0.17, 0.155, -0.02), 0.026, 0.012, al * 0.9, 5)
+	for s: Array in [[Vector3(-0.065, 0.12, 0), Vector3(-0.04, 0.23, 0)], [Vector3(-0.04, 0.23, 0), Vector3(0.05, 0.23, 0)], [Vector3(0.05, 0.23, 0), Vector3(0.08, 0.11, 0)]]:
+		m.beam(q + s[0], q + s[1], 0.018, IRON)
+
+	# six small glasses of tea
+	m.box(Vector3(-0.22, 0.906, -0.25), Vector3(0.54, 0.012, 0.13), BRIGHT_STEEL * 0.75)
+	for i in 6:
+		var at := Vector3(-0.44 + i * 0.088, 0.912, -0.25 + 0.012 * (i % 2))
+		var tea := Color(0.66, 0.36, 0.13) * rng.randf_range(0.92, 1.1)
+		_turned(m, at, [Vector2(0.023, 0), Vector2(0.031, 0.075), Vector2(0.034, 0.096), Vector2(0, 0.084)],
+			[tea, Color(0.80, 0.84, 0.82), tea * 1.15], 5)
+	# two jars of biscuits
+	for i in 2:
+		var at := Vector3(-0.5 + i * 0.22, 0.9, 0.08 - 0.03 * i)
+		var bis := Color(0.83, 0.60, 0.28) if i == 0 else Color(0.72, 0.45, 0.20)
+		var glass := Color(0.70, 0.80, 0.80)
+		_turned(m, at, [Vector2(0.088, 0), Vector2(0.092, 0.07), Vector2(0.092, 0.2), Vector2(0.062, 0.235), Vector2(0.068, 0.265), Vector2(0, 0.272)],
+			[bis * 0.8, bis, glass, Color(0.82, 0.14, 0.10), Color(0.90, 0.20, 0.12)], 6)
+		# the shine of the glass
+		_flat(m, at + Vector3(0.045, 0.12, -0.091), 0.01, 0.17, Color(0.96, 0.98, 0.96))
+
+	# a low bench for the drinkers
+	m.tile("bark", Vector2(0.4, 0.4))
+	var bench := WEATHERED
+	m.box(Vector3(-1.04, 0.43, -0.08), Vector3(0.28, 0.05, 0.92), bench)
+	for z: float in [-0.46, 0.30]:
+		for x: float in [-1.14, -0.94]:
+			m.box(Vector3(x, 0.2, z), Vector3(0.045, 0.41, 0.045), bench * 0.7)
+	m.beam(Vector3(-1.04, 0.18, -0.46), Vector3(-1.04, 0.18, 0.30), 0.035, bench * 0.6)
+	m.tile()

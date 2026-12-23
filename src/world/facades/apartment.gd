@@ -15,6 +15,7 @@ const BANDS := 2            ## balconies running the whole front
 
 static func build(f: Facade) -> void:
 	var s := _shape(f)
+	f.dress_sides(f.h)
 	var fh := Facade.FLOOR_H
 	var det := f.detail
 	var out: float = s.out

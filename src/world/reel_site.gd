@@ -2,8 +2,8 @@ class_name ReelSite
 extends Node3D
 ## Stands the painted reel lane (ReelLane) in the real map, a block east of the
 ## Girgaon maidan. The "clear" rectangle in data/map/areas.json keeps generated
-## buildings off it. The lane loads when the player comes near, and the light
-## fades from the city's golden hour to LaneLight on the way in.
+## buildings off it. The lane loads when the player comes near, and the sun
+## turns to the reel's side on the way in.
 
 ## Lane origin (the reel camera's foot) in the world, and the lane's yaw. The
 ## yaw keeps LaneLight's sun within 20 degrees of the city's.
@@ -12,6 +12,8 @@ const YAW := deg_to_rad(274.0)
 ## Lane-space ground of the site: x, z, width, depth (as SITE in build_lane.py).
 const RECT := Rect2(-14, -50, 36, 54)
 const LOAD_R := 150.0
+const WARM_R := 260.0              ## its files start loading in the background
+const MUST_R := 60.0               ## nearer than this, finish loading at once
 const FREE_R := 190.0
 const FADE_M := 22.0
 
@@ -29,7 +31,8 @@ const SOLIDS := [
 
 var lane: ReelLane
 var light: LaneLight
-var _tick := 0
+var _warming: Array[String] = []   ## files still loading in the background
+var _held: Array[Resource] = []    ## loaded files, kept until the lane has them
 
 
 func _ready() -> void:
@@ -41,9 +44,9 @@ static func site_transform() -> Transform3D:
 	return Transform3D(Basis(Vector3.UP, YAW), ORIGIN)
 
 
-## Give the site the city's light so it can fade it.
-func use_light(sun: DirectionalLight3D, env: Environment, grade: ShaderMaterial) -> void:
-	light = LaneLight.new(sun, env, grade, Basis(Vector3.UP, YAW))
+## Give the site the city's sun so it can turn it.
+func use_light(sun: DirectionalLight3D) -> void:
+	light = LaneLight.new(sun, Basis(Vector3.UP, YAW))
 
 
 ## Metres from a world point to the site's ground, 0 inside.
@@ -55,13 +58,38 @@ static func distance_to(p: Vector3) -> float:
 
 func update_focus(p: Vector3) -> void:
 	var d := distance_to(p)
-	if lane == null and d < LOAD_R:
+	if lane == null and d < WARM_R and d >= LOAD_R and _warming.is_empty() and _held.is_empty():
+		_warm()
+	_take_warm()
+	if lane == null and d < LOAD_R and (_warming.is_empty() or d < MUST_R):
 		_load_lane()
+		_warming.clear()
+		_held.clear()
 	elif lane != null and d > FREE_R:
 		lane.queue_free()
 		lane = null
 	if light != null:
 		light.blend(1.0 - smoothstep(0.0, FADE_M, d) if lane != null else 0.0)
+
+
+## Reading the lane's files takes about a quarter of a second, so it is done on
+## a thread while the player is still a street away.
+func _warm() -> void:
+	for dir: String in [PaintedMesh.DIR, PaintedMesh.DIR + "cast/"]:
+		for f in ResourceLoader.list_directory(dir):
+			if (f.ends_with(".res") or f.ends_with(".png")) and not f.begins_with("beyond"):
+				if ResourceLoader.load_threaded_request(dir + f) == OK:
+					_warming.append(dir + f)
+
+
+func _take_warm() -> void:
+	for f: String in _warming.duplicate():
+		if ResourceLoader.load_threaded_get_status(f) != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			var r := ResourceLoader.load_threaded_get(f)
+			if r:
+				_held.append(r)
+			_warming.erase(f)
+			return                           # one a frame
 
 
 func _load_lane() -> void:

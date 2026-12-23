@@ -109,7 +109,7 @@ func test_train_stops_centred_on_the_platform():
 func test_buses_reach_stops_and_open_doors():
 	var traffic := RoadTraffic.new()
 	add_child_autofree(traffic)
-	traffic.setup(0, 0, 0, 1, Vector3(1200, 0, 2600))
+	traffic.setup(0, 0, 0, 1, Vector3(1200, 0, 4200))
 	var bs := BusService.new()
 	add_child_autofree(bs)
 	bs.setup(traffic)

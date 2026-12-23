@@ -10,6 +10,8 @@ extends SceneTree
 ##   ... -- --out=/tmp/areas --type=art_deco --areas=marine_drive
 ## Props: every tree and stall of AreaProps in two rows.
 ##   ... -- --out=/tmp/areas --type=props
+##   ... --type=sea_fort --size=40,30,2,0       (one building: w, d, floors, yard)
+##   ... -- --out=/tmp/areas --at=967,1300,20    (the road nearest a spot: both ways, and from 20 m up)
 ##   ... -- --out=/tmp/areas --special=theatre   (a one-off building, in place)
 
 var _frame := 0
@@ -31,6 +33,10 @@ class Cfg:
 	var far_plane := 420.0
 
 
+var _size := PackedFloat64Array()
+var _spots: Array[PackedFloat64Array] = []
+
+
 func _init() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--out="):
@@ -41,6 +47,10 @@ func _init() -> void:
 			_areas = a.substr(8).split(",")
 		if a.begins_with("--type="):
 			_type = a.substr(7)
+		if a.begins_with("--size="):
+			_size = a.substr(7).split_floats(",")
+		if a.begins_with("--at="):
+			_spots.append(a.substr(5).split_floats(","))
 		if a.begins_with("--special="):
 			_special(a.substr(10))
 	if _areas.is_empty():
@@ -55,17 +65,43 @@ func _init() -> void:
 	_cam.fov = 62
 	_cam.far = cfg.far_plane
 	_root.add_child(_cam)
+	for v in _spots:
+		_at(v)
 	if not _shots.is_empty():
-		pass      # --special
+		pass      # --at, --special
 	elif _type == "":
 		_pick_streets()
 	elif _type == "props":
 		_shots.append(["props_trees", Vector3(0, 4.5, 26), Vector3(0, 4.5, 0), "trees"])
 		_shots.append(["props_stalls", Vector3(0, 2.6, 13), Vector3(0, 1.0, 0), "stalls"])
+	elif not _size.is_empty():
+		var w := _size[0]
+		var h := _size[2] * BlockGenerator.FLOOR_H
+		var far := maxf(w * 0.75, h * 0.8) + 9.0
+		_shots.append([_type + "_front", Vector3(0, 3, far), Vector3(0, h * 0.42, 0), _areas[0]])
+		_shots.append([_type + "_corner", Vector3(-w * 0.8 - 5.0, 1.8, w * 0.3 + 9.0), Vector3(0, h * 0.4, -_size[1] * 0.3), _areas[0]])
+		_shots.append([_type + "_high", Vector3(w * 0.9, h + 10.0, far * 0.8), Vector3(0, h * 0.4, -_size[1] * 0.4), _areas[0]])
 	else:
 		for id in _areas:
 			_shots.append(["%s_%s_front" % [_type, id], Vector3(0, 9, 46), Vector3(0, 8, 0), id])
 			_shots.append(["%s_%s_corner" % [_type, id], Vector3(-34, 1.7, 13), Vector3(0, 6.5, -1), id])
+
+
+## The road nearest a spot, looking along it both ways, with the skyline.
+func _at(v: PackedFloat64Array) -> void:
+	var map := MapData.get_map()
+	var r := map.nearest_road(Vector3(v[0], 0, v[1]), 150.0)
+	var id := map.area_id(v[0], v[1])
+	var tag := "at_%d_%d" % [int(v[0]), int(v[1])]
+	for k: float in [1.0, -1.0]:
+		var to: Vector3 = r.pos + r.dir * k * 45.0
+		_shots.append([tag + ("_a" if k > 0.0 else "_b"), r.pos + Vector3(0, 1.9, 0), to + Vector3(0, 4.2, 0), id])
+		if v.size() > 2:
+			_shots.append([tag + ("_a_high" if k > 0.0 else "_b_high"), r.pos + Vector3(0, v[2], 0), to + Vector3(0, v[2] * 0.6, 0), id])
+	var sky := LandmarkLayer.new()
+	sky.month = 12
+	sky.camera = _cam
+	_root.add_child(sky)
 
 
 ## A one-off building where it stands: from across the street, from along the
@@ -203,7 +239,7 @@ func _lineup(id: String) -> void:
 	g.quad(-80, -60, 80, 80, -0.02, Color(0.55, 0.54, 0.54))
 	_add(g, WorldMaterials.world())
 	var x := -48.0
-	for k in 5:
+	for k in (5 if _size.is_empty() else 1):
 		var bd := BlockGenerator.Building.new()
 		var rng := RandomNumberGenerator.new()
 		rng.seed = 100 + k * 77
@@ -214,6 +250,12 @@ func _lineup(id: String) -> void:
 		var fl: Array = ar.floors.get(_type, [2, 4])
 		bd.floors = rng.randi_range(int(fl[0]), int(fl[1]))
 		bd.yard = float(ar.compound.get(_type, 0.0))
+		if not _size.is_empty():
+			bd.width = _size[0]
+			bd.depth = _size[1]
+			bd.floors = int(_size[2])
+			bd.yard = _size[3]
+			x = -bd.width * 0.5
 		bd.xf = Transform3D(Basis.IDENTITY, Vector3(x + bd.width * 0.5, 0, -bd.yard))
 		x += bd.width
 		var s := MeshBuilder.new()

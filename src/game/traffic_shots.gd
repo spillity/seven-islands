@@ -6,8 +6,8 @@ extends Node
 ##   xvfb-run -a godot --path . --rendering-driver opengl3 --resolution 1280x720 -- \
 ##       --new-game --traffic-shots=/tmp/traffic
 
-const SPOTS := [["fort", Vector3(1856, 0, 3652)], ["colaba", Vector3(1700, 0, 4700)],
-	["girgaon", Vector3(1300, 0, 2600)], ["mill", Vector3(1500, 0, 1000)]]
+const SPOTS := [["fort", Vector3(1856, 0, 5252)], ["colaba", Vector3(1700, 0, 6300)],
+	["girgaon", Vector3(1300, 0, 4200)], ["mill", Vector3(1500, 0, 2600)]]
 
 var out := "/tmp/traffic"
 var world: Node

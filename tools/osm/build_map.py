@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Builds the game's South Bombay map from the OpenStreetMap extract.
 
-Reads data/osm/{roads,features}.json and writes:
+Reads data/osm/{roads,features}[_<part>].json[.gz] and writes:
   data/map/map.json    road graph, rail, stations and place anchors (game metres)
   data/map/ground.bin  ground classes at GROUND_RES m per pixel (see CLASSES):
                        u32 width, u32 height, then gzip of width*height bytes
@@ -15,6 +15,8 @@ junctions closer than MERGE_R are merged. North is -Z, east is +X.
 Map data (c) OpenStreetMap contributors, ODbL 1.0. See data/osm/LICENSE.txt.
 Usage: python3 tools/osm/build_map.py
 """
+import glob
+import gzip
 import json
 import math
 import os
@@ -30,7 +32,8 @@ OUT = os.path.join(ROOT, "data", "map")
 
 SCALE = 0.5                 # game metres per real metre
 LAT0, LON0 = 18.94, 72.83   # projection centre
-CROP = (18.893, 72.800, 18.998, 72.860)   # south, west, north, east
+CROP = (18.893, 72.800, 19.02694, 72.860)  # south, west, north, east. The game's z
+                            # counts from the north edge: 18.998 moved every z by 1600
 MARGIN = 150.0              # game metres of sea around the crop
 GROUND_RES = 2.0            # game metres per ground pixel
 MERGE_R = 7.0               # junctions closer than this merge
@@ -41,7 +44,7 @@ FOOT = 2.6                  # footpath width each side of a road
 # story districts by latitude band, north to south (month the district opens)
 DISTRICTS = [("mill", 9, 18.968, 90.0), ("girgaon", 6, 18.942, 18.968), ("fort", 7, 18.925, 18.942), ("colaba", 8, 0.0, 18.925)]
 STYLES = ["chawl", "art_deco", "colonial", "shop_house", "mill", "tower", "timber", "office", "apartment", "cottage",
-          "theatre", "twin_towers", "cottage_lane"]
+          "theatre", "twin_towers", "cottage_lane", "chawl_block", "koli_house", "sea_fort", "ribbed_tower"]
 AREAS = os.path.join(ROOT, "data", "map", "areas.json")   # what each area looks like
 AREA_RES = 20.0             # game metres per area grid square
 
@@ -84,6 +87,8 @@ ANCHORS = {
     "byculla": (18.9770, 72.8330),
     "mills": (18.9950, 72.8290),             # Lower Parel mills
     "malabar_hill": (18.9530, 72.8030),
+    "worli_seaface": (19.0060, 72.8155),
+    "worli_village": (19.0205, 72.8168),
 }
 
 
@@ -93,9 +98,22 @@ def project(lat, lon):
     return x * SCALE, z * SCALE
 
 
+def load_osm(name):
+    """data/osm/<name>.json plus any later download <name>_<part>.json.gz.
+    A way in both is taken from the later one."""
+    els = {}
+    for el in json.load(open(os.path.join(OSM, name + ".json")))["elements"]:
+        els[(el["type"], el["id"])] = el
+    for path in sorted(glob.glob(os.path.join(OSM, name + "_*.json.gz"))):
+        with gzip.open(path, "rt", encoding="utf-8") as f:
+            for el in json.load(f)["elements"]:
+                els[(el["type"], el["id"])] = el
+    return list(els.values())
+
+
 def main():
-    roads = json.load(open(os.path.join(OSM, "roads.json")))["elements"]
-    feats = json.load(open(os.path.join(OSM, "features.json")))["elements"]
+    roads = load_osm("roads")
+    feats = load_osm("features")
     s, w, n, e = CROP
     x0, z0 = project(n, w)
     x1, z1 = project(s, e)
@@ -343,7 +361,8 @@ def main():
     c0 = pix((MARGIN, MARGIN))
     c1 = pix((size[0] - MARGIN, size[1] - MARGIN))
     dr.rectangle([c0[0] - 1, c0[1] - 1, c1[0] + 1, c1[1] + 1], outline=BARRIER, width=2)
-    seeds = [(18.930, 72.801), (18.894, 72.830), (18.900, 72.858), (18.990, 72.801)]
+    seeds = [(18.930, 72.801), (18.894, 72.830), (18.900, 72.858), (18.990, 72.801), (19.012, 72.801), (19.0255, 72.812),
+             (19.0262, 72.826)]
     for la, lo in seeds:
         sp = pix(P({"lat": la, "lon": lo}))
         sp = (int(sp[0]), int(sp[1]))
@@ -394,6 +413,8 @@ def main():
     # map has no fake coast; the game walls them off instead
     print("ground", W, "x", H, "sea %.0f%%" % (100.0 * (a == 0).mean()), file=sys.stderr)
 
+    open_sea_side(a, out_edges, streets, P)
+
     # roads only where there is land
     def on_land(p):
         x, z = int(p[0] / GROUND_RES), int(p[1] / GROUND_RES)
@@ -412,8 +433,9 @@ def main():
         rd.line(pts, fill=7, width=max(1, int(round(ed["w"] / GROUND_RES))), joint="curve")
     r = np.array(rimg)
     landish = a != CLASSES["sea"]
-    a[(r == 8) & landish & (a != CLASSES["water"])] = CLASSES["walk"]
-    a[(r == 7) & landish & (a != CLASSES["water"])] = CLASSES["road"]
+    # a street over a canal is a low bridge: solid ground, the water stops at it
+    a[(r == 8) & landish] = CLASSES["walk"]
+    a[(r == 7) & landish] = CLASSES["road"]
 
     # sea front promenade: land within 18 m of the sea and beside a major road
     mimg = Image.new("L", (W, H), 0)
@@ -481,7 +503,6 @@ def main():
                    "areas": {"res": AREA_RES, "w": area_grid.shape[1], "h": area_grid.shape[0], "ids": [r["id"] for r in areas],
                              "rows": ["".join(chr(65 + v) for v in row) for row in area_grid]},
                    "buildings": buildings}, f, separators=(",", ":"))
-    import gzip
     import struct
     with open(os.path.join(OUT, "ground.bin"), "wb") as f:
         f.write(struct.pack("<II", W, H))
@@ -680,6 +701,30 @@ def part_roads(nodes, edges):
             nodes[n] = [round(float(c), 2) for c in (P0[q[0]] + D[q[0]])]
     for ed in edges:
         ed["pts"][0], ed["pts"][-1] = list(nodes[ed["a"]]), list(nodes[ed["b"]])
+
+
+def open_sea_side(a, edges, streets, P):
+    """Sea right up to the sea wall beside the `sea_side` roads of areas.json:
+    whatever lies further west (new land, a motorway on it) is water, so the
+    drive looks the way people know it. `walk` is the promenade's width."""
+    for sp in json.load(open(AREAS)).get("sea_side", []):
+        st = streets.get(sp["street"])
+        z0, z1 = P({"lat": sp["north"], "lon": LON0})[1], P({"lat": sp["south"], "lon": LON0})[1]
+        for gz in range(int(z0 / GROUND_RES), int(z1 / GROUND_RES)):
+            z = (gz + 0.5) * GROUND_RES
+            west = None
+            for ed in edges:
+                if ed["st"] != st:
+                    continue
+                for p, q in zip(ed["pts"], ed["pts"][1:]):
+                    if p[1] != q[1] and min(p[1], q[1]) <= z <= max(p[1], q[1]):
+                        x = p[0] + (q[0] - p[0]) * (z - p[1]) / (q[1] - p[1])
+                        # the road may run at a slant: measure across it
+                        slant = math.dist(p, q) / abs(q[1] - p[1])
+                        x -= (ed["w"] * 0.5 + FOOT + sp["walk"]) * min(slant, 2.0)
+                        west = x if west is None else min(west, x)
+            if west is not None:
+                a[gz, :max(0, int(west / GROUND_RES))] = CLASSES["sea"]
 
 
 def load_specials(P):
@@ -935,6 +980,27 @@ def place_buildings(a, edges, areas, area_grid, specials=()):
                 t += ww
                 if rnd.random() > ar["join"]:
                     t += rnd.uniform(1.6, 4.5)
+    # villages: small houses packed close behind the front row, all drawn in
+    # full because their lanes run right past them
+    step = 9.5
+    for j in range(int(H * GROUND_RES / step)):
+        for i in range(int(W * GROUND_RES / step)):
+            cx, cz = (i + 0.5) * step, (j + 0.5) * step
+            ar = area_at(cx, cz)
+            if not ar.get("packed"):
+                continue
+            cx, cz = cx + rnd.uniform(-1, 1), cz + rnd.uniform(-1, 1)
+            yaw = rnd.choice([0.0, math.pi * 0.5, math.pi, -math.pi * 0.5]) + rnd.uniform(-0.12, 0.12)
+            bx, bz = math.cos(yaw), -math.sin(yaw)
+            nx, nz = -math.sin(yaw), -math.cos(yaw)
+            for w, d in ((7.6, 7.0), (6.0, 6.0)):
+                fx, fz = cx - nx * d / 2, cz - nz * d / 2
+                got = ok_rect(fx, fz, bx, bz, w, d)
+                if got:
+                    for c in got:
+                        occ[c] = True
+                    add(fx, fz, yaw, w, d, pick(rnd, ar["mix"]), ar, 0.0)
+                    break
     # back rows: fill block interiors so no street looks onto empty ground.
     # Each faces away from the nearest taken frontage, on a 16 m lattice.
     step = 16.0

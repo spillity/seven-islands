@@ -2,7 +2,7 @@ extends GutTest
 ## The areas of the city: rules, joined walls that stay off the footpath,
 ## and the budget of the busiest streets.
 
-const BUSIEST := Vector2i(8, 12)      ## old bazaar cell with the most detail
+const BUSIEST := Vector2i(8, 20)      ## old bazaar cell with the most detail
 
 
 func test_every_area_is_on_the_map_with_full_rules():
@@ -56,7 +56,7 @@ func test_footpaths_are_not_inside_buildings():
 
 func test_one_off_buildings_stand_once():
 	var map := MapData.get_map()
-	for style in ["theatre", "twin_towers", "cottage_lane"]:
+	for style in ["theatre", "twin_towers", "cottage_lane", "ribbed_tower"]:
 		var n := 0
 		for b: Array in map.buildings:
 			if CityCell.STYLE_NAMES[int(b[6])] == style:

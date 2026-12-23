@@ -12,8 +12,17 @@ shader_type spatial;
 //    windows, chipped paint and rust near the sills, all in model space so it
 //    sticks to the car as it drives
 //  - tyres: dusty sidewalls, a rubber sheen
+//  - DAMAGED (VehicleDamage compiles this same file with it defined, only for
+//    vehicles that have been hit): dents, crumpled panels, scraped paint,
+//    dead lights and soot
 render_mode cull_back, diffuse_lambert, specular_schlick_ggx;
 #include "res://src/art/env_reflect.gdshaderinc"
+#ifdef DAMAGED
+#include "res://src/art/dents.gdshaderinc"
+uniform float soot = 0.0;           // 0..1, burnt paint over the engine
+uniform vec3 engine_at = vec3(0.0, 0.8, -1.4);
+varying float v_dmg;
+#endif
 
 instance uniform float wear = 0.45;
 uniform float coat = 0.85;
@@ -44,6 +53,11 @@ void vertex() {
 	COLOR.rgb = mix(srgb_to_linear(COLOR.rgb), COLOR.rgb, lift);
 	v_obj = VERTEX;
 	v_obj_n = NORMAL;
+#ifdef DAMAGED
+	float hurt_here;
+	VERTEX = dent(VERTEX, hurt_here);
+	v_dmg = hurt_here;
+#endif
 }
 
 void fragment() {
@@ -88,6 +102,30 @@ void fragment() {
 		alb = mix(alb, grime_col, grime * 0.4);
 		rough = mix(rough, 0.9, grime * 0.5);
 	}
+	float glow = UV2.x;
+#ifdef DAMAGED
+	float hurt = clamp(v_dmg, 0.0, 1.0);
+	// bent sheet metal catches the light in flat facets
+	vec3 facet = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
+	NORMAL = normalize(mix(NORMAL, facet, smoothstep(0.05, 0.5, hurt) * 0.65));
+	if (UV2.x > 0.01) {
+		glow *= 1.0 - smoothstep(0.12, 0.25, hurt);            // smashed lamp
+		alb *= mix(1.0, 0.22, smoothstep(0.12, 0.25, hurt));
+	} else if (paint) {
+		// paint scraped to primer and bare metal, darkest in the creases
+		float sc = vn3(vec3(p.x * 9.0, p.y * 34.0, p.z * 9.0)) * 0.6 + n2 * 0.4;
+		float bare = smoothstep(0.84 - hurt * 0.34, 0.96 - hurt * 0.34, sc) * smoothstep(0.08, 0.3, hurt) * 0.8;
+		alb = mix(alb, mix(vec3(0.27, 0.26, 0.25), rust_col, 0.3 * n1), bare);
+		alb *= 1.0 - 0.35 * hurt * (1.0 - bare);
+		rough = mix(rough, 0.6, max(bare, hurt * 0.6));
+		coat_amt *= 1.0 - min(1.0, bare + hurt * 1.3);
+	} else {
+		alb *= 1.0 - 0.4 * hurt;
+	}
+	float burnt = soot * smoothstep(1.5, 0.3, distance(p, engine_at) + n1 * 0.5);
+	alb = mix(alb, vec3(0.025, 0.022, 0.02), burnt * 0.85);
+	coat_amt *= 1.0 - burnt;
+#endif
 	ALBEDO = alb;
 	ROUGHNESS = rough;
 	METALLIC = metal;
@@ -95,6 +133,10 @@ void fragment() {
 	RIM = UV2.y * 0.6;
 	RIM_TINT = 0.6;
 
+	float shine = 1.0;
+#ifdef DAMAGED
+	shine = 1.0 - 0.8 * clamp(v_dmg, 0.0, 1.0);      // torn chrome mirrors nothing
+#endif
 	// --- sharp environment reflection: clear coat and chrome ---
 	vec3 wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	vec3 wv = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz);
@@ -106,9 +148,9 @@ void fragment() {
 		refl = env_sample(r) * fr * coat_amt * ao * 1.6;
 		ALBEDO = alb * (1.0 - fr * coat_amt * 0.6);
 	} else if (chrome) {
-		refl = env_sample(r) * mix(vec3(0.75), alb, 0.3) * (1.0 - grime * 0.6) * ao * 0.8;
+		refl = env_sample(r) * mix(vec3(0.75), alb, 0.3) * (1.0 - grime * 0.6) * ao * 0.8 * shine;
 	} else if (rough < 0.5 && UV2.x < 0.01) {
-		refl = env_sample(r) * env_fresnel(ndv, 0.04) * 0.5 * ao;     // plastics, lenses
+		refl = env_sample(r) * env_fresnel(ndv, 0.04) * 0.5 * ao * shine;     // plastics, lenses
 	}
-	EMISSION = alb * UV2.x + refl;
+	EMISSION = alb * glow + refl;
 }

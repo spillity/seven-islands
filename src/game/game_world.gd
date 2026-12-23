@@ -109,6 +109,7 @@ var cutscene: CutscenePlayer
 var deliveries: TempoDeliveries
 var ride: HailedRide               ## Adi in the back of a hailed auto or taxi
 var combat: Combat                 ## guns, health, ragdolls (src/combat/)
+var crashes: Crashes               ## knocked-loose traffic, wrecks, thrown riders
 var transit: Transit               ## buses, trains, stops and stations (src/transit/)
 var _meter_obj := false            ## the HUD objective belongs to Meter Down
 var _hail_rng := RandomNumberGenerator.new()
@@ -279,6 +280,11 @@ func _ready() -> void:
 	ui.add_child(combat.hud)
 	ui.move_child(combat.hud, hud.get_index() + 1)
 	combat.player_down.connect(_on_player_down)
+	crashes = Crashes.new()
+	add_child(crashes)
+	crashes.setup(self)
+	for v in vehicles:
+		crashes.watch(v)
 	reel = ReelOverlay.new()
 	ui.add_child(reel)
 	reel.finished.connect(_on_reel_finished)
@@ -328,6 +334,8 @@ func _ready() -> void:
 		add_child(TransitBot.new(self, shots_out))
 	elif OS.get_cmdline_user_args().has("--crash-bot"):   # collision soak
 		add_child(CrashBot.new(self))
+	elif Array(OS.get_cmdline_user_args()).any(func(a: String) -> bool: return a.begins_with("--crash-film=")):
+		add_child(CrashFilm.new(self))
 	elif OS.get_cmdline_user_args().has("--glitch-bot"):  # looks for visible glitches
 		add_child(GlitchBot.new(self))
 	elif Array(OS.get_cmdline_user_args()).any(func(a: String) -> bool: return a.begins_with("--street-film=")):
@@ -931,21 +939,20 @@ func _on_mission_failed(m: Dictionary, reason: String) -> void:
 	runner.call("_next")
 
 
-## A hard knock with the player aboard: camera shake, the traffic car is
-## shoved and stops, and a hard enough hit throws a rider off the bike.
+## A hard knock with the player aboard: camera shake, and a hard enough hit
+## throws a rider off the bike. What it hit is the business of Crashes.
 func _on_vehicle_crashed(strength: float, other: Node, v: Vehicle) -> void:
 	if player.in_vehicle != v:
 		return
 	cam.bump(strength)
-	traffic.on_hit(other, v.linear_velocity + (other.global_position - v.global_position) if other is Node3D else Vector3.ZERO, strength)
 	if police.is_police(other):
 		heat.crime(2)
 		hud.toast("तेरी तो! You rammed the police.", 2.5)
-	if v.is_two_wheeler() and strength > 7.5:
-		var fwd := -v.global_transform.basis.z
-		player.exit_vehicle()
-		player.global_position = v.global_position - fwd * 1.2 + v.global_transform.basis.x * -1.0 + Vector3(0, 0.3, 0)
-		player.velocity = Vector3.ZERO
+	if v.is_two_wheeler() and strength > Crashes.THROWN_AT:
+		if autoplay:
+			player.exit_vehicle()       # the story bot just gets back on
+		else:
+			crashes.throw_adi(v)
 		hud.toast("Ouch. Back on the bike.", 2.5)
 	elif strength > 4.0:
 		hud.toast(SHOUTS[randi() % SHOUTS.size()], 2.0)
@@ -1114,6 +1121,8 @@ func _process(delta: float) -> void:
 		cam.vehicle_cam = player.in_vehicle.profile.camera
 		cam.speed_t = absf(player.in_vehicle.speed()) / player.in_vehicle.profile.top_speed
 	cam.target = player.in_vehicle if driving else player
+	if crashes.is_adi_down():
+		cam.target = crashes.eye()
 	if not reel.active:
 		cam.update_camera(delta, input.look)
 	player.camera_yaw = cam.yaw
@@ -1250,7 +1259,7 @@ func _gather_input(_delta: float) -> void:
 	if bot:
 		bot.step(input)
 		return
-	if has_node("DriveBot"):
+	if has_node("DriveBot") or has_node("CrashFilm"):
 		return                  # it sets the controls itself
 	var keep_interact := input.interact
 	InputSetup.read_desktop(input)
@@ -1347,12 +1356,17 @@ func _update_navigation(delta: float) -> void:
 
 
 func _toggle_vehicle() -> void:
+	if crashes.is_adi_down():
+		return
 	if player.in_vehicle:
 		if absf(player.in_vehicle.speed()) < 3.0:
 			player.exit_vehicle()
 		return
 	var v := nearest_vehicle(player.global_position)
 	if v:
+		if crashes.claim(v):
+			heat.crime(1)
+			hud.toast(VICTIM_SHOUTS[randi() % VICTIM_SHOUTS.size()], 2.5)
 		player.enter(v)
 		return
 	if heat.level >= 2:
@@ -1433,6 +1447,7 @@ func _add_borrowed(kind: String, mesh_variant: int, xf: Transform3D) -> Vehicle:
 	v.place(xf.origin, -xf.basis.z)
 	v.crashed.connect(_on_vehicle_crashed.bind(v))
 	v.tipped.connect(_on_vehicle_tipped.bind(v))
+	crashes.watch(v)
 	vehicles.append(v)
 	return v
 

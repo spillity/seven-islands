@@ -197,6 +197,12 @@ static var _paint_mat: ShaderMaterial
 static var _glass_mat: ShaderMaterial
 
 
+## The shared bodywork material (VehicleDamage tells vehicles by it).
+static func paint_material() -> ShaderMaterial:
+	_materials()
+	return _paint_mat
+
+
 static func _materials() -> void:
 	if _paint_mat == null:
 		_paint_mat = ShaderMaterial.new()

@@ -59,3 +59,20 @@ func test_the_light_fades_in_and_comes_back_exactly():
 	assert_eq(env.sky, was[4])
 	assert_almost_eq(env.fog_depth_end, was[5], 0.001)
 	assert_false(env.adjustment_enabled)
+
+
+func test_lane_files_load_ahead_while_walking_up():
+	var s := ReelSite.new()
+	add_child_autofree(s)
+	var out := s.transform * Vector3(4, 0, 4 + 200)
+	s.update_focus(out)
+	assert_null(s.lane)
+	assert_gt(s._warming.size(), 10, "files are being read on a thread")
+	var until := Time.get_ticks_msec() + 20000
+	while not s._warming.is_empty() and Time.get_ticks_msec() < until:
+		s.update_focus(out)
+		await wait_process_frames(1)
+	assert_true(s._warming.is_empty())
+	s.update_focus(s.transform * Vector3(4, 0, 4 + 140))
+	assert_not_null(s.lane)
+	assert_true(s._held.is_empty())

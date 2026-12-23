@@ -25,6 +25,9 @@ const FAR := [
 	[3, 728, 20.5, 15.0, 0.6], [2, 200, 26.0, -30.0, 0.3], [1, 120, 25.0, 20.0, 0.6], [5, 545, 27.0, -20.0, 0.2],
 ]
 
+## Under the dog: reel column and offset toward the camera.
+const DOG_PAWS := [Vector2(92, -0.08), Vector2(133, -0.01), Vector2(-60, 0.04), Vector2(-90, -0.04)]
+
 
 var _idle: Array = []      ## [skeleton, head bone, head rotation, chest bone, chest rotation]
 var _t := 0.0
@@ -47,6 +50,7 @@ func _ready() -> void:
 		_walker("crowd%d" % f[0], f)
 	_bridge_crowd()
 	_vehicles()
+	_contact()
 
 
 ## Small head movements, so nobody stands like a statue. Hands stay put.
@@ -79,15 +83,15 @@ func _adi(p: PaintedPerson) -> void:
 
 
 func _friend(p: PaintedPerson) -> void:
-	p.pose({"Spine": Vector3(5, 0, 0), "Chest": Vector3(4, 0, 0), "Neck": Vector3(3, 0, 0), "Head": Vector3(4, -6, 4),
+	p.pose({"Spine": Vector3(5, 0, 0), "Chest": Vector3(4, 0, 0), "Neck": Vector3(3, 0, 0), "Head": Vector3(9, -6, 4),
 		"L_UpperLeg": Vector3(-3, 0, 3), "R_UpperLeg": Vector3(6, 0, -2), "R_LowerLeg": Vector3(-5, 0, 0)})
-	p.reach("L", _px(p, 682, 1396, 4.32), _px(p, 540, 1520, 4.3), _dir(p, -0.35, 0.80, 0.1), _dir(p, 0.25, 0.1, -0.95))
+	p.reach("L", _px(p, 690, 1432, 4.32), _px(p, 470, 1530, 4.55), _dir(p, -0.35, 0.80, 0.1), _dir(p, 0.25, 0.1, -0.95))
 	p.reach("R", _px(p, 756, 1436, 4.24), _px(p, 850, 1580, 4.5), _dir(p, -0.85, 0.3, 0.3), _dir(p, -0.3, 0.1, -0.9))
 
 
 func _cook(p: PaintedPerson) -> void:
 	p.pose({"Spine": Vector3(-7, 4, 0), "Chest": Vector3(-5, 4, 0), "Neck": Vector3(-6, 0, 0), "Head": Vector3(-10, 26, 0)})
-	p.reach("L", _px(p, 100, 1190, 5.76), _px(p, 20, 1330, 6.1), _dir(p, 0.55, -0.2, 0.6), _dir(p, 0.1, -1, 0.2))
+	p.reach("L", _px(p, 96, 1172, 5.83), _px(p, -40, 1230, 6.1), _dir(p, 0.35, -0.35, 0.85), _dir(p, 0.2, -0.95, -0.25))
 	p.reach("R", _px(p, 300, 1300, 6.45), _px(p, 340, 1250, 6.6), _dir(p, 0.1, -0.6, 0.7), _dir(p, 0, -0.7, -0.7))
 
 
@@ -134,24 +138,54 @@ func _walker(who: String, f: Array) -> void:
 	_stride(p, 20.0 * sin(f[4] * TAU) + 6.0, 1.0 if f[4] > 0.4 else -1.0)
 
 
+## Soft dark patches under the feet, so nobody floats. One draw for all.
+func _contact() -> void:
+	var spots: Array[Transform3D] = []
+	for p in get_children():
+		if not p is PaintedPerson:
+			continue
+		for side: String in ["L", "R"]:
+			var sk: Skeleton3D = p.skeleton
+			var f: Vector3 = p.transform * (sk.get_bone_global_pose(sk.find_bone(side + "_Foot")).origin)
+			if f.y - p.position.y > 0.2:
+				continue
+			var b := Basis(Vector3.UP, p.rotation.y) * Basis.from_scale(Vector3(0.24, 1, 0.42))
+			spots.append(Transform3D(b, Vector3(f.x, p.position.y + 0.008, f.z) - b.z * 0.12))
+	for q: Vector2 in DOG_PAWS:
+		var g := ReelLane.at(q.x, 2040, 3.95)
+		spots.append(Transform3D(Basis.from_scale(Vector3(0.17, 1, 0.13)), Vector3(g.x, 0.158, -3.95 + q.y)))
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://src/art/contact.gdshader")
+	var plane := PlaneMesh.new()
+	plane.size = Vector2.ONE
+	plane.material = mat
+	add_child(_many(plane, spots, "Contact"))
+
+
+## One draw for many copies of a mesh, without shadows.
+static func _many(mesh: Mesh, spots: Array[Transform3D], node_name: String) -> MultiMeshInstance3D:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = mesh
+	mm.instance_count = spots.size()
+	for i in spots.size():
+		mm.set_instance_transform(i, spots[i])
+	var mi := MultiMeshInstance3D.new()
+	mi.name = node_name
+	mi.multimesh = mm
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return mi
+
+
 func _bridge_crowd() -> void:
 	var spots: Array = JSON.parse_string(FileAccess.get_file_as_string(PaintedMesh.DIR + "crowd.json")).bridge_crowd
 	for k in 6:
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = PaintedPerson.mesh_of("crowd%d" % k)
-		var mine := []
+		var mine: Array[Transform3D] = []
 		for i in spots.size():
 			if (i * 5 + i / 6) % 6 == k:
-				mine.append(spots[i])
-		mm.instance_count = mine.size()
-		for i in mine.size():
-			var s: Array = mine[i]
-			mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, s[3]), Vector3(s[0], s[1], s[2])))
-		var mi := MultiMeshInstance3D.new()
-		mi.multimesh = mm
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(mi)
+				var s: Array = spots[i]
+				mine.append(Transform3D(Basis(Vector3.UP, s[3]), Vector3(s[0], s[1], s[2])))
+		add_child(_many(PaintedPerson.mesh_of("crowd%d_far" % k), mine, "Bridge%d" % k))
 
 
 func _vehicles() -> void:
@@ -167,14 +201,13 @@ func _vehicles() -> void:
 	dark.position = Vector3(0.1, 2.3, 0)
 	dark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	bus.add_child(dark)
-	for deck: float in [0.10, 1.85]:
-		for i in 8:
-			var p := MeshInstance3D.new()
-			p.mesh = PaintedPerson.mesh_of("crowd%d" % ((i * 7 + int(deck)) % 6))
-			p.scale = Vector3.ONE * 0.84
-			p.position = Vector3(-0.8, deck + 0.34, -3.6 + i * 1.02 + 0.3 * sin(i * 5.0))
-			p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			bus.add_child(p)
+	for k in 3:                                   # passengers, three draws for all
+		var seats: Array[Transform3D] = []
+		for i in 16:
+			if i % 3 == k:
+				var at := Vector3(-0.8, (0.10 if i < 8 else 1.85) + 0.34, -3.6 + (i % 8) * 1.02 + 0.3 * sin(i * 5.0))
+				seats.append(Transform3D(Basis.from_scale(Vector3.ONE * 0.84), at))
+		bus.add_child(_many(PaintedPerson.mesh_of("crowd%d_far" % (k * 2)), seats, "Seats%d" % k))
 	_vehicle("taxi", Vector3(6.0, 0, -17.6), -122.0)
 
 

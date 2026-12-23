@@ -5,6 +5,7 @@ extends Node3D
 ## (degrees, model faces -Z), plus arms that reach for a point.
 
 const CAST := "cast/"
+const FAR_M := 8.5       ## metres from the camera where the one-surface body takes over
 
 static var _skins := {}
 
@@ -40,9 +41,20 @@ static func create(who: String) -> PaintedPerson:
 	sk.reset_bone_poses()
 	p.add_child(sk)
 	p.skeleton = sk
-	PaintedMesh.place(sk, CAST + who, "Body", func(mi: MeshInstance3D) -> void:
+	var dress := func(mi: MeshInstance3D) -> void:
 		mi.skin = skin
-		mi.skeleton = NodePath(".."))
+		mi.skeleton = NodePath("..")
+	if who.begins_with("crowd"):         # stands far off on a contact patch, casts no shadow
+		var one := PaintedMesh.instance(CAST + who, "Body")
+		sk.add_child(one)
+		dress.call(one)
+		return p
+	var body := PaintedMesh.place(sk, CAST + who, "Body", dress)
+	body.visibility_range_end = FAR_M
+	var far := PaintedMesh.instance(CAST + who + "_far", "Far")
+	sk.add_child(far)
+	dress.call(far)
+	far.visibility_range_begin = FAR_M
 	return p
 
 

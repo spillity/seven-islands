@@ -3,13 +3,18 @@ extends SceneTree
 ## art/lane/*.res meshes: each surface starts from the coarsest level of detail
 ## that stays within its error, with the coarser levels kept for distance.
 ## Every model also gets a <name>_shadow.res: one coarse surface that casts its
-## shadow in a single draw. Crowd people are merged into one surface too.
+## shadow in a single draw. Crowd people are merged into one surface too, and
+## every person gets a <name>_far.res: a light one-surface body for distance.
 ##   godot --headless --path . -s res://tools/art/reel/bake_lane.gd [-- adi stall ...]
 
 const SRC := "res://build/lane/"
 ## Largest shape error of the nearest level, relative to the model's size.
 const ERROR := {"": 0.0135, "crowd": 0.08, "hair": 0.011, "brow": 0.0008, "strap": 0.004, "crowd_hair": 0.03}
 const SHADOW_ERROR := 0.10
+## Metres of the grid that people are welded to: far crowds and shadows.
+const FAR_CELL := 0.05
+const SHADOW_CELL := 0.035
+const MID_CELL := 0.02           ## the main cast from PaintedPerson.FAR_M on
 const NO_SHADOW := ["leaf", "eye", "glow_tube", "glow_fire", "oil"]
 
 
@@ -35,6 +40,7 @@ func _bake(sub: String, n: String) -> void:
 	var tris := 0
 	var crowd := n.begins_with("crowd")
 	var parts := []
+	var full := []
 	var shade := []
 	for i in im.get_surface_count():
 		var mat := im.get_surface_name(i)
@@ -58,12 +64,14 @@ func _bake(sub: String, n: String) -> void:
 				print("   ", mat, " ", im.get_surface_lod_indices(i, k).size() / 3, " ", im.get_surface_lod_size(i, k))
 		a = _compact(a)
 		tris += a[Mesh.ARRAY_INDEX].size() / 3
+		if sub != "" and mat != "eye":
+			parts.append(_cluster(a, FAR_CELL if crowd else MID_CELL))      # by material, so colours stay apart
 		if crowd:
-			parts.append(a)
+			full.append(a)
 		else:
 			out.add_surface(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, null, mat)
 	if crowd:
-		out.add_surface(Mesh.PRIMITIVE_TRIANGLES, _join(parts), [], {}, null, "paint")
+		out.add_surface(Mesh.PRIMITIVE_TRIANGLES, _join(full), [], {}, null, "paint")
 	out.generate_lods(25.0, 60.0, [])
 	var mesh := out.get_mesh()
 	for i in mesh.get_surface_count():
@@ -73,10 +81,17 @@ func _bake(sub: String, n: String) -> void:
 		for p: Array in d.meta.heads:
 			h.append(Vector3(p[0], p[1], p[2]))
 		mesh.set_meta("heads", h)
+	if sub != "":
+		var fm := ArrayMesh.new()
+		fm.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _join(parts))
+		fm.surface_set_name(0, "paint")
+		ResourceSaver.save(fm, PaintedMesh.DIR + sub + n + "_far.res", ResourceSaver.FLAG_COMPRESS)
 	var path := PaintedMesh.DIR + sub + n + ".res"
 	ResourceSaver.save(mesh, path, ResourceSaver.FLAG_COMPRESS)
-	if not shade.is_empty():
+	if not shade.is_empty() and not crowd:
 		var j := _join(shade)
+		if sub != "":
+			j = _cluster(j, SHADOW_CELL)
 		for k: int in [Mesh.ARRAY_NORMAL, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_COLOR]:
 			j[k] = null
 		var sm := ArrayMesh.new()
@@ -101,6 +116,69 @@ func _join(list: Array) -> Array:
 				out[k].append_array(idx)
 			else:
 				out[k].append_array(list[p][k])
+	return out
+
+
+## The same shape with every vertex in a `cell` metre cube merged into one.
+func _cluster(a: Array, cell: float) -> Array:
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var map := {}
+	var of := PackedInt32Array()
+	var first := PackedInt32Array()
+	for i in v.size():
+		var k := Vector3i((v[i] / cell).round())
+		if not map.has(k):
+			map[k] = first.size()
+			first.append(i)
+		of.append(map[k])
+	var n := first.size()
+	var pos := PackedVector3Array()
+	var nor := PackedVector3Array()
+	var col := PackedColorArray()
+	var cnt := PackedFloat32Array()
+	pos.resize(n)
+	nor.resize(n)
+	col.resize(n)
+	cnt.resize(n)
+	col.fill(Color(0, 0, 0, 0))
+	for i in v.size():
+		var k := of[i]
+		pos[k] += v[i]
+		nor[k] += a[Mesh.ARRAY_NORMAL][i]
+		col[k] += a[Mesh.ARRAY_COLOR][i]
+		cnt[k] += 1.0
+	for k in n:
+		pos[k] /= cnt[k]
+		nor[k] = nor[k].normalized() if nor[k].length() > 0.01 else Vector3.UP
+		col[k] = col[k] / cnt[k]
+	var src: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+	var idx := PackedInt32Array()
+	var seen := {}
+	for t in range(0, src.size(), 3):
+		var q := Vector3i(of[src[t]], of[src[t + 1]], of[src[t + 2]])
+		if q.x == q.y or q.y == q.z or q.x == q.z:
+			continue
+		var m := mini(q.x, mini(q.y, q.z))
+		var key := q if m == q.x else (Vector3i(q.y, q.z, q.x) if m == q.y else Vector3i(q.z, q.x, q.y))
+		if seen.has(key):
+			continue
+		seen[key] = true
+		idx.append_array([q.x, q.y, q.z])
+	var out := a.duplicate()
+	for k: int in [Mesh.ARRAY_TEX_UV, Mesh.ARRAY_BONES, Mesh.ARRAY_WEIGHTS]:
+		if a[k] == null:
+			continue
+		var w: int = a[k].size() / v.size()
+		var o = a[k].duplicate()
+		o.resize(n * w)
+		for i in n:
+			for j in w:
+				o[i * w + j] = a[k][first[i] * w + j]
+		out[k] = o
+	out[Mesh.ARRAY_VERTEX] = pos
+	out[Mesh.ARRAY_NORMAL] = nor
+	out[Mesh.ARRAY_COLOR] = col
+	out[Mesh.ARRAY_INDEX] = idx
 	return out
 
 

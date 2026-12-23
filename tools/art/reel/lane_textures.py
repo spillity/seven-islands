@@ -72,10 +72,10 @@ def facade(spec):
     im = mix(im, np.repeat(im.mean(-1)[..., None], 3, -1) * rgb(268, 250, 226), .16)
     # black monsoon mould: heavy on the parapet, patchy below every ledge
     y = np.arange(h)[:, None] / FACADE_PX
-    m = noise(h, w, (12, 40), 5, 5, .65) * 2.6 - 1.75
+    m = noise(h, w, (12, 40), 5, 5, .65) * 2.8 - 1.68
     m = m + .95 * np.clip(1.9 - y, 0, 1) + .16 * np.clip(1 - np.abs(y - 3.0), 0, 1)
     m = np.clip(m * 1.6, 0, 1) * (.55 + .45 * noise(h, w, (60, 160), 6))
-    return mix(im, rgb(64, 45, 36), gaussian_filter(m.astype(np.float32), 1.2) * .80)
+    return mix(im, rgb(64, 45, 36), gaussian_filter(m.astype(np.float32), 1.0) * .90)
 
 
 def windows():
@@ -173,7 +173,7 @@ def steel():
     h, w = 512, 1024
     g = grain(h, w, 50, 11000, (8, 70), 0.85)
     n = noise(h, w, (3, 12), 51)
-    im = mix(np.ones((h, w, 3), np.float32) * rgb(58, 52, 53), rgb(108, 97, 94), n)
+    im = mix(np.ones((h, w, 3), np.float32) * rgb(48, 43, 45), rgb(92, 82, 79), n)
     im = mix(im, rgb(166, 134, 112), np.clip(noise(h, w, (3, 26), 56, 3, .5) * 2.6 - 1.6, 0, 1) * .34)          # smeared reflections
     col = gaussian_filter(np.random.default_rng(54).random((1, w)), (0, 2.2), mode='wrap')
     col = .5 + (col - .5) * 2.2
@@ -181,12 +181,12 @@ def steel():
     glow = np.zeros((h, w), np.float32)
     rng = np.random.default_rng(52)
     yy, xx = np.mgrid[0:h, 0:w]
-    for cx, cy, rx, ry, a in ((320, 215, 46, 120, .9), (370, 330, 30, 90, .5), (715, 200, 30, 130, .8), (735, 330, 24, 80, .5), (930, 170, 26, 100, .4), (520, 330, 40, 90, .22), (60, 200, 40, 100, .5)):
+    for cx, cy, rx, ry, a in ((320, 215, 80, 110, 1.0), (385, 330, 60, 80, .6), (715, 200, 60, 130, .8), (735, 330, 24, 80, .5), (930, 170, 26, 100, .4), (520, 330, 40, 90, .22), (60, 200, 40, 100, .5)):
         glow = np.maximum(glow, a * np.exp(-(((xx - cx) / rx) ** 2 + ((yy - cy) / ry) ** 2)))
-    glow = np.clip(glow * (0.55 + 0.5 * grain(h, w, 53, 5000, (10, 60), 0.9) + 1.0 * (noise(h, w, (5, 60), 57, 3, .6) - .5)), 0, 1)
+    glow = np.clip(glow * (0.70 + 0.25 * grain(h, w, 53, 5000, (10, 60), 0.9) + .8 * (noise(h, w, (5, 60), 57, 3, .6) - .5)), 0, 1)
     im = mix(im, rgb(232, 172, 112), glow * 0.75)
     st = np.clip(noise(h, w, (2, 150), 58, 2, .5) * 3 - 2.1, 0, 1) * np.clip(noise(h, w, (4, 14), 59, 3) * 2 - .8, 0, 1)
-    im = mix(im, rgb(248, 190, 130), st * .55)                              # crisp upright glints
+    im = mix(im, rgb(248, 190, 130), st * .14)                              # crisp upright glints
     im = mix(im, rgb(30, 22, 24), np.clip((yy / h - 0.72) * 2.2, 0, 0.75))
     for x in (235, 560):
         im[:, x:x + 3] *= 0.55; im[:, x + 3:x + 5] *= 1.25

@@ -68,6 +68,8 @@ func test_every_mesh_has_a_one_surface_shadow_no_heavier():
 	# the surfaces bake_lane.gd leaves out of shadows
 	var no_shadow: Array = load("res://tools/art/reel/bake_lane.gd").NO_SHADOW
 	for n in _all_names():
+		if "/crowd" in n or n.ends_with("_far"):      # far bodies stand on a contact patch
+			continue
 		var m := PaintedMesh.build(n)
 		var casts := false
 		for i in m.get_surface_count():
@@ -113,10 +115,14 @@ func test_every_placed_person_has_a_pose_file_and_skeleton():
 func test_every_cast_file_is_skinned_within_20_bones():
 	for n in _mesh_names(PaintedPerson.CAST):
 		var m := PaintedMesh.build(n)
-		assert_true(m.has_meta("heads"), n + " has heads")
-		assert_eq(m.get_meta("heads", []).size(), 20, n + " heads")
-		var shadow: ArrayMesh = load(PaintedMesh.DIR + n + "_shadow.res")
-		for mesh: ArrayMesh in [m, shadow]:
+		if not n.ends_with("_far"):
+			assert_true(m.has_meta("heads"), n + " has heads")
+			assert_eq(m.get_meta("heads", []).size(), 20, n + " heads")
+			assert_true(ResourceLoader.exists(PaintedMesh.DIR + n + "_far.res"), n + " far body")
+		var meshes: Array[ArrayMesh] = [m]
+		if ResourceLoader.exists(PaintedMesh.DIR + n + "_shadow.res"):
+			meshes.append(load(PaintedMesh.DIR + n + "_shadow.res"))
+		for mesh in meshes:
 			for s in mesh.get_surface_count():
 				var label := "%s %s" % [n, mesh.surface_get_name(s)]
 				var a := mesh.surface_get_arrays(s)
@@ -207,7 +213,7 @@ func test_whole_lane_stays_under_a_million_triangles():
 		elif n is MultiMeshInstance3D:
 			mesh = n.multimesh.mesh
 			copies = n.multimesh.instance_count
-		if mesh and mesh.resource_path.begins_with(PaintedMesh.DIR) and not mesh.resource_path.ends_with("_shadow.res"):
+		if mesh and mesh.resource_path.begins_with(PaintedMesh.DIR) and not mesh.resource_path.ends_with("_shadow.res") and n.name != "Far":
 			total += _triangles(mesh) * copies
 	gut.p("painted lane triangles: %d" % total)
 	assert_between(total, 1, MAX_TRIANGLES - 1, "lane triangles")

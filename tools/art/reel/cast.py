@@ -514,7 +514,7 @@ class Person:
             if i == 1:                                   # lower teeth stay behind the lip
                 continue
             if s.get("laugh") and i == 0:
-                p = p + V(0, *s.get("teeth", (-.0030, .0010)))
+                p = p * V(.90, 1, 1) + V(0, *s.get("teeth", (-.0030, .0010)))
             col = (.92, .87, .79) if i < 2 else (.27, .08, .07)
             n = smooth_normals(p, t)
             self.add("skin", p, t, None, np.tile(col, (len(p), 1)), B.HEAD, n)
@@ -666,7 +666,7 @@ class Person:
         # braid: three strands that wind round each other
         ch = hd[B.CHEST][1]
         sh = V(side * .085, hd[B.NECK][1] - .005, .055)
-        P = [nape, V(side * .035, hd[B.NECK][1] + .05, zc + .085), sh, V(side * .135, ch + .07, -.080), V(side * .145, ch - .06, -.110), V(side * .148, ch - .22, -.100), V(side * .146, ch - .36, -.100), V(side * .144, ch - .43, -.100)]
+        P = [nape, V(side * .035, hd[B.NECK][1] + .05, zc + .085), sh, V(side * .118, ch + .07, -.080), V(side * .118, ch - .06, -.110), V(side * .116, ch - .22, -.100), V(side * .114, ch - .30, -.100), V(side * .112, ch - .36, -.100)]
         if self.s.get("braid_back"):
             P = [nape, V(0, hd[B.NECK][1] + .02, zc + .09), V(.0, ch + .09, .135), V(0, ch - .05, .14), V(0, ch - .2, .125), V(0, ch - .34, .13)]
         P = np.array(P)
@@ -681,7 +681,7 @@ class Person:
                 c[i, 2] = min(c[i, 2], q[2] - .016)
             c[14:, 2] = gaussian_filter(c[14:, 2], 3, mode="nearest")
         s = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(c, axis=0), axis=1))])
-        r = np.interp(s, [0, .1, s[-1] - .06, s[-1] - .045, s[-1]], [.017, .019, .012, .008, .010])
+        r = np.interp(s, [0, .1, s[-1] - .06, s[-1] - .045, s[-1]], [.019, .021, .016, .010, .015])
         d = np.gradient(c, axis=0)
         for k in range(3):
             ph = s * 78 + k * 2.094
@@ -711,9 +711,9 @@ class Person:
         seam = c * 1.9
 
         def bag(m):
-            m.blob(o + V(0, 0, .062), (.29, .47, .115), c, 14, 5.0)
-            m.blob(o + V(0, -.085, .125), (.255, .25, .085), c * 1.12, 12, 5.5)            # front pocket
-            m.blob(o + V(0, .150, .078), (.285, .165, .135), c * 1.25, 12, 4.5)            # flap
+            m.blob(o + V(0, 0, .050), (.27, .47, .090), c, 14, 5.0)
+            m.blob(o + V(0, -.085, .125), (.235, .25, .075), c * 1.12, 12, 5.5)            # front pocket
+            m.blob(o + V(0, .150, .062), (.265, .165, .110), c * 1.25, 12, 4.5)            # flap
             m.tube([o + V(-.135, .072, .10), o + V(-.13, .068, .142), o + V(0, .062, .152), o + V(.13, .068, .142), o + V(.135, .072, .10)], .0045, seam, 5)
             m.tube([o + V(-.11, .034, .165), o + V(.11, .034, .165)], .004, seam, 5)
             for q in ((-.032, -.055, .032, -.055), (-.032, -.115, .032, -.115), (-.032, -.055, -.032, -.115), (.032, -.055, .032, -.115)):
@@ -757,7 +757,7 @@ class Person:
         """Office bag: strap from one shoulder across to the other hip.
         `back` moves the bag behind the hip."""
         c = np.asarray(col); hd = self.hd
-        hip = V(side * (.215 - (.20 if back > .1 else 0)), hd[B.HIPS][1] - .01 - drop, back)
+        hip = V(side * (.215 - (.155 if back > .1 else 0)), hd[B.HIPS][1] - .03 - drop, back - (.012 if back > .1 else 0))
         sh = V(-side * .105, hd[B.NECK][1] - .020, .0)
         ch = hd[B.CHEST][1]
         for z in (-1, 1):
@@ -769,11 +769,13 @@ class Person:
         q = -1.0 if back > .1 else 0.0                 # carried behind the hip it lies flat on the back
         R = np.array([[math.cos(q), 0, math.sin(q)], [0, 1, 0], [-math.sin(q), 0, math.cos(q)]], float)
         R = R if side < 0 else R.T
-        self.prim("leather", B.HIPS, lambda m: (m.blob(hip, (bag[2], bag[1], bag[0]), c, 10, 6, R), m.blob(hip + R @ V(side * .02, .045, 0), (bag[2] * .9, bag[1] * .62, bag[0] * 1.02), c * 1.3, 10, 6, R)))
+        if back > .1:                                  # and hangs a little askew
+            R = np.array([[math.cos(.16), -side * math.sin(.16), 0], [side * math.sin(.16), math.cos(.16), 0], [0, 0, 1]]) @ R
+        self.prim("leather", B.HIPS, lambda m: (m.blob(hip, (bag[2], bag[1], bag[0]), c, 14, 14, R), m.blob(hip + R @ V(side * .02, .045, 0), (bag[2] * .9, bag[1] * .62, bag[0] * 1.02), c * 1.3, 14, 14, R)))
 
     def tote(self, col=(.88, .76, .57), side=1, sz=.80):
         c = np.asarray(col); hd = self.hd
-        o = V(side * .245, hd[B.HIPS][1] + .035, .045)
+        o = V(side * .240, hd[B.HIPS][1] + .035, .0)
         g, uv, cc = [], [], []
         for sgn in (1, -1):
             v, k = [], []
@@ -786,12 +788,11 @@ class Person:
             if n[40][0] * sgn * side < 0:
                 t = t[:, [0, 2, 1]]
             self.add("cloth", v, t, v[:, [2, 1]] / .45, c * np.array(k)[:, None], B.HIPS)
-        for z in (-.075, .075):                       # one loop over the shoulder, down to both bag corners
-            top = V(side * .150, hd[B.NECK][1] - .022, 0)
-            pts = [top - V(side * .03, -.004, 0), top, V(side * .205, hd[B.LUA][1] + .012, z * .5), V(side * .232, hd[B.CHEST][1] - .02, z * .9), o + V(0, .18 * sz, z)]
-            u = np.linspace(0, 4, 22)
-            pts = np.stack([gaussian_filter(np.interp(u, range(5), np.array(pts)[:, k]), 1.2, mode="nearest") for k in range(3)], 1)
-            self.ribbon(pts, .016, c * 1.02)
+        for z in (-1, 1):                             # one loop over the shoulder, inside the arm, into the bag
+            top = V(side * .128, hd[B.NECK][1] - .020, 0)
+            pts = [top, V(side * .140, hd[B.LUA][1] - .01, .095 * z), V(side * .168, hd[B.CHEST][1] - .06, .110 * z), V(side * .205, hd[B.HIPS][1] + .26, .085 * z)]
+            pts = np.vstack([self.hug(pts, .024, n=18, pull=12), o + V(0, .19 * sz + .02, .070 * z), o + V(0, .19 * sz - .05, .070 * z)])
+            self.ribbon(pts, .017, c * 1.02)
 
     def vest(self, col, dry=False):
         """Banian: a shell off the body itself with cut armholes and scoop."""
@@ -931,21 +932,21 @@ def build(name, s, mh, out):
     p.save(os.path.join(out, name + ".pmesh.gz"))
 
 
-LAUGH = {"mouth-corner-puller": 1.0, "mouth-open": .5, "mouth-upward-retraction": .6, "eye-left-slit": .5, "eye-right-slit": .5, "eye-left-closure": .85, "eye-right-closure": .85, "eyebrows-left-up": .3, "eyebrows-right-up": .3, "mouth-part-later": .4}
+LAUGH = {"mouth-corner-puller": 1.0, "mouth-open": .62, "mouth-upward-retraction": .35, "eye-left-slit": .5, "eye-right-slit": .5, "eye-left-closure": .85, "eye-right-closure": .85, "eyebrows-left-up": .3, "eyebrows-right-up": .3, "mouth-part-later": .4}
 TALK = {"mouth-open": .12, "mouth-corner-puller": .3, "eyebrows-left-up": .3, "eyebrows-right-up": .3}
 STERN = {"eye-left-slit": .3, "eye-right-slit": .3, "eye-left-closure": .32, "eye-right-closure": .32}
 CAST = {
     "adi": dict(body="male", slim=.88, head=.93, wear="shirt", top=c8(60, 74, 70), bottom=c8(88, 93, 108), bottom_mat="denim", gap=.36, hem=.855, t_ease=.006, sleeve=.86, ease=.026, style="quiff", volume=.024, locks=26, stubble=.4, moustache=.85, sclera=(.62, .52, .46),
                 face=TALK, trouser_hem=.135, cuff=.05, knee=.068, foot=.068, feet="sneaker", shoe=c8(222, 204, 184), sole=c8(226, 212, 194), curl_l=.55, curl_r=.12, extra={"backpack": {}}, seed=3, ankle=True, flare=.08, taper=.14, taper_lo=0),
-    "friend": dict(laugh=True, teeth=(-.0060, .0060), body="female", slim=.90, wear="kurta", top=c8(204, 74, 44), bottom=c8(232, 208, 172), hem=.70, sleeve=.62, trouser_hem=.14, knee=.060, foot=.080, t_ease=.008, ease=.010, feet="sandals", style="braid", earrings=True,
-                   face=LAUGH, skin=c8(196, 124, 68), lip=c8(160, 62, 50), curl_l=.95, curl_r=.75, extra={"tote": {"side": -1}}, seed=5, braid_side=-1, stack=0, t_fold=.10, crease=True, flare=.20, taper=.30, taper_lo=0, fold=.7),
-    "cook": dict(body="male_strong", wear="vest", top=c8(232, 214, 192), bottom=c8(70, 62, 66), style="side", volume=.016, moustache=2.2, face=STERN, skin=c8(168, 104, 58), curl_l=.8, curl_r=.85, stubble=.5,
+    "friend": dict(laugh=True, teeth=(-.0050, .0030), brow_in=-.0030, body="female", slim=.90, wear="kurta", top=c8(204, 74, 44), bottom=c8(240, 190, 138), hem=.645, sleeve=.62, trouser_hem=.14, knee=.050, foot=.062, t_ease=.004, ease=.010, feet="sandals", style="braid", earrings=True,
+                   face=LAUGH, skin=c8(196, 124, 68), lip=c8(160, 62, 50), curl_l=.95, curl_r=.75, extra={"tote": {"side": -1}}, seed=5, braid_side=-1, stack=0, t_fold=.10, crease=True, flare=.12, taper=.30, taper_lo=0, fold=.9),
+    "cook": dict(body="male_strong", wear="vest", top=c8(232, 214, 192), bottom=c8(70, 62, 66), style="side", volume=.016, moustache=2.2, face=STERN, skin=c8(168, 104, 58), curl_l=1.15, curl_r=.85, stubble=.5,
                  look_y=-.30, sclera=(.50, .40, .34), extra={"towel": {"col": c8(196, 112, 104), "side": -1}}, seed=7),
     "chai": dict(body="male", slim=.85, wear="shirt", top=c8(228, 176, 124), bottom=c8(88, 74, 66), hem=.80, sleeve=.78, style="side", volume=.020, moustache=1.9, face=STERN, skin=c8(166, 104, 60), curl_l=.75, curl_r=.7, stubble=.5, pocket=True, look_y=-.30, sclera=(.50, .40, .34), seed=9, open=.09),
     "auntie": dict(body="female_heavy", wear="kurta", top=c8(78, 48, 76), bottom=c8(66, 40, 64), hem=.45, sleeve=.8, trouser_hem=.08, foot=.10, feet="sandals", style="braid", braid_back=True, face={"mouth-part-later": .5}, skin=c8(184, 114, 66), curl_l=.6, curl_r=.6, seed=11,
                    extra={"sling": {"col": c8(62, 30, 24), "side": 1, "bag": (.40, .28, .13)}}),
-    "clerk_a": dict(body="male", slim=.90, wear="tucked", top=c8(166, 150, 184), bottom=BLACK, sleeve=.80, style="side", seed=13, extra={"sling": {"col": c8(42, 34, 36), "side": -1, "back": .155, "drop": -.11, "bag": (.33, .26, .08)}}, ease=.013, crease=True, curl_l=.4, curl_r=.4, stubble=.4),
-    "clerk_b": dict(body="male_thin", wear="tucked", top=c8(228, 206, 172), bottom=BLACK, sleeve=.80, style="side", seed=15, extra={"sling": {"col": c8(38, 30, 32), "side": -1, "back": .155, "drop": -.10, "bag": (.36, .30, .08)}}, ease=.013, crease=True, curl_l=.8, curl_r=.4, moustache=.7, stubble=.4),
+    "clerk_a": dict(body="male", slim=.90, wear="tucked", top=c8(166, 150, 184), bottom=BLACK, sleeve=.80, style="side", seed=13, extra={"sling": {"col": c8(42, 34, 36), "side": -1, "back": .155, "drop": -.11, "bag": (.30, .24, .055)}}, ease=.013, crease=True, curl_l=.4, curl_r=.4, stubble=.4),
+    "clerk_b": dict(body="male_thin", wear="tucked", top=c8(228, 206, 172), bottom=BLACK, sleeve=.80, style="side", seed=15, extra={"sling": {"col": c8(38, 30, 32), "side": -1, "back": .155, "drop": -.10, "bag": (.34, .28, .06)}}, ease=.013, crease=True, curl_l=.8, curl_r=.4, moustache=.7, stubble=.4),
     "yellow": dict(body="male_strong", wear="shirt", top=c8(206, 142, 48), bottom=c8(40, 36, 42), hem=.82, sleeve=.80, slim=.9, style="side", seed=17, curl_l=.3, curl_r=.3),
     "dabba": dict(body="male_thin", wear="shirt", top=c8(232, 212, 184), bottom=c8(228, 208, 180), hem=.70, sleeve=.80, ease=.03, style="side", moustache=.9, seed=19, extra={"cap": {}}, feet="sandals", curl_l=.8, curl_r=.8, face=STERN, trouser_hem=.12, skin=c8(166, 98, 62)),
 }

@@ -72,13 +72,19 @@ static func build(path: String) -> ArrayMesh:
 	return _files[path]
 
 
-## A mesh instance for `path` whose shadow comes from the one-surface
-## <path>_shadow.res. `setup` runs on both.
-static func place(parent: Node3D, path: String, node_name: String, setup := Callable()) -> MeshInstance3D:
+## A shadowless mesh instance for `path`.
+static func instance(path: String, node_name: String) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.name = node_name
 	mi.mesh = build(path)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return mi
+
+
+## A mesh instance for `path` whose shadow comes from the one-surface
+## <path>_shadow.res. `setup` runs on both.
+static func place(parent: Node3D, path: String, node_name: String, setup := Callable()) -> MeshInstance3D:
+	var mi := instance(path, node_name)
 	parent.add_child(mi)
 	if ResourceLoader.exists(DIR + path + "_shadow.res"):
 		var sh := MeshInstance3D.new()

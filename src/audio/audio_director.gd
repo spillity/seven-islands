@@ -235,6 +235,11 @@ func stop_voice() -> void:
 		_voice.stop()
 
 
+## Seconds the line now playing lasts.
+func voice_length() -> float:
+	return _voice.stream.get_length() if _voice and _voice.stream else 0.0
+
+
 func is_speaking() -> bool:
 	return _voice != null and _voice.playing
 

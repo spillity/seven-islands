@@ -237,7 +237,7 @@ func shutter(x: float, y: float, width: float, height: float, z := 0.03) -> void
 func sign_board(x: float, y: float, width: float, z := 0.12) -> void:
 	var sh := clampf(width / 3.3, 0.55, 1.05)
 	boards.tile_rect(SignTiles.RECTS[rng.randi() % SignTiles.COUNT], Vector2.ONE, Vector2.ZERO, true, true)
-	var worn: Color = SIGN_WEAR[rng.randi() % SIGN_WEAR.size()]
+	var worn: Color = SIGN_WEAR[absi(hash(bd.seed_v + roundi(x * 7.0) + roundi(y * 3.0))) % SIGN_WEAR.size()]
 	boards.box(Vector3(x, y + sh * 0.5, z), Vector3(width, sh, 0.12), worn)
 
 

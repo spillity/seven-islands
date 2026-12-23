@@ -110,6 +110,9 @@ static func generate(c: Vector2i, world_seed: int) -> Node3D:
 		var spots := []
 		BlockGenerator._build_building(bd, s, d, brng, cu, bo, spots)
 		people += StreetLife.dress_building(bd, spots, int(row[7]), props[q], cuts[q], life[q], mini(per_bd, LIFE_PER_CELL - people), o)
+		for sp: Dictionary in spots:
+			if sp.k == "shop" and sp.open:
+				st.errands.append(["shop", bd.xf * Vector3(sp.x, 0, 0) + o, bd.xf.basis.z, float(sp.w)])
 		boards[q].append_transformed(bo, bd.xf)
 		shells[q].append_transformed(s, bd.xf)
 		details[q].append_transformed(d, bd.xf)
@@ -133,6 +136,7 @@ static func generate(c: Vector2i, world_seed: int) -> Node3D:
 	_add_collision(root, faces, solids)
 	root.set_meta("buildings", count)
 	root.set_meta("triangles", tris)
+	root.set_meta("errands", st.errands)
 	root.set_meta("life", {"people": people + st.people, "stops": bus_stops_in_cell(c).size(), "poles": st.poles,
 		"stalls": st.stalls, "signals": st.signals, "dogs": st.dogs, "pigeons": pigeons,
 		"street_triangles": street_tris + _tri_sum(street), "dress_triangles": dress_tris, "people_triangles": life[0].triangle_count() + life[1].triangle_count() + life[2].triangle_count() + life[3].triangle_count()})

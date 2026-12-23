@@ -527,10 +527,15 @@ static func _cyl(m: MeshBuilder, p: Vector3, r: float, h: float, col: Color, n: 
 static func build_streets(c: Vector2i, o: Vector3, props: Array[MeshBuilder], cuts: Array[MeshBuilder], boards: Array[MeshBuilder], life: Array[MeshBuilder], ground: MeshBuilder, solids: Array, busy: Array[Vector3]) -> Dictionary:
 	var map := MapData.get_map()
 	var cell_rect := Rect2(o.x, o.z, MapData.CELL, MapData.CELL)
-	var stats := {"poles": 0, "stalls": 0, "signals": 0, "dogs": 0, "people": 0, "spots": PackedVector3Array()}
+	var stats := {"poles": 0, "stalls": 0, "signals": 0, "dogs": 0, "people": 0, "spots": PackedVector3Array(),
+		"errands": []}       ## for Footways: stalls people use, things they walk round
 	var hash_busy := {}
 	for p in busy:
 		_mark(hash_busy, p)
+	for bs: Dictionary in bus_stops_in_cell(c):
+		var bf := map.edge_frame(bs.e, bs.s)
+		var side := signf(Vector2(bs.pos.x - bf[0].x, bs.pos.z - bf[0].y).dot(Vector2(bf[1].y, -bf[1].x)))
+		stats.errands.append(["block", bs.e, side, bs.s, 0.55, 2.2])
 	for e in map.edges_in_rect(cell_rect.grow(30.0)):
 		var L := map.edge_length(e)
 		var rank: int = map.e_rank[e]
@@ -587,6 +592,8 @@ static func build_streets(c: Vector2i, o: Vector3, props: Array[MeshBuilder], cu
 					var what := rng.randi() % 100
 					if what < 14:
 						_handcart(props[q], xf, rng)
+						stats.errands.append(["block", e, side, s, lat, 1.0])
+						stats.errands.append(["stall", "stall", p - out * 0.85, out, e, side, s])
 						solids.append([Transform3D(xf.basis, xf * Vector3(0, 0.5, 0)), Vector3(1.9, 1.0, 0.9)])
 						if rng.randf() < 0.6:
 							_vendor(life[q], xf * Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(-1.3, 0, 0.1)), rng)
@@ -596,24 +603,34 @@ static func build_streets(c: Vector2i, o: Vector3, props: Array[MeshBuilder], cu
 						_stall(props[q], boards[q], xf * Transform3D(Basis.IDENTITY, Vector3(0, 0, 0.45 - lat)), kind, rng)
 						solids.append([Transform3D(xf.basis, xf * Vector3(0, 1.0, 0.45 - lat)), Vector3(1.6, 2.0, 1.1)])
 						_vendor(life[q], xf * Transform3D(Basis(Vector3.UP, PI), Vector3(rng.randf_range(-0.3, 0.3), 0, 0.95 - lat)), rng, true)
+						var by := 0.0            # where a baked customer already stands
 						if rng.randf() < 0.55:
-							_customer(life[q], xf * Transform3D(Basis(Vector3.UP, rng.randf_range(-0.5, 0.5)), Vector3(rng.randf_range(-0.5, 0.5), 0, -0.6 - lat * 0.5)), rng, kind)
+							var turned := rng.randf_range(-0.5, 0.5)
+							by = rng.randf_range(-0.5, 0.5)
+							_customer(life[q], xf * Transform3D(Basis(Vector3.UP, turned), Vector3(by, 0, -0.6 - lat * 0.5)), rng, kind)
 							stats.people += 1
+						var use := "chai" if kind == "chai" else "stall"
+						stats.errands.append(["block", e, side, s, 0.4, 0.8])
+						stats.errands.append(["stall", use, p + xf.basis * Vector3(by - 0.75 if by > 0.0 else by + 0.75, 0, -0.55 - lat * 0.5), out, e, side, s])
 						stats.people += 1
 						stats.stalls += 1
 					elif what < 46:
 						for j in rng.randi_range(1, 4):
 							var cp := Vector3(rng.randf_range(-0.8, 0.8), 0, rng.randf_range(0.0, 0.4))
 							_crate(props[q], xf * cp, rng, rng.randf() < 0.6)
+							if j == 0:
+								stats.errands.append(["block", e, side, s, lat + 0.2, 0.9])
 							if rng.randf() < 0.3:
 								_crate(props[q], xf * (cp + Vector3(0, 0.34, 0)), rng, rng.randf() < 0.7)
 					elif what < 60:
 						_bin(props[q], xf * Vector3(0, 0, 0.3), rng)
+						stats.errands.append(["block", e, side, s, lat + 0.3, 0.2])
 					elif what < 80:
 						_dog(props[q], xf * Transform3D(Basis(Vector3.UP, rng.randf() * TAU), Vector3(rng.randf_range(-1, 1), 0, 0)), rng)
 						stats.dogs += 1
 					else:
 						# a pile of sacks and a scooter-parked feel: scattered junk
+						stats.errands.append(["block", e, side, s, lat + 0.2, 0.8])
 						for j in rng.randi_range(1, 3):
 							_sack(props[q], xf * Vector3(rng.randf_range(-0.6, 0.6), 0, rng.randf_range(0.0, 0.4)), rng)
 					_mark(hash_busy, lp)

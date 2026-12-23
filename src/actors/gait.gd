@@ -106,7 +106,8 @@ const STYLES := {
 ## Standing habits. `period` seconds per loop; `weight` how far the hips go
 ## over one leg; `look` head turn; `spread` feet; `step` one foot ahead.
 const STAND := {"period": 6.0, "weight": 0.022, "bias": 0.0, "look": 14.0, "head": 0.0, "slump": 2.0, "lean": 0.0,
-	"spread": 1.0, "step": 0.03, "toe": 10.0, "crouch": 0.006, "hold": ["", ""], "talk": 0.0, "abduct": 6.0, "elbow": 11.0, "prop": ""}
+	"spread": 1.0, "step": 0.03, "toe": 10.0, "crouch": 0.006, "hold": ["", ""], "talk": 0.0, "abduct": 6.0, "elbow": 11.0, "prop": "",
+	"back": 0.0, "act": ""}
 const IDLES := {
 	"idle": {},
 	"idle_phone": {"hold": ["phone", ""], "head": -27.0, "slump": 7.0, "look": 4.0, "bias": 0.6, "period": 7.0, "prop": "phone"},
@@ -120,6 +121,17 @@ const IDLES := {
 	"idle_load": {"hold": ["load", "hip"], "look": 10.0, "weight": 0.014, "period": 6.0, "prop": "basket"},
 	"idle_talk": {"talk": 1.0, "look": 9.0, "bias": 0.3, "period": 4.2},
 	"idle_listen": {"hold": ["", "pocket"], "look": 6.0, "head": -2.0, "bias": -0.5, "period": 5.5},
+	# things people do in the street. `act` moves the free or holding hand:
+	# sip lifts the cup now and then, reach picks things over, sweep, wave, what
+	"do_sip": {"hold": ["cup", "pocket"], "act": "sip", "look": 16.0, "bias": 0.4, "period": 7.0, "prop": "cup"},
+	"do_browse": {"hold": ["reach", "hip"], "act": "reach", "head": -20.0, "slump": 6.0, "lean": -8.0, "look": 20.0, "bias": 0.3, "period": 6.0},
+	"do_wall": {"hold": ["fold", "fold_in"], "lean": 7.0, "back": 0.15, "look": 26.0, "weight": 0.012, "period": 8.0},
+	"do_squat": {"hold": ["knee", "knee"], "crouch": 0.52, "back": 0.17, "lean": -38.0, "spread": 1.7, "toe": 26.0, "step": 0.0, "weight": 0.004, "head": 10.0,
+		"look": 26.0, "period": 8.0},
+	"do_sweep": {"hold": ["broom", "knee"], "act": "sweep", "lean": -50.0, "slump": 8.0, "crouch": 0.09, "back": 0.10, "head": 6.0, "look": 8.0, "spread": 1.5,
+		"step": 0.09, "period": 3.0, "prop": "broom"},
+	"do_wave": {"hold": ["wave", ""], "act": "wave", "look": 4.0, "head": 2.0, "bias": 0.3, "period": 3.2},
+	"do_what": {"hold": ["ask", "ask"], "act": "what", "look": 3.0, "lean": -4.0, "period": 2.6},
 }
 
 ## Where a held hand goes, from the shoulder, in arm lengths: [inward, up,
@@ -137,6 +149,12 @@ const HOLDS := {
 	"pallu": [Vector3(0.26, -0.34, 0.30), Vector3(0.6, -1.0, -0.2)],
 	"clutch": [Vector3(0.30, -0.52, 0.36), Vector3(0.5, -0.8, -0.6)],
 	"stick": [Vector3(-0.12, -0.70, 0.36), Vector3(0.4, -0.3, -1.0)],
+	"cup": [Vector3(0.18, -0.34, 0.42), Vector3(0.5, -1.0, -0.2)],
+	"reach": [Vector3(0.05, -0.38, 0.62), Vector3(0.6, -1.0, -0.2)],
+	"knee": [Vector3(0.10, -0.42, 0.62), Vector3(1.0, -0.4, 0.0)],
+	"broom": [Vector3(0.10, -0.70, 0.52), Vector3(0.8, 0.2, -0.8)],
+	"wave": [Vector3(-0.30, 0.60, 0.26), Vector3(1.0, -0.5, 0.0)],
+	"ask": [Vector3(-0.16, -0.36, 0.50), Vector3(0.6, -1.0, -0.3)],
 }
 
 ## Which styles suit which body; the first is the most typical.
@@ -157,6 +175,9 @@ const STANDS_FOR := {
 	"heavy": "idle_hips", "slouch": "idle_shift",
 }
 
+
+## Things done on an errand, in the order they sit in the crowd's pose texture.
+const DOINGS := ["do_sip", "do_browse", "do_wall", "do_squat", "do_sweep", "do_wave", "do_what"]
 
 static var _prep := {}      ## "body/style" -> solved numbers
 
@@ -252,7 +273,7 @@ static func idle_pose(ph: float, name: String, heads: Array[Vector3]) -> Diction
 	var w := clampf(sin(TAU * ph) * 1.6, -1.0, 1.0)
 	w = w * (1.5 - 0.5 * w * w) * (1.0 - absf(s.bias)) + float(s.bias)
 	var breath := sin(TAU * 2.0 * ph)
-	var pel := Vector3(float(s.weight) * k * w, -(float(s.crouch) + 0.004 * absf(w)) * k, 0.004 * breath)
+	var pel := Vector3(float(s.weight) * k * w, -(float(s.crouch) + 0.004 * absf(w)) * k, 0.004 * breath + float(s.back) * k)
 	var pel_rot := Vector3(0.0, 2.5 * w, 70.0 * float(s.weight) * w)
 	var feet := []
 	for i in 2:
@@ -277,11 +298,30 @@ static func idle_pose(ph: float, name: String, heads: Array[Vector3]) -> Diction
 			arms.append({"upper": Vector3(8.0 + 22.0 * lift, 14.0 * SIDE[i], 7.0 * SIDE[i]),
 				"lower": Vector3(28.0 + 62.0 * lift, (20.0 - 34.0 * lift) * SIDE[i], 0.0), "hand": Vector3(10.0 * g, 0, 0)})
 		elif hold != "":
-			arms.append({"hold": hold, "off": Vector3(0, 0.006 * breath, 0)})
+			arms.append({"hold": hold, "off": Vector3(0, 0.006 * breath, 0) + _act(s.act, ph, i)})
 		else:
 			arms.append({"upper": Vector3(2.0 - (spine.x + chest.x) * 0.8, 6.0 * SIDE[i], (float(s.abduct) + breath * 0.6) * SIDE[i]),
 				"lower": Vector3(float(s.elbow) + 1.5 * w, 10.0 * SIDE[i], 0.0), "hand": Vector3(5.0, 0, 0)})
 	return _compose(heads, pel, pel_rot, feet, spine, chest, neck, head, arms)
+
+
+## What the hand is up to at `ph`: an offset like HOLDS, [inward, up, forward].
+static func _act(act: String, ph: float, i: int) -> Vector3:
+	match act:
+		"sip":
+			var up := smoothstep(0.12, 0.24, ph) * (1.0 - smoothstep(0.36, 0.48, ph)) if i == 0 else 0.0
+			return Vector3(0.10, 0.56, -0.06) * up
+		"reach":
+			var go := maxf(0.0, sin(TAU * 2.0 * ph)) if i == 0 else 0.0
+			return Vector3(-0.22 * sin(TAU * ph), 0.05, 0.18) * go
+		"sweep":
+			return Vector3(-0.34 * sin(TAU * 2.0 * ph), 0.05 * absf(cos(TAU * 2.0 * ph)), 0.0) if i == 0 else Vector3.ZERO
+		"wave":
+			return Vector3(0.20 * sin(TAU * 4.0 * ph), 0.0, 0.0) if i == 0 else Vector3.ZERO
+		"what":
+			var jab := maxf(0.0, sin(TAU * 2.0 * ph))
+			return Vector3(-0.10, 0.10, 0.06) * jab
+	return Vector3.ZERO
 
 
 # ------------------------------------------------------------------ feet
@@ -432,12 +472,12 @@ static func _compose(heads: Array[Vector3], pel: Vector3, pel_rot: Vector3, feet
 			var off: Vector3 = a.off
 			if a.hold == "back" and i == 1:
 				off.y -= 0.10      # one hand holds the other wrist
-			var hd := Vector3(-SIDE[i] * to.x, to.y + off.y, -(to.z + off.z)) * arm_l
+			var hd := Vector3(-SIDE[i] * (to.x + off.x), to.y + off.y, -(to.z + off.z)) * arm_l
 			var q2 := _solve(hd, el - sh, wr - el, Vector3(SIDE[i] * po.x, po.y, -po.z), 1.0)
 			out[p + "UpperArm"] = q2[0].get_rotation_quaternion()
 			out[p + "LowerArm"] = (q2[0].transposed() * q2[1]).get_rotation_quaternion()
 			# a stick is held upright; anything else follows the forearm
-			out[p + "Hand"] = (rp * _e(spine) * _e(chest) * q2[1]).transposed().get_rotation_quaternion() if a.hold == "stick" else Quaternion.IDENTITY
+			out[p + "Hand"] = (rp * _e(spine) * _e(chest) * q2[1]).transposed().get_rotation_quaternion() if a.hold in ["stick", "broom"] else Quaternion.IDENTITY
 		else:
 			out[p + "UpperArm"] = _e(a.upper).get_rotation_quaternion()
 			out[p + "LowerArm"] = _e(a.lower).get_rotation_quaternion()
@@ -468,7 +508,7 @@ static func matrices(p: Dictionary, heads: Array[Vector3]) -> Array[Transform3D]
 
 # ------------------------------------------------------------------ carried things
 
-const PROPS := ["", "phone", "phone_ear", "bag", "basket", "stick"]
+const PROPS := ["", "phone", "phone_ear", "bag", "basket", "stick", "cup", "broom"]
 
 
 ## Adds a carried thing to a body mesh, fixed to the bone that holds it.
@@ -490,3 +530,12 @@ static func add_prop(bb: BodyBuilder, prop: String, hd: Array[Vector3]) -> void:
 			# upright: the hand itself is kept level while leaning on it
 			bb.box(9, hand + Vector3(-0.01, -0.09, -0.02), Vector3(0.026, 0.026, 0.13), 3, "", 0.2)
 			bb.box(9, hand + Vector3(-0.01, -0.46, -0.02), Vector3(0.022, 0.72, 0.022), 3, "", 0.2)
+		"cup":
+			# a cutting-chai glass
+			bb.box(9, hand + Vector3(-0.03, -0.09, -0.05), Vector3(0.045, 0.045, 0.075), 3, "", 0.2)
+		"broom":
+			# a jhadu: short handle, a fan of straw, swept in front of the feet
+			var tilt := Basis(Vector3.RIGHT, 0.5)
+			var down := tilt * Vector3.DOWN
+			bb.box(9, hand + down * 0.16, Vector3(0.03, 0.36, 0.03), 5, "", 0.2, false, tilt)
+			bb.box(9, hand + down * 0.55, Vector3(0.16, 0.46, 0.035), 1, "cloth", 0.2, false, tilt)

@@ -1,0 +1,252 @@
+class_name Footways
+extends RefCounted
+## The footpaths as people use them, shared by Crowd and Npc: which paths are
+## fit to walk, how to get round a corner or over a side street, what stands in
+## the way, and the errands along each path (shop doors, windows, stalls, the
+## sea wall). Pure data over MapData plus what the loaded cells report in their
+## "errands" meta; nothing here knows who is walking.
+
+const CLEAR_M := 0.85          ## how far to keep from the middle of a cart or stall
+const SPOT_REACH := 7.0        ## a shop further than this from the path is not on it
+const ROWS_PER_FRAME := 10     ## buildings looked at per call of prepare()
+
+## One place to do something. `s` is where along the path one turns off to it.
+class Spot:
+	var kind := ""             ## door, window, wall, chai, stall, sea
+	var pos := Vector3.ZERO    ## where to stand
+	var yaw := 0.0             ## which way to face there
+	var s := 0.0
+	var users := 0
+
+
+static var _span := {}         ## path key -> Vector2(from, to)
+static var _ok := {}           ## path key -> bool
+static var _spots := {}        ## path key -> Array[Spot]
+static var _blocks := {}       ## path key -> PackedVector3Array(s, lat, half length)
+static var _cells := {}        ## cells already read
+static var _queue: Array = []  ## [entry, ...] still to be tied to a path
+
+
+static func reset() -> void:
+	_span.clear()
+	_ok.clear()
+	_spots.clear()
+	_blocks.clear()
+	_cells.clear()
+	_queue.clear()
+
+
+static func key(e: int, side: float) -> int:
+	return e * 2 + (1 if side > 0.0 else 0)
+
+
+## Where one can walk along a side of edge e: clear of both junctions, and of
+## any road that cuts across near an end.
+static func span(e: int, side: float) -> Vector2:
+	var k := key(e, side)
+	if _span.has(k):
+		return _span[k]
+	var map := MapData.get_map()
+	var L: float = map.e_len[e]
+	var a := map.node_radius(map.e_a[e]) + MapData.FOOT + 0.6 if map.node_degree(map.e_a[e]) > 1 else 0.6
+	var b := map.node_radius(map.e_b[e]) + MapData.FOOT + 0.6 if map.node_degree(map.e_b[e]) > 1 else 0.6
+	if a + b > L:
+		a = L * a / (a + b)
+		b = L - a
+	b = L - b
+	while b - a > 6.0 and _bad(map, e, side, a):
+		a += 1.0
+	while b - a > 6.0 and _bad(map, e, side, b):
+		b -= 1.0
+	_span[k] = Vector2(a, b)
+	return _span[k]
+
+
+static func _bad(map: MapData, e: int, side: float, s: float) -> bool:
+	var p := map.walk_pos(e, side, s, 0.0)
+	return not map.off_road(p, 0.7) or map.near_rail(p, 2.2) or map.in_building(p, 0.1)
+
+
+## Fit to walk: on land, not along a railway, a carriageway or through houses.
+static func ok(e: int, side: float) -> bool:
+	var k := key(e, side)
+	if not _ok.has(k):
+		var map := MapData.get_map()
+		var good := map.e_rank[e] <= 4 and map.walk_side_ok(e, side)
+		if good:
+			var sp := span(e, side)
+			var n := maxi(1, int((sp.y - sp.x) / 3.0))
+			var bad := 0
+			for j in n:
+				if _bad(map, e, side, lerpf(sp.x, sp.y, (j + 0.5) / n)):
+					bad += 1
+			good = bad * 25 <= n
+		_ok[k] = good
+	return _ok[k]
+
+
+## A path to walk within r of p: [edge, side] or [].
+static func pick(p: Vector3, r: float, rng: RandomNumberGenerator, month := 12) -> Array:
+	var map := MapData.get_map()
+	var edges := map.edges_in_rect(Rect2(p.x - r, p.z - r, r * 2.0, r * 2.0))
+	if edges.is_empty():
+		return []
+	for attempt in 24:
+		var e: int = edges[rng.randi() % edges.size()]
+		# a lane of five metres should not draw as many people as a long street
+		if map.edge_length(e) < rng.randf() * 70.0:
+			continue
+		var side := 1.0 if rng.randf() < 0.5 else -1.0
+		if not ok(e, side):
+			side = -side
+			if not ok(e, side):
+				continue
+		if map.district_open(map.edge_point(e, map.edge_length(e) * 0.5), month):
+			return [e, side]
+	return []
+
+
+## Where someone goes on reaching the end of a path: Vector3(edge, direction,
+## side). They keep to their own side of the way they are walking, so most
+## turns stay on the pavement and going straight on crosses one side street.
+static func onward(e: int, dir: float, side: float, rng: RandomNumberGenerator, month := 12) -> Vector3:
+	var map := MapData.get_map()
+	var nd: int = map.e_b[e] if dir > 0.0 else map.e_a[e]
+	var hand := side * dir                       # +1: road on their right
+	var here := _bearing(map, e, nd)
+	var arms := []
+	for x: int in map.node_edges[nd]:
+		if x != e and map.e_a[x] != map.e_b[x]:
+			# angle round the junction, the way that does not cross the road
+			arms.append([fposmod((_bearing(map, x, nd) - here) * -hand, TAU), x])
+	arms.sort()
+	var choices := []
+	for j in arms.size():
+		var x: int = arms[j][1]
+		var d := 1.0 if map.e_a[x] == nd else -1.0
+		var sd := hand * d
+		if ok(x, sd) and map.district_open(map.edge_point(x, map.edge_length(x) * 0.5), month):
+			choices.append(Vector3(x, d, sd))
+			if choices.size() == 2 or j >= 1:
+				break
+	if choices.is_empty():
+		return Vector3(e, -dir, side)            # nowhere to go: turn back
+	return choices[0] if choices.size() == 1 or rng.randf() < 0.45 else choices[1]
+
+
+static func _bearing(map: MapData, e: int, nd: int) -> float:
+	var from_a: bool = map.e_a[e] == nd
+	var f: Vector2 = map.edge_frame(e, 2.0 if from_a else map.e_len[e] - 2.0)[1]
+	if not from_a:
+		f = -f
+	return atan2(f.y, f.x)
+
+
+# ------------------------------------------------------------------ along a path
+
+static func spots(e: int, side: float) -> Array:
+	return _spots.get(key(e, side), [])
+
+
+## How far across the path to walk at s so as to pass whatever stands there.
+static func lane(e: int, side: float, s: float, lat: float) -> float:
+	var list: Variant = _blocks.get(key(e, side))
+	if list == null:
+		return lat
+	for b: Vector3 in list:
+		var near := absf(s - b.x) - b.z
+		if near < 1.8 and absf(lat - b.y) < CLEAR_M:
+			# round it on whichever side has the wider gap
+			var by := b.y - CLEAR_M if b.y > -0.05 else b.y + CLEAR_M
+			return lerpf(clampf(by, -1.15, 1.15), lat, smoothstep(0.3, 1.8, near))
+	return lat
+
+
+## Read the errands of the cells round `p`, a few at a time.
+static func prepare(p: Vector3, budget := ROWS_PER_FRAME) -> void:
+	var c := Vector2i(floori(p.x / MapData.CELL), floori(p.z / MapData.CELL))
+	for dx in range(-1, 2):
+		for dz in range(-1, 2):
+			var q := c + Vector2i(dx, dz)
+			if _cells.has(q):
+				continue
+			var list: Variant = _cell_errands(q)
+			if list != null:
+				_cells[q] = true
+				_queue.append_array(list)
+	for n in mini(budget, _queue.size()):
+		_tie(_queue.pop_back())
+
+
+## A cell's own list once it is loaded; without the world running (tests, the
+## bench) or from an older bake, the shop fronts are worked out from the map.
+static func _cell_errands(c: Vector2i) -> Variant:
+	var tree := Engine.get_main_loop() as SceneTree
+	var st: Node = tree.root.get_node_or_null("BlockStreamer") if tree else null
+	if st and st.root != null:
+		if not st.loaded.has(c):
+			return null
+		var node: Node = st.loaded[c]
+		if node.has_meta("errands"):
+			return node.get_meta("errands")
+	var map := MapData.get_map()
+	var out := []
+	for i in map.buildings_in_cell(c):
+		var b: Array = map.buildings[i]
+		var w: float = b[3]
+		var bays := maxi(1, int(w / 3.6))
+		var bs := Basis(Vector3.UP, float(b[2]))
+		for k in bays:
+			if hash([i, k]) % 2 == 0:
+				var x := -w * 0.5 + (k + 0.5) * w / bays
+				out.append(["shop", Vector3(b[0], 0, b[1]) + bs * Vector3(x, 0, 0), bs.z, w / bays])
+	return out
+
+
+## Entries: ["shop", middle of the opening, unit out, bay width],
+## ["stall", kind, where a customer stands, unit to face, edge, side, s] and
+## ["block", edge, side, s, lateral, half length].
+static func _tie(it: Array) -> void:
+	match it[0]:
+		"block":
+			var k := key(it[1], it[2])
+			if not _blocks.has(k):
+				_blocks[k] = PackedVector3Array()
+			_blocks[k].append(Vector3(it[3], it[4], it[5]))
+		"stall":
+			_spot(it[1], it[2], atan2(-it[3].x, -it[3].z), it[4], it[5], it[6])
+		"shop":
+			var map := MapData.get_map()
+			var at: Vector3 = it[1]
+			var out: Vector3 = it[2]
+			var r := map.nearest_road(at + out * 3.0, 14.0)
+			if r.is_empty():
+				return
+			var e: int = r.e
+			var d := Vector2(at.x - r.pos.x, at.z - r.pos.z)
+			var side := 1.0 if d.dot(Vector2(r.dir.z, -r.dir.x)) > 0.0 else -1.0
+			var gap: float = d.length() - map.e_w[e] * 0.5 - MapData.FOOT * 0.5
+			var sp := span(e, side)
+			if gap > SPOT_REACH or gap < 0.2 or r.s < sp.x or r.s > sp.y or not ok(e, side):
+				return
+			if out.dot(Vector3(r.pos.x - at.x, 0, r.pos.z - at.z)) < 0.7 * d.length():
+				return                                # its front looks at another street
+			at.y = MapData.KERB_H
+			var along := Vector3(out.z, 0, -out.x)
+			_spot("door", at - out * 0.15, atan2(out.x, out.z), e, side, r.s)
+			var off := float(it[3]) * 0.22
+			_spot("window", at + out * 0.95 + along * off, atan2(out.x, out.z), e, side, r.s)
+			# the pier between two shops is where people lean and sit
+			_spot("wall", at + out * 0.42 + along * float(it[3]) * 0.5, atan2(-out.x, -out.z), e, side, r.s)
+
+
+static func _spot(kind: String, pos: Vector3, yaw: float, e: int, side: float, s: float) -> void:
+	var sp := Spot.new()
+	sp.kind = kind
+	sp.pos = pos
+	sp.yaw = yaw
+	sp.s = s
+	var k := key(e, side)
+	if not _spots.has(k):
+		_spots[k] = []
+	_spots[k].append(sp)

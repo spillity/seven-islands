@@ -156,7 +156,22 @@ static func generate(c: Vector2i, world_seed: int) -> Node3D:
 	_add_collision(root, faces, solids)
 	root.set_meta("buildings", count)
 	root.set_meta("triangles", tris)
-	root.set_meta("errands", st.errands)
+	# every pole and trunk people can bump into, whoever planted it, as the
+	# stretch of footpath it stands on
+	var errands := []
+	var posts := {}
+	for it: Array in st.errands:
+		if it[0] == "post":
+			posts[Vector2i(roundi(it[1].x * 2.0), roundi(it[1].z * 2.0))] = it[1]
+		else:
+			errands.append(it)
+	for so: Array in solids:
+		if maxf(so[1].x, so[1].z) < 0.9 and so[1].y > 1.0:
+			var at: Vector3 = (so[0] as Transform3D).origin + o
+			posts[Vector2i(roundi(at.x * 2.0), roundi(at.z * 2.0))] = at
+	for at: Vector3 in posts.values():
+		errands.append_array(Footways.post_blocks(at))
+	root.set_meta("errands", errands)
 	root.set_meta("life", {"people": people + st.people + on_wall, "stops": bus_stops_in_cell(c).size(), "poles": st.poles,
 		"stalls": st.stalls, "signals": st.signals, "dogs": st.dogs, "pigeons": pigeons,
 		"street_triangles": street_tris + _tri_sum(street), "dress_triangles": dress_tris, "people_triangles": life[0].triangle_count() + life[1].triangle_count() + life[2].triangle_count() + life[3].triangle_count()})

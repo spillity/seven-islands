@@ -292,7 +292,10 @@ tests of a particular model.
   `data/anim/*`.
 - `Footways` holds the shared footpaths: side of the road, corners, crossings,
   lanes round carts and poles, and errand spots. Cells report shops, stalls and
-  obstacles in their root meta `errands`, so rebake after changing them.
+  obstacles in their root meta `errands`, so rebake after changing them. Poles
+  and trunks (any thin tall box in the cell's collision) are tied to their
+  footpaths at bake time (`post_blocks`). `beside` pushes people out of
+  whatever they still walk into.
 - `Crowd` and `Npc` people have jobs: walk, go to a spot, do something there
   (buy, sip, sweep, lean, chat), or be indoors. They react to being bumped, to a
   raised gun and to Adi passing.

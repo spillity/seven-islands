@@ -162,7 +162,7 @@ func _look_for_errand() -> void:
 	for k in mini(list.size(), 24):
 		var sp: Footways.Spot = list[_rng.randi() % list.size()]
 		var ahead := (sp.s - ws) * dir
-		if ahead > 1.0 and ahead < 30.0 and sp.users < (3 if sp.kind == "door" else 1) and sp.kind in kinds:
+		if ahead > 1.0 and ahead < 30.0 and sp.users < (3 if sp.kind == "door" else 1) and sp.kind in kinds and not Footways.hidden(edge, wside, sp):
 			_goal = sp
 			sp.users += 1
 			return
@@ -305,12 +305,12 @@ func tick(delta: float) -> void:
 	if use_map:
 		_feel -= 1
 		if _feel < 0:
-			_feel = 7
-			_floor = Footing.height(get_world_3d().direct_space_state if is_inside_tree() else null, Vector3(p.x, MapData.KERB_H, p.z))
+			_feel = 2
+			_floor = Footing.height(get_world_3d().direct_space_state if is_inside_tree() else null, Vector3(p.x, MapData.KERB_H, p.z) + velocity * 0.05)
 			if _feel_first:
 				p.y = _floor
 				_feel_first = false
-		p.y = move_toward(p.y, _floor, delta * 1.5)
+		p.y = move_toward(p.y, _floor, delta * 2.5)
 	else:
 		p.y = CityLayout.KERB_H if _on_footpath(p) else 0.0
 	global_position = p

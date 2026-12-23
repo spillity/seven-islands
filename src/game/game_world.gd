@@ -1604,6 +1604,7 @@ func _crowd_threats(focus: Vector3) -> void:
 				if cp.distance_to(focus) < 45.0:
 					t.append({"pos": cp, "vel": traffic._fwd(c) * c.speed})
 	crowd.threats = t
+	crowd.adi_on_foot = player.in_vehicle == null and transit.ride.is_empty()
 
 
 ## Landmarks follow the focus; arriving at one shows its (invented) name.

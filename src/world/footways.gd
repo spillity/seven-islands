@@ -7,6 +7,7 @@ extends RefCounted
 ## "errands" meta; nothing here knows who is walking.
 
 const CLEAR_M := 0.85          ## how far to keep from the middle of a cart or stall
+const POST := 0.21             ## half length of a pole, lamp or trunk: thin, passed closer
 const SPOT_REACH := 7.0        ## a shop further than this from the path is not on it
 const ROWS_PER_FRAME := 10     ## buildings looked at per call of prepare()
 
@@ -60,6 +61,16 @@ static func span(e: int, side: float) -> Vector2:
 		b -= 1.0
 	_span[k] = Vector2(a, b)
 	return _span[k]
+
+
+## MapData.walk_pos for someone inside span(): the same place, cheaper, and
+## [position, unit direction a->b] in one go.
+static func point(e: int, side: float, s: float, lat: float) -> Array:
+	var map := MapData.get_map()
+	var fr := map.edge_frame(e, s)
+	var f: Vector2 = fr[1]
+	var q: Vector2 = fr[0] + Vector2(f.y, -f.x) * side * (map.e_w[e] * 0.5 + MapData.FOOT * 0.5 + lat)
+	return [Vector3(q.x, MapData.KERB_H, q.y), Vector3(f.x, 0, f.y)]
 
 
 static func _bad(map: MapData, e: int, side: float, s: float) -> bool:
@@ -155,9 +166,10 @@ static func lane(e: int, side: float, s: float, lat: float) -> float:
 		return lat
 	for b: Vector3 in list:
 		var near := absf(s - b.x) - b.z
-		if near < 1.8 and absf(lat - b.y) < CLEAR_M:
+		var clear := CLEAR_M if b.z > POST else CLEAR_M * 0.6
+		if near < 1.8 and absf(lat - b.y) < clear:
 			# round it on whichever side has the wider gap
-			var by := b.y - CLEAR_M if b.y > -0.05 else b.y + CLEAR_M
+			var by := b.y - clear if b.y > -0.05 else b.y + clear
 			return lerpf(clampf(by, -1.15, 1.15), lat, smoothstep(0.3, 1.8, near))
 	return lat
 
@@ -173,7 +185,11 @@ static func prepare(p: Vector3, budget := ROWS_PER_FRAME) -> void:
 			var list: Variant = _cell_errands(q)
 			if list != null:
 				_cells[q] = true
-				_queue.append_array(list)
+				for it: Array in list:
+					if it[0] == "block" or it[0] == "stall":
+						_tie(it)                # says where it is; the rest must be looked up
+					else:
+						_queue.append(it)
 	for n in mini(budget, _queue.size()):
 		_tie(_queue.pop_back())
 
@@ -203,16 +219,31 @@ static func _cell_errands(c: Vector2i) -> Variant:
 	return out
 
 
+## Something else on the footpath that is not part of a cell (see _tie).
+static func note(entry: Array) -> void:
+	_queue.append(entry)
+
+
 ## Entries: ["shop", middle of the opening, unit out, bay width],
-## ["stall", kind, where a customer stands, unit to face, edge, side, s] and
-## ["block", edge, side, s, lateral, half length].
+## ["stall", kind, where a customer stands, unit to face, edge, side, s] ["block",
+## edge, side, s, lateral, half length] and ["post", where].
 static func _tie(it: Array) -> void:
 	match it[0]:
 		"block":
 			var k := key(it[1], it[2])
 			if not _blocks.has(k):
 				_blocks[k] = PackedVector3Array()
-			_blocks[k].append(Vector3(it[3], it[4], it[5]))
+			var b := Vector3(it[3], it[4], it[5])
+			if not _blocks[k].has(b):
+				_blocks[k].append(b)
+		"post":
+			var map := MapData.get_map()
+			var r := map.nearest_road(it[1], 12.0)
+			if not r.is_empty():
+				var d := Vector2(it[1].x - r.pos.x, it[1].z - r.pos.z)
+				var lat := d.length() - map.e_w[r.e] * 0.5 - MapData.FOOT * 0.5
+				if absf(lat) < 1.7:
+					_tie(["block", r.e, 1.0 if d.dot(Vector2(r.dir.z, -r.dir.x)) > 0.0 else -1.0, r.s, lat, POST])
 		"stall":
 			_spot(it[1], it[2], atan2(-it[3].x, -it[3].z), it[4], it[5], it[6])
 		"shop":
@@ -241,12 +272,16 @@ static func _tie(it: Array) -> void:
 
 
 static func _spot(kind: String, pos: Vector3, yaw: float, e: int, side: float, s: float) -> void:
+	var k := key(e, side)
+	if kind != "door":
+		for other: Spot in _spots.get(k, []):
+			if other.kind != "door" and other.pos.distance_squared_to(pos) < 0.9:
+				return                     # somebody would stand in somebody
 	var sp := Spot.new()
 	sp.kind = kind
 	sp.pos = pos
 	sp.yaw = yaw
 	sp.s = s
-	var k := key(e, side)
 	if not _spots.has(k):
 		_spots[k] = []
 	_spots[k].append(sp)

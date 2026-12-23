@@ -53,6 +53,7 @@ var civ_kills := 0
 var shots := 0
 var hits := 0
 var aiming := false
+var _menace_t := 0.0               ## before the next look at who a raised gun scares
 var aim_at: Victim = null          ## what the crosshair is over (HUD colour)
 var hud: CombatHud
 var fx: CombatFx
@@ -136,6 +137,7 @@ func update(delta: float, input: PlayerInput, busy: bool) -> void:
 	_punch_cool = maxf(0.0, _punch_cool - delta)
 	_ran_cool = maxf(0.0, _ran_cool - delta)
 	_hurt_t += delta
+	_menace_t -= delta
 	if _hurt_t > REGEN_DELAY and hp < MAX_HP:
 		hp = minf(MAX_HP, hp + REGEN_RATE * delta)
 	if _no_fire_here(player.global_position):
@@ -180,7 +182,31 @@ func _set_aiming(on: bool, player: Player) -> void:
 	world.cam.aiming = on
 	player.aiming = on
 	var g := WeaponDefs.get_def(arsenal.current)
+	if on:
+		_menace(player)
 	player.body.set_aim(("aim_two" if g.get("hold", "one") == "two" else "aim") if on else "", 1.0)
+
+
+## A gun is up: people in front of it run, and keep running while it is.
+func _menace(player: Player) -> void:
+	if range_quiet or _menace_t > 0.0:
+		return
+	_menace_t = 0.7
+	var at := player.global_position
+	var dir: Vector3 = -world.cam.camera.global_basis.z
+	dir.y = 0.0
+	dir = dir.normalized()
+	var ran := 0
+	if world.crowd:
+		ran += world.crowd.scare(at, dir)
+	for npc: Npc in world.npcs.npcs:
+		var d := npc.global_position - at
+		d.y = 0.0
+		if npc.visible and d.length() < 14.0 and d.dot(dir) > 0.6 * d.length():
+			npc.threaten(at, Vector3.ZERO)
+			ran += 1
+	if ran > 0 and has_node("/root/Audio"):
+		get_node("/root/Audio").bark("panic", at + dir * 5.0 + Vector3(0, 1.5, 0), 5.0)
 
 
 func _sync_gun() -> void:
@@ -446,7 +472,7 @@ func punch() -> void:
 		for npc in world.npcs.npcs:
 			var to: Vector3 = npc.global_position - p
 			to.y = 0.0
-			if to.length() < best_d and to.normalized().dot(fwd) > 0.3:
+			if npc.visible and to.length() < best_d and to.normalized().dot(fwd) > 0.3:
 				best_d = to.length()
 				best = _promote(npc.global_transform, npc.get_meta("variant", npc.get_index()))
 				world.npcs.retire_npc(npc)
@@ -477,7 +503,7 @@ func run_over(v: Vehicle, mine: bool) -> int:
 		return 0
 	var hit_now: Array[Victim] = []
 	for npc: Npc in world.npcs.npcs:
-		if v.covers(npc.global_position):
+		if npc.visible and v.covers(npc.global_position):
 			var xf := npc.global_transform
 			var who: int = npc.get_meta("variant", npc.get_index())
 			world.npcs.retire_npc(npc)

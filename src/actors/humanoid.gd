@@ -331,6 +331,16 @@ func set_walk(style: String) -> void:
 	bs.set_blend_point_position(0, _points[0][0])
 
 
+## Change how this person stands (a Gait habit). Best done while they are still
+## walking: the walk fades into the new habit as they stop.
+func set_stand(habit: String) -> void:
+	if habit == idle_style:
+		return
+	idle_style = habit
+	_ensure_clip(body_type, habit)
+	((anim_tree.tree_root as AnimationNodeBlendTree).get_node("stand") as AnimationNodeAnimation).animation = habit
+
+
 ## Seconds between footfalls at the present speed (for footstep sounds).
 func step_time() -> float:
 	return 0.5 / maxf(absf(_pace), 0.1)

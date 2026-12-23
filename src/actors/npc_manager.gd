@@ -12,6 +12,9 @@ var npcs: Array[Npc] = []
 var _rng := RandomNumberGenerator.new()
 var use_map := false
 var month := 12
+var view := Vector3.ZERO         ## where the camera looks, flat
+var _was := Vector3.ZERO         ## focus last tick
+signal jostled(pos: Vector3)
 
 
 func setup(n: int, seed_value: int, focus: Vector3, on_map := false, open_month := 12) -> void:
@@ -25,20 +28,36 @@ func setup(n: int, seed_value: int, focus: Vector3, on_map := false, open_month 
 		npc.setup(i, seed_value + i * 31)
 		add_child(npc)
 		npcs.append(npc)
-		_respawn(npc, focus, 4.0)
+		npc.month = open_month
+		npc.jostled.connect(jostled.emit)
+		_respawn(npc, focus, 4.0, true)
 
 
-func _respawn(npc: Npc, focus: Vector3, min_r: float) -> void:
+## Move someone to a new place: when `anywhere` (nobody is watching yet) any
+## footpath will do, else out of Adi's sight or indoors, to walk out of a shop.
+func _respawn(npc: Npc, focus: Vector3, min_r: float, anywhere := false) -> void:
 	if use_map:
 		var map := MapData.get_map()
-		for attempt in 12:
-			var pick := map.random_walk_edge(focus, RADIUS - 5.0, _rng, month)
+		var last := []
+		for attempt in 8:
+			var pick := Footways.pick(focus, RADIUS - 5.0, _rng, month)
 			if pick.is_empty():
 				continue
-			var s := _rng.randf() * map.edge_length(pick[0])
-			if map.walk_pos(pick[0], pick[1], s, 0.0).distance_to(focus) >= min_r or attempt == 11:
+			var sp := Footways.span(pick[0], pick[1])
+			var s := _rng.randf_range(sp.x, sp.y)
+			var d := map.walk_pos(pick[0], pick[1], s, 0.0) - focus
+			d.y = 0.0
+			if d.length() >= min_r and (anywhere or (view != Vector3.ZERO and d.dot(view) < 0.3 * d.length())):
 				npc.place_on_edge(pick[0], pick[1], s)
 				return
+			var doors := Footways.spots(pick[0], pick[1]).filter(func(x: Footways.Spot) -> bool:
+				return x.kind == "door" and x.users < 2 and x.pos.distance_squared_to(focus) > 100.0)
+			if not doors.is_empty():
+				npc.place_in_shop(pick[0], pick[1], doors[_rng.randi() % doors.size()])
+				return
+			last = [pick[0], pick[1], s, d.length()]
+		if not last.is_empty() and (anywhere or last[3] > 45.0):
+			npc.place_on_edge(last[0], last[1], last[2])
 		return
 	for attempt in 12:
 		var ang := _rng.randf() * TAU
@@ -55,14 +74,26 @@ func _respawn(npc: Npc, focus: Vector3, min_r: float) -> void:
 
 ## Combat promoted this NPC to a Victim in its place: move it out of sight.
 func retire_npc(npc: Npc) -> void:
-	_respawn(npc, npc.global_position, RESPAWN_MIN + 15.0)
+	var was := npc.global_position
+	_respawn(npc, was, RESPAWN_MIN + 15.0)
+	if npc.global_position.distance_squared_to(was) < 1.0:
+		_respawn(npc, was, RESPAWN_MIN, true)       # nowhere hidden: anywhere but here
 
 
 func update_npcs(delta: float, focus: Vector3, threats: Array) -> void:
+	var moved := focus - _was
+	_was = focus
+	var jumped := moved.length_squared() > 1600.0
+	var adi_v := moved / maxf(delta, 0.001) if not jumped else Vector3.ZERO
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	if cam:
+		view = -cam.global_transform.basis.z
+		view.y = 0.0
+		view = view.normalized()
 	for npc in npcs:
 		var d := npc.global_position.distance_to(focus)
 		if d > RADIUS + 10.0:
-			_respawn(npc, focus, RESPAWN_MIN)
+			_respawn(npc, focus, 6.0 if jumped else RESPAWN_MIN, jumped)
 			continue
 		for t in threats:
 			var tp: Vector3 = t.pos
@@ -74,5 +105,5 @@ func update_npcs(delta: float, focus: Vector3, threats: Array) -> void:
 				if ahead:
 					npc.threaten(tp, tv)
 		npc.tick(delta)
-		if npc.get_index() % 2 == 0:      # half the street is curious
-			npc.notice(focus)
+		if npc.get_index() % 2 == 0 or npc.global_position.distance_squared_to(focus) < 1.0:   # half the street is curious
+			npc.notice(focus, adi_v)

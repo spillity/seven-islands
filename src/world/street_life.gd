@@ -532,6 +532,7 @@ static func build_streets(c: Vector2i, o: Vector3, props: Array[MeshBuilder], cu
 	var hash_busy := {}
 	for p in busy:
 		_mark(hash_busy, p)
+		stats.errands.append(["post", p + o])      # lamps and trees
 	for bs: Dictionary in bus_stops_in_cell(c):
 		var bf := map.edge_frame(bs.e, bs.s)
 		var side := signf(Vector2(bs.pos.x - bf[0].x, bs.pos.z - bf[0].y).dot(Vector2(bf[1].y, -bf[1].x)))
@@ -555,6 +556,7 @@ static func build_streets(c: Vector2i, o: Vector3, props: Array[MeshBuilder], cu
 					var opp := map.walk_pos(e, -side, s + 4.0, MapData.FOOT * 0.5) if map.walk_side_ok(e, -side) else Vector3.INF
 					_pole(e, k, p - o, pn - o if pn != Vector3.INF else Vector3.INF, opp - o if opp != Vector3.INF else Vector3.INF, props, solids)
 					_mark(hash_busy, p - o)
+					stats.errands.append(["post", p])
 					stats.poles += 1
 				s += POLE_GAP
 				k += 1

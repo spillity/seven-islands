@@ -108,12 +108,13 @@ func test_a_standing_pair_stays_put_and_faces_each_other():
 	c.update_crowd(0.03, c.focus)
 	var who := -1
 	for i in c.count:
-		if c._mate[i] >= 0 and c._pos[i].distance_to(c.focus) < 60.0:
+		if c._mate[i] >= 0 and c._hop[i] <= 0.0:
 			who = i
 			break
 	assert_gt(who, -1)
 	var pal := c._mate[who]
 	c._speed[who] = 0.0
+	c._next[who] = 999.0        # and not tempted by a shop
 	for i in 120:
 		c.update_crowd(1.0 / 30.0, c.focus)
 	var at := c._pos[pal]

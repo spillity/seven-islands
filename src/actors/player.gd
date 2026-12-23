@@ -70,6 +70,7 @@ func enter(v: Vehicle) -> void:
 	in_vehicle = v
 	v.set_occupied(true)
 	visible = true
+	body.basis = Basis.IDENTITY     # sit facing the way the vehicle points, not the way he walked up
 	body.set_speed(0.0)
 	# seated with hands on the bars (two-wheelers) or the wheel (cars)
 	var pose := v.profile.pose if v.profile.pose != "" else "drive"
@@ -94,6 +95,7 @@ func exit_vehicle() -> void:
 	velocity = Vector3.ZERO
 	visible = true
 	global_basis = Basis.IDENTITY
+	body.basis = Basis(Vector3.UP, taxi.global_transform.basis.get_euler().y)
 	collision_layer = 16
 	collision_mask = 1 | 2 | 8 | 32
 	reset_physics_interpolation()

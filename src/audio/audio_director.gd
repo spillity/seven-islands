@@ -654,16 +654,14 @@ func _nearest_person(p: Vector3, r: float) -> Vector3:
 					bd = d
 					best = (n as Node3D).global_position
 	var crowd = world.get("crowd")
-	if crowd and crowd.get("_mms"):
+	if crowd is Crowd:
 		var cx: Transform3D = (crowd as Node3D).global_transform
-		for mm: MultiMesh in crowd._mms:
-			var cnt := mm.visible_instance_count if mm.visible_instance_count >= 0 else mm.instance_count
-			for i in cnt:
-				var q := cx * mm.get_instance_transform(i).origin
-				var d := q.distance_squared_to(p)
-				if d < bd:
-					bd = d
-					best = q
+		for i in (crowd as Crowd).instance_total():
+			var q := cx * (crowd as Crowd).walker_xf(i).origin
+			var d := q.distance_squared_to(p)
+			if d < bd:
+				bd = d
+				best = q
 	return best
 
 

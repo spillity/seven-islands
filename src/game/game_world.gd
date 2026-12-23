@@ -99,6 +99,9 @@ var _touch_snap := false
 var _touch_map := false
 var _map_held := false
 var map_screen: MapScreen
+var pause_menu: PauseMenu      ## Esc on a computer
+var sun: DirectionalLight3D
+static var _window_set := false
 var landmarks: LandmarkLayer
 var _landmark_here := ""       ## id of the landmark Adi is at, for the name card
 var _autosave_t := 0.0
@@ -146,9 +149,11 @@ func _ready() -> void:
 		new_game = false
 	_resuming = false
 	var vp := get_viewport()
-	vp.scaling_3d_scale = cfg.render_scale
+	cfg.apply_graphics(vp)
+	if not vp.size_changed.is_connected(_on_window_resized):
+		vp.size_changed.connect(_on_window_resized)
 	vp.use_occlusion_culling = cfg.occlusion
-	Lighting.golden_hour(self, cfg)
+	sun = Lighting.golden_hour(self, cfg)
 	BlockStreamer.use_real_map()
 
 	state = null if new_game else StoryState.load_from()
@@ -248,8 +253,15 @@ func _ready() -> void:
 	touch.interact_pressed.connect(func(): _touch_interact = true)
 	touch.snap_pressed.connect(func(): _touch_snap = true)
 	touch.map_pressed.connect(func(): _touch_map = true)
+	map_screen.close_pressed.connect(func(): _touch_map = true)
 	ui.add_child(map_screen)
 	hud.key_hints = not cfg.is_touch()
+	pause_menu = PauseMenu.new()
+	pause_menu.cfg = cfg
+	pause_menu.quality_changed.connect(_on_window_resized)
+	pause_menu.quit_chosen.connect(func() -> void:
+		save_game()
+		quit_game())
 	dialogue = DialogueBox.new()
 	ui.add_child(dialogue)
 	dialogue.finished.connect(_on_dialogue_finished)
@@ -267,6 +279,7 @@ func _ready() -> void:
 	ui.add_child(combat.hud)
 	ui.move_child(combat.hud, hud.get_index() + 1)
 	combat.player_down.connect(_on_player_down)
+	ui.add_child(pause_menu)          # on top of everything
 
 	objective_marker = WorldMarker.make(GameHud.TEAL, true, 2.2)
 	add_child(objective_marker)
@@ -295,6 +308,9 @@ func _ready() -> void:
 		add_child(TransitBot.new(self, shots_out))
 	elif DisplayServer.get_name() != "headless" and not cfg.is_touch():
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		if not _window_set and cfg.quality != "" and not autoplay and OS.get_cmdline_user_args().is_empty():
+			_window_set = true
+			PauseMenu.apply_window(cfg)
 	if state.completed.is_empty():
 		hud.toast("June. Girgaon. Aai wants a word.", 5.0)
 
@@ -551,6 +567,7 @@ func _on_step_started(s: Dictionary) -> void:
 			touch.visible = false
 			cutscene.play(s.shots, dialogue)
 		"escape":
+			combat.release_heat()
 			heat.crime(int(s.level))
 			if heat.level < int(s.level):
 				heat.crime(int(s.level))
@@ -905,6 +922,7 @@ func _process(delta: float) -> void:
 
 
 var _snap_held := false
+var _map_closed_f := -10       ## Esc that closed the map must not also open the pause menu
 
 
 func _focus() -> Vector3:
@@ -982,6 +1000,7 @@ func _update_map_screen(delta: float) -> void:
 	if toggle and not dialogue.is_open() and not rhythm.visible:
 		if map_screen.visible:
 			map_screen.close()
+			_map_closed_f = Engine.get_process_frames()
 			if not cfg.is_touch() and not autoplay:
 				Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		else:
@@ -1339,6 +1358,29 @@ func _on_player_down() -> void:
 	save_game()
 
 
+## The running mission is off: clear its objective, runner and goons, give
+## back what Adi paid in it, and put the givers back on the street so it can
+## be started again.
+func _drop_mission(reason: String) -> void:
+	_failed_reason = reason
+	state.money += _paid_in_mission
+	_paid_in_mission = 0
+	_owed = 0
+	runner.abort()
+	combat.end_fight(false)
+	combat.release_heat()
+	combat.clear_targets()
+	if chase:
+		chase.queue_free()
+		chase = null
+	hud.objective_text = ""
+	hud.has_objective = false
+	hud.timer = -1.0
+	objective_marker.visible = false
+	touch.snap_mode = false
+	_refresh_givers()
+
+
 func _night_in_thana() -> void:
 	var v := player.in_vehicle
 	if v:
@@ -1347,8 +1389,7 @@ func _night_in_thana() -> void:
 			_drop_vehicle(v)
 	heat.clear()
 	if runner.is_running():
-		runner.abort()
-		_failed_reason = "You spent the night in the thana."
+		_drop_mission("You spent the night in the thana.")
 	state.day += 1
 	_teleport(Places.pos("thana"))
 	hud.toast("Morning. Thana steps, no phone charge, and Aai has heard. Everyone has heard.", 5.0)
@@ -1425,6 +1466,23 @@ func _update_hud(driving: bool, focus: Vector3) -> void:
 		touch.queue_redraw()
 	if OS.is_debug_build() and not autoplay:
 		hud.debug_text = "%d fps  %d draws  %dk tris" % [Engine.get_frames_per_second(), int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)), int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)) / 1000]
+
+
+func _on_window_resized() -> void:
+	cfg.apply_graphics(get_viewport())
+	if sun:
+		sun.directional_shadow_max_distance = cfg.shadow_distance
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if pause_menu == null or cfg.is_touch() or autoplay:
+		return
+	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_ESCAPE:
+		if not map_screen.visible and Engine.get_process_frames() > _map_closed_f + 2:
+			pause_menu.open()
+			get_viewport().set_input_as_handled()
+	elif event is InputEventMouseButton and event.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not map_screen.visible:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED     # clicked back into the window
 
 
 func _notification(what: int) -> void:

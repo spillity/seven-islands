@@ -70,6 +70,11 @@ func _u() -> float:
 
 
 func _text(pos: Vector2, txt: String, size: int, col := CREAM, align := HORIZONTAL_ALIGNMENT_LEFT, width := -1.0) -> void:
+	if align == HORIZONTAL_ALIGNMENT_CENTER and width <= 0.0:
+		# draw_string only centres inside a width: centre on pos ourselves
+		pos.x -= _font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x * 0.5
+		align = HORIZONTAL_ALIGNMENT_LEFT
+		width = -1.0
 	draw_string_outline(_font, pos, txt, align, width, size, maxi(2, size / 6), Color(0.05, 0.03, 0.02, 0.85))
 	draw_string(_font, pos, txt, align, width, size, col)
 
@@ -132,10 +137,12 @@ func _draw() -> void:
 		draw_rect(Rect2(pr.position + Vector2(0, pr.size.y - 3 * u), Vector2(pr.size.x, 3 * u)), TEAL)
 		_text(pr.position + Vector2(18 * u, 28 * u), prompt, fs)
 	# toasts
-	for i in _toasts.size():
-		var t: Dictionary = _toasts[i]
+	var ty := vs.y * 0.3
+	for t in _toasts:
 		var a := clampf(t.t * 2.0, 0.0, 1.0)
-		_text(Vector2(vs.x * 0.5, vs.y * 0.3 + i * 34 * u), t.text, int(26 * u), Color(CREAM, a), HORIZONTAL_ALIGNMENT_CENTER, 0)
+		for ln in _wrap(t.text, int(26 * u), 860 * u):
+			_text(Vector2(vs.x * 0.5, ty), ln, int(26 * u), Color(CREAM, a), HORIZONTAL_ALIGNMENT_CENTER, 0)
+			ty += 34 * u
 	_draw_minimap(Vector2(vs.x - (MAP_R + 14) * u, (MAP_R + 14) * u), u)
 	if big_t > 0.0 and big_title != "":
 		var a := clampf(big_t, 0.0, 1.0)

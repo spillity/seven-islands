@@ -107,7 +107,7 @@ static func mill_compound() -> Dictionary:
 	var gate := _spot("mills", -34.0, 22.0)
 	return {
 		"id": "a4_mill", "title": "Mill Compound", "strand": "Fixer", "type": "Shootout",
-		"giver": "Pinto", "start": MissionDefs.at("mills", 18.0, -14.0), "reward": 9000,
+		"giver": "Pinto", "start": Places._street_point(MapData.get_map(), MissionDefs.at("mills", 18.0, -14.0)), "reward": 9000,
 		"month": 9, "requires": ["a3_katta", "a3_cost"],
 		"steps": [
 			{"type": "talk", "speaker": "Pinto", "lines": [

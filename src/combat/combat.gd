@@ -46,8 +46,8 @@ var pool: Array[Victim] = []
 var hostiles: Array[Victim] = []   ## mission goons and armed cops
 var targets: Array = []            ## shoot step: [{id, pos, node, hit}]
 var fight_on := false
-var heat_hold := false             ## during a fight step heat waits until it ends
-var held_heat := 0
+var heat_hold := false             ## a mission fight: crimes don't count until its escape step
+var _quiet_mission := ""           ## mission whose fight is won but not yet escaped
 var kills := 0
 var civ_kills := 0
 var shots := 0
@@ -252,6 +252,7 @@ func _shoot(at = null) -> void:
 		fwd = ((target_pt as Vector3) - from).normalized()
 	var muzzle := _muzzle()
 	shots += 1
+	var quiet := range_quiet       # the shot that breaks the last bottle ends the step: still the range
 	var spread := float(g.spread) * (0.6 if aiming and _hip_t < 1.1 else 1.4)
 	if world.player.velocity.length() > 3.0:
 		spread *= 1.6
@@ -262,7 +263,8 @@ func _shoot(at = null) -> void:
 	_sfx(str(g.sfx), muzzle, 2.0)
 	world.cam.kick = deg_to_rad(float(g.recoil)) * 0.12
 	world.cam.bump(float(g.recoil) * 0.25)
-	_gunfire_heard(muzzle, float(g.loud))
+	if not quiet:
+		_gunfire_heard(muzzle, float(g.loud))
 
 
 func _jitter(dir: Vector3, deg: float) -> Vector3:
@@ -465,7 +467,6 @@ func _crime(level: int) -> void:
 	if range_quiet:
 		return
 	if heat_hold:
-		held_heat = maxi(held_heat, level)
 		return
 	world.heat.crime(level, Heat.MAX)
 
@@ -526,7 +527,9 @@ func _tick_people(delta: float) -> void:
 				if v.ragdoll.mode == Ragdoll.Mode.LIMP:
 					simulating.append(v)
 			_:
-				if not v.is_hostile() and (far > CIV_FAR or (v.age > 25.0 and v.mind == Victim.Mind.WALK)):
+				if (v.kind == "cop" or v.kind == "encounter") and far > 90.0:
+					_retire(v)            # lost him; fresh ones come from nearer by
+				elif not v.is_hostile() and (far > CIV_FAR or (v.age > 25.0 and v.mind == Victim.Mind.WALK)):
 					_retire(v)
 	# cap: the oldest falls freeze first
 	if simulating.size() > max_sim:
@@ -808,7 +811,6 @@ func start_fight(s: Dictionary) -> void:
 	end_fight(false)
 	fight_on = true
 	heat_hold = true
-	held_heat = 0
 	for e in s.get("enemies", []):
 		spawn_hostile(str(e.get("kind", "goon_melee")), e.pos, str(e.get("gun", "")))
 
@@ -818,6 +820,8 @@ func fight_left() -> int:
 
 
 func _check_fight() -> void:
+	if _quiet_mission != "" and str(world.runner.mission.get("id", "")) != _quiet_mission:
+		release_heat()
 	if not fight_on:
 		return
 	if world.runner.step_type() != "fight":
@@ -833,14 +837,22 @@ func end_fight(won: bool) -> void:
 	if not fight_on:
 		return
 	fight_on = false
+	if won:
+		# the city hears about it at the mission's own escape step: until then
+		# nobody arrests Adi in the middle of the talk that follows
+		_quiet_mission = str(world.runner.mission.get("id", ""))
+		return
+	release_heat()
+	for v in hostiles.duplicate():
+		if v.kind.begins_with("goon"):
+			_retire(v)
+
+
+## Crimes count again (an escape step began, or the mission is over). The
+## escape step sets the wanted level itself.
+func release_heat() -> void:
 	heat_hold = false
-	if held_heat > 0 and won:
-		world.heat.crime(held_heat, Heat.MAX)
-	held_heat = 0
-	if not won:
-		for v in hostiles.duplicate():
-			if v.kind.begins_with("goon"):
-				_retire(v)
+	_quiet_mission = ""
 
 
 ## A gun handed over in a mission.
@@ -868,7 +880,7 @@ func hospital_stay() -> Dictionary:
 	for v in hostiles.duplicate():
 		_retire(v)
 	fight_on = false
-	heat_hold = false
+	release_heat()
 	return {"bill": bill, "lost_guns": lost, "pos": hospital_pos()}
 
 

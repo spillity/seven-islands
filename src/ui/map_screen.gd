@@ -5,6 +5,8 @@ extends Control
 ## dimmed with the month they open), mission givers, the objective and Adi.
 ## Drag or arrow keys pan, wheel / + - zoom, M or Esc closes.
 
+signal close_pressed
+
 const TEAL := GameHud.TEAL
 const CREAM := GameHud.CREAM
 const GOLD := Color(0.95, 0.75, 0.3)
@@ -62,6 +64,10 @@ func _close_rect() -> Rect2:
 
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed:
+		if event.button_index == MOUSE_BUTTON_LEFT and _close_rect().has_point(event.position):
+			close_pressed.emit()
+			accept_event()
+			return
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
 			zoom = minf(zoom * 1.2, 2.0)
 		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
@@ -69,7 +75,7 @@ func _gui_input(event: InputEvent) -> void:
 		queue_redraw()
 	elif event is InputEventScreenTouch:
 		if event.pressed and _close_rect().has_point(event.position):
-			close()
+			close_pressed.emit()
 			accept_event()
 			return
 		_drag = event.index if event.pressed else -1

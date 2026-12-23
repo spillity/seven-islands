@@ -1,0 +1,138 @@
+class_name PauseMenu
+extends Control
+## Esc on a computer: pauses the game, frees the mouse and shows the
+## controls, picture quality, full screen and quit. Drawn in GameHud's style.
+## Arrow keys and Enter, number keys or the mouse.
+
+const CREAM := GameHud.CREAM
+const TEAL := GameHud.TEAL
+const KEYS := [
+	["W A S D", "Walk, drive"], ["Shift", "Run"], ["Mouse", "Look around"],
+	["E", "Talk, get in, get off"], ["Space", "Brake"], ["H", "Horn"],
+	["M", "Map"], ["C", "Take a photo"], ["R", "Radio (driving), reload (on foot)"],
+	["Q", "Take out or put away a gun"], ["Mouse buttons", "Right aims, left fires or punches"],
+	["F7", "Street language"], ["F8", "Blood on or off"],
+]
+
+signal quit_chosen
+signal quality_changed
+
+var cfg: Node
+var _sel := 0
+var _font: Font
+
+
+func _ready() -> void:
+	name = "PauseMenu"
+	set_anchors_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	visible = false
+	_font = UiFonts.main()
+	get_viewport().size_changed.connect(queue_redraw)
+
+
+func open() -> void:
+	_sel = 0
+	visible = true
+	get_tree().paused = true
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	queue_redraw()
+
+
+func close() -> void:
+	visible = false
+	get_tree().paused = false
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func items() -> Array[String]:
+	return ["Resume", "Graphics: " + str(cfg.quality).capitalize(),
+		"Full screen: " + ("On" if cfg.fullscreen else "Off"), "Save and quit"]
+
+
+func choose(i: int) -> void:
+	match i:
+		0:
+			close()
+		1:
+			var qs: Array = cfg.QUALITIES
+			cfg.set_quality(qs[(qs.find(cfg.quality) + 1) % qs.size()])
+			cfg.save_settings()
+			quality_changed.emit()
+		2:
+			cfg.fullscreen = not cfg.fullscreen
+			cfg.save_settings()
+			apply_window(cfg)
+		3:
+			get_tree().paused = false
+			quit_chosen.emit()
+	queue_redraw()
+
+
+static func apply_window(c: Node) -> void:
+	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if c.fullscreen else DisplayServer.WINDOW_MODE_MAXIMIZED)
+
+
+func _input(event: InputEvent) -> void:
+	if not visible:
+		return
+	if event is InputEventKey and event.pressed and not event.echo:
+		var n := items().size()
+		match event.physical_keycode:
+			KEY_ESCAPE: close()
+			KEY_UP, KEY_W: _sel = posmod(_sel - 1, n)
+			KEY_DOWN, KEY_S: _sel = posmod(_sel + 1, n)
+			KEY_ENTER, KEY_SPACE, KEY_E: choose(_sel)
+			_:
+				var k: int = event.physical_keycode - KEY_1
+				if k >= 0 and k < n:
+					_sel = k
+					choose(k)
+		queue_redraw()
+		get_viewport().set_input_as_handled()
+	elif event is InputEventMouse:
+		for i in items().size():
+			if _rect(i).has_point(event.position):
+				_sel = i
+				if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+					choose(i)
+		queue_redraw()
+		get_viewport().set_input_as_handled()
+
+
+func _u() -> float:
+	var s := get_viewport_rect().size
+	return minf(s.x / 1280.0, s.y / 720.0)
+
+
+func _rect(i: int) -> Rect2:
+	var u := _u()
+	var s := get_viewport_rect().size
+	return Rect2(Vector2(s.x * 0.5 - 520 * u, s.y * 0.5 + (-100 + i * 64) * u), Vector2(380, 52) * u)
+
+
+func _draw() -> void:
+	var u := _u()
+	var s := get_viewport_rect().size
+	draw_rect(Rect2(Vector2.ZERO, s), Color(0.05, 0.03, 0.03, 0.72))
+	var left := s.x * 0.5 - 520 * u
+	var mid := s.y * 0.5
+	_text(Vector2(left, mid - 190 * u), "Bombay Tera Adda", int(48 * u), Color(0.98, 0.85, 0.45))
+	_text(Vector2(left, mid - 145 * u), "Paused", int(24 * u), CREAM)
+	var list := items()
+	for i in list.size():
+		var r := _rect(i)
+		draw_rect(r, Color(0.07, 0.05, 0.04, 0.85))
+		draw_rect(Rect2(r.position, Vector2((8 if i == _sel else 4) * u, r.size.y)), TEAL)
+		_text(r.position + Vector2(22, 35) * u, list[i], int(24 * u), CREAM if i == _sel else Color(CREAM, 0.75))
+	var x := s.x * 0.5 - 60 * u
+	for i in KEYS.size():
+		var y := mid + (-190 + i * 32) * u
+		_text(Vector2(x, y), KEYS[i][0], int(18 * u), Color(0.55, 0.85, 0.8))
+		_text(Vector2(x + 160 * u, y), KEYS[i][1], int(18 * u), CREAM)
+
+
+func _text(p: Vector2, t: String, size: int, col: Color) -> void:
+	draw_string_outline(_font, p, t, HORIZONTAL_ALIGNMENT_LEFT, -1, size, maxi(2, size / 6), Color(0.05, 0.03, 0.02, 0.85))
+	draw_string(_font, p, t, HORIZONTAL_ALIGNMENT_LEFT, -1, size, col)

@@ -39,3 +39,15 @@ func test_crowd_is_one_multimesh():
 	c.update_crowd(0.1, Vector3(500, 0, 500))
 	assert_eq(c.instance_total(), 150)
 	assert_eq(c.multimesh.mesh.get_surface_count(), 1)
+	# only walkers near the player get the fuller body, and nobody is lost
+	var near := 0
+	var tris := 0
+	for set_i in [c._mms, c._far]:
+		for mm: MultiMesh in set_i:
+			near += mm.visible_instance_count if set_i == c._mms else 0
+			tris += mm.visible_instance_count * mm.mesh.surface_get_array_index_len(0) / 3
+	var shown := near
+	for mm: MultiMesh in c._far:
+		shown += mm.visible_instance_count
+	assert_eq(shown, 150)
+	assert_lt(tris, 300000, "crowd triangle budget")

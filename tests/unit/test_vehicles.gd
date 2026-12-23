@@ -100,19 +100,23 @@ func _make(kind: String) -> Vehicle:
 
 
 func test_every_vehicle_settles_and_drives():
+	# all of them side by side, so this takes ten seconds and not seven minutes
+	var row: Array[Vehicle] = []
 	for kind in VehicleProfile.kinds():
 		var v := _make(kind)
-		await wait_physics_frames(45)
-		assert_true(v.is_grounded(), "%s on its wheels" % kind)
+		v.place(Vector3((row.size() - 22) * 15.0, 0.3, 0), Vector3(0, 0, -1))
+		row.append(v)
+	await wait_physics_frames(45)
+	for v in row:
+		assert_true(v.is_grounded(), "%s on its wheels" % v.kind)
 		v.input.throttle = 1.0
-		await wait_physics_frames(30 * 8)
+	await wait_physics_frames(30 * 8)
+	for v in row:
 		var kmh := v.speed() * 3.6
 		var top: float = v.spec.top_speed * 3.6
-		assert_gt(kmh, top * 0.6, "%s gets going (%.0f of %.0f km/h)" % [kind, kmh, top])
-		assert_lt(kmh, top * 1.1, "%s respects top speed" % kind)
-		assert_gt(v.global_transform.basis.y.y, 0.97, "%s upright" % kind)
-		v.queue_free()
-		await wait_physics_frames(2)
+		assert_gt(kmh, top * 0.6, "%s gets going (%.0f of %.0f km/h)" % [v.kind, kmh, top])
+		assert_lt(kmh, top * 1.1, "%s respects top speed" % v.kind)
+		assert_gt(v.global_transform.basis.y.y, 0.97, "%s upright" % v.kind)
 
 
 func test_scooter_stays_upright_through_a_hard_turn():
@@ -303,3 +307,16 @@ func test_tempo_crates_survive_gentle_driving():
 func test_tempo_crates_slide_off_under_hard_braking():
 	var k := await _tempo_run(true)
 	assert_lt(k, TempoDeliveries.CRATES, "slamming the brakes loses cargo (kept %d)" % k)
+
+
+func test_rider_faces_the_way_the_scooter_points():
+	var p := Player.new()
+	add_child_autofree(p)
+	p.body.basis = Basis(Vector3.UP, 1.2)     # walked up to it from the side
+	var v := _make("scooter")
+	p.enter(v)
+	await wait_physics_frames(2)
+	var rider := -p.body.global_basis.z
+	assert_gt(rider.dot(-v.global_basis.z), 0.98, "seated straight")
+	p.exit_vehicle()
+	assert_true(p.in_vehicle == null)

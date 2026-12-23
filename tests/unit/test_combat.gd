@@ -205,14 +205,17 @@ func test_crowd_walkers_can_be_hit_as_capsules():
 	add_child_autofree(c)
 	c.setup(30, 5, Places.pos("tapri"), true, 6)
 	c.update_crowd(0.1, Places.pos("tapri"))
-	var xf := c.walker_xf(3)
+	var who := 0
+	while c.walker_xf(who).origin.y < -10.0:   # not placed yet this frame
+		who += 1
+	var xf := c.walker_xf(who)
 	var from := xf.origin + Vector3(6, 1.2, 0)
 	var hit := c.hit_test(from, Vector3(-1, 0, 0), 20.0)
 	assert_false(hit.is_empty(), "a ray at chest height hits the walker")
 	if not hit.is_empty():
 		assert_almost_eq(hit.t, 6.0 - Crowd.HIT_R, 0.6)
 	var over := c.hit_test(xf.origin + Vector3(6, 2.4, 0), Vector3(-1, 0, 0), 20.0)
-	assert_true(over.is_empty() or over.i != 3, "over the head misses")
+	assert_true(over.is_empty() or over.i != who, "over the head misses")
 	var n := c.panic_from(xf.origin, 30.0)
 	assert_gt(n, 0, "gunfire panics the walkers near it")
 

@@ -101,7 +101,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		var k: int = event.physical_keycode
-		if showing_choices and k >= KEY_1 and k <= KEY_3:
+		if showing_choices and k >= KEY_1 and k <= KEY_9:
 			advance(k - KEY_1)
 			get_viewport().set_input_as_handled()
 		elif k == KEY_E or k == KEY_F or k == KEY_SPACE or k == KEY_ENTER:
@@ -135,11 +135,17 @@ func _draw() -> void:
 	draw_multiline_string(_font, box.position + Vector2(24 * u, 70 * u), shown, HORIZONTAL_ALIGNMENT_LEFT, box.size.x - 48 * u, fs, -1, CREAM)
 	_choice_rects.clear()
 	if showing_choices:
+		# as wide as the longest choice, stacked upward so four or more still fit
+		var cw := 600.0 * u
 		for i in choices.size():
-			var r := Rect2(Vector2(vs.x * 0.5 - 300 * u, vs.y - 420 * u + i * 58 * u), Vector2(600 * u, 50 * u))
+			cw = maxf(cw, _font.get_string_size("%d  %s" % [i + 1, choices[i].text], HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 44 * u)
+		cw = minf(cw, vs.x - 40 * u)
+		var top := vs.y - maxf(420.0, 262.0 + choices.size() * 58.0) * u
+		for i in choices.size():
+			var r := Rect2(Vector2((vs.x - cw) * 0.5, top + i * 58 * u), Vector2(cw, 50 * u))
 			_choice_rects.append(r)
 			draw_rect(r, Color(0.07, 0.05, 0.04, 0.9))
 			draw_rect(Rect2(r.position, Vector2(5 * u, r.size.y)), TEAL)
 			draw_string(_font, r.position + Vector2(20 * u, 33 * u), "%d  %s" % [i + 1, choices[i].text], HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 30 * u, fs, CREAM)
 	elif _reveal >= 1.0:
-		draw_string(_font, box.position + box.size - Vector2(120 * u, 16 * u), "tap / E  ▸", HORIZONTAL_ALIGNMENT_LEFT, -1, int(15 * u), Color(CREAM, 0.6))
+		draw_string(_font, box.position + box.size - Vector2(120 * u, 16 * u), ("tap  ▸" if get_node("/root/Config").is_touch() else "E  ▸"), HORIZONTAL_ALIGNMENT_LEFT, -1, int(15 * u), Color(CREAM, 0.6))

@@ -80,7 +80,7 @@ func test_traffic_drives_on_lanes_and_spawns_out_of_sight():
 		var lp := map.lane_point(c.e, c.dir, c.lane, c.s)
 		assert_almost_eq(c.body.global_position.distance_to(lp), 0.0, 0.05, "on its lane")
 		assert_true(map.is_land_at(c.body.global_position), "on land")
-	assert_gt(autos, 0, "autos in traffic")
+	assert_eq(autos, 0, "real rule: no autos south of Bandra and Sion")
 	# a recycled car comes back beyond the fog
 	var car: RoadTraffic.Car = tm.cars[0]
 	tm._spawn(car, RoadTraffic.SPAWN_MIN)
@@ -129,3 +129,22 @@ func test_old_grid_save_keeps_progress_but_not_positions():
 func test_ui_font_draws_devanagari():
 	var f := UiFonts.main()
 	assert_true(f.has_char("अ".unicode_at(0)), "Devanagari glyphs available")
+
+
+func test_footpaths_never_cover_another_road():
+	# the pair of roads that had a slab across a lane, and every other close pair
+	var checked := 0
+	for e in map.edge_count():
+		var half: float = map.e_w[e] * 0.5
+		var mid := map.edge_length(e) * 0.5
+		var mt := map.edge_miter(e, mid)
+		var p := Vector3(mt[0].x, 0, mt[0].y)
+		for side: float in [-1.0, 1.0]:
+			var out := Vector3(mt[1].x, 0, mt[1].y) * side
+			var w := CityCell._free_width(map, e, p, out, half, MapData.FOOT)
+			if w >= MapData.FOOT or w < 0.4:
+				continue
+			checked += 1
+			var q := p + out * (half + w)
+			assert_false(map.on_other_road(q.x, q.z, e), "footpath of road %d on another road" % e)
+	assert_gt(checked, 20, "close road pairs exist")

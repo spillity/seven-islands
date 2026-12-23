@@ -121,24 +121,27 @@ func _drive(id: String, steer: float, seconds: float) -> Vehicle:
 
 
 func test_every_drivable_vehicle_settles_and_goes():
+	var row: Array[Vehicle] = []
 	for id in VehicleRoster.ids():
 		if not VehicleRoster.drivable(id):
 			continue
 		var v := Vehicle.create(id, 0)
 		add_child_autofree(v)
-		v.place(Vector3(0, 0.3, 0), Vector3(0, 0, -1))
+		v.place(Vector3((row.size() - 22) * 15.0, 0.3, 0), Vector3(0, 0, -1))
 		v.set_occupied(true)
-		await wait_physics_frames(40)
-		assert_true(v.is_grounded(), "%s on its wheels" % id)
-		assert_gt(v.global_transform.basis.y.y, 0.95, "%s upright" % id)
+		row.append(v)
+	await wait_physics_frames(40)
+	for v in row:
+		assert_true(v.is_grounded(), "%s on its wheels" % v.kind)
+		assert_gt(v.global_transform.basis.y.y, 0.95, "%s upright" % v.kind)
 		v.input.throttle = 1.0
-		await wait_physics_frames(30 * 6)
+	await wait_physics_frames(30 * 6)
+	for i in row.size():
+		var v := row[i]
 		var top := v.profile.top_speed
-		assert_gt(v.speed(), minf(top * 0.4, 4.0), "%s pulls away (%.1f m/s)" % [id, v.speed()])
-		assert_lt(v.speed(), top * 1.08, "%s stays under its top speed" % id)
-		assert_lt(absf(v.global_position.x), 3.0, "%s runs straight" % id)
-		v.queue_free()
-		await wait_physics_frames(1)
+		assert_gt(v.speed(), minf(top * 0.4, 4.0), "%s pulls away (%.1f m/s)" % [v.kind, v.speed()])
+		assert_lt(v.speed(), top * 1.08, "%s stays under its top speed" % v.kind)
+		assert_lt(absf(v.global_position.x - (i - 22) * 15.0), 3.0, "%s runs straight" % v.kind)
 
 
 func test_heavier_vehicles_are_slower_to_pull_away():

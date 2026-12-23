@@ -51,6 +51,9 @@ func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute(out_dir)
 	world.runner.completed.connect(_on_completed)
 	world.runner.failed.connect(_on_failed)
+	# --fast-shots: draw only the frames that are saved (software renderers)
+	if OS.get_cmdline_user_args().has("--fast-shots"):
+		RenderingServer.render_loop_enabled = false
 	_log("autoplay start")
 
 
@@ -75,6 +78,8 @@ func shot(label: String) -> void:
 	_shots += 1
 	if DisplayServer.get_name() == "headless":
 		return
+	if not RenderingServer.render_loop_enabled:
+		RenderingServer.force_draw(false)
 	var img := world.get_viewport().get_texture().get_image()
 	if img == null or img.is_empty():
 		return
@@ -154,6 +159,7 @@ func step(input: PlayerInput) -> void:
 		if _travel(stand, delta):
 			_face_toward(mp + Vector3(0, 1.5, 0))
 			shot("%s_giver" % id)
+			_check_spot(id + " giver", mp)
 			_pending_interact = true
 			idx += 1
 			_wait = 0.6
@@ -218,6 +224,7 @@ func step(input: PlayerInput) -> void:
 				_wait = 0.5
 				_shot_ride = false
 				shot("%s_arrive%d" % [r.mission.id, r.step_index])
+				_check_spot("%s step %d" % [r.mission.id, r.step_index], s.pos)
 		"chase":
 			var c: ChaseRunner = world.chase
 			if c == null:
@@ -453,6 +460,20 @@ func _ride_test(input: PlayerInput, delta: float) -> void:
 
 
 var _top_kmh := 0.0
+
+
+## Logs a story spot that is inside a wall or a landmark, where a player
+## could not stand (the bot itself hops and would not notice).
+func _check_spot(what: String, p: Vector3) -> void:
+	var q := PhysicsShapeQueryParameters3D.new()
+	var cap := CapsuleShape3D.new()
+	cap.radius = 0.25
+	cap.height = 1.2
+	q.shape = cap
+	q.transform = Transform3D(Basis.IDENTITY, Vector3(p.x, 1.1, p.z))
+	q.collision_mask = 1
+	for h in world.get_world_3d().direct_space_state.intersect_shape(q, 4):
+		_log("SPOT BLOCKED %s at %s by %s" % [what, p, h.collider.get_path()])
 
 
 ## Moves Adi (or his vehicle) toward p. Returns true on arrival.

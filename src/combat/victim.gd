@@ -277,6 +277,8 @@ func _hostile_move() -> Vector3:
 	var d := to.length()
 	if d < 0.1:
 		return Vector3.ZERO
+	if d > 60.0 and kind.begins_with("goon"):
+		return Vector3.ZERO        # they hold the place, not hunt across the city
 	var dir := to / d
 	var spd := (RUN * 0.8) if not limping else LIMP
 	if armed != "":

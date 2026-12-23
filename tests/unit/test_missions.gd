@@ -247,3 +247,24 @@ func test_story_has_a_final_mission_and_three_endings():
 				flags[c.flag] = true
 	for f in ["ending_family", "ending_pinto", "ending_own"]:
 		assert_true(flags.has(f), "ending %s is reachable" % f)
+
+
+func test_every_mission_starts_somewhere_adi_can_stand():
+	var cells := {}
+	for m in MissionDefs.all():
+		var c := Vector2i(int(m.start.x / MapData.CELL), int(m.start.z / MapData.CELL))
+		if not cells.has(c):
+			cells[c] = CityCell.generate(c, 71995)
+			cells[c].position = CityCell.origin(c)
+			add_child_autofree(cells[c])
+	await wait_physics_frames(3)
+	var cap := CapsuleShape3D.new()
+	cap.radius = 0.25
+	cap.height = 1.2
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = cap
+	q.collision_mask = 1
+	for m in MissionDefs.all():
+		q.transform = Transform3D(Basis.IDENTITY, Vector3(m.start.x, 1.1, m.start.z))
+		var hits := get_tree().root.world_3d.direct_space_state.intersect_shape(q, 1)
+		assert_true(hits.is_empty(), "%s starts inside a wall" % m.id)

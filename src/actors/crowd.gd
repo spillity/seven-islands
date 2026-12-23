@@ -39,21 +39,32 @@ const BODIES := [
 	["male_thin", {"sleeves": "long"}], ["male_old", {"face": "face_mo", "kurta": true, "hem": 0.5}],
 ]
 
-var _mms: Array[MultiMesh] = []
+## Walkers this close to the focus get the fuller body on PC, everyone else
+## the ~600 triangle one. 150 full bodies alone would cost 780k triangles.
+const NEAR_M := 22.0
+const NEAR_HYST := 3.0
+
+var _mms: Array[MultiMesh] = []      ## near bodies, one per BODIES entry
+var _far: Array[MultiMesh] = []      ## light bodies (empty when _mms is already light)
+var _xfs: Array[Transform3D] = []    ## where each walker is
+var _near := PackedByteArray()
+var _tone := PackedColorArray()
+var _custom := PackedColorArray()
+var _owner := {}                     ## MultiMesh -> which walker each slot shows
 
 
 ## A crowd body: the modelled people at crowd detail (~600 triangles) when
 ## present, else the lofted body. Limbs swing rigidly in the vertex shader,
 ## so UV carries swing and pivot per vertex; marked shirt and trouser colours
 ## are tinted per instance.
-static func build_mesh(body := "male", opts := {}) -> ArrayMesh:
+static func build_mesh(body := "male", opts := {}, light := false) -> ArrayMesh:
 	var top_mark := Color(1, 0, 1)
 	var bot_mark := Color(0, 1, 1)
 	var o := Humanoid.outfit(Color(0.56, 0.42, 0.34), top_mark, bot_mark, opts)
 	o["body"] = body
 	o["detail"] = "crowd"
 	# PC tier: walkers get the realistic skin and scalp hair too
-	o["crowd_masks"] = PeopleMesh.tier() == "pc"
+	o["crowd_masks"] = PeopleMesh.tier() == "pc" and not light
 	var src: Array
 	var heads: Array[Vector3] = Humanoid.rest_heads(body)
 	if PeopleMesh.available():
@@ -138,16 +149,67 @@ static func build_mesh(body := "male", opts := {}) -> ArrayMesh:
 	return m
 
 
-## Walkers across all body MultiMeshes.
 func instance_total() -> int:
-	var n := 0
-	for mm in _mms:
-		n += mm.instance_count
-	return n
+	return _xfs.size()
 
 
 func _xf(i: int, xf: Transform3D) -> void:
-	_mms[i % _mms.size()].set_instance_transform(i / _mms.size(), xf)
+	_xfs[i] = xf
+
+
+## Hand every walker to the near or the far MultiMesh of its body. Slots are
+## packed, so walkers in the other set cost nothing.
+func _flush() -> void:
+	var kinds := _mms.size()
+	var used := PackedInt32Array()
+	used.resize(kinds * 2)
+	for i in count:
+		var k := i % kinds
+		var set_i := 0
+		if not _far.is_empty():
+			var lim := NEAR_M + (NEAR_HYST if _near[i] == 1 else 0.0)
+			_near[i] = 1 if _xfs[i].origin.distance_squared_to(focus) < lim * lim else 0
+			set_i = 1 - _near[i]
+		var mm := _far[k] if set_i == 1 else _mms[k]
+		var slot := used[k * 2 + set_i]
+		used[k * 2 + set_i] = slot + 1
+		mm.set_instance_transform(slot, _xfs[i])
+		var own: PackedInt32Array = _owner[mm]
+		if own[slot] != i:
+			own[slot] = i
+			_owner[mm] = own
+			mm.set_instance_color(slot, _tone[i])
+			mm.set_instance_custom_data(slot, _custom[i])
+	for k in kinds:
+		_mms[k].visible_instance_count = used[k * 2]
+		if not _far.is_empty():
+			_far[k].visible_instance_count = used[k * 2 + 1]
+
+
+func _new_mm(k: int, n: int, light: bool) -> MultiMesh:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_custom_data = true
+	# the instance colour multiplies the vertex colour; left unset it is
+	# black on the Compatibility renderer (the "black walkers" bug)
+	mm.use_colors = true
+	mm.mesh = build_mesh(BODIES[k][0], BODIES[k][1], light)
+	mm.instance_count = n
+	var own := PackedInt32Array()
+	own.resize(n)
+	own.fill(-1)
+	_owner[mm] = own
+	return mm
+
+
+func _add_child_mm(mm: MultiMesh, label: String) -> void:
+	var mi := MultiMeshInstance3D.new()
+	mi.name = label
+	mi.multimesh = mm
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	mi.custom_aabb = AABB(Vector3(-100, -60, -100), Vector3(8000, 120, 8000))
+	add_child(mi)
 
 
 func setup(n: int, seed_value: int, start_focus: Vector3, on_map := false, open_month := 12) -> void:
@@ -161,27 +223,28 @@ func setup(n: int, seed_value: int, start_focus: Vector3, on_map := false, open_
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_mms.clear()
+	_far.clear()
+	_owner.clear()
+	_xfs.resize(n)
+	_xfs.fill(Transform3D(Basis.IDENTITY, Vector3(0, -50, 0)))
+	_near.resize(n)
+	_near.fill(0)
+	_tone.resize(n)
+	_custom.resize(n)
 	var kinds := BODIES.size() if PeopleMesh.available() else 1
+	var two_levels := PeopleMesh.available() and PeopleMesh.tier() == "pc"
 	for k in kinds:
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.use_custom_data = true
-		# the instance colour multiplies the vertex colour; left unset it is
-		# black on the Compatibility renderer (the "black walkers" bug)
-		mm.use_colors = true
-		mm.mesh = build_mesh(BODIES[k][0], BODIES[k][1])
-		mm.instance_count = (n - k + kinds - 1) / kinds
+		var size := (n - k + kinds - 1) / kinds
+		var mm := _new_mm(k, size, false)
 		_mms.append(mm)
 		if k == 0:
 			multimesh = mm
 		else:
-			var mi := MultiMeshInstance3D.new()
-			mi.name = "Crowd_%s" % BODIES[k][0]
-			mi.multimesh = mm
-			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			mi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-			mi.custom_aabb = AABB(Vector3(-100, -60, -100), Vector3(8000, 120, 8000))
-			add_child(mi)
+			_add_child_mm(mm, "Crowd_%s" % BODIES[k][0])
+		if two_levels:
+			var fm := _new_mm(k, size, true)
+			_far.append(fm)
+			_add_child_mm(fm, "Crowd_%s_far" % BODIES[k][0])
 	_lot.resize(n)
 	_e.resize(n)
 	_s.resize(n)
@@ -193,9 +256,9 @@ func setup(n: int, seed_value: int, start_focus: Vector3, on_map := false, open_
 		_place(i, true)
 		var standing := _rng.randf() < 0.15
 		var tone := _rng.randf_range(0.82, 1.08)   # a little light and shade per person
-		_mms[i % _mms.size()].set_instance_color(i / _mms.size(), Color(tone, tone * 0.98, tone * 0.96))
-		_mms[i % _mms.size()].set_instance_custom_data(i / _mms.size(), Color(_rng.randf(), 0.0 if standing else absf(_speed[i]),
-			_rng.randi_range(0, 7) / 8.0 + 0.01, _rng.randi_range(0, 7) / 8.0 + 0.01))
+		_tone[i] = Color(tone, tone * 0.98, tone * 0.96)
+		_custom[i] = Color(_rng.randf(), 0.0 if standing else absf(_speed[i]),
+			_rng.randi_range(0, 7) / 8.0 + 0.01, _rng.randi_range(0, 7) / 8.0 + 0.01)
 		if standing:
 			_speed[i] = 0.0
 	custom_aabb = AABB(Vector3(-100, -60, -100), Vector3(8000, 120, 8000))
@@ -331,6 +394,7 @@ func update_crowd(delta: float, new_focus: Vector3) -> void:
 	focus = new_focus
 	if use_map:
 		_update_map(delta)
+		_flush()
 		return
 	var loop_len := CityLayout.lot_loop_length()
 	for i in count:
@@ -349,6 +413,7 @@ func update_crowd(delta: float, new_focus: Vector3) -> void:
 		p += right * _side[i]
 		var basis := Basis(right, Vector3.UP, -fwd)
 		_xf(i, Transform3D(basis, p))
+	_flush()
 
 
 # ------------------------------------------------------------------ combat
@@ -393,7 +458,7 @@ func hit_test(from: Vector3, dir: Vector3, max_d: float) -> Dictionary:
 
 
 func walker_xf(i: int) -> Transform3D:
-	return _mms[i % _mms.size()].get_instance_transform(i / _mms.size())
+	return _xfs[i]
 
 
 ## Take walker i off this street (it reappears at the edge of the ring).

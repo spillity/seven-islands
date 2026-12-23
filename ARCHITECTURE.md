@@ -215,3 +215,25 @@ Android exports leave the `_hd` files out (`export_presets.cfg`).
   `CityCell._dress_road` draws them in the cell's existing ground, props and
   cutout meshes, so there are no new draw calls. Review renders:
   `tools/art/street_views.gd`.
+
+## PC settings, combined build (Dec 23 2026)
+
+- `Config.PRESETS` (low, medium, high) sets render scale by pixel budget,
+  MSAA/FXAA, shadow range and size and a 60 fps cap. `Config.quality == ""`
+  means the phone preset: phones, `--tier=mobile` and `--scenario` bench runs.
+  `PauseMenu` (Esc) switches them; saved in `user://settings.cfg`.
+- Mouse clicks no longer pretend to be touches; `Config.is_touch()` is phones
+  or `--touch` only.
+- Footpaths stop where another carriageway begins (`CityCell._free_width`,
+  `MapData.on_other_road`), so dual roads keep both their lanes.
+- A won mission fight stays quiet until the mission's own `escape` step sets
+  the wanted level (`Combat.release_heat`). Being caught mid-mission drops the
+  mission and puts its giver back (`game_world._drop_mission`).
+- `--autoplay --fast-shots` draws only the frames the story bot saves, which
+  makes screenshot runs quick on software renderers.
+
+Crowd detail: on PC each crowd body has two MultiMeshes. Walkers within
+`Crowd.NEAR_M` of the player use the ~5k triangle body, the rest the ~600
+triangle one, packed with `visible_instance_count`. This took the walk bench
+from 1.17M to 0.34M triangles a frame. Read walker positions with
+`Crowd.walker_xf(i)`, not from the MultiMeshes.

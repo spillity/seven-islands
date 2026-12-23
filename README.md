@@ -25,7 +25,15 @@ slice (mission V1, "Meter Down").
 - A drivable taxi: raycast suspension on Jolt physics at 30 ticks a second.
 - A bot that plays four routes and a recorder that logs every frame.
 
-## Run it
+## Play on a computer
+
+`godot --path .` starts the game. Esc pauses: controls, picture quality (Low,
+Medium, High), full screen, quit. `--quality=low|medium|high` after `--`
+overrides the saved choice; `--tier=mobile --touch` previews the phone version.
+Bake the city once first, or the first ride streams it live:
+`godot --headless --path . -s res://tools/bake_blocks.gd -- --cells`
+
+## Run the benchmark
 
 ```sh
 # once: bake the 49 greybox blocks (about 3 s, 22 MB, not committed)

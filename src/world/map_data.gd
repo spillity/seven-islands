@@ -41,6 +41,8 @@ var e_cum: Array[PackedFloat32Array] = []
 var e_len := PackedFloat32Array()
 var _hash := {}                   ## Vector2i -> Array[Vector2i(edge, seg)]
 
+var _side_ok := {}                ## walk_side_ok answers, edge * 2 + side
+
 var rail: Array[PackedVector2Array] = []
 var stations: Array = []          ## [{real, pos: Vector2}]
 var anchors := {}                 ## id -> Vector2
@@ -330,10 +332,27 @@ const ROAD_Y_WALK := 0.03
 
 
 ## True when the footpath on that side of e is on land (not over the sea).
+## Nor on another carriageway: dual roads run close together, and the kerb
+## between them has no room for people.
 func walk_side_ok(e: int, side: float) -> bool:
-	var s := e_len[e] * 0.5
-	var p := walk_pos(e, side, s, 0.0)
-	return is_land_at(p)
+	var key := e * 2 + (1 if side > 0.0 else 0)
+	if not _side_ok.has(key):
+		var p := walk_pos(e, side, e_len[e] * 0.5, 0.0)
+		_side_ok[key] = is_land_at(p) and not on_other_road(p.x, p.z, e)
+	return _side_ok[key]
+
+
+## Is this point on the carriageway of any road but `e`?
+func on_other_road(x: float, z: float, e: int, margin := 0.0) -> bool:
+	var q := Vector2(x, z)
+	for es: Vector2i in _hash.get(Vector2i(floori(x / HASH), floori(z / HASH)), []):
+		if es.x == e:
+			continue
+		var pts: PackedVector2Array = e_pts[es.x]
+		var c := Geometry2D.get_closest_point_to_segment(q, pts[es.y], pts[es.y + 1])
+		if c.distance_to(q) < e_w[es.x] * 0.5 + margin:
+			return true
+	return false
 
 
 ## Next edge for a walker reaching `node` from edge `from_e`: any other edge

@@ -72,8 +72,8 @@ void fragment() {
 		skin = mix(skin, v_hair.rgb * 0.9, clamp(brow * 1.1, 0.0, 0.95));
 		float lum = dot(skin, vec3(0.3, 0.55, 0.15));
 		base = mix(vec3(lum), skin, 0.8) * 0.95;
-		rough = mix(0.55, 0.4, m.r);                 // lips are glossier
-		spec = 0.35;
+		rough = mix(0.68, 0.45, m.r);                // lips are glossier
+		spec = mix(0.18, 0.3, m.r);
 	} else if (kind < 2.5) {
 		rough = 0.08;                                // wet eye
 		spec = 0.6;
@@ -81,8 +81,9 @@ void fragment() {
 		// hair: strand bands along the head, darker at the roots
 		float band = hash3(vec3(floor(v_obj.x * 420.0 + v_obj.z * 380.0), floor(v_obj.y * 12.0), 0.0));
 		base = base * vec3(1.12, 1.0, 0.88) * mix(0.72, 1.12, band);
-		rough = 0.48;
-		spec = 0.45;
+		// low specular: a dark head reflecting the pink sky turns purple
+		rough = 0.75;
+		spec = 0.08;
 		// outer shells: strands thin out, so the edge of the cut is soft
 		if (v_mh.w > 0.5) {
 			float strand = hash3(vec3(floor(v_obj.x * 700.0 + v_obj.z * 650.0), floor(v_obj.y * 40.0), v_mh.w));

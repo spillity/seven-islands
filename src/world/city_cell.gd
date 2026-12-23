@@ -399,6 +399,7 @@ static func _build_roads(map: MapData, c: Vector2i, o: Vector3, m: MeshBuilder, 
 			if ss[ss.size() - 1] > L - trim_b and ss[0] < L - trim_b:
 				fss.append(L - trim_b)
 			fss.sort()
+			fss = _refine(fss, 2.5)
 			if fss.size() >= 2 and fss[fss.size() - 1] - fss[0] > 0.5:
 				var fp: Array[Vector3] = []
 				var fsd: Array[Vector3] = []
@@ -415,10 +416,13 @@ static func _build_roads(map: MapData, c: Vector2i, o: Vector3, m: MeshBuilder, 
 					# runs right up to the sea wall, following the road's curve
 					var widths := PackedFloat32Array()
 					for t in fp.size():
-						widths.append(_walk_width(map, fp[t] + o, fsd[t].normalized() * side, half, rank))
+						widths.append(_free_width(map, e, fp[t] + o, fsd[t] * side, half,
+							_walk_width(map, fp[t] + o, fsd[t].normalized() * side, half, rank)))
 					for t in fp.size() - 1:
 						if fss[t + 1] - fss[t] < 0.05:
 							continue
+						if widths[t] < 0.4 or widths[t + 1] < 0.4:
+							continue      # another carriageway is right there
 						var ia := fp[t] + fsd[t] * side * half
 						var ib := fp[t + 1] + fsd[t + 1] * side * half
 						var oa := fp[t] + fsd[t] * side * (half + widths[t])
@@ -441,6 +445,9 @@ static func _build_roads(map: MapData, c: Vector2i, o: Vector3, m: MeshBuilder, 
 					var ms := fsd[0] if fp.size() == 2 else fsd[mid_i]
 					ms = ms.normalized()
 					var clear := _clear_of_stops(mp, busy, n_stops)
+					var wmid := widths[mid_i] if fp.size() > 2 else minf(widths[0], widths[1])
+					if wmid < 0.9:
+						clear = false
 					if rank <= 2 and rng.randf() < float(kit.lamp_chance) and clear:
 						var lp := mp + ms * side * (half + 0.35) + hk
 						busy.append(lp)
@@ -448,7 +455,7 @@ static func _build_roads(map: MapData, c: Vector2i, o: Vector3, m: MeshBuilder, 
 						solids.append([Transform3D(Basis.IDENTITY, lp + Vector3(0, 1.5, 0)), Vector3(0.25, 3.0, 0.25)])
 						_lamp(props[q], lp, -ms * side, kit.lamp)
 					elif rank >= 1 and rng.randf() < float(kit.tree) and clear:
-						var tp := mp + ms * side * (half + MapData.FOOT - 0.6) + hk
+						var tp := mp + ms * side * (half + minf(MapData.FOOT, wmid) - 0.6) + hk
 						busy.append(tp)
 						var q2 := _quad_of(tp)
 						solids.append([Transform3D(Basis.IDENTITY, tp + Vector3(0, 1.5, 0)), Vector3(0.4, 3.0, 0.4)])
@@ -594,6 +601,9 @@ static func _dress_road(map: MapData, e: int, s0: float, s1: float, live0: float
 		while sb < b - 1.0:
 			var fr2 := map.edge_miter(e, sb)
 			var p2: Vector2 = fr2[0] + fr2[1] * side_s * (half + 0.25)
+			if map.on_other_road(p2.x, p2.y, e, 0.3):
+				sb += 2.2
+				continue
 			var bp := Vector3(p2.x, MapData.KERB_H, p2.y) - o
 			props[_quad_of(bp)].box(bp + Vector3(0, 0.45, 0), Vector3(0.14, 0.9, 0.14), Color(0.10, 0.10, 0.11))
 			props[_quad_of(bp)].box(bp + Vector3(0, 0.82, 0), Vector3(0.16, 0.08, 0.16), Color(0.92, 0.78, 0.2))
@@ -629,6 +639,30 @@ static func _clear_of_stops(p: Vector3, pts: Array[Vector3], n: int) -> bool:
 		if Vector2(pts[i].x - p.x, pts[i].z - p.z).length() < 7.0:
 			return false
 	return true
+
+
+## Stations with extra ones added so none are more than `gap` metres apart.
+static func _refine(ss: PackedFloat32Array, gap: float) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	for i in ss.size():
+		out.append(ss[i])
+		if i + 1 < ss.size():
+			var n := ceili((ss[i + 1] - ss[i]) / gap)
+			for k in range(1, n):
+				out.append(lerpf(ss[i], ss[i + 1], float(k) / n))
+	return out
+
+
+## The part of a footpath `want` wide (from the kerb of road e outward) that
+## is clear of every other carriageway: dual roads and slip roads run closer
+## together than two footpaths, and a slab must never cover a lane.
+static func _free_width(map: MapData, e: int, p: Vector3, out: Vector3, half: float, want: float) -> float:
+	var d := 0.1
+	while d <= want:
+		if map.on_other_road(p.x + out.x * (half + d), p.z + out.z * (half + d), e, 0.1):
+			return maxf(0.0, d - 0.35)
+		d += 0.35
+	return want
 
 
 ## Footpath width at a point: FOOT, or out to just short of the sea where a

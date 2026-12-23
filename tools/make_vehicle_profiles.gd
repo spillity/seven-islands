@@ -71,7 +71,7 @@ const FEEL := {
 	"bail_pickup": [120, 3.2, 1800, 6.2, 6.0, 5, "horn_truck", "tall", 2.0, "flat"],
 	"bail_bada": [90, 2.2, 3800, 5.8, 6.5, 5, "horn_truck", "tall", 1.6, "flat"],
 	"paani_tanker": [80, 2.1, 7000, 5.4, 7.0, 5, "horn_air", "tall", 1.5, "flat"],
-	"hathi": [80, 1.9, 9000, 5.0, 6.0, 5, "horn_air", "tall", 1.4, "flat"],
+	"hathi": [80, 2.2, 9000, 5.0, 6.0, 5, "horn_air", "tall", 1.4, "flat"],
 	"safai_truck": [70, 1.9, 8500, 5.0, 6.0, 5, "horn_air", "tall", 1.4, "flat"],
 }
 

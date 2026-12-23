@@ -84,7 +84,7 @@ static func make(kind: String, at: Vector3, month: int, seed_value: int) -> Dict
 			m.merge({"title": "Uninvited Guest", "who": "Uncle", "reward": 150, "steps": [
 				{"type": "talk", "speaker": "Uncle", "lines": [
 					["Uncle", "You! You have a dhol face! Our drummer is stuck in traffic and the groom has been on the horse for forty minutes. Both of them are unhappy."]]},
-				{"type": "rhythm", "text": "Play the groom in", "title": "Somebody's wedding", "bpm": 118.0, "bars": 7, "pass": 0.55, "fail": "The horse sat down."},
+				{"type": "rhythm", "text": "Play the groom in", "title": "Somebody's wedding", "parade": {"kind": "troupe", "who": ["Adi", "Drummer", "Drummer 2", "Drummer 3"]}, "bpm": 118.0, "bars": 7, "pass": 0.55, "fail": "The horse sat down."},
 				{"type": "talk", "speaker": "Uncle", "lines": [
 					["Uncle", "The HORSE danced! Did you see? Eat, eat. Tell anyone who asks that you're from the bride's side."]]}]})
 		"eggs":

@@ -87,7 +87,7 @@ static func monsoon_surge() -> Dictionary:
 	var drop1 := MissionDefs.at("oval_maidan", 10.0, -15.0)
 	var drop2 := MissionDefs.at("nariman_point", -12.0, 0.0)
 	return {
-		"id": "a2_monsoon", "title": "Monsoon Surge", "strand": "Rider", "type": "Run",
+		"id": "a2_monsoon", "weather": {"rain": 1.0}, "title": "Monsoon Surge", "strand": "Rider", "type": "Run",
 		"giver": "ZipZap", "start": hub, "reward": 380,
 		"month": 7, "requires": ["a2_pinto"],
 		"steps": [
@@ -144,18 +144,18 @@ static func monsoon_surge() -> Dictionary:
 # 3. Background Artist: one day as an extra at Mehta-sir's shoot.
 
 static func background_artist() -> Dictionary:
-	var start := MissionDefs.at("azad_maidan")
+	var start := MissionDefs.at("azad_maidan", -32.0, 10.0)      # out on the grass, where the set stands
 	var corner := MissionDefs.at("fort_fountain", -10.0, 8.0)
 	return {
-		"id": "a2_extra", "title": "Background Artist", "strand": "Extra", "type": "Shoot",
+		"id": "a2_extra", "weather": {"rain": 0.55}, "dressing": "film_set", "title": "Background Artist", "strand": "Extra", "type": "Shoot",
 		"giver": "Mehta-sir", "start": start, "reward": 350,
 		"month": 7, "requires": ["a2_pinto"],
 		"steps": [
 			{"type": "cutscene", "shots": [
-				{"cam": MissionDefs.cam("azad_maidan", 20.0, 16.0, 6.0), "look": MissionDefs.sight("azad_maidan"), "time": 3.0, "lines": [
+				{"cam": MissionDefs.cam("azad_maidan", -20.0, 26.0, 6.0), "look": start + Vector3(-6, 1.4, 0), "time": 3.0, "lines": [
 					["Adi", "(A film set. Lights, tarps, forty people holding umbrellas over one camera. The camera is the only VIP.)"],
 				]},
-				{"cam": MissionDefs.cam("azad_maidan", 3.0, -3.0, 1.6), "look": start + Vector3(0, 1.5, 0), "lines": [
+				{"cam": MissionDefs.cam("azad_maidan", -29.0, 7.0, 1.6), "look": start + Vector3(0, 1.5, 0), "lines": [
 					["Juhi", "You came! And you wore the teal shirt. Of course you wore the teal shirt."],
 					["Juhi", "Mehta-sir is having a day. The lead is stuck at Bandra, the rain is 'off-continuity', and the tea is late."],
 					["Mehta-sir", "WHO is this. Is this the extra? Why is the extra so recognisable. Juhi, why is he so teal."],
@@ -167,8 +167,8 @@ static func background_artist() -> Dictionary:
 				["Adi", "Sir, I have a job. I'm a delivery rider. I am extremely qualified to look sad."],
 				["Mehta-sir", "Good. Use that. Marks are taped on the ground. Hit them. ACTION in thirty seconds."],
 			]},
-			{"type": "run", "need": "foot", "text": "Hit mark one: the bus stop", "pos": MissionDefs.at("azad_maidan", -25.0, 10.0), "radius": 3.0, "time": 30.0},
-			{"type": "run", "need": "foot", "text": "Hit mark two: walk to the gate, looking sad", "pos": MissionDefs.at("azad_maidan", 20.0, 0.0), "radius": 3.0, "time": 25.0},
+			{"type": "run", "need": "foot", "text": "Hit mark one: the bus stop", "pos": MissionDefs.at("azad_maidan", -40.0, 36.0), "radius": 3.0, "time": 30.0},
+			{"type": "run", "need": "foot", "text": "Hit mark two: walk to the gate, looking sad", "pos": MissionDefs.at("azad_maidan", -27.0, 8.0), "radius": 3.0, "time": 25.0},
 			{"type": "talk", "speaker": "Mehta-sir", "lines": [
 				["Mehta-sir", "CUT! Who sneezed? Who sneezed on my emotional long shot?"],
 				["Adi", "That was... me. Sir. The rain went up my nose."],
@@ -184,15 +184,15 @@ static func background_artist() -> Dictionary:
 				["Juhi", "Adi. You're a delivery rider. There's a tapri by the Terminus. Ninety seconds. Save my career."],
 			]},
 			{"type": "run", "need": "any", "text": "Fetch the chai kettle from the Terminus", "pos": MissionDefs.at("the_terminus", 8.0, 6.0), "radius": 6.0, "time": _run_time(start, MissionDefs.at("the_terminus", 8.0, 6.0)) + 10.0},
-			{"type": "run", "need": "any", "text": "Get the chai back to the set while it's hot", "pos": MissionDefs.at("azad_maidan", 4.0, -2.0), "radius": 5.0, "time": _run_time(start, MissionDefs.at("the_terminus", 8.0, 6.0)) + 20.0,
+			{"type": "run", "need": "any", "text": "Get the chai back to the set while it's hot", "pos": MissionDefs.at("azad_maidan", -25.0, 8.0), "radius": 5.0, "time": _run_time(start, MissionDefs.at("the_terminus", 8.0, 6.0)) + 20.0,
 				"load": {"name": "adrak chai", "meter": "SPILLED", "fragile": 0.9, "tip": 50, "lost": "Forty people watched the kettle roll away. Fill it again."}},
 			{"type": "cutscene", "shots": [
-				{"cam": MissionDefs.cam("azad_maidan", -6.0, 5.0, 2.2), "look": MissionDefs.at("azad_maidan", 4.0, -2.0) + Vector3(0, 1.5, 0), "lines": [
+				{"cam": MissionDefs.cam("azad_maidan", -34.0, 14.0, 2.2), "look": MissionDefs.at("azad_maidan", -25.0, 8.0) + Vector3(0, 1.5, 0), "lines": [
 					["Mehta-sir", "...Who brought this. Who brought adrak chai, in a kettle, in the rain, in under two minutes?"],
 					["Juhi", "Office Man Number Four, sir."],
 					["Mehta-sir", "Office Man Four is promoted to Office Man Two. He gets a line. The line is 'Hmm.'"],
 				]},
-				{"cam": MissionDefs.cam("azad_maidan", -25.0, 18.0, 3.0), "look": MissionDefs.sight("azad_maidan"), "time": 3.5, "lines": [
+				{"cam": MissionDefs.cam("azad_maidan", -20.0, 24.0, 3.0), "look": start + Vector3(-6, 1.4, 0), "time": 3.5, "lines": [
 					["Mehta-sir", "ROLLING. ACTION!"],
 					["Adi", "Hmm."],
 					["Mehta-sir", "...CUT. That was the best 'Hmm' I've heard this year. Print it. Somebody print it."],
@@ -207,7 +207,7 @@ static func background_artist() -> Dictionary:
 			{"type": "goto", "need": "vehicle", "vehicle": "motorbike", "bring": "motorbike", "text": "Get on the hero's motorbike", "pos": MissionDefs.at("azad_maidan", 8.0, -4.0), "radius": 14.0},
 			{"type": "run", "need": "vehicle", "vehicle": "motorbike", "text": "ACTION! Take it flat out to the far corner", "pos": corner, "radius": 9.0, "time": _run_time(start, corner) - 9.0,
 				"banter": [["Mehta-sir", "(megaphone) FASTER! Your wife is having TWINS!"], ["Adi", "I'm twenty-one!"]]},
-			{"type": "run", "need": "vehicle", "vehicle": "motorbike", "text": "Back past the camera to the gate. Don't look at it", "pos": MissionDefs.at("azad_maidan", 4.0, -2.0), "radius": 9.0, "time": _run_time(start, corner) - 9.0,
+			{"type": "run", "need": "vehicle", "vehicle": "motorbike", "text": "Back past the camera to the gate. Don't look at it", "pos": MissionDefs.at("azad_maidan", -14.0, 6.0), "radius": 9.0, "time": _run_time(start, corner) - 9.0,
 				"banter": [["Mehta-sir", "(megaphone) CRY! The hero is CRYING!"], ["Adi", "It's rain, sir!"], ["Mehta-sir", "(megaphone) EVEN BETTER!"]]},
 			{"type": "talk", "speaker": "Juhi", "lines": [
 				["Mehta-sir", "Cut. Print. I am not crying. It is the generator smoke."],
@@ -231,7 +231,7 @@ static func tarpaulin_run() -> Dictionary:
 	var tapri := MissionDefs.at("tapri")
 	var hub := MissionDefs.at("zipzap_hub")
 	return {
-		"id": "a2_tarp", "title": "Tarpaulin Run", "strand": "Tapri", "type": "Drive",
+		"id": "a2_tarp", "weather": {"rain": 0.0}, "title": "Tarpaulin Run", "strand": "Tapri", "type": "Drive",
 		"giver": "Pandu-kaka", "start": tapri, "reward": 260,
 		"month": 7, "requires": ["a2_pinto"],
 		"steps": [
@@ -248,13 +248,13 @@ static func tarpaulin_run() -> Dictionary:
 				["Builder's boy", "(on the phone, across the road) Yes sir, he's taking the tempo now. Yes sir, the tapri. Yes, tonight."],
 				["Adi", "(The unpaid intern again. With a new shiny shirt. Interesting.)"],
 			]},
-			{"type": "run", "need": "vehicle", "vehicle": "tempo", "text": "Drive the tarps to Pandu-kaka before the downpour", "pos": tapri, "radius": 10.0, "time": _run_time(hub, tapri) + 20.0,
+			{"type": "run", "weather": {"rain": 0.3}, "need": "vehicle", "vehicle": "tempo", "text": "Drive the tarps to Pandu-kaka before the downpour", "pos": tapri, "radius": 10.0, "time": _run_time(hub, tapri) + 20.0,
 				"banter": [
 					["Pandu-kaka", "(call) Adi, one drop fell on my nose. ONE. Where are you?"],
 					["Adi", "Kaka, a tempo is not a scooter that ate well. A tempo is a building that walks."],
 					["Pandu-kaka", "(call) Then walk it FASTER!"],
 				]},
-			{"type": "cutscene", "shots": [
+			{"type": "cutscene", "weather": {"rain": 1.0}, "shots": [
 				{"cam": MissionDefs.cam("tapri", -12.0, 10.0, 5.0), "look": MissionDefs.sight("tapri"), "time": 3.0, "lines": [
 					["Pandu-kaka", "Tie it there! No, THERE. The bamboo, Adi, the bamboo! Not my head!"],
 				]},

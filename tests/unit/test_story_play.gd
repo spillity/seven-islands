@@ -222,3 +222,66 @@ func test_the_city_celebrates_before_the_last_day():
 	assert_has(MissionDefs.by_id("a4_parade").requires, "a4_bus")
 	assert_true(MissionDefs.by_id("a4_parade").steps.any(func(s): return s.has("parade")))
 	assert_true(fin.steps.any(func(s): return s.has("parade")))
+
+
+# ------------------------------------------------------------------ the sky and the set
+
+func _sky() -> Weather:
+	var root := Node3D.new()
+	add_child_autofree(root)
+	var we := WorldEnvironment.new()
+	we.environment = Environment.new()
+	we.environment.sky = Sky.new()
+	we.environment.sky.sky_material = ShaderMaterial.new()
+	(we.environment.sky.sky_material as ShaderMaterial).shader = load("res://src/art/painted_sky.gdshader")
+	var sun := DirectionalLight3D.new()
+	sun.light_energy = 0.74
+	root.add_child(we)
+	root.add_child(sun)
+	var w := Weather.new()
+	root.add_child(w)
+	w.setup(we.environment, sun, 6)
+	w.set_process(false)
+	return w
+
+
+func test_rain_a_mission_asks_for_falls_and_then_clears_up():
+	var w := _sky()
+	assert_false(w._drops.visible, "June is dry")
+	w.ask({"rain": 1.0, "flood": 0.4, "dark": 0.8}, true)
+	w._process(0.1)
+	assert_true(w._drops.visible and w._water.visible, "rain and water are on screen at once")
+	assert_lt(w._sun.light_energy, 0.2, "the sun is behind it")
+	w.release()
+	for i in 200:
+		w._process(0.5)
+	assert_false(w._drops.visible or w._water.visible, "and it all goes away")
+	assert_almost_eq(w._sun.light_energy, 0.74, 0.01, "with the evening light back as it was")
+
+
+func test_every_wet_line_in_the_story_has_rain():
+	for id in ["a2_monsoon", "a2_extra", "a2_tarp", "a3_dock", "a3_paniraat"]:
+		var m := MissionDefs.by_id(id)
+		var most: float = m.get("weather", {}).get("rain", 0.0)
+		for s in m.steps:
+			most = maxf(most, s.get("weather", {}).get("rain", 0.0))
+		assert_gt(most, 0.4, id)
+
+
+func test_every_beat_has_people_playing_it():
+	for m: Dictionary in MissionDefs.all():
+		for s: Dictionary in m.steps:
+			if s.type == "rhythm":
+				assert_true(s.has("parade") and s.parade.who.size() >= 4, "%s: %s" % [m.id, s.text])
+
+
+func test_a_mission_puts_the_crates_away_without_a_word():
+	var d := TempoDeliveries.new()
+	add_child_autofree(d)
+	var said := []
+	d.toast_fn = func(t: String, _s: float) -> void: said.append(t)
+	d.active = true
+	d.put_away()
+	assert_false(d.active)
+	d.update(0.1, null, true)
+	assert_eq(said, [], "no telling off")

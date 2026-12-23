@@ -92,7 +92,7 @@ func _draw() -> void:
 	var cols := [Color(0.92, 0.55, 0.2), GameHud.TEAL]
 	for lane in 2:
 		var tw := _font.get_string_size(labels[lane], HORIZONTAL_ALIGNMENT_LEFT, -1, int(26 * u)).x
-		draw_rect(Rect2(Vector2(lane_x[lane] - 70 * u, 0), Vector2(140 * u, vs.y)), Color(0, 0, 0, 0.25))
+		draw_rect(Rect2(Vector2(lane_x[lane] - 70 * u, 60 * u), Vector2(140 * u, vs.y)), Color(0, 0, 0, 0.25))
 		draw_circle(Vector2(lane_x[lane], hit_y), (46 + 10 * _pulse[lane]) * u, Color(cols[lane], 0.35 + 0.4 * _pulse[lane]))
 		draw_arc(Vector2(lane_x[lane], hit_y), 46 * u, 0, TAU, 32, GameHud.CREAM, 3 * u)
 		draw_string(_font, Vector2(lane_x[lane] - tw * 0.5, hit_y + 90 * u), labels[lane], HORIZONTAL_ALIGNMENT_LEFT, -1, int(26 * u), GameHud.CREAM)
@@ -100,7 +100,7 @@ func _draw() -> void:
 		if n.judged:
 			continue
 		var y: float = hit_y - (n.t - chart.t) * speed
-		if y < -40 or y > vs.y + 40:
+		if y < 78 * u or y > vs.y + 40:
 			continue
 		draw_circle(Vector2(lane_x[n.lane], y), 34 * u, cols[n.lane])
 		draw_arc(Vector2(lane_x[n.lane], y), 34 * u, 0, TAU, 24, Color(0.1, 0.06, 0.04), 3 * u)

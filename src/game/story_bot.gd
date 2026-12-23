@@ -170,8 +170,11 @@ func step(input: PlayerInput) -> void:
 			if world.dialogue.index == 0 and world.dialogue._reveal >= 1.0 and _beat != "cut_%s_%d_%d" % [r.mission.id, r.step_index, world.cutscene._i]:
 				_beat = "cut_%s_%d_%d" % [r.mission.id, r.step_index, world.cutscene._i]
 				shot("%s_cut%d" % [r.mission.id, r.step_index])
-			world.dialogue.advance()
-			world.dialogue.advance()
+			if world.dialogue.showing_choices:
+				world.dialogue.advance(_calmest(s))
+			else:
+				world.dialogue.advance()
+				world.dialogue.advance()
 			_wait = 0.3
 		return
 	match s.type:

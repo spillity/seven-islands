@@ -154,6 +154,10 @@ Step types:
 - On `goto` and `run`: `banter: [[who, text]...]` (talk while driving),
   `load: {name, meter, fragile, tip, lost}` (spills when driven roughly),
   `pursuit: 1-3` (Pinto's cars), `bring: kind` (a vehicle waits there),
+  `meet: who` (somebody stands at the next stop),
+  `weather: {rain, flood, dark}` on a mission or step (0..1, metres,
+  0..1; holds until a later step changes it), `dressing: "film_set"` on a
+  mission, `parade: {kind: "troupe"|"wash", who}` under a rhythm step,
   `late` and `boxed` (what the failure says).
 - On `rhythm`: `title`, `labels`, `sounds`, `fail`, and
   `parade: {kind: bus|truck, from, to, who, banner}`.

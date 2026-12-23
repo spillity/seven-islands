@@ -110,7 +110,7 @@ static func raw_local() -> Dictionary:
 				["Rhea", "Thirty thousand watching! Dare two: 'Local King versus the Causeway drummers.' These boys drum for tourists all day. Keep up or buy them lunch."],
 				["Adi", "Bhau, forgive me. I'm about to use your dhol for the internet."],
 			]},
-			{"type": "rhythm", "text": "DARE 2: keep up with the Causeway drummers", "title": "Street battle", "labels": ["DHUM", "TAK"], "bpm": 112.0, "bars": 8, "pass": 0.58, "fail": "The drummers are ordering lunch. On you. Again!"},
+			{"type": "rhythm", "text": "DARE 2: keep up with the Causeway drummers", "title": "Street battle", "parade": {"kind": "troupe", "who": ["Adi", "Drummer", "Drummer 2", "Drummer 3", "Drummer 4", "Drummer 5"]}, "labels": ["DHUM", "TAK"], "bpm": 112.0, "bars": 8, "pass": 0.58, "fail": "The drummers are ordering lunch. On you. Again!"},
 			{"type": "talk", "speaker": "Rhea", "lines": [
 				["Rhea", "A HUNDRED thousand! Okay, last one. Top comment. 'Walk into the Raj Mahal Palace like you own it.'"],
 				["Adi", "I once delivered a sandwich there. They made me use the lift for vegetables."],
@@ -175,7 +175,7 @@ static func raw_local() -> Dictionary:
 
 static func dock_pass() -> Dictionary:
 	return {
-		"id": "a3_dock", "title": "Dock Pass", "strand": "Fixer", "type": "Drive",
+		"id": "a3_dock", "weather": {"rain": 0.6, "dark": 0.45}, "title": "Dock Pass", "strand": "Fixer", "type": "Drive",
 		"giver": "Pinto", "start": MissionDefs.at("colaba_tip", -6.0, -8.0), "reward": 400,
 		"month": 8, "requires": ["a2_sona"],
 		"steps": [
@@ -255,7 +255,7 @@ static func dock_pass() -> Dictionary:
 
 static func pani_raat() -> Dictionary:
 	return {
-		"id": "a3_paniraat", "title": "Pani Raat", "strand": "Extra", "type": "Tentpole",
+		"id": "a3_paniraat", "weather": {"rain": 0.45, "dark": 0.3}, "title": "Pani Raat", "strand": "Extra", "type": "Tentpole",
 		"giver": "Juhi", "start": MissionDefs.at("the_terminus", 8.0, 10.0), "reward": 3000,
 		"month": 8, "requires": ["a3_dock", "a3_rhea"],
 		"steps": [
@@ -266,7 +266,7 @@ static func pani_raat() -> Dictionary:
 				["Adi", "I'll be the opposite of Adi. I'll be... Ida."],
 				["Juhi", "That's not the opposite, that's backwards. Just come."],
 			]},
-			{"type": "cutscene", "shots": [
+			{"type": "cutscene", "weather": {"rain": 1.0, "dark": 0.8, "flood": 0.42}, "shots": [
 				{"cam": MissionDefs.cam("the_terminus", -20.0, 30.0, 6.0), "look": MissionDefs.sight("the_terminus"), "lines": [
 					["Radio", "Red alert for the city. Extremely heavy rain with high tide at 11:40 tonight. Please stay indoors."],
 				]},
@@ -369,9 +369,16 @@ static func pani_raat() -> Dictionary:
 	}
 
 
+static func _file_man_banter() -> Array:
+	return [
+		["Red File Man", "No loans today! Office is closed! Forever!"],
+		["Adi", "You walk like an uncle and run like a deer! STOP!"],
+	]
+
+
 static func someone_pays() -> Dictionary:
 	return {
-		"id": "a3_cost", "title": "Someone Pays", "strand": "Tapri", "type": "Cutscene",
+		"id": "a3_cost", "title": "Someone Pays", "strand": "Tapri", "type": "Chase",
 		"giver": "Pandu-kaka", "start": MissionDefs.at("tapri", 4.0, 3.0), "reward": 150,
 		"month": 8, "requires": ["a3_paniraat"], "advance_month": 9,
 		"steps": [
@@ -432,6 +439,17 @@ static func someone_pays() -> Dictionary:
 				["Havaldar Shinde", "Aditya. Something came floating down Grant Road that night. A red book. My constable was going to dry his socks on it."],
 				["Havaldar Shinde", "The builder's ledger. Look here, page forty-one. A list. Shanti Niwas, nineteen doors. That's your building, no?"],
 				["Adi", "That's everybody. Joshi-kaka. The Shindes. Us. Why are we in the builder's book?"],
+			]},
+			# The man with the red file again, from wherever Adi is standing now.
+			{"type": "chase", "who": "Red File Man", "if_flag": "flood_ledger", "text": "That's the man with the red file, selling to another door. Catch him!", "speed": 5.0, "catch": 2.2, "lose": 65.0,
+				"path": Places.street_route(MissionDefs.at("fort_fountain", 6.0, 6.0), 420.0, 61), "banter": _file_man_banter()},
+			{"type": "chase", "who": "Red File Man", "if_flag": "flood_rescue", "text": "That's the man with the red file, selling to another door. Catch him!", "speed": 5.0, "catch": 2.2, "lose": 65.0,
+				"path": Places.street_route(MissionDefs.at("chowpatty"), 420.0, 61), "banter": _file_man_banter()},
+			{"type": "talk", "speaker": "Red File Man", "lines": [
+				["Red File Man", "Please! I only carry the file! I get two hundred rupees per signature and one samosa!"],
+				["Adi", "Nineteen doors in my building. Who sent you?"],
+				["Red File Man", "I have never met him! He sends voice notes! He calls everybody boss! Take the file, take it, my knees are finished!"],
+				["Adi", "(He calls everybody boss.)"],
 			]},
 			{"type": "talk", "speaker": "Tanvi", "lines": [
 				["Tanvi", "Dada, I asked around the building. Quietly. All nineteen took a loan from KhataKhat. Every single one thought they were the only one."],

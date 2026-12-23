@@ -9,6 +9,7 @@ extends RefCounted
 const CLEAR_M := 0.85          ## how far to keep from the middle of a cart or stall
 const POST := 0.21             ## half length of a pole, lamp or trunk: thin, passed closer
 const LOOK_M := 3.8             ## start going round something this far before it
+const BUCKET_M := 8.0
 const ROOM_STEP := 2.5
 const POSTS_PER_FRAME := 40
 const SPOT_REACH := 7.0        ## a shop further than this from the path is not on it
@@ -27,6 +28,7 @@ static var _span := {}         ## path key -> Vector2(from, to)
 static var _ok := {}           ## path key -> bool
 static var _spots := {}        ## path key -> Array[Spot]
 static var _blocks := {}       ## path key -> PackedVector3Array(s, lat, half length)
+static var _near_blocks := {}  ## (path key, stretch of BUCKET_M) -> those that matter there
 static var _cells := {}        ## cells already read
 static var _posts: Array = []  ## the same for posts, which are quick
 static var _room := {}         ## key -> how far towards the houses there is room, every ROOM_STEP
@@ -38,6 +40,7 @@ static func reset() -> void:
 	_ok.clear()
 	_spots.clear()
 	_blocks.clear()
+	_near_blocks.clear()
 	_cells.clear()
 	_queue.clear()
 	_posts.clear()
@@ -283,7 +286,7 @@ static func lane(e: int, side: float, s: float, lat: float) -> float:
 		var j := mini(int(at), room.size() - 1)
 		hi = lerpf(room[j], room[mini(j + 1, room.size() - 1)], at - j)
 	lat = minf(lat, hi)
-	var list: Variant = _blocks.get(k)
+	var list: Variant = _near_blocks.get(Vector2i(k, floori(s / BUCKET_M)))
 	if list == null:
 		return lat
 	# mind whichever stands closest: carts, poles and trees crowd together
@@ -306,6 +309,52 @@ static func lane(e: int, side: float, s: float, lat: float) -> float:
 	elif under < -1.15:
 		go_over = true
 	return lerpf(clampf(over if go_over else under, -1.15, hi), lat, smoothstep(1.1, LOOK_M, least))
+
+
+## Where someone at `p` near s on this path really stands once whatever they are
+## walking into has pushed them aside; `want` is how far across they like to
+## walk: `p` itself when nothing is in the way.
+static func beside(e: int, side: float, s: float, want: float, p: Vector3) -> Vector3:
+	var list: Variant = _near_blocks.get(Vector2i(key(e, side), floori(s / BUCKET_M)))
+	if list == null:
+		return p
+	var close := false
+	for b: Vector3 in list:
+		if absf(s - b.x) < b.z + 1.6:
+			close = true
+			break
+	if not close:
+		return p
+	var at := point(e, side, s, 0.0)
+	var along: Vector3 = at[1]
+	var out := Vector3(along.z, 0, -along.x) * side
+	var d: Vector3 = p - at[0]
+	var here := s + d.x * along.x + d.z * along.z
+	var lat := d.x * out.x + d.z * out.z
+	for b: Vector3 in list:
+		var thin := b.z <= POST
+		var ds := here - b.x
+		var dl := lat - b.y
+		var room_s := b.z + (0.26 if thin else 0.24)
+		var room_l := 0.47 if thin else 0.76
+		if absf(ds) < room_s and absf(dl) < room_l:
+			# sideways if that is the side they mean to pass on, else round the end
+			if (lane(e, side, here, want) - b.y) * dl > 0.0:
+				p += out * signf(dl) * (room_l - absf(dl))
+			else:
+				p += along * (1.0 if ds > 0.0 else -1.0) * (room_s - absf(ds))
+			break
+	return p
+
+
+## Does a cart or stall stand between this spot and the path?
+static func hidden(e: int, side: float, sp: Spot) -> bool:
+	if sp.kind == "stall" or sp.kind == "chai":
+		return false
+	for b: Vector3 in _near_blocks.get(Vector2i(key(e, side), floori(sp.s / BUCKET_M)), PackedVector3Array()):
+		if b.z > POST and absf(sp.s - b.x) < b.z + 0.45:
+			return true
+	return false
 
 
 static func _clear(b: Vector3) -> float:
@@ -385,22 +434,15 @@ static func _tie(it: Array, patient := false) -> void:
 			var b := Vector3(it[3], it[4], it[5])
 			if not _blocks[k].has(b):
 				_blocks[k].append(b)
+				var reach := b.z + LOOK_M + 0.5
+				for j in range(floori((b.x - reach) / BUCKET_M), floori((b.x + reach) / BUCKET_M) + 1):
+					var q := Vector2i(k, j)
+					if not _near_blocks.has(q):
+						_near_blocks[q] = PackedVector3Array()
+					_near_blocks[q].append(b)
 		"post":
-			var map := MapData.get_map()
-			var q := Vector2(it[1].x, it[1].z)
-			# near a corner or between two roads it stands on more than one path
-			for e in map.edges_in_rect(Rect2(q, Vector2.ZERO).grow(12.0)):
-				var pts := map.e_pts[e]
-				for j in pts.size() - 1:
-					var ab := pts[j + 1] - pts[j]
-					var t := (q - pts[j]).dot(ab) / maxf(ab.length_squared(), 0.0001)
-					if t < -0.05 or t > 1.05:
-						continue
-					var d := q - (pts[j] + ab * t)
-					var lat := d.length() - map.e_w[e] * 0.5 - MapData.FOOT * 0.5
-					if absf(lat) < 1.7:
-						_tie(["block", e, 1.0 if d.dot(Vector2(ab.y, -ab.x)) > 0.0 else -1.0,
-							map.e_cum[e][j] + ab.length() * t, lat, POST])
+			for block: Array in post_blocks(it[1]):
+				_tie(block)
 		"stall":
 			_spot(it[1], it[2], atan2(-it[3].x, -it[3].z), it[4], it[5], it[6])
 		"shop":
@@ -430,6 +472,46 @@ static func _tie(it: Array, patient := false) -> void:
 			_spot("window", at + out * 0.95 + along * off, atan2(out.x, out.z), e, side, r.s)
 			# the pier between two shops is where people lean and sit
 			_spot("wall", at + out * 0.42 + along * float(it[3]) * 0.5, atan2(-out.x, -out.z), e, side, r.s)
+
+
+## A pole or trunk as "block" entries, one for every path it stands on. Cells
+## work this out when they are baked: too slow for hundreds at a time in play.
+static func post_blocks(at: Vector3) -> Array:
+	var map := MapData.get_map()
+	var out := []
+	var q := Vector2(at.x, at.z)
+	# near a corner or between two roads it stands on more than one path
+	for e in map.edges_in_rect(Rect2(q, Vector2.ZERO).grow(12.0)):
+		# inside a bend it stands beside both pieces of road; outside one
+		# beside neither, only the bend itself (past either end it is
+		# another road's business)
+		var pts := map.e_pts[e]
+		var near := INF
+		var bend := []
+		var found := false
+		for j in pts.size() - 1:
+			var ab := pts[j + 1] - pts[j]
+			var t := (q - pts[j]).dot(ab) / maxf(ab.length_squared(), 0.0001)
+			var past := t < -0.05 or t > 1.05
+			if (j == 0 and t < -0.05) or (j == pts.size() - 2 and t > 1.05):
+				continue
+			if past:
+				t = clampf(t, 0.0, 1.0)
+			var off := q - (pts[j] + ab * t)
+			var lat := off.length() - map.e_w[e] * 0.5 - MapData.FOOT * 0.5
+			var block := ["block", e, 1.0 if off.dot(Vector2(ab.y, -ab.x)) > 0.0 else -1.0,
+				map.e_cum[e][j] + ab.length() * t, lat, POST]
+			if absf(lat) >= 1.7:
+				continue
+			if not past:
+				found = true
+				out.append(block)
+			elif off.length() < near:
+				near = off.length()
+				bend = block
+		if not found and not bend.is_empty():
+			out.append(bend)
+	return out
 
 
 static func _spot(kind: String, pos: Vector3, yaw: float, e: int, side: float, s: float) -> void:

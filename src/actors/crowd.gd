@@ -760,10 +760,10 @@ func _update_map(delta: float) -> void:
 ## Height of the real ground under someone near enough to look at, felt for a
 ## few times a second.
 func _ground(i: int, guess: float) -> float:
-	var every := 3 if _pos[i].distance_squared_to(focus) < 3600.0 else 12
+	var every := 3 if _pos[i].distance_squared_to(focus) < 3600.0 else 4
 	var turn := i if _lead[i] < 0 else _lead[i]      # far off, pairs move on the leader's frames
 	if _space != null and ((turn + _tick) % every == 0 or _fresh[i] == 1 or _gy[i] < -9.0):
-		_gy[i] = Footing.height(_space, Vector3(_pos[i].x, guess, _pos[i].z))
+		_gy[i] = Footing.height(_space, Vector3(_pos[i].x, guess, _pos[i].z) + _vel[i] * 0.05)     # by the time it is asked again
 	return _gy[i] if _gy[i] > -9.0 else guess
 
 
@@ -878,7 +878,7 @@ func _find_spot(i: int, e: int, side: float, kinds: Array, s: float, dir: float,
 	for k in mini(list.size(), 40):
 		var sp: Footways.Spot = list[(from + k) % list.size()]
 		var ahead := (sp.s - s) * dir if dir != 0.0 else absf(sp.s - s)
-		if ahead > (1.0 if dir != 0.0 else -1.0) and ahead < reach and sp.users < (3 if sp.kind == "door" and _still[i] == 0 else 1) and sp.kind in kinds:
+		if ahead > (1.0 if dir != 0.0 else -1.0) and ahead < reach and sp.users < (3 if sp.kind == "door" and _still[i] == 0 else 1) and sp.kind in kinds and not Footways.hidden(e, side, sp):
 			return sp
 	return null
 
@@ -1130,6 +1130,9 @@ func _step(i: int, p: Vector3, fwd: Vector3, going: float, dt: float) -> void:
 		sp = 0.0
 	_vel[i] = v
 	here += v * dt
+	if use_map and _job[i] == Job.WALK:
+		var clear := Footways.beside(_e[i], _ws[i], _s[i], _side[i], here)
+		here = here.move_toward(clear, 2.5 * dt)
 	here.y = lerpf(here.y, p.y, minf(1.0, dt * 14.0))
 	_pos[i] = here
 	var yaw := _yaw[i]

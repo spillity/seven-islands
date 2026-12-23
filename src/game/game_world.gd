@@ -108,6 +108,7 @@ var pause_menu: PauseMenu      ## Esc on a computer
 var sun: DirectionalLight3D
 static var _window_set := false
 var landmarks: LandmarkLayer
+var reel_site: ReelSite           ## the painted Girgaon lane
 var _landmark_here := ""       ## id of the landmark Adi is at, for the name card
 var _autosave_t := 0.0
 var _failed_reason := ""
@@ -186,6 +187,9 @@ func _ready() -> void:
 	landmarks.month = state.month()
 	landmarks.focus = state.player_pos
 	add_child(landmarks)
+	reel_site = ReelSite.new()
+	add_child(reel_site)
+	reel_site.use_light(sun, (get_node("WorldEnvironment") as WorldEnvironment).environment, (get_node("Grade/GradeRect") as ColorRect).material)
 
 	for spec in PARKED:
 		var v := Vehicle.create(spec[0])
@@ -1754,6 +1758,7 @@ func _landmark_tick(focus: Vector3) -> void:
 	if landmarks == null:
 		return
 	landmarks.focus = focus
+	reel_site.update_focus(focus)
 	landmarks.camera = cam.camera if cam != null else null
 	var near := Landmarks.nearest(focus, 60.0)
 	var id: String = near.get("id", "")

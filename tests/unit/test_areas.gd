@@ -80,3 +80,28 @@ func test_busiest_cell_keeps_its_budget():
 				var a := mi.mesh.surface_get_arrays(i)
 				far += (a[Mesh.ARRAY_INDEX].size() if a[Mesh.ARRAY_INDEX] else a[Mesh.ARRAY_VERTEX].size()) / 3
 	assert_lt(far, 32000, "drawn at every distance")
+
+
+func test_twin_towers_show_on_the_skyline_only_from_afar():
+	var map := MapData.get_map()
+	var at := Vector3.ZERO
+	for b: Array in map.buildings:
+		if CityCell.STYLE_NAMES[int(b[6])] == "twin_towers":
+			at = Vector3(b[0], 0, b[1])
+	var layer := LandmarkLayer.new()
+	var cam := Camera3D.new()
+	cam.far = 250.0
+	add_child_autofree(cam)
+	layer.camera = cam
+	add_child_autofree(layer)
+	cam.global_position = at + Vector3(900, 10, 900)
+	layer._update_proxies()
+	var p: MeshInstance3D = layer.get_node_or_null("Skyline_twin_towers")
+	assert_not_null(p, "a stand-in from afar")
+	if p == null:
+		return
+	assert_true(p.visible)
+	assert_lt(cam.global_position.distance_to(p.global_transform * p.get_aabb().get_center()), cam.far, "inside the far plane")
+	cam.global_position = at + Vector3(0, 10, 100)
+	layer._update_proxies()
+	assert_false(p.visible, "the real building is drawn up close")

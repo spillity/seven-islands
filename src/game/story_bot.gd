@@ -192,7 +192,7 @@ func step(input: PlayerInput) -> void:
 			if world.dialogue.is_open():
 				if world.dialogue.showing_choices:
 					shot("%s_choice" % r.mission.id)
-					world.dialogue.advance(0)
+					world.dialogue.advance(_calmest(s))
 				else:
 					if world.dialogue.index == 0 and world.dialogue._reveal >= 1.0:
 						shot("%s_talk%d" % [r.mission.id, r.step_index])
@@ -263,6 +263,26 @@ func step(input: PlayerInput) -> void:
 								_finish("photo miss")
 						_wait = 0.6
 				return
+		"tail":
+			# hangs back at a safe distance and stands still while he looks round
+			var c := world.chase as TailTarget
+			if c == null:
+				return
+			if _beat != "tail_" + r.mission.id:
+				_beat = "tail_" + r.mission.id
+				_face_toward(c.global_position + Vector3(0, 1.2, 0))
+				shot("%s_tail" % r.mission.id)
+			var to: Vector3 = c.global_position - world._focus()
+			to.y = 0.0
+			if to.length() > 15.0 and not c.watching and c._state == 0:
+				world.player.global_position += to.normalized() * 4.0 * delta
+		"stall":
+			_stall_step(r, s, delta)
+		"sneak", "serve", "haul":
+			var g: MiniGame = world.extras.game
+			if g and g.t > 4.0 and _beat != "game_%s_%d" % [r.mission.id, r.step_index]:
+				_beat = "game_%s_%d" % [r.mission.id, r.step_index]
+				shot("%s_%s" % [r.mission.id, s.type])
 		"shoot":
 			_shoot_step(r, s, delta)
 		"fight":
@@ -275,6 +295,39 @@ func step(input: PlayerInput) -> void:
 			if world.rhythm.visible and world.rhythm.chart and world.rhythm.chart.t > 6.0 and _beat != "rhythm":
 				_beat = "rhythm"
 				shot("%s_rhythm" % r.mission.id)
+
+
+## A timed talk has one answer that raises no suspicion; anywhere else the first will do.
+func _calmest(s: Dictionary) -> int:
+	var best := 0
+	if s.has("timer"):
+		for i in s.choices.size():
+			if float(s.choices[i].get("sus", 0.0)) < float(s.choices[best].get("sus", 0.0)):
+				best = i
+	return best
+
+
+## Drives the bus from sight to sight, then round and round until time is up.
+func _stall_step(r: MissionRunner, s: Dictionary, delta: float) -> void:
+	if world.player.in_vehicle == null:
+		world.player.enter(world._vehicle_of(s.get("vehicle", "team_bus")))
+		return
+	if _beat != "stall_" + r.mission.id:
+		_beat = "stall_" + r.mission.id
+		_stall_at = world._focus()
+		shot("%s_stall" % r.mission.id)
+	var sp := r.next_spot(world._focus())
+	var goal: Vector3 = sp.get("pos", _stall_at + Vector3(0, 0, 260) * (1.0 if int(t / 20.0) % 2 else -1.0))
+	var v: Vehicle = world.player.in_vehicle
+	var to := goal - v.global_position
+	to.y = 0.0
+	if to.length() > 2.0:
+		var dir := to.normalized()
+		v.place(v.global_position + dir * 11.0 * delta, dir)
+		v.linear_velocity = dir * 11.0
+
+
+var _stall_at := Vector3.ZERO
 
 
 ## Nothing solid between a shooter standing at `from` and a person at `to`.

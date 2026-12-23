@@ -62,7 +62,7 @@ static func full_setting() -> Dictionary:
 				["Pinto", "I'm paying you to come back and say one address. If he sees you, you're a boy looking at pigeons."],
 			]},
 			{"type": "tail", "who": "Red File Man", "text": "Follow the man with the red file. Not too close", "near": 6.5, "far": 55.0,
-				"path": Places.walk_route(start, 190.0, 5, 7), "spotted": "He clutched the file and ran into a bank. Try again, more pigeon."},
+				"path": Places.walk_route(start, 135.0, 5, 7), "spotted": "He clutched the file and ran into a bank. Try again, more pigeon."},
 			{"type": "talk", "speaker": "Builder's son", "lines": [
 				["Builder's son", "You're late. Dad hates late. Is it all there?"],
 				["Red File Man", "Seventeen names, sir. Two more this week. When they can't pay, they sign the door over. Very smooth."],

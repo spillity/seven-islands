@@ -21,15 +21,16 @@ const NOTES := {
 		# she gets out, the banker runs in
 		"Lovely! Keep the change": {"cast": ["Adi", "Foreigner Aunty"], "hold": {"Foreigner Aunty": "cash"}, "act": [[0.2, "give"], [2.0, "both"]], "shot": [[0.0, "master"], [1.6, "hands Foreigner Aunty"], [2.8, "close Foreigner Aunty"]]},
 		"छुट्टा. And thank you": {"hold": {"Foreigner Aunty": "", "Adi": "cash"}, "act": [[0.0, "finger"], [1.6, "heart"]], "acts": {"Foreigner Aunty": [[1.0, "nod"]]}, "shot": [[0.0, "close"], [2.4, "two"]]},
-		"Taxi! Taxi! Nariman": {"hold": {"Adi": ""}, "exit": {"Foreigner Aunty": [-5.0, -2.0]}, "enter": {"Banker": [4.8, -0.8]}, "marks": {"Banker": [0.7, 0.0]}, "run": true,
-			"act": [[0.1, "wave"], [1.4, "wave"], [2.8, "look_down"], [4.2, "facepalm"]], "acts": {"Adi": [[1.0, "look_round"]]}, "shot": [[0.0, "wide"], [2.4, "medium Banker"], [4.4, "close Banker"]]},
-		"Sir, sit, sit": {"to": "Banker", "act": [[0.1, "come"], [1.4, "come"], [2.6, "wobble"]], "shot": "medium"},
-		"In my office the lift": {"to": "Adi", "act": [[0.3, "open"], [3.0, "heart"], [5.0, "pat"]], "shot": [[0.0, "ots"], [3.0, "close Banker"], [5.6, "close Adi"]]},
-		"Real springs, sir": {"to": "Banker", "act": [[0.1, "point"], [1.6, "beat"]], "acts": {"Banker": [[2.2, "recoil"]]}, "shot": [[0.0, "medium"], [1.8, "close Banker"]]},
 		# Kamala-aunty takes the banker's place
-		"Six minutes late": {"cast": ["Adi", "Banker"], "act": [[0.2, "look_down"], [1.8, "open"], [3.4, "wave"]], "shot": [[0.0, "master"], [1.8, "close Banker"]]},
-		"बेटा, Causeway": {"exit": {"Banker": [-5.0, -2.0]}, "enter": {"Old Lady": [4.6, -0.6]}, "marks": {"Old Lady": [0.6, 0.0]}, "run": false,
-			"act": [[2.2, "point"], [4.0, "look_round"]], "shot": [[0.0, "wide"], [2.6, "medium Old Lady"], [5.0, "close Old Lady"]]},
+		# the bride: she runs in at the taxi, he has no idea
+		"TAXI! Go. Go go go": {"cast": ["Adi", "Runaway Bride"], "enter": {"Runaway Bride": [4.8, -0.8]}, "marks": {"Runaway Bride": [0.65, 0.0]}, "run": true, "hold": {"Adi": ""},
+			"act": [[0.1, "wave"], [1.4, "wave"], [3.4, "point_away"], [5.2, "count"]], "acts": {"Adi": [[1.0, "look_round"]]}, "shot": [[0.0, "wide"], [2.6, "medium Runaway Bride"], [5.2, "close Adi"]]},
+		"Congratulations, madam": {"to": "Runaway Bride", "act": [[0.1, "both"], [1.8, "point"]], "shot": "close"},
+		"Because my uncles are": {"to": "Adi", "act": [[0.1, "point_away"], [2.6, "shake"], [4.4, "heart"], [5.6, "chop"]], "acts": {"Adi": [[3.0, "recoil"]]}, "shot": [[0.0, "medium"], [2.4, "close Adi"], [4.2, "tight Runaway Bride"]]},
+		"He's there! With the garlands": {"cast": ["Adi", "Runaway Bride", "Old Lady"], "marks": {"Old Lady": [2.6, -0.9], "Runaway Bride": [0.6, 0.0]}, "act": [[0.0, "point_away"], [2.0, "clap"], [4.2, "both"]], "acts": {"Adi": [[2.4, "laugh"]]},
+			"shot": [[0.0, "master"], [1.6, "close Runaway Bride"], [4.6, "two"]]},
+		"Go, go! Sign first": {"to": "Runaway Bride", "act": [[0.0, "wave_off"], [1.2, "wave"]], "shot": "close"},
+		"What a lovely girl. Beta": {"exit": {"Runaway Bride": [-5.0, -2.0]}, "go": {"Old Lady": [0.6, 0.0]}, "to": "Adi", "act": [[0.6, "nod"], [3.0, "point_away"], [5.4, "look_round"]], "shot": [[0.0, "wide"], [2.6, "medium Old Lady"], [5.0, "close Old Lady"]]},
 		"Agarbatti and old leather": {"to": "Old Lady", "act": [[0.1, "nod"], [1.6, "point_away"], [3.0, "look_down"]], "shot": "ots"},
 		"Forty years he drove me": {"to": "Adi", "act": [[0.2, "heart"], [2.6, "count"], [4.6, "finger"]], "shot": [[0.0, "close"], [3.0, "close Adi"], [4.4, "medium Old Lady"]]},
 		# back at the stand
@@ -52,7 +53,15 @@ const NOTES := {
 		"What does the vibe pay": {"act": "shrug", "shot": "close"},
 		"Exposure! And two-fifty": {"act": [[0.0, "both"], [1.6, "count"], [3.4, "look_down"], [4.6, "wave_off"]], "acts": {"Adi": [[1.0, "facepalm"]]},
 			"shot": [[0.0, "medium"], [1.4, "close Adi"], [2.8, "close Rhea"]]},
-		"Okay these are... actually": {"hold": {"Rhea": "phone"}, "pose": {"Rhea": "phone"}, "act": [[2.2, "shake"]], "acts": {"Adi": [[3.0, "nod"]]}, "shot": [[0.0, "master"], [1.6, "close Rhea"], [4.4, "medium Rhea"]]},
+		# three dares, live
+		"So we're live. Like": {"hold": {"Rhea": "phone"}, "pose": {"Rhea": "film"}, "act": [[2.0, "both"], [4.6, "wave"]], "acts": {"Adi": [[1.4, "recoil"]]}, "shot": [[0.0, "master"], [2.0, "close Rhea"], [4.6, "close Adi"]]},
+		"Dare one!": {"act": [[0.0, "finger"], [2.4, "point_away"], [5.0, "clap"]], "shot": [[0.0, "medium"], [3.2, "close Adi"]]},
+		"Thirty thousand watching": {"hold": {"Rhea": "phone"}, "pose": {"Rhea": "film"}, "act": [[0.0, "both"], [2.6, "finger"], [5.6, "beat"]], "acts": {"Adi": [[0.4, "pant"]]}, "shot": [[0.0, "two"], [2.4, "close Rhea"], [5.4, "medium Adi"]]},
+		"Bhau, forgive me": {"act": [[0.2, "namaste"]], "shot": "close"},
+		"A HUNDRED thousand!": {"hold": {"Rhea": "phone"}, "pose": {"Rhea": "film"}, "act": [[0.0, "both"], [2.0, "finger"], [4.0, "point_away"]], "acts": {"Adi": [[4.4, "recoil"]]}, "shot": [[0.0, "close"], [2.8, "low"], [4.8, "close Adi"]]},
+		"Good evening, sir. Are you": {"pose": {"Doorman": "back"}, "act": [[0.2, "nod"], [2.0, "tilt"]], "shot": [[0.0, "master"], [1.8, "close Doorman"]]},
+		"He BOWED.": {"hold": {"Rhea": "phone"}, "act": [[0.0, "both"], [1.8, "point_away"], [3.8, "count"]], "acts": {"Adi": [[0.6, "sigh"]]}, "shot": [[0.0, "master"], [1.4, "close Rhea"], [4.2, "two"]]},
+		"I sat on a sofa": {"act": [[0.6, "open"], [3.0, "count"], [5.4, "namaste"]], "acts": {"Rhea": [[4.0, "laugh"]]}, "shot": [[0.0, "medium"], [3.4, "close Rhea"], [5.0, "close Adi"]]},
 		"\"This is my Bombay": {"pose": {"Rhea": "film", "Adi": ""}, "act": [[0.2, "chop"], [2.2, "point_self"], [4.0, "scratch"]], "shot": [[0.0, "tight"], [3.0, "ots Rhea"], [4.0, "medium"]]},
 		"ChatSomething. Posted": {"pose": {"Rhea": "phone"}, "act": [[1.2, "nod"]], "acts": {"Adi": [[2.4, "recoil"]]}, "shot": [[0.0, "medium"], [1.8, "hands Rhea"], [3.4, "close Adi"]]},
 		"Please don't call me a king": {"pose": {"Rhea": ""}, "act": [[0.0, "stop"], [1.8, "point_away"], [3.4, "count"]], "shot": [[0.0, "close"], [3.0, "two"]]},
@@ -132,8 +141,6 @@ const NOTES := {
 		"You came! Good.": {"act": [[0.1, "clap"], [1.2, "point_away"], [3.6, "chop"]], "acts": {"Adi": [[3.8, "look_up"]]}, "shot": [[0.0, "master"], [1.6, "medium Aai"], [4.0, "close Adi"]]},
 		"Aaji, hold my neck": {"pose": {"Adi": "carry"}, "act": [[0.4, "recoil"], [2.0, "shake"], [3.4, "pant"]], "look": {"Aai": "Adi"}, "shot": [[0.0, "medium"], [2.2, "close"]]},
 		"Dada, the Shindes' fridge": {"pose": {"Adi": ""}, "act": [[0.1, "point_away"], [2.0, "both"]], "shot": [[0.0, "medium"], [2.4, "close Adi"]]},
-		"Okay, push on three": {"pose": {"Adi": "carry"}, "go": {"Adi": [-1.3, -0.4]}, "act": [[0.2, "nod"], [1.6, "recoil"], [3.0, "pant"]], "acts": {"Tanvi": [[1.4, "both"]]},
-			"shot": [[0.0, "master"], [2.0, "close Adi"], [4.6, "two"]]},
 		"Go to Pandu-kaka": {"pose": {"Adi": ""}, "to": "Adi", "act": [[0.1, "point_away"], [1.6, "chop"]], "shot": [[0.0, "close"], [1.6, "tight"]]},
 		# the tapri: the stove is the box
 		"Adi! The stove!": {"act": [[0.1, "point_away"], [2.0, "shake"], [3.4, "point_away"]], "shot": [[0.0, "master"], [1.6, "close Pandu-kaka"]]},
@@ -143,7 +150,6 @@ const NOTES := {
 		"Nobody gets it tonight": {"act": [[0.2, "shake"], [2.0, "nod"]], "shot": "close"},
 		# the market hall
 		"Bhai! The back door": {"act": [[0.1, "wave"], [1.6, "point_away"], [3.4, "both"]], "shot": [[0.0, "master"], [1.8, "medium Fruitwala"], [3.8, "close Fruitwala"]]},
-		"Everybody, rope line": {"act": [[0.1, "come"], [1.6, "chop"], [3.2, "both"], [5.0, "come"]], "acts": {"Fruitwala": [[2.4, "nod"]]}, "shot": [[0.0, "medium"], [3.0, "low"], [5.0, "two"]]},
 		"Last one out!": {"act": [[0.1, "pant"], [2.0, "point"], [4.0, "tilt"]], "shot": [[0.0, "ots"], [3.0, "close Fruitwala"]]},
 		"Tonight I'm just wet": {"act": [[0.1, "wipe"], [1.2, "shrug"]], "shot": "close"},
 		"(missed call x 11)": {"shot": [[0.0, "hands Adi"], [2.0, "close Adi"], [4.4, "tight Adi"]], "acts": {"Adi": [[4.0, "sigh"]]}},
@@ -160,6 +166,10 @@ const NOTES := {
 		"That's not an answer": {"act": "shake", "shot": "tight"},
 		"It is a setting": {"act": [[0.1, "open_l"], [1.8, "chop"], [3.0, "look_down"], [4.0, "wave_off"]], "acts": {"Adi": [[3.4, "look_down"]]}, "shot": [[0.0, "close"], [2.6, "two"]], "after": 0.7},
 		"(voice note, 2:14": {"acts": {"Adi": [[2.0, "look_down"], [5.0, "sigh"]]}, "after": 0.8},
+		"Okay, on three. One": {"pose": {"Adi": "carry"}, "act": [[2.0, "recoil"], [3.4, "pant"]], "acts": {"Tanvi": [[1.4, "both"]]}, "shot": [[0.0, "medium Adi"], [2.0, "close Tanvi"], [3.4, "close Adi"]]},
+		"It's OUT! Everybody": {"pose": {"Adi": ""}, "act": [[0.0, "both"], [1.6, "point_away"], [3.0, "wave"]], "shot": [[0.0, "master"], [2.0, "close Tanvi"]]},
+		"It's open! Everybody, rope": {"act": [[0.0, "come"], [1.8, "chop"], [4.0, "come"]], "shot": [[0.0, "medium"], [2.8, "low"]]},
+		"Plumber! Finally! I called": {"act": [[0.2, "come"], [2.4, "wave_off"], [4.4, "point_away"]], "acts": {"Adi": [[1.0, "look_round"]]}, "shot": [[0.0, "medium"], [2.6, "close Adi"], [4.2, "close"]]},
 	},
 	"a3_cost": {
 		# ledger: the tapri is sealed
@@ -200,5 +210,18 @@ const NOTES := {
 		"Bhau called": {"shot": [[0.0, "close Adi"], [3.4, "profile Adi"], [5.6, "close Adi"]], "acts": {"Adi": [[3.0, "sigh"]]}},
 		"I know, Aai. September": {"act": [[0.2, "nod"], [1.8, "open_l"]], "shot": "medium"},
 		"It IS September": {"shot": [[0.0, "close Adi"], [2.6, "tight Adi"]], "acts": {"Adi": [[1.0, "recoil"], [3.0, "look_up"]]}, "after": 0.8},
+		"(He forgot one thing": {"cast": ["Adi"], "hold": {"Adi": "phone"}, "pose": {"Adi": "phone"}, "act": [[1.6, "tilt"]], "shot": [[0.0, "wide Adi"], [2.4, "hands Adi"]]},
+		"(There's a list under": {"act": [[0.6, "recoil"], [3.4, "look_up"]], "shot": [[0.0, "close Adi"], [3.0, "tight Adi"]], "after": 1.0},
+		# page forty-one
+		"Aditya. Something came": {"hold": {"Havaldar Shinde": "ledger"}, "act": [[0.4, "come"], [3.0, "point_away"], [5.4, "shake"]], "shot": [[0.0, "master"], [2.6, "medium"], [5.0, "hands Havaldar Shinde"]]},
+		"The builder's ledger. Look": {"act": [[0.2, "give"], [2.4, "finger"], [5.0, "tilt"]], "acts": {"Adi": [[2.8, "look_down"]]}, "shot": [[0.0, "ots"], [2.6, "close Adi"], [5.0, "close"]]},
+		"That's everybody. Joshi": {"hold": {"Havaldar Shinde": "", "Adi": "ledger"}, "act": [[0.4, "look_down"], [3.2, "shake"]], "shot": [[0.0, "hands Adi"], [1.8, "close"], [3.6, "tight"]], "after": 0.8},
+		# who owns the app
+		"Dada, I asked around": {"cast": ["Adi", "Tanvi"], "hold": {"Tanvi": "phone"}, "act": [[0.4, "finger"], [3.0, "point_away"], [6.0, "count"]], "shot": [[0.0, "master"], [2.4, "close Tanvi"], [6.0, "close Adi"]]},
+		"And everyone who can't": {"act": [[0.6, "open"], [3.0, "chop"]], "shot": [[0.0, "medium"], [3.0, "close"]]},
+		"It was never a loan": {"act": [[0.2, "shake"], [2.6, "wobble"], [5.4, "count"]], "shot": [[0.0, "close"], [3.0, "two"]]},
+		"KhataKhat Finserve": {"pose": {"Tanvi": "phone"}, "act": [[2.4, "give"]], "shot": [[0.0, "hands Tanvi"], [2.4, "close Tanvi"]], "after": 0.6},
+		"...P. Pinto.": {"hold": {"Tanvi": "", "Adi": "phone"}, "pose": {"Tanvi": "", "Adi": "phone"}, "act": [[0.2, "look_down"]], "shot": "tight", "before": 0.8, "after": 1.2},
+		"He sent Raju. Then he came": {"hold": {"Adi": ""}, "pose": {"Adi": ""}, "act": [[0.4, "count"], [3.0, "look_up"], [5.6, "shake"]], "acts": {"Tanvi": [[4.4, "heart"]]}, "shot": [[0.0, "close"], [3.2, "close Tanvi"], [5.0, "tight Adi"]], "after": 1.0},
 	},
 }

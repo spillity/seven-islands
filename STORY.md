@@ -1,9 +1,15 @@
 # Bombay Tera Adda: the story (playable build)
 
-One evening's playthrough, about 2 to 3 hours, start to finish, with the
-ending. Source: GDD v1 (coming-of-age spine, Ganpati Visarjan deadline,
-comic hustle missions, one optional crime-drift arc with the fixer Pinto).
-More missions can fill in later; this is the spine.
+About 4 hours of main story, June to September, with three endings. The spine
+is one question from Adi's mother ("What are you going to DO?"), one app
+(KhataKhat) and one bad habit: Adi says yes to everybody. In June that gets
+him a loan shark. In September he says yes once on purpose, and it saves the
+city.
+
+**The rule every mission follows:** it has one thing to do that no other
+mission has, the person who gave it wants something funny, and it goes wrong
+in the middle. Nobody only drives from A to B: there is somebody to talk to,
+something to spill, or somebody behind.
 
 ## Cast (invented names, placeholders)
 
@@ -15,13 +21,16 @@ More missions can fill in later; this is the spine.
 | Juhi | Best friend, orange kurta, braid, tote. Wants to be an assistant director in films. Calls out Adi's nonsense. |
 | Pandu-kaka | Chaiwala, 40 years at his tapri by Girgaon maidan. A builder wants his spot. |
 | Bhau | Leads the dhol-tasha troupe. Gruff, warm, Thursday practice. |
-| Pinto | The fixer: a comic lawyer-dalaal in a shiny blazer, not a gangster. Talks in "settings". Offers fast money. |
+| Pinto | The fixer: a comic lawyer-dalaal in a shiny blazer. Talks in "settings". Offers fast money. **He is the secret owner of KhataKhat**, so the debt Adi works off for him is a debt he made. |
 | Havaldar Shinde | Tired, decent constable. Knows Adi's family. |
 | Rhea | Bandra influencer who wants a "raw local" for her reels. Satire punches at hype, never at locals. |
 | Salim-chacha | Old Pankhudi taxi driver, the last one on his stand. |
 | Mehta-sir | Harried film director at a shoot near The Terminus. |
 | ZipZap | The delivery app's voice (order texts). |
 | Raju | KhataKhat loan-app recovery agent. Comic menace, not violent on screen. |
+| Captain, Team Manager, Kit Man | The visiting cricket team. Invented, no country named, never the joke: the joke is what they have to wear. |
+| Dhobi-mama | Runs the stones at Kapda Ghat, the open-air laundry. |
+| Runaway Bride, Doorman, Red File Man | One scene each, and they come back (the bride at the parade). |
 | others | One-off speakers are fine (Uncle, Jeweller, Auntie, Rider, Constable...). |
 
 Rules: no real brands, politicians, real police insignia or real people.
@@ -35,70 +44,66 @@ Hindi; English and Hinglish in Latin. Light swearing in Hindi is OK
 District opens by month: June Girgaon + Marine Drive, July Fort, August
 Colaba, September mills. A mission's `month` must match where it happens.
 
-**Act 1, June (Girgaon + Marine Drive).** Existing: home_1 (Aai's
-deadline), rider_1, tapri_1, creator_1, dhol_1. New (act1.gd):
-1. `a1_juhi` "Pillion Promise" (Juhi): ride Juhi to her first audition at
-   Chowpatty on the scooter. She bombs it, laughs it off. Seeds her dream.
-2. `a1_debt` "KhataKhat" (Aai, requires a1_juhi + rider_1): cutscene at the
-   chawl, Raju the recovery agent at the door. Tanvi confesses a ₹40,000
-   loan-app debt (fees plus interest). Raju takes Tanvi's phone "as
-   security" and rides off.
-3. `a1_seacurve` "Sea Curve Night" (Tanvi, requires a1_debt), tentpole:
-   chase Raju's bike along Marine Drive, grab the phone, then shake the
-   cop who saw the scuffle (escape level 1). Ends on Raju: "₹40,000 by
-   Visarjan, hero." `advance_month: 7`.
+**Act 1, June: yes to everybody.** home_1 (Aai's deadline: an answer by
+Visarjan), rider_1, tapri_1 (red car chase), creator_1 (record Tanvi's
+reels), dhol_1 (tabla/dhol rhythm). Then:
+- `a1_juhi` Pillion Promise: Juhi rehearses her film pitch on the back seat.
+- `a1_debt` KhataKhat: Tanvi's ₹40,000 app loan; Raju takes her phone. Last
+  shot: Raju has nineteen doors to visit in this building.
+- `a1_seacurve` Sea Curve Night: chase Raju, get the phone, lose the police.
 
-**Act 2, July (Fort).** act2.gd:
-1. `a2_pinto` "Full Setting" (Pinto at fort_fountain, requires a1_seacurve): Pinto
-   offers to "settle" the debt in instalments for odd jobs.
-2. `a2_monsoon` "Monsoon Surge" (ZipZap at the_terminus): two timed rain deliveries in Fort.
-3. `a2_extra` "Background Artist" (Mehta-sir at azad_maidan): Juhi got
-   Adi a day as an extra; hit your marks on foot, ruin one take, save another.
-4. `a2_tarp` "Tarpaulin Run" (Pandu-kaka at tapri, month 7): drive the delivery
-   tempo with tarps to Pandu-kaka before the rain; builder's men are watching.
-5. `a2_sona` "Sona Lane Switch" (Pinto at kalbadevi, requires a2_pinto +
-   one other a2), tentpole: Pinto's "harmless" job swapping a fake necklace
-   back for a real one at a jeweller's (Pinto says it's the owner's own). Distract,
-   swap, chase out, escape level 2. Pinto pays; choice: give it to Aai for the
-   debt (flag `paid_debt_part`) or keep it (flag `kept_cut`). Pinto: "one big
-   setting next month." `advance_month: 8`.
+**Act 2, July: the setting.**
+- `a2_pinto` Full Setting: **tail** the man with the red file. He meets the
+  builder's son and talks about people signing over their doors.
+- `a2_monsoon` Monsoon Surge: rain deliveries where the soup **spills**.
+- `a2_extra` Background Artist: extra on a film, then the **stunt** ride.
+- `a2_tarp` Tarpaulin Run: tarps before the rain, then the whole road runs
+  under the tapri: the **chai rush**.
+- `a2_sona` Sona Lane Switch: **bluff** the jeweller, **swap** the necklace
+  behind his back, run, lose the police. Keep the cut or give it to Aai.
 
-**Act 3, August (Colaba).** act3.gd:
-1. `a3_pankhudi` "Last Pankhudi" (Salim-chacha at colaba_causeway): drive his old
-   taxi on fares while his knee rests (goto with vehicle "taxi"; the taxi is
-   wherever the player left it or any traffic taxi can be borrowed).
-2. `a3_rhea` "Raw Local" (Rhea at waterfront_palace): reel shoot, snap three
-   shots; the reel goes viral with Adi's face. Fame and trouble.
-3. `a3_dock` "Dock Pass" (Pinto at colaba_tip, requires a2_sona): drive the tempo with
-   Pinto's "printer cartridges" to the dock; Havaldar Shinde stops you:
-   choice lie (flag `lied_shinde`, then escape level 2) or tell the truth
-   (flag `told_shinde`, Shinde lets you go with a warning, Pinto is furious).
-4. `a3_paniraat` "Pani Raat" (Juhi, requires a3_dock), tentpole: flood night.
-   Choice A: rescue people (timed runs to the chawl, the tapri, the market;
-   flag `flood_rescue`). Choice B: grab the builder's ledger for Pinto
-   (goto, escape level 3; flag `flood_ledger`). Use `if_flag` on steps.
-5. `a3_cost` "Someone Pays" (Pandu-kaka, requires a3_paniraat): if
-   `flood_ledger`, Pinto sold the ledger to the builder and the tapri gets
-   sealed; if `flood_rescue`, Juhi lost her film job because Adi missed
-   her shoot that night. Cutscene + talk. `advance_month: 9`.
+**Act 3, August: the bill comes.**
+- `a3_pankhudi` Last Pankhudi: Salim's taxi; a **runaway bride** climbs in
+  through the window with her uncles' cars behind.
+- `a3_rhea` Raw Local: three **live dares** (12 chais at a run, a drum battle,
+  walking into the grand hotel like you own it).
+- `a3_dock` Dock Pass: lie to Shinde or tell him the truth.
+- `a3_katta` Safety Setting: optional, the gun arc.
+- `a3_paniraat` Pani Raat: the flood. **Haul** a fridge out of a doorway, then
+  rescue people (`flood_rescue`) or lift the builder's ledger
+  (`flood_ledger`).
+- `a3_cost` Someone Pays: page 41 of the ledger is a list, *Shanti Niwas,
+  nineteen doors*. Tanvi finds out who owns the app: P. Pinto.
 
-**Act 4, September (mills) and the finale.** act4.gd:
-1. `a4_dhol` "Mandal Night" (Bhau at mills): harder rhythm (bpm 116, 12 bars).
-2. `a4_convoy` "Rider Convoy" (ZipZap at byculla): riders Adi helped come
-   together; a timed run; they promise to help on Visarjan.
-3. `a4_aai` "Balcony" (Aai at adi_chawl): night cutscene on the chawl
-   balcony; Tanvi apologises; Aai says she was scared, not angry. Sets up
-   the choice.
-4. `a4_visarjan` "Visarjan" (Bhau at mills, requires a4_aai + a4_dhol,
-   `final: true`): cutscene of the procession, play dhol in it (rhythm),
-   Raju tries to snatch the mandal's collection box (chase), lead the
-   procession to Chowpatty (goto), the final talk with three choices that set
-   `ending_family` (steady job, pay the debt, stay), `ending_pinto` (Pinto's
-   partnership, money now), `ending_own` (film school with Juhi, own path).
-   Then one ending cutscene per flag (`if_flag`) calling back 3-4 earlier
-   choices (`promise_aai`, `tapri_apprentice`, `dhol_member`,
-   `paid_debt_part`, `told_shinde`, `flood_rescue`...), then an epilogue
-   talk: the city stays open.
+**Act 4, September: yes, once, on purpose.** (act4.gd, match.gd)
+- `a4_dhol`, `a4_convoy`, `a4_aai`; `a4_mill` is optional and closes once
+  a4_bus is done (`until`).
+- `a4_yes` Yes, Partner: become Pinto's partner with a phone recording. The
+  plan: the Harbour Cup final. Every slip in the city sits on KhataKhat, and
+  if the visitors don't turn up, the house keeps it all. His juicer ruins the
+  recording. Adi gets the only FORFEIT slip (`bet_forfeit`, ₹2 lakh).
+- `a4_kit` Kit Bag: wash in rhythm at Kapda Ghat, swap the team's kit for a
+  brass band's uniforms, get away with the bag. Aai washes it properly.
+- `a4_bus` The Wrong Bus: Adi drives the visitors' bus and must **waste their
+  time without them noticing**. On the radio his own street has bet its
+  savings. He turns the bus round: three minutes to the stadium with Pinto's
+  cars ramming him and the riders holding the signals green. In front of
+  1.4 million live viewers he gets Pinto to boast that he owns it all. The
+  match is a tie, and with a tie every slip is paid back.
+- `a4_parade` Open Top: Marine Drive is closed, for him.
+- `a4_visarjan` Visarjan: Adi leads the procession, Raju and the box, the sea,
+  and Aai's question. Three endings: `ending_family` (hub job, fix it from
+  the inside), `ending_pinto` (sell the face, "Adi Instant Loans"),
+  `ending_own` (film school with Juhi). Then everybody he was good or bad to
+  comes by.
+
+**Mumbai Moments** (story/moments.gd, MomentDirector): after rider_1, while
+nothing else is going on, someone waves every few minutes (pink marker) with
+something that takes a minute or two: a ball in a sleeping aunty's window, a
+dropped wallet, an auto in a pothole, somebody's lunch, a tourist, a wedding
+short of a drummer, 300 eggs, a tea stall for two minutes, a thief, a race, a
+fan. A kind never comes twice in a row and new ones come first. Between them
+people call out about what Adi has done so far (`ECHOES`).
 
 ## Mission data format
 
@@ -128,7 +133,30 @@ completion), `month` (6-9, the district must be open), `requires` (ids),
 optional `advance_month` (jumps the calendar to that month on completion,
 which opens the next district), optional `final: true`.
 
+Also optional: `until: id` (the mission is no longer offered once that one is
+done), `sets: [flags]` on completion.
+
 Step types:
+- `tail` `{who, path: Places.walk_route(from, metres, seed, month), near, far,
+  text, spotted}`: follow him; suspicion rises when too close, or moving while
+  he looks back.
+- `stall` `{minutes, spots: [{name, pos, minutes, lines}], text, spotted}`:
+  drive passengers about; sights eat time and buy goodwill, standing still or
+  passing the same corner twice does not.
+- `sneak` `{who, item, text, asleep, nerve, seconds, pass, fail}`: hold SPACE
+  to reach for it, let go when they look.
+- `serve` `{orders, seconds, who, text, pass, fail}`: the chai counter.
+- `haul` `{what: fridge|door|auto, flood, seconds, who, text, pass, fail}`: A and D in
+  turn, SPACE to hold on.
+- A `talk` with `timer: seconds` is a bluff: its choices carry `sus` (0 to 1,
+  adding up over the timed talks in a row; at 1 it starts over). Exactly one
+  answer per question is safe. `then: [lines]` on any choice is the reply to it.
+- On `goto` and `run`: `banter: [[who, text]...]` (talk while driving),
+  `load: {name, meter, fragile, tip, lost}` (spills when driven roughly),
+  `pursuit: 1-3` (Pinto's cars), `bring: kind` (a vehicle waits there),
+  `late` and `boxed` (what the failure says).
+- On `rhythm`: `title`, `labels`, `sounds`, `fail`, and
+  `parade: {kind: bus|truck, from, to, who, banner}`.
 - `talk` `{speaker, lines: [[who, text], ...], choices: [{text, flag, rep}]}`
   choices optional (2-3), `flag` is remembered for the rest of the game,
   `rep` is a strand name.
@@ -168,3 +196,7 @@ escape, and a choice. Rewards: ₹80-400 normal, ₹1,000-15,000 tentpoles.
 
 Check your file: `~/godot/Godot_v4.8-stable_linux.x86_64 --headless --path . --import`
 once, then `~/godot/Godot_v4.8-stable_linux.x86_64 --headless --path . -s res://tools/check_story.gd`.
+
+Look at single steps without playing up to them:
+`-- --new-game --story-from=a4_bus --try=a4_bus:3,5 --try-secs=10 --shots-out=/tmp/x`
+(or `--try=moment_eggs:1`). Prints how each ended and saves pictures.

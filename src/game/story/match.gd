@@ -43,7 +43,7 @@ static func yes_partner() -> Dictionary:
 					["Adi", "(Yes, Pinto. Of course, Pinto. Partner. ...God, I'm good at this. That's the worst part.)"],
 				]},
 			{"type": "talk", "speaker": "Pinto", "lines": [
-				["Pinto", "PARTNER! Twenty-first floor! Look at this view. You can see everybody who owes me money. It's called a panorama."],
+				["Pinto", "PARTNER! My office is up there. Twenty-first floor! You can see everybody who owes me money. It's called a panorama. But the lift is dead, so today my office is this juice stall."],
 				["Pinto", "Sit. Juice? Sit. Now, before I open my heart, small-small questions. It's only a formality. I ask everybody. Two people failed."],
 			]},
 			{"type": "talk", "speaker": "Pinto", "timer": 9.0, "spotted": CAUGHT, "lines": [

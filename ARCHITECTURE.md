@@ -42,12 +42,12 @@ with physics interpolation, `max_fps = 30`.
 - `PlayerInput` is the only way intent reaches the player, taxi and camera.
   Keyboard (`InputSetup`), touch (`TouchControls`) and the bench `Bot` all
   write into it, so the bot exercises the same code a player does.
-- `Humanoid`: 20-bone `Skeleton3D`, skinned greybox mesh, AnimationTree with a
-  1D blend of idle/walk/run. Bone names match a Rigify export so Blender
+- `Humanoid`: 20-bone `Skeleton3D`, skinned greybox mesh, AnimationTree (see
+  "On-foot movement"). Bone names match a Rigify export so Blender
   characters can drop in.
 - `Npc` (CharacterBody3D, wander / idle / flee) and `NpcManager` (keeps 20
   within 60m, recycles, never frees). `Crowd`: one MultiMesh, 150 walkers,
-  limbs swung in `crowd.gdshader`.
+  posed in `crowd.gdshader` from a pose texture.
 - `TrafficManager`: kinematic `AnimatableBody3D` vehicles on lanes, car-ahead
   gap keeping, red-light stops, Bezier turns at junctions, recycling within
   170m of the player.
@@ -237,3 +237,69 @@ Crowd detail: on PC each crowd body has two MultiMeshes. Walkers within
 triangle one, packed with `visible_instance_count`. This took the walk bench
 from 1.17M to 0.34M triangles a frame. Read walker positions with
 `Crowd.walker_xf(i)`, not from the MultiMeshes.
+
+### How vehicles should drive
+
+`tools/make_vehicle_profiles.gd` holds two tables: `FEEL` (speed, weight, gears)
+and `DRIVE` (seconds to 50 km/h, braking, cornering, body roll). It works out
+the thrust that hits each sprint time. Edit the tables and rerun it, never the
+`.tres` files. `tools/handling_lab.gd` measures all 44 on a flat pad.
+
+Road-test figures the classes are tuned around, a little quicker than life off
+the line because the map is half scale:
+
+| Class | Real | Source |
+|---|---|---|
+| 110cc scooter | 0-60 in 10.3 s, 60-0 in 26 m | [ZigWheels](https://zigwheels.com/news-features/general-news/honda-activa-6g-vs-tvs-jupiter-performance-and-mileage-compared/46014) |
+| Old taxi | 40-0 in 13.9 m, very slow, vague steering | [Autocar India](https://www.autocarindia.com/auto-features/taxi-test-269395) |
+| Hatchback | 0-60 in 5.6 s, 80-0 in 28.9 m | [Autocar India](https://autocarindia.com/car-reviews-amp/maruti-swift-road-test-review-432976/tech-specs) |
+| Auto | 63 km/h, 2.88 m turning radius | [CarDekho](https://trucks.cardekho.com/en/trucks/bajaj/compact-4s/specifications) |
+
+The other classes are judged from these and from general knowledge, not from
+tests of a particular model.
+
+- Two-wheelers turn by leaning: steering sets a lean, the lean sets the turn
+  (`Vehicle._lean_and_steer`). Riders and drivers sit in the leaning, rolling
+  shell (`seat_transform`).
+- Off the throttle every vehicle slows by itself (`coast`). Space is a
+  handbrake: cars slide, two and three wheelers just brake.
+- Vehicles do not collide with people. `Combat.run_over` knocks down whoever is
+  in the way and takes that share of the vehicle's momentum.
+- Tests that play no story: `--crash-bot` (rams everything) and `--drive-bot`
+  (drives nine vehicles round the open streets), both with `--new-game`.
+
+## On-foot movement
+
+- `Gait` computes every walk, run and standing habit from a short list of
+  numbers (`STYLES`, `IDLES`): foot path first, then hips and knees by two-bone
+  IK, then pelvis, chest, arms. A planted foot travels back exactly `stride`
+  metres per loop, so feet do not slide. No animation files, no licences. To add
+  a style, add a line there and list it in `WALKS_FOR` for the bodies it suits.
+- `Humanoid` turns styles into clips on first use. All moving clips last one
+  second and stay in step (`gait` blend space, `sync`); `set_speed` sets the
+  `pace` time scale from ground speed over stride length. `set_walk("limp")`
+  swaps the walk, `look()` turns the head, `lean()` tips the body.
+- `Crowd` bakes a body's styles into a 60 px wide half-float texture (20 bones x
+  3 matrix rows, `KEYS + 1` rows per style). Instance custom data is step phase,
+  style A + 32 x style B, tints, and the A to B blend. Carried things (phone,
+  bag, basket, stick) are in every body mesh and hidden by id.
+- Rig naming: `L_` bones are at +X, which is the person's right hand side.
+- `Player` always moves the way Adi faces; the facing turns at a limited rate.
+- Review: `tools/anim/gait_sheet.gd` (pose sheets), `tools/anim/walk_film.gd`
+  (clips). Tests: `tests/unit/test_gait.gd`.
+
+## Map fixes (Dec 23 2026)
+
+- `build_map.py` `part_roads`: dual carriageways take the narrower `DUAL`
+  widths and every pair of side-by-side roads is pushed apart, because half
+  scale halves the gap but not the widths. `lanes_way` in an edge is its lanes
+  in one direction (`MapData.e_way`); `st` numbers the real street
+  (`e_street`), so `StreetKit` keeps one look along it.
+- Short bridges over the railway are kept as level crossings
+  (`crossing_bridges`). Long flyovers are still left out: there is no height.
+- Anything placed beside a road asks `MapData.off_road` and `near_rail` first.
+- `CityCell.road_y`: roads that still meet at a narrow angle are layered, not
+  coplanar. Paint stops where another road crosses.
+- After a map change run, in this order, `tools/osm/build_map.py`,
+  `tools/landmarks/place_landmarks.py`, `tools/transit/build_transit.py`, then
+  rebake. Cells baked from another map are ignored (`stamp.res`).

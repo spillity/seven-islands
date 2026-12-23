@@ -66,8 +66,12 @@ static func get_mesh(kind: String, variant := 0) -> ArrayMesh:
 const HAND_COLOURED := ["taxi", "hatch", "bus", "auto", "police_jeep", "scooter", "motorbike", "tempo"]
 
 
+const GETAWAY_RED := 99   ## variant: the chai mission's red getaway car
+
 ## Colour of one material of a modelled vehicle, per kind and variant.
 static func _colour(kind: String, mat: String, v: int) -> Color:
+	if v == GETAWAY_RED and (mat == "paint" or mat == "paint2"):
+		return Color(0.82, 0.05, 0.04)
 	var owner := VehicleRoster.owner_of(kind)
 	if owner != "" and not HAND_COLOURED.has(owner):
 		return _roster_colour(owner, mat, v)

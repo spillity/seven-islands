@@ -70,7 +70,8 @@ static func outfit(skin: Color, top: Color, bottom: Color, opts := {}) -> Dictio
 static func adi_outfit() -> Dictionary:
 	var o := outfit(Color(0.62, 0.47, 0.39), Color(0.30, 0.62, 0.62), Color(0.42, 0.50, 0.70),
 		{"top_tile": "plaid", "bottom_tile": "denim", "backpack": true, "detail": "full",
-		"hair_volume": 0.022, "watch": true, "idle": "idle"})
+		"hair_volume": 0.022, "watch": true, "idle": "idle_shift", "walk": "adi",
+		"movers": ["adi", "adi_brisk", "adi_jog", "adi_run"]})
 	o["cols"][4] = Color(0.95, 0.95, 0.93)
 	return o
 
@@ -138,12 +139,18 @@ static var _skins := {}             ## body -> Skin
 static var _libraries := {}         ## body -> AnimationLibrary
 static var _meshes: Array[ArrayMesh] = []
 static var _mesh_body: Array[String] = []
+static var _mesh_walk: Array[String] = []
 
 var skeleton: Skeleton3D
 var anim_tree: AnimationTree
 var body_type := "male"
+var walk_style := "easy"            ## a Gait style: how this person walks
+var idle_style := "idle"            ## a Gait habit: how they stand
+var _points: Array = []             ## [[speed, metres per loop], ...] of the loco blend
 var _blend := 0.0
+var _pace := 0.0                    ## loops per second
 var _state := "loco"
+var _look: LookModifier
 
 ## Poses the animation tree can switch to besides walking.
 const STATES := ["loco", "ride", "sit", "drive", "wave", "talk", "ride_bike", "cower", "crouch", "strike"]
@@ -162,10 +169,6 @@ static func body_of(o: Dictionary) -> String:
 	return "female" if o.get("face", "") == "face_f" else "male"
 
 
-## Standing habits: each street NPC keeps one, so a crowd reads as people.
-const IDLES := ["idle", "idle_phone", "idle_hips", "idle_cross", "idle_back", "idle_shift"]
-
-
 ## Bone head positions for a body: the modelled body's, or the code body's.
 static func rest_heads(body: String) -> Array[Vector3]:
 	if PeopleMesh.available():
@@ -181,6 +184,9 @@ static func create(variant: int, colors_override: Variant = []) -> Humanoid:
 	var custom: bool = (colors_override is Dictionary) or (colors_override is Array and not colors_override.is_empty())
 	var spec: Dictionary = _spec(colors_override) if custom else {}
 	var body: String = body_of(spec) if custom else _mesh_body[variant % VARIANTS]
+	var walk: String = spec.get("walk", "") if custom else _mesh_walk[variant % VARIANTS]
+	if walk == "":
+		walk = "w_easy" if body.begins_with("female") else ("old_walk" if body == "male_old" else "easy")
 	_ensure_body(body)
 	var heads := rest_heads(body)
 	var h := Humanoid.new()
@@ -211,26 +217,54 @@ static func create(variant: int, colors_override: Variant = []) -> Humanoid:
 	h.add_child(ap)
 	var tree := AnimationTree.new()
 	tree.name = "AnimationTree"
-	tree.tree_root = _tree_root(IDLES[variant % IDLES.size()] if not custom else str(spec.get("idle", "idle")))
+	h.walk_style = walk
+	h.idle_style = str(spec["idle"]) if spec.has("idle") else Gait.stand_for(walk)
+	var movers: Array = spec.get("movers", [walk, Gait.run_for(body)])
+	h._points = _loco_points(movers, heads)
+	for clip in [h.idle_style] + movers:
+		_ensure_clip(body, clip)
+	tree.tree_root = _tree_root(h.idle_style, h._points)
 	tree.anim_player = NodePath("../AnimationPlayer")
 	tree.active = true
 	h.add_child(tree)
 	h.anim_tree = tree
 	tree.set("parameters/state/transition_request", "loco")   # no pose until a state is picked
+	tree.set("parameters/pace/scale", 0.0)
+	h._look = LookModifier.new()
+	sk.add_child(h._look)
 	return h
 
 
-## Locomotion blend (idle, walk, run) plus pose states behind one transition.
-static func _tree_root(idle := "idle") -> AnimationNodeBlendTree:
+## [[speed m/s, metres per loop, clip], ...] for a body, slowest first.
+static func _loco_points(movers: Array, heads: Array[Vector3]) -> Array:
+	var out := []
+	for m: String in movers:
+		out.append([Gait.pace(m, heads), Gait.stride(m, heads), m])
+	return out
+
+
+## Locomotion plus pose states behind one transition. The moving clips all last
+## one second and stay in step with each other; "pace" plays them at the rate
+## that matches ground speed (feet never slide), "move" fades from standing.
+static func _tree_root(idle: String, points: Array) -> AnimationNodeBlendTree:
 	var bt := AnimationNodeBlendTree.new()
 	var bs := AnimationNodeBlendSpace1D.new()
-	for pair in [[idle, 0.0], ["walk", 1.4], ["run", 4.5]]:
+	bs.sync = true
+	for pt in points:
 		var an := AnimationNodeAnimation.new()
-		an.animation = pair[0]
-		bs.add_blend_point(an, pair[1], -1, StringName(pair[0]))
+		an.animation = pt[2]
+		bs.add_blend_point(an, pt[0], -1, StringName(pt[2]))
 	bs.min_space = 0.0
-	bs.max_space = 6.0
-	bt.add_node("loco", bs, Vector2(0, 0))
+	bs.max_space = 8.0
+	bt.add_node("gait", bs, Vector2(-400, 100))
+	bt.add_node("pace", AnimationNodeTimeScale.new(), Vector2(-200, 100))
+	bt.connect_node("pace", 0, "gait")
+	var stand := AnimationNodeAnimation.new()
+	stand.animation = idle
+	bt.add_node("stand", stand, Vector2(-200, 0))
+	bt.add_node("loco", AnimationNodeBlend2.new(), Vector2(0, 0))
+	bt.connect_node("loco", 0, "stand")
+	bt.connect_node("loco", 1, "pace")
 	var tr := AnimationNodeTransition.new()
 	tr.xfade_time = 0.25
 	for i in STATES.size():
@@ -264,10 +298,63 @@ static func _tree_root(idle := "idle") -> AnimationNodeBlendTree:
 	return bt
 
 
-## Ground speed in m/s; picks the idle/walk/run blend.
+## Ground speed in m/s, called once per physics tick: picks the stand, walk or
+## run blend and the step rate. Negative steps backwards.
 func set_speed(v: float) -> void:
-	_blend = lerpf(_blend, v, 0.25)
-	anim_tree.set("parameters/loco/blend_position", _blend)
+	_blend = lerpf(_blend, v, 0.35)
+	if absf(_blend) < 0.02 and v == 0.0:
+		_blend = 0.0
+	var sp := absf(_blend)
+	var metres: float = _points[0][1]
+	var natural: float = _points[0][0]
+	for i in range(1, _points.size()):
+		if sp > float(_points[i - 1][0]):
+			var t := clampf(inverse_lerp(_points[i - 1][0], _points[i][0], sp), 0.0, 1.0)
+			metres = lerpf(_points[i - 1][1], _points[i][1], t)
+	# slower than a stroll the steps get shorter, not just slower
+	var move := pow(clampf(sp / (natural * 0.75), 0.0, 1.0), 0.6)
+	anim_tree.set("parameters/gait/blend_position", sp)
+	anim_tree.set("parameters/loco/blend_amount", move)
+	_pace = _blend / maxf(metres * maxf(move, 0.25), 0.1)
+	anim_tree.set("parameters/pace/scale", _pace)
+
+
+## Change how this person walks (a Gait style), such as "limp" when hurt.
+func set_walk(style: String) -> void:
+	if style == walk_style:
+		return
+	walk_style = style
+	_ensure_clip(body_type, style)
+	_points[0] = _loco_points([style], rest_heads(body_type))[0]
+	var bs: AnimationNodeBlendSpace1D = (anim_tree.tree_root as AnimationNodeBlendTree).get_node("gait")
+	(bs.get_blend_point_node(0) as AnimationNodeAnimation).animation = style
+	bs.set_blend_point_position(0, _points[0][0])
+
+
+## Seconds between footfalls at the present speed (for footstep sounds).
+func step_time() -> float:
+	return 0.5 / maxf(absf(_pace), 0.1)
+
+
+## Ground speed this person walks at when nothing hurries them.
+func walk_pace() -> float:
+	return _points[0][0]
+
+
+func run_pace() -> float:
+	return _points[-1][0]
+
+
+## Turn the head (radians, + = to their left) towards something, on top of
+## whatever they are doing; it eases there. 0 looks ahead again.
+func look(yaw: float, pitch := 0.0) -> void:
+	_look.want = Vector2(clampf(yaw, -1.1, 1.1), clampf(pitch, -0.5, 0.4))
+
+
+## Lean the whole body from the feet (radians): forward/back when speeding up
+## or stopping, sideways into a turn.
+func lean(pitch: float, roll: float) -> void:
+	skeleton.rotation = Vector3(pitch, 0.0, roll)
 
 
 ## Switch pose: "loco" (idle/walk/run by speed), "ride" (scooter or bike),
@@ -316,7 +403,7 @@ static func _ensure_body(body: String) -> void:
 	for i in BONES.size():
 		skin.add_named_bind(BONES[i][0], Transform3D(Basis.IDENTITY, heads[i]).affine_inverse())
 	_skins[body] = skin
-	_libraries[body] = _build_library(heads, body)
+	_libraries[body] = _build_library(heads)
 
 
 static func _ensure_shared() -> void:
@@ -329,6 +416,7 @@ static func _ensure_shared() -> void:
 		_ensure_body(body_of(o))
 		_meshes.append(_build_mesh(o))
 		_mesh_body.append(body_of(o))
+		_mesh_walk.append(o["walk"])
 
 
 ## One street person: body type, clothes, hair and carried things picked
@@ -381,6 +469,15 @@ static func street_outfit(v: int, rng: RandomNumberGenerator) -> Dictionary:
 	elif rng.randf() < 0.2:
 		o["cols"][3] = Color(0.24, 0.15, 0.10)   # henna-brown
 	o["cols"][5] = TOPS[rng.randi() % TOPS.size()].darkened(0.3)
+	# how they walk goes with age, build, clothes and what they carry
+	var walks: Array = Gait.WALKS_FOR[body]
+	var walk: String = walks[(v / types.size() + v) % walks.size()]
+	if body == "male_thin" and opts.get("backpack", false):
+		walk = "straps"
+	elif female and opts.get("hem", 1.0) < 0.2 and not walk.begins_with("old") and walk != "saree_load":
+		walk = "saree"
+	o["walk"] = walk
+	o["prop"] = Gait.style(walk).prop
 	return o
 
 
@@ -561,8 +658,8 @@ static func _build_extras(bb: BodyBuilder, o: Dictionary, hd: Array[Vector3]) ->
 	var lift := chest - Vector3(BONES[3][2])
 	if o["backpack"]:
 		# soft rucksack: a rounded body, front pocket and two straps
-		bb.pillow(3, BACKPACK[0][1] + lift + Vector3(0, 0, 0.02), Vector3(0.3, 0.4, 0.17), 5, "cloth", 0.2, 0.4)
-		bb.pillow(3, BACKPACK[1][1] + lift + Vector3(0, 0, 0.02), Vector3(0.22, 0.15, 0.07), 5, "cloth", 0.2, 0.5)
+		bb.pillow(3, BACKPACK[0][1] + lift + Vector3(0, 0, -0.035), Vector3(0.3, 0.4, 0.17), 5, "cloth", 0.2, 0.4)
+		bb.pillow(3, BACKPACK[1][1] + lift + Vector3(0, 0, -0.035), Vector3(0.22, 0.15, 0.07), 5, "cloth", 0.2, 0.5)
 		for part in BACKPACK.slice(2):
 			var c: Vector3 = part[1]
 			bb.box(part[0], c + lift + Vector3(0, 0, -0.015), part[2], part[3], part[4], 0.2)
@@ -570,6 +667,8 @@ static func _build_extras(bb: BodyBuilder, o: Dictionary, hd: Array[Vector3]) ->
 		# black strap watch on the left wrist
 		var wr: Vector3 = hd[9]
 		bb.pillow(8, wr + Vector3(0, 0.045, 0), Vector3(0.062, 0.03, 0.062), 3, "", 0.2, 0.6)
+	if o.get("prop", "") != "":
+		Gait.add_prop(bb, o["prop"], hd)
 	if o["tote"]:
 		# cloth bag on the right hip, strap over the right shoulder
 		var hip := hd[1]
@@ -577,40 +676,26 @@ static func _build_extras(bb: BodyBuilder, o: Dictionary, hd: Array[Vector3]) ->
 		bb.box(3, chest + Vector3(-0.17, -0.02, -0.02), Vector3(0.03, 0.42, 0.03), 5, "", 0.2, false, Basis(Vector3.FORWARD, 0.18))
 
 
-## Animation set for one body (hips rest height differs per body).
+## Adds a Gait walk, run or standing habit to a body's library the first time
+## someone needs it. Walks last one second (set_speed plays them at the right
+## rate), habits their own period.
+static func _ensure_clip(body: String, clip: String) -> void:
+	var lib: AnimationLibrary = _libraries[body]
+	if lib.has_animation(clip):
+		return
+	var heads := rest_heads(body)
+	var period: float = Gait.idle(clip).period if Gait.IDLES.has(clip) else 1.0
+	lib.add_animation(clip, _anim(period, heads[1], func(ph: float) -> Dictionary: return Gait.pose(ph / TAU, clip, heads), Gait.KEYS))
+
+
+## Seats, gestures and combat poses for one body (hips rest height differs per
+## body); walks and standing habits come from Gait.
 ## Angle conventions (model faces -Z): +X on a leg or arm swings it forward,
 ## -X on a lower leg bends the knee, +X on a lower arm bends the elbow, -X on
 ## the spine leans forward, +Z on a left (+x) limb lifts it outward.
-static func _build_library(heads: Array[Vector3], body := "male") -> AnimationLibrary:
+static func _build_library(heads: Array[Vector3]) -> AnimationLibrary:
 	var hips: Vector3 = heads[1]
 	var lib := AnimationLibrary.new()
-	lib.add_animation("idle", _anim(4.0, hips, _idle))
-	lib.add_animation("idle_phone", _anim(5.0, hips, _idle_phone))
-	lib.add_animation("idle_hips", _anim(4.5, hips, _idle_hips))
-	lib.add_animation("idle_cross", _anim(5.0, hips, _idle_cross))
-	lib.add_animation("idle_back", _anim(5.5, hips, _idle_back))
-	lib.add_animation("idle_shift", _anim(6.0, hips, _idle_shift))
-	# each build walks its own way: old people slower and stooped, heavy
-	# people with a wider sway, women with a narrower, quicker step
-	var walk := [22.0, 50.0, 18.0, 14.0, -3.0, 0.025, 6.0]
-	var period := 1.05
-	match body:
-		"male_old", "female_old":
-			walk = [15.0, 34.0, 8.0, 20.0, -14.0, 0.012, 4.0]
-			period = 1.3
-		"male_heavy", "female_heavy":
-			walk = [18.0, 40.0, 14.0, 18.0, 2.0, 0.03, 10.0]
-			period = 1.15
-		"female":
-			walk = [20.0, 46.0, 14.0, 18.0, -2.0, 0.02, 9.0]
-			period = 0.98
-		"male_strong":
-			walk = [24.0, 52.0, 22.0, 12.0, -6.0, 0.03, 5.0]
-		"male_thin":
-			walk = [24.0, 54.0, 20.0, 10.0, -5.0, 0.028, 5.0]
-			period = 1.0
-	lib.add_animation("walk", _anim(period, hips, _gait.bindv(walk)))
-	lib.add_animation("run", _anim(0.66, hips, _gait.bind(40.0, 95.0, 42.0, 80.0, -12.0, 0.055, 9.0)))
 	# angles solved for the modelled seats: scooter feet on the floorboard,
 	# motorbike feet on the pegs, hands on the grips
 	lib.add_animation("ride", _anim(2.0, hips, _ride.bind(86.0, -110.0, 80.0, 16.0, -20.0)))
@@ -637,8 +722,8 @@ static func _q(x: float, y := 0.0, z := 0.0) -> Quaternion:
 
 
 ## Samples `pose(phase) -> {bone: Quaternion, "_pos": hips offset}` into a
-## looping animation with 16 keys.
-static func _anim(period: float, hips: Vector3, pose: Callable) -> Animation:
+## looping animation with `keys` keys.
+static func _anim(period: float, hips: Vector3, pose: Callable, keys := 16) -> Animation:
 	var a := Animation.new()
 	a.length = period
 	a.loop_mode = Animation.LOOP_LINEAR
@@ -649,7 +734,6 @@ static func _anim(period: float, hips: Vector3, pose: Callable) -> Animation:
 		tracks[bone] = t
 	var pt := a.add_track(Animation.TYPE_POSITION_3D)
 	a.track_set_path(pt, NodePath("Skeleton3D:Hips"))
-	var keys := 16
 	for k in keys + 1:
 		var time := period * k / keys
 		var ph := TAU * k / keys
@@ -673,97 +757,6 @@ static func _idle(ph: float) -> Dictionary:
 		"L_LowerArm": _q(9.0 + 2.0 * s), "R_LowerArm": _q(9.0 - 2.0 * s),
 		"L_UpperLeg": _q(1.0, 0, -1.6 * s), "R_UpperLeg": _q(-1.0, 0, -1.6 * s),
 		"L_LowerLeg": _q(-2.0 - 2.0 * maxf(0.0, -s)), "R_LowerLeg": _q(-2.0 - 2.0 * maxf(0.0, s)),
-	}
-
-
-## Looking at a phone held in the right hand, thumb scrolling, weight on one leg.
-static func _idle_phone(ph: float) -> Dictionary:
-	var p := _idle(ph)
-	var s := sin(ph * 3.0)
-	p["R_UpperArm"] = _q(28.0, 0, -12.0)
-	p["R_LowerArm"] = _q(95.0, 0, -20.0)
-	p["R_Hand"] = _q(-20.0 + 4.0 * s, 0, 0)
-	p["L_UpperArm"] = _q(6.0, 0, 6.0)
-	p["Neck"] = _q(14.0, 0, 0)
-	p["Head"] = _q(18.0 + 2.0 * sin(ph), 4.0 * sin(ph * 0.5), 0)
-	p["Hips"] = _q(0, 0, 4.0)
-	p["R_UpperLeg"] = _q(-2.0, 0, -3.0)
-	p["L_LowerLeg"] = _q(-10.0)
-	return p
-
-
-## Hands on the hips, looking around.
-static func _idle_hips(ph: float) -> Dictionary:
-	var p := _idle(ph)
-	p["L_UpperArm"] = _q(-12.0, 0, 38.0)
-	p["R_UpperArm"] = _q(-12.0, 0, -38.0)
-	p["L_LowerArm"] = _q(95.0, 0, 0)
-	p["R_LowerArm"] = _q(95.0, 0, 0)
-	p["Head"] = _q(0, 28.0 * sin(ph), 0)
-	p["Chest"] = _q(2.0, 6.0 * sin(ph), 0)
-	return p
-
-
-## Arms folded across the chest, weight shifting.
-static func _idle_cross(ph: float) -> Dictionary:
-	var p := _idle(ph)
-	p["L_UpperArm"] = _q(22.0, 0, 14.0)
-	p["R_UpperArm"] = _q(22.0, 0, -14.0)
-	p["L_LowerArm"] = _q(110.0, 0, 52.0)
-	p["R_LowerArm"] = _q(110.0, 0, -52.0)
-	p["Hips"] = _q(0, 0, 3.5 * sin(ph))
-	p["Head"] = _q(-3.0, 12.0 * sin(ph * 0.5), 3.0 * sin(ph))
-	return p
-
-
-## Hands clasped behind the back (uncles at the sea wall).
-static func _idle_back(ph: float) -> Dictionary:
-	var p := _idle(ph)
-	p["L_UpperArm"] = _q(-22.0, 0, 10.0)
-	p["R_UpperArm"] = _q(-22.0, 0, -10.0)
-	p["L_LowerArm"] = _q(40.0, 0, -40.0)
-	p["R_LowerArm"] = _q(40.0, 0, 40.0)
-	p["Spine"] = _q(-4.0, 0, 0)
-	p["Head"] = _q(-4.0, 18.0 * sin(ph * 0.5), 0)
-	return p
-
-
-## Restless: weight from foot to foot, a hand rubbing the neck now and then.
-static func _idle_shift(ph: float) -> Dictionary:
-	var p := _idle(ph)
-	var s := sin(ph)
-	p["Hips"] = _q(0, 6.0 * s, 5.0 * s)
-	p["L_LowerLeg"] = _q(-4.0 - 10.0 * maxf(0.0, s))
-	p["R_LowerLeg"] = _q(-4.0 - 10.0 * maxf(0.0, -s))
-	var lift := maxf(0.0, sin(ph * 0.5))
-	p["R_UpperArm"] = _q(20.0 * lift, 0, -10.0 - 120.0 * lift)
-	p["R_LowerArm"] = _q(10.0 + 120.0 * lift)
-	p["Head"] = _q(8.0 * lift, -10.0 * s, 0)
-	return p
-
-
-## Walk and run: leg swing, knee flex in the swing phase, feet rolling,
-## pelvis turn and sway, chest counter-turn, arms opposite the legs.
-static func _gait(ph: float, hip: float, knee: float, arm: float, elbow: float, lean: float, bob: float, turn: float) -> Dictionary:
-	var s := sin(ph)
-	var c := cos(ph)
-	var ul_l := hip * s + 4.0
-	var ul_r := -hip * s + 4.0
-	var kl := -(5.0 + knee * pow(maxf(0.0, c), 1.4))
-	var kr := -(5.0 + knee * pow(maxf(0.0, -c), 1.4))
-	return {
-		"_pos": Vector3(0.016 * c, bob * (absf(c) - 0.6), 0),
-		"Hips": _q(0, turn * s, 2.5 * c),
-		"Spine": _q(lean * 0.4, -turn * 0.5 * s, -1.5 * c),
-		"Chest": _q(lean * 0.6, -turn * 1.1 * s, 0),
-		"Neck": _q(-lean * 0.3, turn * 0.6 * s, 0),
-		"Head": _q(-lean * 0.4 + 1.5 * absf(s), turn * 0.4 * s, 0),
-		"L_UpperLeg": _q(ul_l), "R_UpperLeg": _q(ul_r),
-		"L_LowerLeg": _q(kl), "R_LowerLeg": _q(kr),
-		"L_Foot": _q(-0.35 * (ul_l + kl) + 8.0 * maxf(0.0, -s)), "R_Foot": _q(-0.35 * (ul_r + kr) + 8.0 * maxf(0.0, s)),
-		"L_UpperArm": _q(-arm * s + 2.0, 0, 5.0), "R_UpperArm": _q(arm * s + 2.0, 0, -5.0),
-		"L_LowerArm": _q(elbow * (0.7 + 0.6 * maxf(0.0, -s))), "R_LowerArm": _q(elbow * (0.7 + 0.6 * maxf(0.0, s))),
-		"L_Hand": _q(6.0), "R_Hand": _q(6.0),
 	}
 
 

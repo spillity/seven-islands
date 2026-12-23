@@ -159,6 +159,25 @@ func hit(dmg: float, impulse: Vector3, bone := "Chest", from := Vector3.ZERO) ->
 	return "hurt"
 
 
+## Hit by a vehicle: always off their feet. A light knock gets up again, a
+## fast one may not.
+func knock_down(dmg: float, impulse: Vector3, from: Vector3) -> String:
+	if life == Life.DEAD:
+		return ""
+	threat = from
+	hp -= dmg
+	if hp <= 0.0:
+		_die(impulse, "Hips" if ragdoll.bone("Hips") else "Chest")
+		return "dead"
+	if life == Life.DOWNED:
+		return ""
+	_go_down(impulse, "Chest")
+	if hp > DOWNED_HP:
+		_will_rise = true
+		_downed_t = _rng.randf_range(1.8, 4.0)
+	return "downed"
+
+
 func _go_down(impulse: Vector3, bone: String) -> void:
 	life = Life.DOWNED
 	_fall_vel = velocity
@@ -267,7 +286,9 @@ func tick(delta: float) -> void:
 		face(goal)
 	elif flat.length() > 0.3:
 		basis = basis.slerp(Basis.looking_at(flat.normalized(), Vector3.UP), 0.25).orthonormalized()
-	body.set_speed(flat.length() * (0.6 if limping else 1.0))
+	if limping:
+		body.set_walk("limp")
+	body.set_speed(flat.length())
 
 
 ## Gunmen keep 8-16 m and shoot; lathi goons close in to swing.

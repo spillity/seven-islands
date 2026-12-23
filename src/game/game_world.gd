@@ -81,9 +81,14 @@ var rhythm: RhythmOverlay
 var input := PlayerInput.new()
 var runner := MissionRunner.new()
 var objective_marker: WorldMarker
+var waypoint_marker: WorldMarker
+var nav := Navigator.new()          ## GPS line to the objective
+var waypoint_nav := Navigator.new() ## GPS line to the player's waypoint
 var giver_markers := {}            ## mission id -> WorldMarker
 var giver_npcs := {}               ## name -> Humanoid
-var chase: ChaseRunner
+var chase: Node3D                  ## ChaseRunner on foot, or CarChase
+var companion: Companion           ## someone riding along for this mission
+var reel: ReelOverlay
 var bot: StoryBot
 var autoplay := false
 var story_mode := false            ## --story: the bot plays the whole story, across month reloads
@@ -279,11 +284,19 @@ func _ready() -> void:
 	ui.add_child(combat.hud)
 	ui.move_child(combat.hud, hud.get_index() + 1)
 	combat.player_down.connect(_on_player_down)
+	reel = ReelOverlay.new()
+	ui.add_child(reel)
+	reel.finished.connect(_on_reel_finished)
 	ui.add_child(pause_menu)          # on top of everything
 
 	objective_marker = WorldMarker.make(GameHud.TEAL, true, 2.2)
 	add_child(objective_marker)
 	objective_marker.visible = false
+	waypoint_marker = WorldMarker.make(GameHud.WAYPOINT, true, 1.8)
+	add_child(waypoint_marker)
+	waypoint_marker.visible = false
+	map_screen.waypoint_changed.connect(_on_waypoint)
+	Navigator.gap_links(MapData.get_map())   # once, now, not mid-ride
 	runner.objective.connect(_on_objective)
 	runner.timer_changed.connect(func(t): hud.timer = maxf(t, 0.0))
 	runner.step_started.connect(_on_step_started)
@@ -298,6 +311,7 @@ func _ready() -> void:
 		bot = StoryBot.new(self, shots_out)
 		add_child(bot)
 		rhythm.autoplay = true
+		reel.autoplay = true
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--traffic-shots="):      # roster traffic review renders
 			var ts := TrafficShots.new()
@@ -306,6 +320,12 @@ func _ready() -> void:
 			add_child(ts)
 	if OS.get_cmdline_user_args().has("--transit-bot"):   # transit: ride test
 		add_child(TransitBot.new(self, shots_out))
+	elif OS.get_cmdline_user_args().has("--crash-bot"):   # collision soak
+		add_child(CrashBot.new(self))
+	elif OS.get_cmdline_user_args().has("--glitch-bot"):  # looks for visible glitches
+		add_child(GlitchBot.new(self))
+	elif OS.get_cmdline_user_args().has("--drive-bot"):   # street driving test
+		add_child(DriveBot.new(self, shots_out))
 	elif DisplayServer.get_name() != "headless" and not cfg.is_touch():
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		if not _window_set and cfg.quality != "" and not autoplay and OS.get_cmdline_user_args().is_empty():
@@ -325,6 +345,8 @@ func _skip_to(id: String) -> void:
 			state.player_pos = m.start + Vector3(4, 0.3, 4)
 			return
 		state.completed.append(m.id)
+		if m.has("redo"):
+			state.flags[m.redo] = true
 
 
 # ------------------------------------------------------------------ world
@@ -548,6 +570,8 @@ func _on_step_started(s: Dictionary) -> void:
 	hud.timer = -1.0 if s.type != "run" else s.time
 	touch.snap_mode = s.type == "snap"
 	touch.queue_redraw()
+	if s.type == "goto" and runner.mission.has("companion"):
+		_ensure_companion()
 	if s.type != "shoot":
 		combat.clear_targets()
 	match s.type:
@@ -571,23 +595,133 @@ func _on_step_started(s: Dictionary) -> void:
 			heat.crime(int(s.level))
 			if heat.level < int(s.level):
 				heat.crime(int(s.level))
+		"reel":
+			_start_reel(s)
 		"chase":
-			if chase:
-				chase.queue_free()
-			chase = ChaseRunner.new()
-			add_child(chase)
-			chase.setup(s.path, s.speed, player)
-			chase.reached_end.connect(func(): runner.chase_at_end = true)
+			_drop_chase()
+			if s.has("car"):
+				_start_car_chase(s)
+			else:
+				var runner_npc := ChaseRunner.new()
+				chase = runner_npc
+				add_child(runner_npc)
+				runner_npc.setup(s.path, s.speed, player)
+				runner_npc.reached_end.connect(func(): runner.chase_at_end = true)
 	if s.type != "chase" and chase:
+		if chase is CarChase:
+			(chase as CarChase).stop()     # he stays put for the talking
+		else:
+			_drop_chase()
+
+
+func _drop_chase() -> void:
+	if chase:
 		chase.queue_free()
 		chase = null
+
+
+## The car pulls out ahead of Adi, with a bike waiting for him by the stall.
+func _start_car_chase(s: Dictionary) -> void:
+	var car := CarChase.new()
+	car.setup(s.path, player)
+	add_child(car)
+	chase = car
+	runner.chase_pos = car.global_position
+	if player.in_vehicle:
+		return
+	for v in vehicles:
+		if v.kind == "motorbike" and v.global_position.distance_to(player.global_position) < 12.0:
+			return
+	var lane: Array = Places.lane_near(player.global_position)
+	var dir: Vector3 = car.point_at(20.0) - car.point_at(0.0)
+	dir.y = 0.0
+	_add_borrowed("motorbike", 0, Transform3D(Basis.looking_at(dir.normalized(), Vector3.UP), lane[0] + Vector3(0, 0.3, 0)))
+
+
+# ------------------------------------------------------------------ riding along and reels
+
+func _ensure_companion() -> void:
+	if companion:
+		return
+	var who: String = runner.mission.companion
+	var giver: Humanoid = giver_npcs.get(who)
+	var at := giver.global_position if giver else player.global_position + Vector3(1, 0, 0)
+	if giver:
+		giver.visible = false
+	companion = Companion.new()
+	add_child(companion)
+	companion.setup(who, player, at)
+
+
+func _drop_companion() -> void:
+	if companion:
+		companion.queue_free()
+		companion = null
+
+
+## Adi gets off and holds up his phone; she takes her mark at the spot.
+func _start_reel(s: Dictionary) -> void:
+	_ensure_companion()
+	if player.in_vehicle:
+		var v := player.in_vehicle
+		v.linear_velocity = Vector3.ZERO
+		v.angular_velocity = Vector3.ZERO
+		player.exit_vehicle()
+	companion.busy = true
+	player.visible = false
+	hud.visible = false
+	touch.visible = false
+	reel.open(s, companion.body, reel_mark(s.pos))
+
+
+## Where she dances near `spot`, facing a phone held 4 m in front of her:
+## on open ground, with the road side behind the phone so the view is behind her.
+func reel_mark(spot: Vector3) -> Transform3D:
+	var map := MapData.get_map()
+	var r := map.nearest_road(spot, 30.0)
+	var to_road := Vector3.BACK
+	if not r.is_empty():
+		var d: Vector3 = r.pos - spot
+		d.y = 0.0
+		if d.length() > 0.1:
+			to_road = d.normalized()
+	var space := get_world_3d().direct_space_state
+	var home := Vector3(spot.x, CityLayout.KERB_H, spot.z)
+	for k: float in [0.0, 0.5, -0.5, 1.0, -1.0, 1.6, -1.6, 2.4, -2.4, PI]:
+		var front := to_road.rotated(Vector3.UP, k)
+		var phone := home + front * ReelOverlay.DIST
+		if map.in_building(phone, 0.3) or not map.is_land_at(phone):
+			continue
+		var q := PhysicsRayQueryParameters3D.create(phone + Vector3(0, 1.35, 0), home + Vector3(0, 1.0, 0), 1 | 2 | 8)
+		if not space.intersect_ray(q).is_empty():
+			continue
+		return Transform3D(Basis.looking_at(front, Vector3.UP), home)
+	return Transform3D(Basis.looking_at(to_road, Vector3.UP), home)
+
+
+func _on_reel_finished(score: float) -> void:
+	player.visible = true
+	hud.visible = true
+	touch.visible = cfg.is_touch()
+	cam.camera.current = true
+	companion.busy = false
+	if score >= runner.step().get("pass", 0.68):
+		hud.toast("Got it. That take scored %d%%." % int(score * 100), 2.5)
+		runner.reel_done(score)
+	else:
+		hud.toast("Tanvi: \"Dada, I'm half out of it. Again!\"", 2.5)
+		get_tree().create_timer(2.0).timeout.connect(func() -> void: runner.reel_done(score))
 
 
 ## Over-the-shoulder framing for a talk: turn Adi to the speaker and put
 ## the camera behind him, looking at them.
 func _frame_talk(speaker: String) -> void:
 	var h: Node3D = giver_npcs.get(speaker)
-	if h == null and chase and speaker == "Builder's boy":
+	if companion and speaker == runner.mission.get("companion", ""):
+		h = companion.body
+	if player.in_vehicle:
+		return
+	if h == null and chase and speaker.begins_with("Builder's"):
 		h = chase
 	if h == null:
 		return
@@ -657,9 +791,10 @@ func _on_mission_completed(m: Dictionary) -> void:
 	hud.timer = -1.0
 	objective_marker.visible = false
 	touch.snap_mode = false
-	if chase:
-		chase.queue_free()
-		chase = null
+	_drop_chase()
+	_drop_companion()
+	if m.has("redo"):
+		state.flags[m.redo] = true
 	runner.abort()
 	combat.clear_targets()
 	combat.end_fight(false)
@@ -712,14 +847,18 @@ func _on_mission_failed(m: Dictionary, reason: String) -> void:
 	_owed = 0
 	hud.toast("Mission failed: " + reason, 4.0)
 	hud.timer = -1.0
-	if chase:
-		chase.queue_free()
-		chase = null
+	_drop_chase()
 	# put Adi back where the failed step makes sense, then retry that step
 	var s := runner.step()
 	if s.type == "chase":
 		var start: Vector3 = s.path[0]
-		_teleport(start + Vector3(-4, 0.2, 0))
+		if s.has("car") and player.in_vehicle:
+			var ahead: Vector3 = s.path[mini(3, s.path.size() - 1)] - start
+			ahead.y = 0.0
+			player.in_vehicle.place(start + Vector3(0, 0.2, 0), ahead.normalized())
+			BlockStreamer.update_focus(start)
+		else:
+			_teleport(start + Vector3(-4, 0.2, 0))
 	runner.state = MissionRunner.State.RUNNING
 	runner.step_index -= 1
 	runner.call("_next")
@@ -760,7 +899,8 @@ func _spot_ok(p: Vector3) -> bool:
 	if p == Vector3.ZERO or p.y < -1.0:
 		return false
 	var map := MapData.get_map()
-	return map.in_map(p, 160.0) and map.is_land_at(p) and map.district_open(p, state.month())
+	# a map update can put a new building where an old save stood
+	return map.in_map(p, 160.0) and map.is_land_at(p) and map.district_open(p, state.month()) and not map.in_building(p)
 
 
 var _rescue_t := 0.0
@@ -770,6 +910,7 @@ var _rescue_t := 0.0
 ## open street on land (or home), with the city there loaded first.
 func _rescue_from_sea(p: Vector3) -> void:
 	var map := MapData.get_map()
+	var on_land := map.is_land_at(p)
 	var target := Places.pos("adi_chawl") + Vector3(0, 0.4, 0)
 	var dir := Vector3.FORWARD
 	var r := map.nearest_road(Vector3(p.x, 0, p.z), 300.0)
@@ -787,7 +928,7 @@ func _rescue_from_sea(p: Vector3) -> void:
 		v.linear_velocity = Vector3.ZERO
 		v.angular_velocity = Vector3.ZERO
 	if _rescue_t <= 0.0:
-		hud.toast("Fished out of the sea. Again.", 3.0)
+		hud.toast("Back on solid ground." if on_land else "Fished out of the sea. Again.", 3.0)
 	_rescue_t = 4.0
 
 
@@ -804,6 +945,7 @@ func _recover_vehicles() -> void:
 
 
 func _teleport(p: Vector3) -> void:
+	var far := _focus().distance_to(p) > 50.0
 	if player.in_vehicle:
 		var v := player.in_vehicle
 		v.place(p, -v.global_transform.basis.z)
@@ -812,6 +954,8 @@ func _teleport(p: Vector3) -> void:
 		player.velocity = Vector3.ZERO
 		player.reset_physics_interpolation()
 	BlockStreamer.update_focus(p)
+	if far:
+		BlockStreamer.flush()        # or he falls through a street that is still loading
 
 
 func save_game() -> void:
@@ -833,8 +977,9 @@ func _process(delta: float) -> void:
 	if _quitting:
 		return
 	_gather_input(delta)
+	_update_navigation(delta)
 	_update_map_screen(delta)
-	var busy := dialogue.is_open() or rhythm.visible or map_screen.visible or cutscene.active
+	var busy := dialogue.is_open() or rhythm.visible or reel.active or map_screen.visible or cutscene.active
 	if busy:
 		input.move = Vector2.ZERO
 		input.throttle = 0.0
@@ -866,6 +1011,8 @@ func _process(delta: float) -> void:
 		take_photo()
 	if driving and input.horn and not _horn_was:
 		_press_horn(player.in_vehicle)
+		if chase is CarChase:
+			runner.honked_at((chase as CarChase).gap)
 	_horn_was = input.horn
 	if driving:
 		_shape_steering(player.in_vehicle, delta)
@@ -875,10 +1022,12 @@ func _process(delta: float) -> void:
 	cam.in_car = driving
 	cam.on_bike = driving and player.in_vehicle.is_two_wheeler()
 	if driving:
+		cam.lean = player.in_vehicle.lean
 		cam.vehicle_cam = player.in_vehicle.profile.camera
 		cam.speed_t = absf(player.in_vehicle.speed()) / player.in_vehicle.profile.top_speed
 	cam.target = player.in_vehicle if driving else player
-	cam.update_camera(delta, input.look)
+	if not reel.active:
+		cam.update_camera(delta, input.look)
 	player.camera_yaw = cam.yaw
 	combat.update(delta, input, busy)
 	var focus := _focus()
@@ -903,6 +1052,8 @@ func _process(delta: float) -> void:
 	if runner.is_running():
 		if chase:
 			runner.chase_pos = chase.global_position
+			if chase is CarChase and driving:
+				(chase as CarChase).player_ready = true
 		runner.heat_level = heat.level
 		runner.tick(delta, focus, player.in_vehicle.kind if driving else "")
 	elif _meter_obj:
@@ -941,9 +1092,10 @@ func take_photo() -> Array[String]:
 	hud.flash()
 	if has_node("/root/Audio"):
 		get_node("/root/Audio").ui("camera_shutter")
+	var names: Array = runner.step().get("targets", [])
 	var got := runner.snap_taken(from, fwd, vis)
 	for id in got:
-		for t in MissionDefs.creator_1().steps[1].targets:
+		for t in names:
 			if t.id == id:
 				hud.toast("Got it: " + t.name, 2.0)
 	if got.is_empty():
@@ -961,6 +1113,7 @@ func _physics_process(delta: float) -> void:
 	if input.horn:
 		threats.append({"pos": focus, "vel": Vector3.ZERO, "radius": 15.0})
 	npcs.update_npcs(delta, focus, threats)
+	_run_over_people(focus)
 	traffic.focus = focus
 	var vf := -cam.camera.global_transform.basis.z
 	traffic.view_dir = Vector3(vf.x, 0, vf.z).normalized()
@@ -974,13 +1127,36 @@ func _physics_process(delta: float) -> void:
 			traffic.obstacles.append({"pos": v.global_position, "vel": v.linear_velocity, "radius": 1.2})
 	if player.in_vehicle == null:
 		traffic.obstacles.append({"pos": player.global_position, "vel": player.velocity, "radius": 0.6})
+	if chase is CarChase and (chase as CarChase).speed > 1.0:
+		var cc := chase as CarChase
+		traffic.sirens.append({"pos": cc.global_position, "fwd": cc.heading()})
+	if chase is CarChase:
+		traffic.obstacles.append({"pos": chase.global_position, "vel": Vector3.ZERO, "radius": 1.4})
 	transit.add_obstacles(traffic.obstacles)   # transit: queue behind buses, wait at crossings
+
+
+## Anyone in the way of a moving vehicle goes down.
+func _run_over_people(focus: Vector3) -> void:
+	for v in vehicles:
+		if v.freeze or v.global_position.distance_to(focus) > 80.0:
+			continue
+		var mine := v == player.in_vehicle
+		var sp := v.linear_velocity.length()
+		if combat.run_over(v, mine) > 0 and mine:
+			cam.bump(clampf(sp * 0.5, 2.0, 7.0))
+			if has_node("/root/Audio"):
+				get_node("/root/Audio").bark("hit", v.global_position + Vector3(0, 1.4, 0), 2.0)
+			if sp > 5.0:
+				hud.toast(SHOUTS[randi() % SHOUTS.size()], 2.0)
+				meter.on_bump()
 
 
 func _gather_input(_delta: float) -> void:
 	if bot:
 		bot.step(input)
 		return
+	if has_node("DriveBot"):
+		return                  # it sets the controls itself
 	var keep_interact := input.interact
 	InputSetup.read_desktop(input)
 	if touch.visible:
@@ -997,7 +1173,7 @@ func _update_map_screen(delta: float) -> void:
 	_touch_map = false
 	if map_screen.visible and Input.is_physical_key_pressed(KEY_ESCAPE):
 		toggle = true
-	if toggle and not dialogue.is_open() and not rhythm.visible:
+	if toggle and not dialogue.is_open() and not rhythm.visible and not reel.active:
 		if map_screen.visible:
 			map_screen.close()
 			_map_closed_f = Engine.get_process_frames()
@@ -1011,13 +1187,68 @@ func _update_map_screen(delta: float) -> void:
 			map_screen.objective_text = hud.objective_text
 			map_screen.givers = hud.givers
 			map_screen.month = state.month()
+			map_screen.has_waypoint = hud.has_waypoint
+			map_screen.waypoint_pos = hud.waypoint_pos
 			map_screen.open()
 			if has_node("/root/Audio"):
 				get_node("/root/Audio").ui("open")
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	if map_screen.visible:
 		map_screen.player_pos = _focus()
+		map_screen.route = hud.route
+		map_screen.waypoint_route = hud.waypoint_route
 		map_screen.tick(delta)
+
+
+# ------------------------------------------------------------------ waypoint and GPS
+
+const ARRIVE_M := 12.0        ## the waypoint clears when Adi gets this close
+const COMPASS_AHEAD := 30.0
+
+
+func _on_waypoint(p: Variant) -> void:
+	waypoint_nav.clear()
+	hud.has_waypoint = p != null
+	waypoint_marker.visible = p != null
+	if p != null:
+		hud.waypoint_pos = p
+		waypoint_marker.global_position = Vector3(p.x, CityLayout.KERB_H, p.z)
+	else:
+		hud.waypoint_route = PackedVector2Array()
+	_update_navigation(0.0)
+	map_screen.route = hud.route
+	map_screen.waypoint_route = hud.waypoint_route
+
+
+## Routes follow where the HUD says Adi is (on foot, driving, in a hailed
+## auto or on a bus alike).
+func _update_navigation(delta: float) -> void:
+	var at := hud.player_pos
+	if at == Vector3.ZERO:
+		at = _focus()
+	var driving := player.in_vehicle != null or ride != null
+	var month := state.month()
+	if hud.has_waypoint and Vector2(at.x - hud.waypoint_pos.x, at.z - hud.waypoint_pos.z).length() < ARRIVE_M:
+		hud.has_waypoint = false
+		hud.waypoint_route = PackedVector2Array()
+		map_screen.has_waypoint = false
+		waypoint_marker.visible = false
+		waypoint_nav.clear()
+		hud.toast("Reached your waypoint.", 2.0)
+	if hud.has_objective:
+		nav.update(at, hud.objective_pos, driving, month, delta)
+		hud.route = nav.path
+	else:
+		nav.clear()
+		hud.route = nav.path
+	var lead := nav
+	if hud.has_waypoint:
+		waypoint_nav.update(at, hud.waypoint_pos, driving, month, delta)
+		hud.waypoint_route = waypoint_nav.path
+		lead = waypoint_nav
+	if hud.has_objective or hud.has_waypoint:
+		hud.compass_to = lead.ahead(COMPASS_AHEAD)
+		hud.compass_dist = lead.remaining()
 
 
 func _toggle_vehicle() -> void:
@@ -1137,8 +1368,7 @@ func _steal_police_jeep(u: PoliceChase.Unit) -> void:
 ## road's heading while the thumb is near centre.
 func _shape_steering(v: Vehicle, delta: float) -> void:
 	var want := input.steer
-	var rate := v.profile.steer_ramp * (2.0 if absf(want) < absf(_steer) or signf(want) != signf(_steer) else 1.0)
-	_steer = move_toward(_steer, want, rate * delta)
+	_steer = v.ramp_steer(_steer, want, delta)
 	var out := _steer
 	if v.profile.lane_assist and absf(want) < 0.15 and absf(v.speed()) > 4.0:
 		out = clampf(out + _lane_nudge(v), -1.0, 1.0)
@@ -1219,6 +1449,7 @@ func _ride_tick() -> void:
 		touch.enter_label = "SKIP"
 		touch.queue_redraw()
 	hud.player_pos = rp
+	hud.camera_yaw = cam.yaw
 	input.clear_edges()
 
 

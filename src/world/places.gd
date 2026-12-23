@@ -73,7 +73,11 @@ static func _street_point(map: MapData, a: Vector3) -> Vector3:
 		side = left
 		if not map.is_land_at(r.pos + side * (map.e_w[r.e] * 0.5 + 1.3)):
 			side = -left
-	return r.pos + side.normalized() * (map.e_w[r.e] * 0.5 + MapData.FOOT * 0.5) + Vector3(0, KERB_H, 0)
+	var off: float = map.e_w[r.e] * 0.5 + MapData.FOOT * 0.5
+	# not on the other side of a dual road
+	if not map.off_road(r.pos + side.normalized() * off, 0.3) and map.off_road(r.pos - side.normalized() * off, 0.3):
+		side = -side
+	return r.pos + side.normalized() * off + Vector3(0, KERB_H, 0)
 
 
 ## A road lane point near a place and its travel direction, for parking.
@@ -89,7 +93,7 @@ static func lane_near(p: Vector3) -> Array:
 ## A route along the streets from a start point: follows the road graph for
 ## about `length` metres, preferring to go straight. Points sit on the
 ## footpath-side lane edge so a runner can use it. Deterministic per seed.
-static func street_route(start: Vector3, length: float, seed_value: int) -> Array[Vector3]:
+static func street_route(start: Vector3, length: float, seed_value: int, month := 12) -> Array[Vector3]:
 	var map := MapData.get_map()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
@@ -120,7 +124,7 @@ static func street_route(start: Vector3, length: float, seed_value: int) -> Arra
 		var best := Vector2i(-1, 0)
 		var best_score := -INF
 		for ne: Vector2i in map.node_out[node]:
-			if ne.x == e:
+			if ne.x == e or not map.district_open(map.edge_point(ne.x, map.edge_length(ne.x) * 0.5), month):
 				continue
 			var nd: Vector2 = map.edge_frame(ne.x, 0.0 if ne.y > 0 else map.edge_length(ne.x))[1] * float(ne.y)
 			var score := here.dot(nd) + rng.randf() * 0.6

@@ -10,6 +10,8 @@ shader_type spatial;
 // INSTANCE_CUSTOM: r = place in the step 0..1, g = style A + 32 * style B,
 // b = top tint + 8 * trouser tint, a = blend from A to B.
 render_mode cull_back, diffuse_lambert, specular_disabled;
+#include "res://src/art/dusk.gdshaderinc"
+#include "res://src/art/soft_light.gdshaderinc"
 
 uniform vec3 tints[8];
 // PC tier: CUSTOM0 = MakeHuman UV (xy) into the shared skin masks, z = kind
@@ -79,13 +81,13 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 c = pow(COLOR.rgb, vec3(2.2));
+	vec3 c = COLOR.rgb;
 	if (v_mh.z > 0.5 && v_mh.z < 1.5) {
 		vec4 m = texture(skin_masks, v_mh.xy);
 		c *= mix(0.82, 1.0, clamp(m.a * 2.0, 0.0, 1.0)) * mix(1.0, 1.15, clamp(m.a * 2.0 - 1.0, 0.0, 1.0));
 		c = mix(c, c * vec3(0.75, 0.5, 0.5), m.r);
-		c = mix(c, vec3(0.025, 0.02, 0.02), m.g * 0.85);
+		c = mix(c, vec3(0.17, 0.15, 0.15), m.g * 0.85);
 	}
-	ALBEDO = c;
+	ALBEDO = dusk_tint(c);
 	ROUGHNESS = v_mh.z > 0.5 && v_mh.z < 1.5 ? 0.6 : 0.85;
 }

@@ -21,6 +21,7 @@ static func _make(shader_path: String, name: String) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = load(shader_path)
 	m.set_shader_parameter("atlas", atlas())
+	m.set_shader_parameter("strokes", load("res://art/lane/strokes.png"))
 	m.set_shader_parameter("grid", float(AtlasTiles.GRID))
 	m.resource_name = name
 	return m
@@ -44,6 +45,8 @@ static func signs() -> ShaderMaterial:
 		_signs = ShaderMaterial.new()
 		_signs.shader = load("res://src/art/sign.gdshader")
 		_signs.set_shader_parameter("atlas", load("res://art/sign_atlas.png"))
+		_signs.set_shader_parameter("strokes", load("res://art/lane/strokes.png"))
+		_signs.set_shader_parameter("dab", 0.14)
 		_signs.set_shader_parameter("grid", float(SignTiles.GRID))
 		_signs.set_shader_parameter("texel_per_tile", 64.0)
 		_signs.set_shader_parameter("max_lod", 3.0)
@@ -57,6 +60,7 @@ static func shops() -> ShaderMaterial:
 		_shops = ShaderMaterial.new()
 		_shops.shader = load("res://src/art/shop.gdshader")
 		_shops.set_shader_parameter("atlas", load("res://art/shop_atlas.png"))
+		_shops.set_shader_parameter("strokes", load("res://art/lane/strokes.png"))
 		_shops.set_shader_parameter("grid", float(ShopTiles.GRID))
 		_shops.set_shader_parameter("texel_per_tile", 128.0)
 		_shops.set_shader_parameter("max_lod", 3.0)

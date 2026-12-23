@@ -43,6 +43,8 @@ static func street_material() -> ShaderMaterial:
 		_street_mat = ShaderMaterial.new()
 		_street_mat.shader = load("res://src/art/sign.gdshader")
 		_street_mat.set_shader_parameter("atlas", load("res://art/street_atlas.png"))
+		_street_mat.set_shader_parameter("strokes", load("res://art/lane/strokes.png"))
+		_street_mat.set_shader_parameter("dab", 0.14)
 		_street_mat.set_shader_parameter("grid", float(StreetTiles.GRID))
 		_street_mat.set_shader_parameter("texel_per_tile", 64.0)
 		_street_mat.set_shader_parameter("max_lod", 3.0)

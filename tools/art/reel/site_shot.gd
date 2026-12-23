@@ -46,7 +46,7 @@ func _init() -> void:
 			_root.add_child(cell)
 	_site = ReelSite.new()
 	_root.add_child(_site)
-	_site.use_light(sun, (_root.get_node("WorldEnvironment") as WorldEnvironment).environment, (_root.get_node("Grade/GradeRect") as ColorRect).material)
+	_site.use_light(sun)
 
 
 func _process(_d: float) -> bool:

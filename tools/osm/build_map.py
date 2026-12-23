@@ -32,7 +32,8 @@ OUT = os.path.join(ROOT, "data", "map")
 
 SCALE = 0.5                 # game metres per real metre
 LAT0, LON0 = 18.94, 72.83   # projection centre
-CROP = (18.893, 72.800, 18.998, 72.860)   # south, west, north, east
+CROP = (18.893, 72.800, 19.02694, 72.860)  # south, west, north, east. The game's z
+                            # counts from the north edge: 18.998 moved every z by 1600
 MARGIN = 150.0              # game metres of sea around the crop
 GROUND_RES = 2.0            # game metres per ground pixel
 MERGE_R = 7.0               # junctions closer than this merge
@@ -86,6 +87,8 @@ ANCHORS = {
     "byculla": (18.9770, 72.8330),
     "mills": (18.9950, 72.8290),             # Lower Parel mills
     "malabar_hill": (18.9530, 72.8030),
+    "worli_seaface": (19.0060, 72.8155),
+    "worli_village": (19.0205, 72.8168),
 }
 
 
@@ -358,7 +361,8 @@ def main():
     c0 = pix((MARGIN, MARGIN))
     c1 = pix((size[0] - MARGIN, size[1] - MARGIN))
     dr.rectangle([c0[0] - 1, c0[1] - 1, c1[0] + 1, c1[1] + 1], outline=BARRIER, width=2)
-    seeds = [(18.930, 72.801), (18.894, 72.830), (18.900, 72.858), (18.990, 72.801)]
+    seeds = [(18.930, 72.801), (18.894, 72.830), (18.900, 72.858), (18.990, 72.801), (19.012, 72.801), (19.0255, 72.812),
+             (19.0262, 72.826)]
     for la, lo in seeds:
         sp = pix(P({"lat": la, "lon": lo}))
         sp = (int(sp[0]), int(sp[1]))
@@ -949,6 +953,27 @@ def place_buildings(a, edges, areas, area_grid, specials=()):
                 t += ww
                 if rnd.random() > ar["join"]:
                     t += rnd.uniform(1.6, 4.5)
+    # villages: small houses packed close behind the front row, all drawn in
+    # full because their lanes run right past them
+    step = 9.5
+    for j in range(int(H * GROUND_RES / step)):
+        for i in range(int(W * GROUND_RES / step)):
+            cx, cz = (i + 0.5) * step, (j + 0.5) * step
+            ar = area_at(cx, cz)
+            if not ar.get("packed"):
+                continue
+            cx, cz = cx + rnd.uniform(-1, 1), cz + rnd.uniform(-1, 1)
+            yaw = rnd.choice([0.0, math.pi * 0.5, math.pi, -math.pi * 0.5]) + rnd.uniform(-0.12, 0.12)
+            bx, bz = math.cos(yaw), -math.sin(yaw)
+            nx, nz = -math.sin(yaw), -math.cos(yaw)
+            for w, d in ((7.6, 7.0), (6.0, 6.0)):
+                fx, fz = cx - nx * d / 2, cz - nz * d / 2
+                got = ok_rect(fx, fz, bx, bz, w, d)
+                if got:
+                    for c in got:
+                        occ[c] = True
+                    add(fx, fz, yaw, w, d, pick(rnd, ar["mix"]), ar, 0.0)
+                    break
     # back rows: fill block interiors so no street looks onto empty ground.
     # Each faces away from the nearest taken frontage, on a 16 m lattice.
     step = 16.0

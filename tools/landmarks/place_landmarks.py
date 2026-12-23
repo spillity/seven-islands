@@ -76,10 +76,10 @@ SITES = {
 }
 
 # skyline set pieces sit in the sea beyond the playable map: compressed spots
-SKYLINE_AT = {"sagar_setu": (880.0, -1450.0), "pathar_dweep": (3600.0, 5300.0)}
+SKYLINE_AT = {"sagar_setu": (800.0, -270.0), "pathar_dweep": (3600.0, 6900.0)}
 # game-metre spots where the projected point lands badly (the maidan's OSM
 # polygon is missing, so use the middle of its grass)
-AT = {"bada_maidan": (1712.0, 3505.0)}
+AT = {"bada_maidan": (1712.0, 5105.0)}
 FIXED_YAW = {"bada_maidan": math.pi / 2}
 SEARCH = {"kapda_ghat": 110, "the_terminus": 90, "sagar_mahal_hotel": 120, "khau_galli": 100, "anda_maidan": 90}
 # allowed under a landmark footprint

@@ -42,15 +42,18 @@ LINES = [
      "stations": [("Churchgate", "Oval End", "ओवल एंड"), ("Marine Lines", "Market Lane", "मार्केट लेन"),
                   ("Charni Road", "Girgaon Halt", "गिरगाव हॉल्ट"), ("Grant Road", "Bhuleshwar Road", "भुलेश्वर रोड"),
                   ("Mumbai Central", "Lalwadi", "लालवाडी"), ("Mahalaxmi", "Dhulai Ghat", "धुलाई घाट"),
-                  ("Lower Parel", "Mill Gate", "मिल गेट")]},
+                  ("Lower Parel", "Mill Gate", "मिल गेट"), ("Prabhadevi", "Kinara Road", "किनारा रोड"),
+                  ("Dadar", "Phool Galli", "फूल गल्ली")]},
     {"id": "mill", "name": "Mill Line", "name_hi": "मिल लाइन", "color": [0.66, 0.16, 0.14], "phase": 0.0,
      "stations": [("Mumbai CSMT", "The Terminus", "टर्मिनस"), ("Masjid", "Minar Road", "मीनार रोड"),
                   ("Sandhurst Road", "Nal Bazaar", "नळ बाजार"), ("Byculla", "Baag Road", "बाग रोड"),
-                  ("Chinchpokli", "Chinchwadi", "चिंचवाडी"), ("Currey Road", "Kapda Mill", "कपडा मिल")]},
+                  ("Chinchpokli", "Chinchwadi", "चिंचवाडी"), ("Currey Road", "Kapda Mill", "कपडा मिल"),
+                  ("Parel", "Bhoiwada Road", "भोईवाडा रोड")]},
     {"id": "dock", "name": "Dock Line", "name_hi": "गोदी लाइन", "color": [0.42, 0.24, 0.58], "phase": 0.5,
      "stations": [("Mumbai CSMT", "The Terminus", "टर्मिनस"), ("Masjid", "Minar Road", "मीनार रोड"),
                   ("Sandhurst Road", "Nal Bazaar", "नळ बाजार"), ("Dockyard Road", "Godi Road", "गोदी रोड"),
-                  ("Reay Road", "Rassi Bunder", "रस्सी बंदर"), ("Cotton Green", "Kapas Green", "कपास ग्रीन")]},
+                  ("Reay Road", "Rassi Bunder", "रस्सी बंदर"), ("Cotton Green", "Kapas Green", "कपास ग्रीन"),
+                  ("Sewri", "Khadi Naka", "खाडी नाका")]},
 ]
 SMOOTH_WIN = 18.0                # metres either side for the centre-line average
 PLATFORM_LEN = 190.0             # fits a 9-car rake of 20.4 m cars
@@ -67,6 +70,8 @@ ROUTES = [
     ("83", "tardeo", "byculla", [0.35, 0.35, 0.75]),
     ("108", "marine_drive_mid", "byculla", [0.10, 0.58, 0.55]),
     ("123", "girgaon_chawls", "colaba_causeway", [0.75, 0.30, 0.25]),
+    ("33", "worli_village", "haji_ali", [0.15, 0.40, 0.62]),
+    ("56", "worli_seaface", "byculla", [0.70, 0.45, 0.20]),
     ("138", "the_terminus", "nariman_point", [0.45, 0.45, 0.45]),
 ]
 STOP_EVERY = 250.0               # metres between stops, roughly (half scale: ~500 m real)
@@ -79,6 +84,7 @@ TERMINALS = {"the_terminus": ("The Terminus Depot", "टर्मिनस ड�
              "kalbadevi_market": ("Kalbadevi", "काळबादेवी"), "haji_ali": ("Dargah Naka", "दर्गा नाका"),
              "fort_fountain": ("Fountain", "फाउंटन"), "grant_road": ("Bhuleshwar Road Stn", "भुलेश्वर रोड स्टेशन"),
              "waterfront_palace": ("Apollo Wharf", "अपोलो धक्का"), "tardeo": ("Tardeo", "ताडदेव"),
+             "worli_seaface": ("Lehar Kinara", "लहर किनारा"), "worli_village": ("Jaal Wada", "जाळ वाडा"),
              "mills": ("Mill Gate", "मिल गेट"), "sea_curve": ("Sea Curve", "सी कर्व"),
              "market_hall": ("Market Hall", "मार्केट हॉल"), "marine_drive_mid": ("Queen's Curve", "क्वीन्स कर्व"),
              "girgaon_chawls": ("Girgaon", "गिरगाव"), "colaba_causeway": ("Causeway", "कॉजवे")}

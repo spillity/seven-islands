@@ -2,7 +2,7 @@ extends GutTest
 ## The areas of the city: rules, joined walls that stay off the footpath,
 ## and the budget of the busiest streets.
 
-const BUSIEST := Vector2i(8, 12)      ## old bazaar cell with the most detail
+const BUSIEST := Vector2i(8, 20)      ## old bazaar cell with the most detail
 
 
 func test_every_area_is_on_the_map_with_full_rules():

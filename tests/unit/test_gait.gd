@@ -46,6 +46,19 @@ func test_knees_and_elbows_bend_in_every_style():
 		assert_gt(most, deg_to_rad(25), "%s knee" % st)
 
 
+## Nobody creeps along on bent knees: the leg one stands on is nearly straight
+## as the body passes over it, as it is in real walking.
+func test_the_standing_leg_is_nearly_straight():
+	for body: String in Gait.WALKS_FOR:
+		var heads := Humanoid.rest_heads(body)
+		for st: String in Gait.WALKS_FOR[body]:
+			var least := PI
+			for n in range(5, 16):
+				var p := Gait.walk_pose(n / 32.0, st, heads)
+				least = minf(least, (p["L_LowerLeg"] as Quaternion).get_angle())
+			assert_lt(rad_to_deg(least), 24.0, "%s %s" % [body, st])
+
+
 func test_a_street_of_people_walks_many_ways():
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 4242

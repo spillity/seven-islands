@@ -680,9 +680,9 @@ func _update_map(delta: float) -> void:
 ## Height of the real ground under someone near enough to look at, felt for a
 ## few times a second.
 func _ground(i: int, guess: float) -> float:
-	if _pos[i].distance_squared_to(focus) > 8100.0:
-		_gy[i] = guess
-	elif _space != null and ((i + _tick) % 6 == 0 or _fresh[i] == 1 or _gy[i] < -9.0):
+	var every := 6 if _pos[i].distance_squared_to(focus) < 3600.0 else 12
+	var turn := i if _lead[i] < 0 else _lead[i]      # far off, pairs move on the leader's frames
+	if _space != null and ((turn + _tick) % every == 0 or _fresh[i] == 1 or _gy[i] < -9.0):
 		_gy[i] = Footing.height(_space, Vector3(_pos[i].x, guess, _pos[i].z))
 	return _gy[i] if _gy[i] > -9.0 else guess
 

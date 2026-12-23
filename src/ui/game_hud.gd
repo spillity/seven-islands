@@ -1,8 +1,8 @@
 class_name GameHud
 extends Control
 ## In-game HUD: objective card, money and calendar, run timer, a compass
-## arrow to the objective, context prompt, toasts and a small minimap drawn
-## from MapLayout. Teal is Adi's accent (art bible); text is warm cream,
+## arrow along the route, context prompt, toasts and a small minimap with the
+## route on it. Teal is Adi's accent (art bible); text is warm cream,
 ## never pure white.
 
 const TEAL := Color(0.1, 0.62, 0.6)
@@ -11,12 +11,19 @@ const INK := Color(0.07, 0.05, 0.04, 0.72)
 const SEA := Color(0.16, 0.36, 0.42)
 const LAND := Color(0.55, 0.45, 0.33)
 const ROAD := Color(0.24, 0.21, 0.19)
+const WAYPOINT := Color(0.86, 0.36, 0.86)  ## the player's own pin and route
 const MAP_R := 92.0
 const MAP_SCALE := 0.45            ## pixels per metre
 
 var objective_text := ""
 var objective_pos := Vector3.ZERO
 var has_objective := false
+var has_waypoint := false
+var waypoint_pos := Vector3.ZERO
+var route := PackedVector2Array()           ## to the objective, world x z
+var waypoint_route := PackedVector2Array()  ## to the waypoint
+var compass_to := Vector3.ZERO     ## a little way down the route
+var compass_dist := 0.0            ## metres left by road
 var timer := -1.0
 var money := 0
 var day := 1
@@ -125,8 +132,8 @@ func _draw() -> void:
 		var col := CREAM if timer > 15.0 else Color(0.95, 0.45, 0.25)
 		var txt := "%d:%02d" % [int(timer) / 60, int(timer) % 60]
 		_text(Vector2(vs.x * 0.5, 54 * u), txt, int(40 * u), col, HORIZONTAL_ALIGNMENT_CENTER, 0)
-	# compass arrow to the objective
-	if has_objective:
+	# compass arrow along the route (the waypoint's, when one is set)
+	if has_objective or has_waypoint:
 		_draw_compass(Vector2(vs.x * 0.5, (100.0 if timer >= 0.0 else 48.0) * u), u)
 	# prompt
 	if prompt != "":
@@ -182,8 +189,7 @@ func _wrap(txt: String, size: int, width: float) -> PackedStringArray:
 
 
 func _draw_compass(c: Vector2, u: float) -> void:
-	var to := objective_pos - player_pos
-	var dist := Vector2(to.x, to.z).length()
+	var to := compass_to - player_pos
 	# angle relative to where the camera looks (camera faces -Z rotated by yaw)
 	var world_ang := atan2(to.x, -to.z)
 	var cam_ang := -camera_yaw
@@ -191,8 +197,8 @@ func _draw_compass(c: Vector2, u: float) -> void:
 	var dir := Vector2(sin(rel), -cos(rel))
 	var tip := c + dir * 22 * u
 	var side := Vector2(-dir.y, dir.x)
-	draw_colored_polygon(PackedVector2Array([tip, c - dir * 8 * u + side * 12 * u, c - dir * 2 * u, c - dir * 8 * u - side * 12 * u]), TEAL)
-	_text(c + Vector2(0, 46 * u), "%d m" % int(dist), int(18 * u), CREAM, HORIZONTAL_ALIGNMENT_CENTER, 0)
+	draw_colored_polygon(PackedVector2Array([tip, c - dir * 8 * u + side * 12 * u, c - dir * 2 * u, c - dir * 8 * u - side * 12 * u]), WAYPOINT if has_waypoint else TEAL)
+	_text(c + Vector2(0, 46 * u), "%d m" % int(compass_dist), int(18 * u), CREAM, HORIZONTAL_ALIGNMENT_CENTER, 0)
 
 
 var _mini_tex: Texture2D
@@ -221,6 +227,8 @@ func _draw_minimap(c: Vector2, u: float) -> void:
 	var map := MapData.get_map()
 	if not map.district_open(player_pos, month):
 		draw_circle(c, r, Color(0, 0, 0, 0.35))
+	_mini_route(route, to_screen, c, r, TEAL, 4.0 * u)
+	_mini_route(waypoint_route, to_screen, c, r, WAYPOINT, 3.0 * u)
 	for g in givers:
 		var gp: Vector2 = to_screen.call(Vector2(g.pos.x, g.pos.z))
 		if gp.distance_to(c) < r - 6 * u:
@@ -231,12 +239,51 @@ func _draw_minimap(c: Vector2, u: float) -> void:
 			op = c + (op - c).normalized() * (r - 8 * u)
 		draw_circle(op, 7 * u, TEAL)
 		draw_arc(op, 7 * u, 0, TAU, 16, CREAM, 2 * u)
+	if has_waypoint:
+		var wp: Vector2 = to_screen.call(Vector2(waypoint_pos.x, waypoint_pos.z))
+		if wp.distance_to(c) > r - 8 * u:
+			wp = c + (wp - c).normalized() * (r - 8 * u)
+		draw_pin(self, wp, 7 * u)
 	# player arrow, pointing where Adi faces relative to the camera
 	var pa := player_yaw - camera_yaw
 	var f := Vector2(-sin(pa), -cos(pa))
 	var sd := Vector2(-f.y, f.x)
 	draw_colored_polygon(PackedVector2Array([c + f * 9 * u, c - f * 6 * u + sd * 6 * u, c - f * 6 * u - sd * 6 * u]), CREAM)
 	draw_arc(c, r, 0, TAU, 48, Color(CREAM, 0.6), 2 * u)
+
+
+## A route line, only the parts inside the round minimap.
+func _mini_route(pts: PackedVector2Array, to_screen: Callable, c: Vector2, r: float, col: Color, width: float) -> void:
+	for i in range(1, pts.size()):
+		var seg := clip_segment(to_screen.call(pts[i - 1]), to_screen.call(pts[i]), c, r - width * 0.5)
+		if seg.size() == 2:
+			draw_line(seg[0], seg[1], col, width)
+			draw_circle(seg[1], width * 0.5, col)
+
+
+## The part of segment a-b inside the circle: two points, or none.
+static func clip_segment(a: Vector2, b: Vector2, c: Vector2, r: float) -> PackedVector2Array:
+	var d := b - a
+	var f := a - c
+	var qa := d.length_squared()
+	if qa < 0.0001:
+		return PackedVector2Array()
+	var qb := 2.0 * f.dot(d)
+	var disc := qb * qb - 4.0 * qa * (f.length_squared() - r * r)
+	if disc <= 0.0:
+		return PackedVector2Array()
+	var t0 := maxf(0.0, (-qb - sqrt(disc)) / (2.0 * qa))
+	var t1 := minf(1.0, (-qb + sqrt(disc)) / (2.0 * qa))
+	if t0 >= t1:
+		return PackedVector2Array()
+	return PackedVector2Array([a + d * t0, a + d * t1])
+
+
+static func draw_pin(on: CanvasItem, p: Vector2, r: float) -> void:
+	var pts := PackedVector2Array([p + Vector2(0, -r), p + Vector2(r, 0), p + Vector2(0, r), p + Vector2(-r, 0)])
+	on.draw_colored_polygon(pts, WAYPOINT)
+	pts.append(pts[0])
+	on.draw_polyline(pts, CREAM, maxf(2.0, r * 0.25))
 
 
 ## Cheap clip: pull points outside the circle onto its edge.

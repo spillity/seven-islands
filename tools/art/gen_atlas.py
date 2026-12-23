@@ -831,11 +831,49 @@ def g_sacks(d, r):
             d.ellipse([x + 3, y + 1, x + 11, y + 8], fill=c)
 
 
+def g_flowers(d, r):
+    for k in range(4):
+        x = k * 16
+        c = [(236, 128, 28), (242, 190, 36), (236, 232, 212), (186, 40, 56)][k]
+        d.ellipse([x, 1, x + 15, 31], fill=(140, 106, 66))
+        for _ in range(46):
+            px, py = x + int(r.integers(1, 11)), int(r.integers(2, 26))
+            d.ellipse([px, py, px + 4, py + 4], fill=lit(c, 0.75 + 0.5 * r.random()))
+
+
+def g_sweets(d, r):
+    cols = [(232, 134, 36), (238, 196, 60), (236, 228, 204), (150, 190, 110)]
+    for row in range(2):
+        for k in range(2):
+            x, y = k * 32, row * 16
+            d.rectangle([x, y, x + 30, y + 14], fill=(150, 156, 160))
+            c = cols[k * 2 + row]
+            for m in range(5):
+                for n in range(3):
+                    px, py = x + 1 + m * 6, y + 1 + n * 4
+                    d.ellipse([px, py, px + 5, py + 4], fill=lit(c, 0.7))
+                    d.ellipse([px + 1, py, px + 4, py + 2], fill=c)
+
+
+def g_bags(d, r):
+    cols = [(120, 70, 40), (44, 34, 34), (168, 52, 44), (60, 100, 108), (180, 122, 62)]
+    for row in range(2):
+        for k in range(4):
+            c = cols[(k + row * 2) % 5]
+            x, y = k * 16 + 1, row * 16
+            d.arc([x + 3, y, x + 11, y + 9], 180, 360, fill=lit(c, 0.6), width=2)
+            d.polygon([(x + 2, y + 5), (x + 12, y + 5), (x + 14, y + 14), (x, y + 14)], fill=c)
+            d.line([x + 3, y + 7, x + 11, y + 7], fill=lit(c, 1.35))
+
+
 goods("goods_fruit", g_fruit)
 goods("goods_tins", g_tins)
 goods("goods_cloth", g_cloth)
 goods("goods_steel", g_steel)
 goods("goods_sacks", g_sacks)
+goods("goods_flowers", g_flowers)
+goods("goods_sweets", g_sweets)
+goods("goods_bags", g_bags)
 
 atlas.save(os.path.join(ROOT, "art", "city_atlas.png"))
 lines = [

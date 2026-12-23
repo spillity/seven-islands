@@ -2,7 +2,7 @@
 """Generates the open shop front atlas (art/shop_atlas.png) and its tile map
 (src/art/shop_tiles.gd).
 
-16 open Mumbai shop fronts, seen straight on at dusk, 128 px each on a 4x4
+22 open Mumbai shop fronts, seen straight on at dusk, 128 px each on a 5x5
 grid. Shapes are painted at 4x size and scaled down, then given soft brush
 variation and warm lamp light. No lettering of any kind. Deterministic.
 
@@ -14,7 +14,7 @@ from PIL import Image, ImageDraw
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 T = 128
-GRID = 4
+GRID = 5
 S = 4               # supersampling
 SEED = 1947
 
@@ -825,8 +825,170 @@ def snacks(i):
     return t
 
 
+def optician(i):
+    t = Tile(i, (176, 182, 176), side=(150, 156, 150), floor=(120, 108, 92))
+    def specs(x, y, c, s=1.0):
+        for dx in (-4.2, 4.2):
+            t.ring(x + dx * s, y, 3.6 * s, 2.8 * s, c, 1.3)
+        t.line([(x - 1 * s, y - 0.6), (x + 1 * s, y - 0.6)], c, 1)
+    for row, y in enumerate((48, 62, 76)):
+        t.shelf(y + 4, 16, 112, WHITE)
+        for k, x in enumerate(range(25, 112, 20)):
+            specs(x, y, [BLACK, (140, 80, 40), RED, BLUE, BLACK][(k + row) % 5])
+    # clocks on the back wall
+    for x, r, c in ((30, 11, WOOD_D), (64, 13, BRASS), (98, 11, BLACK)):
+        t.oval(x, 27, r, r, c); t.oval(x, 27, r - 2.5, r - 2.5, WHITE)
+        t.line([(x, 27), (x, 20)], BLACK); t.line([(x, 27), (x + 5, 29)], BLACK)
+    t.counter(90, (108, 74, 48))
+    t.rect(10, 93, 118, 106, (150, 184, 188))
+    for k, x in enumerate(range(24, 112, 20)):
+        specs(x, 100, BLACK if k % 2 else (130, 70, 40), 0.9)
+    t.tube(30, 98, 9)
+    return t
+
+
+def salon(i):
+    t = Tile(i, (92, 146, 152), side=(76, 120, 128), floor=(150, 142, 128))
+    for x in (20, 70):
+        t.rect(x, 22, x + 38, 68, BRASS, 3)
+        t.rect(x + 3, 25, x + 35, 65, (170, 204, 208), 2)
+        t.poly([(x + 6, 65), (x + 22, 25), (x + 29, 25), (x + 13, 65)], (206, 228, 228))
+    t.shelf(72, 16, 112, WHITE)
+    for k, x in enumerate(range(20, 108, 10)):
+        h = 8 + (k * 5) % 7
+        t.rect(x, 72 - h, x + 5, 72, [RED, GREEN, BLUE, PINK, YELLOW][k % 5], 1.5)
+        t.rect(x + 1.5, 69 - h, x + 3.5, 72 - h, WHITE)
+    # two barber chairs, seen from behind
+    for x in (39, 89):
+        t.rect(x - 4, 104, x + 4, 120, STEEL)
+        t.oval(x, 121, 13, 4, (90, 92, 94))
+        t.rect(x - 17, 92, x + 17, 106, (150, 34, 40), 4)
+        t.rect(x - 13, 72, x + 13, 96, (176, 46, 50), 7)
+        t.rect(x - 9, 76, x + 9, 79, mul(RED, 1.35), 1)
+        t.rect(x - 7, 63, x + 7, 71, (150, 34, 40), 3)
+        for dx in (-19, 15):
+            t.rect(x + dx, 90, x + dx + 4, 96, STEEL, 1.5)
+    # striped pole
+    t.rect(4, 36, 11, 82, WHITE, 3)
+    for y in range(38, 76, 10):
+        t.poly([(4, y + 5), (11, y), (11, y + 4), (4, y + 9)], RED if (y // 10) % 2 else BLUE)
+    t.tube(30, 98, 9)
+    return t
+
+
+def paan(i):
+    t = Tile(i, (58, 96, 66), side=(48, 80, 56))
+    # hanging sachet strips
+    for k, x in enumerate(range(16, 112, 9)):
+        c = [RED, YELLOW, (60, 90, 170), GREEN, ORANGE][k % 5]
+        t.line([(x + 3, 10), (x + 3, 18)], STEEL)
+        for y in range(18, 40 + (k * 7) % 11, 6):
+            t.rect(x, y, x + 6.5, y + 5, c, 1)
+            t.rect(x + 1, y + 1, x + 5.5, y + 2.2, WHITE)
+    for y in (64, 80):
+        t.shelf(y, 14, 114)
+        for k, x in enumerate(range(18, 108, 11)):
+            c = [WHITE, RED, (40, 60, 130), YELLOW][(k + y) % 4]
+            t.rect(x, y - 12, x + 9, y, c, 1); t.rect(x + 1, y - 8, x + 8, y - 5, GOLD)
+    t.counter(90, (120, 46, 36))
+    # brass tray of betel leaves and pots of fillings
+    t.oval(44, 91, 30, 7, BRASS); t.oval(44, 89.5, 26, 5, mul(BRASS, 0.8))
+    for k in range(9):
+        x = 24 + k * 5; y = 88 + (k % 3) * 1.6
+        t.poly([(x - 6, y), (x, y - 4), (x + 6, y), (x, y + 3)], (60, 140, 60) if k % 2 else (84, 162, 70))
+        t.line([(x - 5, y), (x + 5, y)], (180, 210, 140), 0.6)
+    for x, c in ((82, RED), (96, WHITE), (110, (150, 90, 40))):
+        t.rect(x - 6, 78, x + 6, 91, BRASS, 3); t.oval(x, 78, 6, 2.2, c)
+    t.bulb(64, 9)
+    return t
+
+
+def juice(i):
+    t = Tile(i, (206, 150, 70), side=(176, 120, 56), floor=(120, 92, 64))
+    # fruit hung in nets
+    for x, c in ((24, ORANGE), (46, (110, 160, 60)), (82, ORANGE), (104, (228, 196, 60))):
+        t.line([(x, 8), (x, 20)], CREAM, 0.8)
+        for n, row in enumerate((1, 2, 3, 2)):
+            for m in range(row):
+                t.ball(x + (m - (row - 1) / 2) * 7, 23 + n * 6, 4, 4, c)
+    for x in range(20, 112, 15):
+        c = [(236, 130, 40), (196, 40, 62), (240, 196, 50), (120, 170, 60)][(x // 15) % 4]
+        t.rect(x, 56, x + 11, 76, (206, 220, 214), 2.5)
+        t.rect(x + 1.5, 61, x + 9.5, 74.5, c, 2)
+        t.line([(x + 7, 50), (x + 5, 62)], WHITE, 1)
+    t.shelf(77, 14, 114, WHITE)
+    t.counter(90, (60, 110, 84))
+    t.rect(8, 98, 120, 103, YELLOW)
+    # mixer jars and a heap of oranges on the counter
+    for x, c in ((28, (236, 130, 40)), (52, (196, 40, 62))):
+        t.rect(x - 7, 82, x + 7, 90, STEEL, 2)
+        t.poly([(x - 6, 82), (x - 8, 68), (x + 8, 68), (x + 6, 82)], (200, 216, 212))
+        t.poly([(x - 5.5, 81), (x - 6.5, 73), (x + 6.5, 73), (x + 5.5, 81)], c)
+        t.rect(x - 6, 65, x + 6, 68, BLACK, 1)
+    for tier, n in enumerate((6, 4, 2)):
+        for m in range(n):
+            t.ball(93 + (m - (n - 1) / 2) * 7.5, 86 - tier * 6, 4.4, 4.2, ORANGE)
+    t.tube(34, 94, 6)
+    return t
+
+
+def travel(i):
+    t = Tile(i, (196, 186, 160), side=(168, 158, 134), floor=(112, 98, 80))
+    # posters of places
+    for k, (x, sky, land) in enumerate(((18, (120, 180, 220), (196, 164, 100)), (50, (240, 170, 100), (60, 110, 100)), (82, (150, 190, 230), (90, 140, 70)))):
+        t.rect(x, 20, x + 28, 58, WHITE)
+        t.rect(x + 2, 22, x + 26, 56, sky)
+        if k == 0:
+            t.poly([(x + 6, 50), (x + 14, 30), (x + 22, 50)], land)
+        elif k == 1:
+            t.rect(x + 2, 44, x + 26, 56, land); t.oval(x + 14, 38, 6, 6, YELLOW)
+        else:
+            t.poly([(x + 2, 56), (x + 12, 32), (x + 20, 46), (x + 26, 38), (x + 26, 56)], land)
+            t.poly([(x + 9, 39), (x + 12, 32), (x + 16, 39)], WHITE)
+    # a model bus on a shelf
+    t.shelf(74, 16, 80)
+    t.rect(28, 62, 66, 73, RED, 3)
+    for x in range(31, 62, 7):
+        t.rect(x, 64, x + 5, 68, (190, 220, 226))
+    for x in (35, 59):
+        t.oval(x, 73.5, 3, 3, BLACK)
+    t.oval(98, 66, 11, 11, (70, 130, 180))
+    t.poly([(92, 60), (100, 58), (103, 66), (96, 72), (90, 66)], (100, 150, 80))
+    t.rect(94, 77, 102, 82, WOOD_D)
+    t.counter(90, (84, 66, 104))
+    # ledger, telephone and a desk screen
+    t.rect(18, 84, 42, 90, WHITE); t.line([(30, 84), (30, 90)], STEEL)
+    t.rect(52, 83, 68, 90, BLACK, 2); t.arc(60, 82, 8, 5, 180, 360, BLACK, 2.6)
+    t.rect(84, 66, 112, 86, BLACK, 1.5); t.rect(87, 69, 109, 83, (120, 180, 200)); t.rect(95, 86, 101, 90, BLACK)
+    t.tube(30, 98, 9)
+    return t
+
+
+def laundry(i):
+    t = Tile(i, (180, 196, 204), side=(150, 166, 176), floor=(126, 118, 106))
+    t.line([(10, 18), (118, 18)], STEEL, 2)
+    cols = [WHITE, (150, 180, 220), WHITE, (230, 190, 190), (90, 100, 130), WHITE]
+    for k, x in enumerate(range(22, 112, 17)):
+        shirt(t, x, 22, cols[k])
+    t.shelf(72, 14, 114, WHITE)
+    for k, x in enumerate(range(18, 104, 24)):
+        for n in range(3):
+            c = [WHITE, (170, 196, 224), (232, 214, 180), (210, 170, 180)][(k + n) % 4]
+            t.rect(x, 66 - n * 5.5, x + 19, 71 - n * 5.5, c, 1.5)
+            t.line([(x + 2, 68 - n * 5.5), (x + 17, 68 - n * 5.5)], mul(c, 0.75), 0.6)
+    t.counter(92, (96, 110, 130))
+    t.rect(8, 88, 120, 93, WHITE)
+    # the big iron
+    t.poly([(64, 88), (66, 80), (90, 78), (102, 88)], (70, 72, 78))
+    t.arc(81, 80, 11, 9, 180, 360, BLACK, 3)
+    t.rect(18, 80, 48, 88, (170, 196, 224), 2)
+    t.tube(30, 98, 9)
+    return t
+
+
 TRADES = [cloth, sweets, utensils, electronics, jewellery, general, cafe, chemist,
-          flowers, hardware, tailor, vegetables, bags, stationer, garage, snacks]
+          flowers, hardware, tailor, vegetables, bags, stationer, garage, snacks,
+          optician, salon, paan, juice, travel, laundry]
 
 
 def main():

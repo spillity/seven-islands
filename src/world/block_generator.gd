@@ -36,6 +36,7 @@ class Building:
 	var floors: int
 	var style: String
 	var seed_v := 0            ## colours and variants on the real-street map
+	var lane := Vector2i.ZERO  ## which 70 m patch of the city, for shop trades
 	var yard := 0.0            ## front yard depth behind a compound wall, metres
 
 

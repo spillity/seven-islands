@@ -197,12 +197,13 @@ func _lineup(id: String) -> void:
 		var d := MeshBuilder.new()
 		var cu := MeshBuilder.new()
 		var bo := MeshBuilder.new()
-		Facades.build(bd, ar, rng, s, d, cu, bo, [])
+		var fr := MeshBuilder.new()
+		Facades.build(bd, ar, rng, s, d, cu, bo, fr, [])
 		var far := MeshBuilder.new()
 		Facades.far(bd, ar, far)
 		print("%s %d: %.0f x %.0f m, %d floors, shell %d detail %d cut %d boards %d, far %d triangles" % [_type, k, bd.width, bd.depth, bd.floors,
 			s.triangle_count(), d.triangle_count(), cu.triangle_count(), bo.triangle_count(), far.triangle_count()])
-		for part: Array in [[s, WorldMaterials.world()], [d, WorldMaterials.world()], [cu, WorldMaterials.cutout()], [bo, WorldMaterials.signs()]]:
+		for part: Array in [[s, WorldMaterials.world()], [d, WorldMaterials.world()], [cu, WorldMaterials.cutout()], [bo, WorldMaterials.signs()], [fr, WorldMaterials.shops()]]:
 			_add(part[0], part[1], bd.xf)
 
 
@@ -221,5 +222,7 @@ func _process(_d: float) -> bool:
 	if _frame >= 5 and (_frame - 5) % 5 == 0 and i < _shots.size():
 		_show(i)
 	if _frame >= 5 and (_frame - 5) % 5 == 4 and i < _shots.size():
+		print("%s frame: %d triangles, %d draw calls" % [_shots[i][0], RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME),
+			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)])
 		get_root().get_texture().get_image().save_jpg("%s/%s.jpg" % [_out, _shots[i][0]], 0.88)
 	return _frame > 5 + 5 * _shots.size()

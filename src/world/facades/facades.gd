@@ -16,8 +16,8 @@ static func _type(style: String) -> GDScript:
 	return _types[style]
 
 
-static func build(bd: BlockGenerator.Building, area: Dictionary, rng: RandomNumberGenerator, shell: MeshBuilder, detail: MeshBuilder, cut: MeshBuilder, boards: MeshBuilder, spots: Array) -> void:
-	_type(bd.style).build(Facade.make(bd, area, rng, shell, detail, cut, boards, spots))
+static func build(bd: BlockGenerator.Building, area: Dictionary, rng: RandomNumberGenerator, shell: MeshBuilder, detail: MeshBuilder, cut: MeshBuilder, boards: MeshBuilder, fronts: MeshBuilder, spots: Array) -> void:
+	_type(bd.style).build(Facade.make(bd, area, rng, shell, detail, cut, boards, fronts, spots))
 
 
 ## Only the outline, for the far ring of cells.
@@ -25,4 +25,4 @@ static func far(bd: BlockGenerator.Building, area: Dictionary, m: MeshBuilder) -
 	var rng := RandomNumberGenerator.new()
 	rng.seed = bd.seed_v
 	var none := MeshBuilder.new()
-	_type(bd.style).far(Facade.make(bd, area, rng, m, none, none, none, []))
+	_type(bd.style).far(Facade.make(bd, area, rng, m, none, none, none, none, []))

@@ -21,6 +21,7 @@ var _fit := false                   ## true: one tile stretched over each face
 var _front_only := false            ## true: only +Z faces (local) get the tile
 var _side := Vector2(64.0, 64.0)    ## tile for the other faces when front_only
 const _WHITE := Vector2(64.0, 64.0) ## tile (0,0), size 1x1
+static var _PLASTER := encode_tile("plaster")
 
 
 ## Encodes an atlas tile rect into UV2: x = tx + 64 * tw, y = ty + 64 * th.
@@ -88,6 +89,8 @@ func box(center: Vector3, size: Vector3, color: Color, basis := Basis.IDENTITY, 
 		var face_shade := 1.0 if n.y > 0.5 else (0.92 if absf(n.x) > 0.5 else 1.0)
 		var painted := not (_front_only and n.z < 0.5)
 		var t2 := _tile if painted else _side
+		if _front_only and n.y > 0.5 and _side != _WHITE:
+			t2 = _PLASTER      # a roof, not a wall with windows
 		var vertical := absf(n.y) < 0.5
 		var hax := Vector3.UP.cross(n) if vertical else Vector3.RIGHT
 		var ext_h := absf(hax.dot(size))

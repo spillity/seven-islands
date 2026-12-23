@@ -99,7 +99,9 @@ static func _shape(f: Facade) -> Dictionary:
 	var fh := Facade.FLOOR_H
 	var m := f.shell
 	var id: String = f.ar.id
-	var pfl := clampi(3 + hash(f.bd.seed_v + 1) % 4, 1, maxi(1, mini(6, f.floors / 4)))
+	# leafy areas (few shop signs) hide their parking: a floor or two only
+	var most := 2 if float(f.ar.tree) > 0.7 else 6
+	var pfl := clampi(3 + hash(f.bd.seed_v + 1) % 4, 1, maxi(1, mini(most, f.floors / 4)))
 	var ph := pfl * fh
 
 	var glass_share := 15

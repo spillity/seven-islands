@@ -12,6 +12,7 @@ extends RefCounted
 ##   detail  windows, balconies, shops, gates; hidden past 115 m
 ##   cut     see-through tiles only (railings, leaves); hidden past 105 m
 ##   boards  painted shop signs (SignTiles)
+##   fronts  open shop fronts (ShopTiles), see shop_front()
 ## Budget: about 900 triangles for a normal building, 1500 for a big one.
 
 const FLOOR_H := BlockGenerator.FLOOR_H
@@ -35,10 +36,11 @@ var shell: MeshBuilder
 var detail: MeshBuilder
 var cut: MeshBuilder
 var boards: MeshBuilder
+var fronts: MeshBuilder
 var spots: Array             ## places for people and pots, see StreetLife.dress_building
 
 
-static func make(b: BlockGenerator.Building, area: Dictionary, r: RandomNumberGenerator, s: MeshBuilder, de: MeshBuilder, cu: MeshBuilder, bo: MeshBuilder, sp: Array) -> Facade:
+static func make(b: BlockGenerator.Building, area: Dictionary, r: RandomNumberGenerator, s: MeshBuilder, de: MeshBuilder, cu: MeshBuilder, bo: MeshBuilder, fr: MeshBuilder, sp: Array) -> Facade:
 	var f := Facade.new()
 	f.bd = b
 	f.w = b.width
@@ -52,6 +54,7 @@ static func make(b: BlockGenerator.Building, area: Dictionary, r: RandomNumberGe
 	f.detail = de
 	f.cut = cu
 	f.boards = bo
+	f.fronts = fr
 	f.spots = sp
 	f.wall = Areas.wall(area, b.seed_v)
 	var hs := hash(b.seed_v + 17)
@@ -197,10 +200,9 @@ func shops(open_share := 0.6, z := 0.0, from_bay := 0, to_bay := -1) -> void:
 		var cx := bay_x(i)
 		var open := rng.randf() < open_share
 		if open:
-			detail.tile("shop_%d" % (rng.randi() % 4), Vector2(1.6, 1.3), Vector2(0, 0.05), false, true)
+			shop_front(cx, 0.0, bay_w - 0.4, 2.6, z + 0.03)
 		else:
-			detail.tile("shutter", Vector2.ONE, Vector2.ZERO, true, true)
-		detail.box(Vector3(cx, 1.3, z + 0.03), Vector3(bay_w - 0.4, 2.6, 0.08), WHITE if open else Color(0.9, 0.88, 0.85))
+			shutter(cx, 0.0, bay_w - 0.4, 2.6, z + 0.03)
 		detail.tile("plaster", Vector2(1, 2))
 		detail.box(Vector3(cx - bay_w * 0.5 + 0.1, 1.3, z + 0.08), Vector3(0.2, 2.6, 0.16), wood)
 		detail.tile()
@@ -211,6 +213,22 @@ func shops(open_share := 0.6, z := 0.0, from_bay := 0, to_bay := -1) -> void:
 				sign_board(cx + rng.randf_range(-0.2, 0.2), 3.65, bay_w * 0.75, z + 0.2)
 		if open and chance("awning"):
 			awning(cx, 2.6, bay_w - 0.15, rng.randf_range(1.3, 1.9), z)
+
+
+## An open shop seen from the street, bottom at y. Its trade is one of the
+## area's `trades`; most shops near each other share one, as trade lanes do.
+func shop_front(x: float, y: float, width: float, height: float, z := 0.03) -> void:
+	var list: Array = ar.trades
+	var t: String = list[hash(bd.lane) % list.size()] if rng.randf() < 0.45 else list[rng.randi() % list.size()]
+	fronts.tile_rect(ShopTiles.RECTS[t], Vector2.ONE, Vector2.ZERO, true, true)
+	fronts.box(Vector3(x, y + height * 0.5, z), Vector3(width, height, 0.08), WHITE)
+
+
+## A pulled-down steel shutter, bottom at y.
+func shutter(x: float, y: float, width: float, height: float, z := 0.03) -> void:
+	detail.tile("shutter", Vector2.ONE, Vector2.ZERO, true, true)
+	detail.box(Vector3(x, y + height * 0.5, z), Vector3(width, height, 0.08), Color(0.9, 0.88, 0.85))
+	detail.tile()
 
 
 ## One of the 64 painted shop boards, at its own 4:1 shape, bottom at y.

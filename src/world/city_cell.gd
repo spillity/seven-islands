@@ -70,9 +70,14 @@ static func generate(c: Vector2i, world_seed: int) -> Node3D:
 	_build_ground(map, c, o, ground, faces, props, solids, rng, walls)
 	for stp: Dictionary in bus_stops_in_cell(c):
 		busy.append(stp.pos - o)
-	_build_roads(map, c, o, ground, faces, props, cuts, rng, solids, busy)
+	var prom: Array = []                   ## promenade edge segments, for SeaFront
+	_build_roads(map, c, o, ground, faces, props, cuts, rng, solids, busy, prom)
+	_build_greens(map, c, o, props, cuts, solids)
 	_build_rail(map, c, o, ground, props)
 	var t_props := _tri_sum(props) + _tri_sum(cuts) + ground.triangle_count()
+	for sg: Array in prom:
+		walls.append([(sg[0] + sg[1]) * 0.5, sg[2]])
+	var on_wall := SeaFront.build(prom, o, props, life, solids)
 	StreetLife.build_bus_stops(c, o, props, street, life, solids)
 	var st := StreetLife.build_streets(c, o, props, cuts, street, life, ground, solids, busy)
 	var pigeons := StreetLife.build_pigeons(c, walls, props)
@@ -83,10 +88,12 @@ static func generate(c: Vector2i, world_seed: int) -> Node3D:
 	var shells: Array[MeshBuilder] = []
 	var details: Array[MeshBuilder] = []
 	var boards: Array[MeshBuilder] = []    ## painted shop signs, own atlas
+	var fronts: Array[MeshBuilder] = []    ## open shop fronts, own atlas
 	for i in 4:
 		shells.append(MeshBuilder.new())
 		details.append(MeshBuilder.new())
 		boards.append(MeshBuilder.new())
+		fronts.append(MeshBuilder.new())
 	var count := 0
 	var people := 0
 	# spread the cell's people over all its buildings: a fair share each, in
@@ -107,11 +114,13 @@ static func generate(c: Vector2i, world_seed: int) -> Node3D:
 		var d := MeshBuilder.new()
 		var cu := MeshBuilder.new()
 		var bo := MeshBuilder.new()
+		var fr := MeshBuilder.new()
 		var spots := []
 		var area := Areas.at(float(row[0]), float(row[1]))
-		Facades.build(bd, area, brng, s, d, cu, bo, spots)
+		Facades.build(bd, area, brng, s, d, cu, bo, fr, spots)
 		people += StreetLife.dress_building(bd, spots, int(row[7]), props[q], cuts[q], life[q], mini(ceili(per_bd * float(area.people)), LIFE_PER_CELL - people), o)
 		boards[q].append_transformed(bo, bd.xf)
+		fronts[q].append_transformed(fr, bd.xf)
 		shells[q].append_transformed(s, bd.xf)
 		details[q].append_transformed(d, bd.xf)
 		cuts[q].append_transformed(cu, bd.xf)
@@ -124,17 +133,19 @@ static func generate(c: Vector2i, world_seed: int) -> Node3D:
 	for i in 4:
 		_add_mesh(root, "Shell%d" % i, shells[i], mat, true, 0.0)
 		BlockGenerator._add_mesh(root, "Detail%d" % i, details[i], mat, false, BlockGenerator.DETAIL_RANGE, boards[i], WorldMaterials.signs())
+		if not fronts[i].is_empty():
+			fronts[i].build(WorldMaterials.shops(), (root.get_node("Detail%d" % i) as MeshInstance3D).mesh)
 		_add_mesh(root, "Props%d" % i, props[i], mat, false, BlockGenerator.PROPS_RANGE, street[i], StreetLife.street_material())
 		_add_mesh(root, "Cutout%d" % i, cuts[i], cut_mat, false, BlockGenerator.CUT_RANGE)
 		var lm := StreetPeople.make_node(life[i], "Life%d" % i, StreetLife.PEOPLE_RANGE)
 		if lm != null:
 			root.add_child(lm)
-		tris += shells[i].triangle_count() + details[i].triangle_count() + boards[i].triangle_count() + props[i].triangle_count() + cuts[i].triangle_count()
+		tris += shells[i].triangle_count() + details[i].triangle_count() + boards[i].triangle_count() + fronts[i].triangle_count() + props[i].triangle_count() + cuts[i].triangle_count()
 		tris += street[i].triangle_count() + life[i].triangle_count()
 	_add_collision(root, faces, solids)
 	root.set_meta("buildings", count)
 	root.set_meta("triangles", tris)
-	root.set_meta("life", {"people": people + st.people, "stops": bus_stops_in_cell(c).size(), "poles": st.poles,
+	root.set_meta("life", {"people": people + st.people + on_wall, "stops": bus_stops_in_cell(c).size(), "poles": st.poles,
 		"stalls": st.stalls, "signals": st.signals, "dogs": st.dogs, "pigeons": pigeons,
 		"street_triangles": street_tris + _tri_sum(street), "dress_triangles": dress_tris, "people_triangles": life[0].triangle_count() + life[1].triangle_count() + life[2].triangle_count() + life[3].triangle_count()})
 	return root
@@ -161,6 +172,7 @@ static func _building_of(row: Array, o: Vector3) -> BlockGenerator.Building:
 	bd.style = STYLE_NAMES[int(row[6])]
 	bd.seed_v = int(row[7])
 	bd.yard = float(row[8])
+	bd.lane = Vector2i(int(row[0] / 70.0), int(row[1] / 70.0))
 	bd.xf = Transform3D(Basis(Vector3.UP, float(row[2])), Vector3(row[0], 0, row[1]) - o)
 	return bd
 
@@ -252,6 +264,8 @@ static func _build_ground(map: MapData, c: Vector2i, o: Vector3, m: MeshBuilder,
 					var out := Vector3(dir.z, 0, -dir.x)     # toward the sea
 					var bas := Basis.looking_at(dir, Vector3.UP)
 					var q := _quad_of(mid)
+					if v == MapData.G.PROM and bool(Areas.at(mid.x + o.x, mid.z + o.z).sea_wall):
+						continue      # SeaFront builds the parapet along the road's curve
 					props[q].tile("stone", Vector2(1.5, 1.5))
 					props[q].box(mid + Vector3(0, 0.45, 0) - out * 0.3, Vector3(0.5, 0.9, r + 0.02), Color(0.78, 0.74, 0.66), bas)
 					props[q].tile()
@@ -348,7 +362,7 @@ static func _disc(m: MeshBuilder, ctr: Vector3, rad: float, col: Color, sides :=
 ## Every road edge piece whose midpoint is in this cell: carriageway, centre
 ## dashes, footpath slab with its painted kerb each side, lamps and trees on
 ## the big roads. Junction discs at nodes in the cell fill the corners.
-static func _build_roads(map: MapData, c: Vector2i, o: Vector3, m: MeshBuilder, faces: PackedVector3Array, props: Array[MeshBuilder], cuts: Array[MeshBuilder], rng: RandomNumberGenerator, solids: Array, busy: Array[Vector3] = []) -> void:
+static func _build_roads(map: MapData, c: Vector2i, o: Vector3, m: MeshBuilder, faces: PackedVector3Array, props: Array[MeshBuilder], cuts: Array[MeshBuilder], rng: RandomNumberGenerator, solids: Array, busy: Array[Vector3] = [], prom: Array = []) -> void:
 	var rect := Rect2(o.x - 30.0, o.z - 30.0, C + 60.0, C + 60.0)
 	var cell_rect := Rect2(o.x, o.z, C, C)
 	var kh := MapData.KERB_H
@@ -414,7 +428,7 @@ static func _build_roads(map: MapData, c: Vector2i, o: Vector3, m: MeshBuilder, 
 					var widths := PackedFloat32Array()
 					for t in fp.size():
 						widths.append(_free_width(map, e, fp[t] + o, fsd[t] * side, half,
-							_walk_width(map, fp[t] + o, fsd[t].normalized() * side, half, rank)))
+							_prom_width(map, e, fss[t], side, half) if rank <= 1 and kit.sea_wall else _walk_width(map, fp[t] + o, fsd[t].normalized() * side, half, rank)))
 					for t in fp.size() - 1:
 						if fss[t + 1] - fss[t] < 0.05:
 							continue
@@ -428,6 +442,8 @@ static func _build_roads(map: MapData, c: Vector2i, o: Vector3, m: MeshBuilder, 
 						var top := [ia + hk, ib + hk, ob + hk, oa + hk]
 						_flat(m, top, kit.foot_col)
 						faces.append_array([top[0], top[1], top[2], top[0], top[2], top[3]])
+						if kit.sea_wall and minf(widths[t], widths[t + 1]) > MapData.FOOT + 0.6:
+							prom.append([oa + hk, ob + hk, (fsd[t] + fsd[t + 1]).normalized() * side])
 						m.tile(kit.kerb_tile, Vector2(3, 0.3))
 						var kcol: Color = Palette.KERB if kit.kerb_tile == "kerb" else Color(0.92, 0.9, 0.88)
 						if side > 0.0:
@@ -451,12 +467,14 @@ static func _build_roads(map: MapData, c: Vector2i, o: Vector3, m: MeshBuilder, 
 						var q := _quad_of(lp)
 						solids.append([Transform3D(Basis.IDENTITY, lp + Vector3(0, 1.5, 0)), Vector3(0.25, 3.0, 0.25)])
 						_lamp(props[q], lp, -ms * side, kit.lamp)
-					elif rank >= 1 and rng.randf() < float(kit.tree) and clear:
-						var tp := mp + ms * side * (half + minf(MapData.FOOT, wmid) - 0.6) + hk
+					# trees between the lamps
+					var ti := fp.size() / 4
+					var tw := widths[ti]
+					var tp := fp[ti] + fsd[ti].normalized() * side * (half + minf(MapData.FOOT, tw) - 0.7) + hk
+					if rng.randf() < float(kit.tree) and tw >= 0.9 and _clear_of_stops(tp, busy, n_stops) and not Areas.is_clear(tp.x + o.x, tp.z + o.z, 1.0) \
+							and map.off_road(tp + o, 0.6) and not map.near_rail(tp + o, 4.0):
 						busy.append(tp)
-						var q2 := _quad_of(tp)
-						solids.append([Transform3D(Basis.IDENTITY, tp + Vector3(0, 1.5, 0)), Vector3(0.4, 3.0, 0.4)])
-						BlockGenerator._tree(props[q2], cuts[q2], tp, rng.randf_range(0.8, 1.15), rng)
+						_plant(props, cuts, solids, tp, kit.tree_kind, rng.randf_range(0.62, 0.9) if rank >= 2 else rng.randf_range(0.8, 1.1), rng)
 			# centre dashes on two-way roads, away from junctions (the kit
 			# decides: dashes, faded dashes, solid, double yellow or nothing)
 			if not map.e_oneway[e] and rank <= 2 and kit.centre == "dash":
@@ -682,6 +700,56 @@ static func _free_width(map: MapData, e: int, p: Vector3, out: Vector3, half: fl
 			return maxf(0.0, d - 0.35)
 		d += 0.35
 	return want
+
+
+static func _plant(props: Array[MeshBuilder], cuts: Array[MeshBuilder], solids: Array, p: Vector3, kind: String, size: float, rng: RandomNumberGenerator) -> void:
+	var q := _quad_of(p)
+	solids.append([Transform3D(Basis.IDENTITY, p + Vector3(0, 1.5, 0)), Vector3(0.5, 3.0, 0.5)])
+	if kind == "gulmohar" and rng.randf() < 0.6:
+		kind = "rain"      # a few in flower, not a red street
+	AreaProps.tree(props[q], cuts[q], p, size, kind, rng)
+
+
+## Trees off the street: parks, and the open plots an area leaves between its
+## buildings (`open`), so a hill is green and not bare ground.
+static func _build_greens(map: MapData, c: Vector2i, o: Vector3, props: Array[MeshBuilder], cuts: Array[MeshBuilder], solids: Array) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(Vector3i(c.x, c.y, 4141))
+	const STEP := 12.5
+	for j in int(C / STEP):
+		for i in int(C / STEP):
+			var p := Vector3((i + rng.randf_range(0.2, 0.8)) * STEP, 0, (j + rng.randf_range(0.2, 0.8)) * STEP)
+			var roll := rng.randf()
+			var size := rng.randf_range(0.75, 1.15)
+			var w := p + o
+			var ar := Areas.at(w.x, w.z)
+			var want := 0.0
+			match map.ground_at(w.x, w.z):
+				MapData.G.GRASS:
+					want = 0.12 + 0.5 * float(ar.tree)
+				MapData.G.LAND:
+					want = 1.6 * float(ar.open)
+			if roll >= want or Areas.is_clear(w.x, w.z, 2.0) or Landmarks.clears_point(w.x, w.z, 3.0):
+				continue
+			if not map.off_road(w, 4.0) or map.near_rail(w, 6.0) or map.in_building(w, 1.6):
+				continue
+			_plant(props, cuts, solids, p, ar.tree_kind if roll < want * 0.75 else "rain", size, rng)
+
+
+## Promenade width at arc length s: the way to the sea averaged over 16 m, so
+## the parapet is a smooth curve and not the ground raster's steps.
+static func _prom_width(map: MapData, e: int, s: float, side: float, half: float) -> float:
+	var sum := 0.0
+	var least := 99.0
+	var L := map.edge_length(e)
+	for k in range(-4, 5):
+		var fr := map.edge_miter(e, clampf(s + k * 2.0, 0.0, L))
+		var out := Vector3(fr[1].x, 0, fr[1].y).normalized() * side
+		var w := _walk_width(map, Vector3(fr[0].x, 0, fr[0].y), out, half, 0)
+		sum += w
+		least = minf(least, w)
+	# the end of the promenade: do not average a wide and a narrow stretch
+	return least if least <= MapData.FOOT + 0.3 else minf(sum / 9.0, least + 1.2)
 
 
 ## Footpath width at a point: FOOT, or out to just short of the sea where a

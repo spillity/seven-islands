@@ -241,11 +241,9 @@ static func _ground(f: Facade, pier: float, stone: Color) -> void:
 		elif shoppy and f.rng.randf() < 0.6:
 			var open := f.rng.randf() < 0.7
 			if open:
-				det.tile("shop_%d" % (f.rng.randi() % 4), Vector2(1.6, 1.3), Vector2(0, 0.05), false, true)
+				f.shop_front(x, 0.0, open_w, 2.3, 0.04)
 			else:
-				det.tile("shutter", Vector2.ONE, Vector2.ZERO, true, true)
-			det.box(Vector3(x, 1.1, 0.04), Vector3(open_w, 2.2, 0.06), Facade.WHITE)
-			det.tile()
+				f.shutter(x, 0.0, open_w, 2.3, 0.04)
 			f.spots.append({"k": "shop", "x": x, "w": f.bay_w, "open": open})
 			if f.chance("sign"):
 				f.sign_board(x, 2.1, open_w - 0.15, 0.14)

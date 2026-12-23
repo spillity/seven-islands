@@ -7,6 +7,7 @@ uniform vec3 top : source_color = vec3(0.56, 0.50, 0.86);
 uniform vec3 upper : source_color = vec3(0.80, 0.58, 0.84);
 uniform vec3 mid : source_color = vec3(0.95, 0.62, 0.70);
 uniform vec3 low : source_color = vec3(1.0, 0.68, 0.48);
+uniform vec3 haze : source_color = vec3(0.80, 0.53, 0.52);      // the fog's colour, below the horizon
 uniform vec3 cloud : source_color = vec3(1.0, 0.68, 0.42);
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -29,6 +30,6 @@ void sky() {
 	c = mix(c, cloud, m * 0.85);
 	float s = texture(strokes, vec2(az * 1.2, el * 1.6)).r;
 	c *= 0.985 + 0.03 * s;
-	if (el < 0.0) { c = low * 0.7; }
+	c = mix(c, haze, smoothstep(0.03, -0.02, el));
 	COLOR = c;
 }

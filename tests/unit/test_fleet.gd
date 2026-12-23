@@ -154,7 +154,7 @@ func test_traffic_slots_wear_roster_vehicles_with_drivers():
 	var t := RoadTraffic.new()
 	add_child_autofree(t)
 	t.hour = 11.0
-	t.setup(16, 0, 10, 7, Vector3(1856, 0, 3652))   # Fort
+	t.setup(16, 0, 10, 7, Vector3(1856, 0, 5252))   # Fort
 	var seen := {}
 	for c in t.cars:
 		seen[c.kind] = true

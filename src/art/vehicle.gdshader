@@ -16,8 +16,8 @@ render_mode cull_back, diffuse_lambert, specular_schlick_ggx;
 #include "res://src/art/env_reflect.gdshaderinc"
 
 instance uniform float wear = 0.45;
-uniform float coat = 0.9;
-uniform float lift = 0.0;           // paint brightness under LaneLight's softer light; 0 = unchanged
+uniform float coat = 0.85;
+uniform float lift = 0.85;          // paint brightness under the painted light; 0 = as for the old strong sun
 
 varying vec3 v_obj;
 varying vec3 v_obj_n;

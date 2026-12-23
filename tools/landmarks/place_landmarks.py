@@ -70,16 +70,16 @@ SITES = {
     "sky_mansion": ("", 18.96806, 72.8095, "road", "map", "private", 26),                   # private home: never named
     "tara_ghar": ("Tara Ghar", 18.99012, 72.81475, "road", "map", "", 0),                   # Nehru Planetarium
     # --- later districts
-    "sagar_setu": ("Sagar Setu", 19.0380, 72.8170, 200.0, "skyline", "", 0),             # Bandra-Worli Sea Link
+    "sagar_setu": ("Sagar Setu", 19.0380, 72.8170, 140.0, "skyline", "", 0),             # Bandra-Worli Sea Link
     "vighnaharta_mandir": ("Vighnaharta Mandir", 19.0169, 72.8302, "road", "later", "sacred", 30),  # Siddhivinayak
     "pathar_dweep": ("Pathar Dweep", 18.9633, 72.9315, "west", "skyline", "", 0),           # Elephanta
 }
 
 # skyline set pieces sit in the sea beyond the playable map: compressed spots
-SKYLINE_AT = {"sagar_setu": (880.0, -1450.0), "pathar_dweep": (3600.0, 5300.0)}
+SKYLINE_AT = {"sagar_setu": (620.0, 60.0), "pathar_dweep": (3600.0, 6900.0)}
 # game-metre spots where the projected point lands badly (the maidan's OSM
 # polygon is missing, so use the middle of its grass)
-AT = {"bada_maidan": (1712.0, 3505.0)}
+AT = {"bada_maidan": (1712.0, 5105.0)}
 FIXED_YAW = {"bada_maidan": math.pi / 2}
 SEARCH = {"kapda_ghat": 110, "the_terminus": 90, "sagar_mahal_hotel": 120, "khau_galli": 100, "anda_maidan": 90}
 # allowed under a landmark footprint

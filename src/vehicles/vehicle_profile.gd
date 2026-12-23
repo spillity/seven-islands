@@ -47,6 +47,9 @@ extends Resource
 @export var lane_assist := false       ## near-centre steering eases toward the road's heading
 @export var siren := false
 @export var passengers := 0            ## seats besides the driver
+@export var role := ""                 ## roster role (car, taxi, cab, bike ...); "" = by kind
+@export var pose := ""                 ## driver pose: drive, ride or ride_bike; "" = by kind
+@export var ride_height := -1.0        ## body mesh this far below the rigid body; < 0 = the old table
 
 
 static var _cache := {}

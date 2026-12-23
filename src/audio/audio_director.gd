@@ -511,10 +511,10 @@ func _update_vehicle_state(player: Node) -> void:
 	var v: Vehicle = player.get("in_vehicle")
 	var amb := AudioServer.get_bus_index("Ambience")
 	var lp := AudioServer.get_bus_effect(amb, 0) as AudioEffectLowPassFilter
-	var closed := v != null and v.kind in ["taxi", "hatch", "police_jeep", "car", "suv", "bus"]
+	var closed := v != null and (v.kind in ["taxi", "hatch", "police_jeep", "car", "suv", "bus"] or (VehicleRoster.role(v.kind) in ["car", "taxi", "cab", "luxury", "goods", "truck", "police"] and not v.is_two_wheeler() and not v.profile.is_three_wheeler()))
 	if lp:
 		lp.cutoff_hz = lerpf(lp.cutoff_hz, 2600.0 if closed else 20000.0, 0.1)
-	var radio_v: Vehicle = v if v != null and v.kind in RADIO_KINDS else null
+	var radio_v: Vehicle = v if v != null and (v.kind in RADIO_KINDS or (VehicleRoster.role(v.kind) in ["car", "taxi", "cab", "luxury", "goods", "truck"] and not v.is_two_wheeler())) else null
 	if _buttons and is_instance_valid(_buttons):
 		var busy: bool = world.get("dialogue") != null and world.dialogue.is_open()
 		_buttons.visible = not busy

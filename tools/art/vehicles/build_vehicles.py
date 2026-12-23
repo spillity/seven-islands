@@ -12,7 +12,7 @@ as geometry (vlib's stroke font), grille slats, chrome trim, seals, interiors
 with dashboards, seats and a garlanded mirror, treaded tyres and proper rims.
 Ambient occlusion is baked into the vertex colours with Cycles (a ground plane
 under each vehicle darkens the sills and the wheel wells). Output
-art/vehicles/<kind>.json:
+art/vehicles/<kind>.json.gz (gzipped JSON):
 
     {"parts": [{"mat": name, "v": [x,y,z,...], "n": [...], "ao": [...], "i": [...]}],
      "tris": n}
@@ -22,6 +22,7 @@ fronts). Materials are names (vlib.MATS); VehicleMeshes colours and finishes
 them per kind and variant. Makes, badges, operators and slogans are invented
 (the game's own names: Pankhudi, Gilli, Rikku, Hawa, Daudh, Bail, SITC).
 """
+import gzip
 import json
 import math
 import os
@@ -128,8 +129,14 @@ def finish(kind, out_dir, ground=True):
         out["parts"].append(p)
         out["tris"] += len(p["i"]) // 3
     os.makedirs(out_dir, exist_ok=True)
-    with open(os.path.join(out_dir, kind + ".json"), "w") as f:
-        json.dump(out, f, separators=(",", ":"))
+    # gzip with a fixed timestamp, so a rebuild of an unchanged model is byte-identical
+    raw = json.dumps(out, separators=(",", ":")).encode()
+    with open(os.path.join(out_dir, kind + ".json.gz"), "wb") as f:
+        with gzip.GzipFile(fileobj=f, mode="wb", mtime=0, filename="") as g:
+            g.write(raw)
+    old = os.path.join(out_dir, kind + ".json")
+    if os.path.exists(old):
+        os.remove(old)
     print(kind, out["tris"], "tris", {p["mat"]: len(p["i"]) // 3 for p in out["parts"]})
 
 
@@ -1304,11 +1311,15 @@ BUILDS = {
 
 
 def main():
+    import fleet
+    for k, fn in fleet.builds().items():
+        BUILDS.setdefault(k, fn)       # the hand-built models win
+    LITE_KINDS.update(fleet.lite_kinds())
     root = sys.argv[1] if len(sys.argv) > 1 else "."
     only = sys.argv[2:]
     out_dir = os.path.join(root, "art", "vehicles")
     for kind, fn in BUILDS.items():
-        if only and kind not in only:
+        if only and not any(kind == o or (o.endswith("*") and kind.startswith(o[:-1])) for o in only):
             continue
         clear()
         vlib.LITE[0] = kind in LITE_KINDS

@@ -66,7 +66,7 @@ func enter(v: Vehicle) -> void:
 	visible = true
 	body.set_speed(0.0)
 	# seated with hands on the bars (two-wheelers) or the wheel (cars)
-	var pose := "drive"
+	var pose := v.profile.pose if v.profile.pose != "" else "drive"
 	match v.kind:
 		"motorbike": pose = "ride_bike"
 		"scooter", "auto": pose = "ride"   # the auto has a handlebar too

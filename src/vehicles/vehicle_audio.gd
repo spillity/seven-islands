@@ -59,6 +59,26 @@ func _p3(s: AudioStream, unit: float, maxd: float) -> AudioStreamPlayer3D:
 	return p
 
 
+## ENGINES key for a vehicle kind: its own row, else by its roster class and
+## weight; "" for pedal vehicles.
+static func engine_set(kind: String) -> String:
+	if ENGINES.has(kind):
+		return kind
+	var e := VehicleRoster.entry(kind)
+	match str(e.get("class", "")):
+		"cycle", "trike", "handcart", "thela": return ""
+		"scooter", "moped": return "scooter"
+		"bike": return "motorbike"
+		"goods3w", "auto": return "auto"
+		"bus": return "bus"
+		"truck":
+			return "tempo" if float(e.dims.L) < 6.0 else "heavy"
+		"van": return "tempo"
+	match str(e.get("role", "")):
+		"taxi": return "taxi"
+	return "suv" if float(e.get("dims", {}).get("H", 1.5)) > 1.75 else "car"
+
+
 func setup(horn_id: String, has_siren: bool) -> void:
 	name = "Audio"
 	_horn = _p3(stream(horn_id), 8.0, 120.0)
@@ -70,7 +90,11 @@ func _ready() -> void:
 	_vehicle = get_parent() as Vehicle
 	if _vehicle == null:
 		return
-	_eng = ENGINES.get(_vehicle.kind, ENGINES.hatch)
+	if engine_set(_vehicle.kind) == "":
+		_skid = _p3(stream("tyre_skid"), 6.0, 60.0)     # pedal power: no engine
+		_vehicle.tipped.connect(func() -> void: _one_shot("bike_fall"))
+		return
+	_eng = ENGINES.get(engine_set(_vehicle.kind), ENGINES.hatch)
 	_idle = _p3(stream("engine_%s_idle" % _eng[0]), 5.0, 60.0)
 	_drive = _p3(stream("engine_%s_drive" % _eng[0]), 6.0, 80.0)
 	_skid = _p3(stream("tyre_skid"), 6.0, 60.0)

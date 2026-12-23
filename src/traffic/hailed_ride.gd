@@ -26,7 +26,7 @@ func setup(traffic_kind: String, variant: int, xf: Transform3D, to: Vector3, mon
 	name = "HailedRide"
 	kind = traffic_kind
 	dest = to
-	_top = 10.0 if kind == "auto" else 12.5
+	_top = 10.0 if VehicleRoster.role(kind) == "auto" else 12.5
 	body = AnimatableBody3D.new()
 	body.sync_to_physics = true
 	body.collision_layer = 2
@@ -98,7 +98,7 @@ func remaining() -> float:
 
 
 func fare(game_m := -1.0) -> int:
-	return Fares.for_game_m(kind, meter_m if game_m < 0.0 else game_m)
+	return Fares.for_game_m(VehicleRoster.role(kind), meter_m if game_m < 0.0 else game_m)
 
 
 func skip() -> void:

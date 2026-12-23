@@ -1,0 +1,36 @@
+[gd_resource type="Resource" script_class="VehicleProfile" format=3]
+
+[ext_resource type="Script" path="res://src/vehicles/vehicle_profile.gd" id="1_4iyvt"]
+
+[sub_resource type="Curve" id="Curve_26v7l"]
+_data = [Vector2(0, 0.95), 0.0, 0.0, 0, 0, Vector2(0.45, 0.75), 0.0, 0.0, 0, 0, Vector2(1, 0.25), 0.0, 0.0, 0, 0]
+point_count = 3
+
+[resource]
+script = ExtResource("1_4iyvt")
+kind = "kaka_moped"
+label = "Kaka Moped"
+mesh = "kaka_moped_body"
+mass = 170.0
+top_speed = 14.444444444444445
+accel = 3.2
+brake = 9.0
+reverse = 2.0
+drag = 0.08
+max_steer = 34.0
+min_steer = 8.0
+grip_cap = 5.4
+wheel_r = 0.28
+rest = 0.406
+box = Vector3(0.6175, 0.5775, 1.71)
+seat = Vector3(0, 0.72, 0.35)
+two_wheeler = true
+axles = Array[Vector3]([Vector3(0.22, -0.615, 1), Vector3(0.22, 0.615, 0)])
+torque = SubResource("Curve_26v7l")
+horn = "horn_scooter"
+camera = "bike"
+steer_ramp = 3.2
+passengers = 1
+role = "bike"
+pose = "ride"
+ride_height = 0.17

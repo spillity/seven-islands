@@ -9,6 +9,7 @@ const STEP_FIELDS := {
 	"goto": ["pos", "radius", "text"],
 	"run": ["pos", "radius", "text", "time"],
 	"chase": ["path", "speed", "catch", "lose", "text"],
+	"reel": ["id", "name", "pos", "seconds", "text"],
 	"snap": ["targets", "text"],
 	"rhythm": ["bpm", "bars", "pass", "text"],
 	"escape": ["level", "text"],

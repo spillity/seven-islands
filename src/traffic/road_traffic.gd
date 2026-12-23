@@ -224,7 +224,7 @@ static func driver_pose(kind: String) -> String:
 
 
 func lanes_of(e: int) -> int:
-	return _map.e_lanes[e] * (2 if _map.e_oneway[e] else 1)
+	return _map.e_way[e]
 
 
 func _edge_ok(c: Car, e: int) -> bool:

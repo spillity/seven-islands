@@ -73,7 +73,11 @@ static func _street_point(map: MapData, a: Vector3) -> Vector3:
 		side = left
 		if not map.is_land_at(r.pos + side * (map.e_w[r.e] * 0.5 + 1.3)):
 			side = -left
-	return r.pos + side.normalized() * (map.e_w[r.e] * 0.5 + MapData.FOOT * 0.5) + Vector3(0, KERB_H, 0)
+	var off: float = map.e_w[r.e] * 0.5 + MapData.FOOT * 0.5
+	# not on the other side of a dual road
+	if not map.off_road(r.pos + side.normalized() * off, 0.3) and map.off_road(r.pos - side.normalized() * off, 0.3):
+		side = -side
+	return r.pos + side.normalized() * off + Vector3(0, KERB_H, 0)
 
 
 ## A road lane point near a place and its travel direction, for parking.

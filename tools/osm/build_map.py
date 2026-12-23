@@ -49,6 +49,12 @@ ROAD = {
     "living_street": (5.5, 1, 4), "trunk_link": (8.0, 1, 1), "primary_link": (8.0, 1, 1),
     "secondary_link": (7.5, 1, 2), "tertiary_link": (7.0, 1, 3),
 }
+# one side of a dual carriageway: width and lanes (all the same way). Half the
+# real gap is left between the two sides, so full-width sides would overlap.
+DUAL = {"trunk": (10.2, 3), "primary": (9.6, 3), "secondary": (7.2, 2), "tertiary": (6.4, 2)}
+MEDIAN = 1.4                # clear ground kept between the two sides
+SPLIT_GAP = 0.8             # and between any two other roads side by side
+RAIL_BRIDGE_MAX = 400.0     # real metres: a longer bridge is a flyover and stays out
 MINOR = 3   # rank from which streets get thinned
 
 # Real places -> game anchor ids (game names live in MapLayout; these are only positions)
@@ -102,12 +108,13 @@ def main():
 
     # ------------------------------------------------------------- roads
     ways = []
+    crossings = crossing_bridges(roads, feats)
     for el in roads:
         t = el.get("tags", {})
         hw = t.get("highway")
         if hw not in ROAD:
             continue
-        if t.get("bridge") == "yes" and t.get("layer", "0") not in ("0", ""):
+        if is_bridge(t) and el["id"] not in crossings:
             continue            # flyovers: no ramps yet
         if t.get("tunnel") == "yes" or t.get("layer", "0").startswith("-"):
             continue
@@ -116,7 +123,7 @@ def main():
             continue
         keys = [(round(p["lat"], 7), round(p["lon"], 7)) for p in geom]
         pts = [P(p) for p in geom]
-        ways.append({"cls": hw, "rank": ROAD[hw][2], "keys": keys, "pts": pts,
+        ways.append({"bridge": is_bridge(t), "street": t.get("name", ""), "cls": hw, "rank": ROAD[hw][2], "keys": keys, "pts": pts,
                      "oneway": t.get("oneway") in ("yes", "1", "-1"), "rev": t.get("oneway") == "-1",
                      "len": sum(math.dist(pts[i], pts[i + 1]) for i in range(len(pts) - 1))})
     print("road ways in crop:", len(ways), file=sys.stderr)
@@ -160,8 +167,8 @@ def main():
         return out
 
     kept = []
-    major = [wy for wy in ways if wy["rank"] < MINOR]
-    minor = sorted([wy for wy in ways if wy["rank"] >= MINOR], key=lambda wy: -wy["len"])
+    major = [wy for wy in ways if wy["rank"] < MINOR or wy["bridge"]]
+    minor = sorted([wy for wy in ways if wy["rank"] >= MINOR and not wy["bridge"]], key=lambda wy: -wy["len"])
     for wy in major:
         kept.append(wy)
         add_occ(wy["pts"])
@@ -206,8 +213,9 @@ def main():
                 b = nid(keys[i], pts[i])
                 if a != b:
                     edges.append({"a": a, "b": b, "pts": [list(p) for p in pts[start:i + 1]],
-                                  "cls": wy["cls"], "oneway": wy["oneway"]})
+                                  "cls": wy["cls"], "oneway": wy["oneway"], "bridge": wy["bridge"], "street": wy["street"]})
                 start = i
+    join_bridges(nodes, edges)
 
     # merge close junctions (union-find) so compressed crossings don't overlap
     parent = list(range(len(nodes)))
@@ -280,6 +288,7 @@ def main():
         if A["a"] == B["b"]:
             continue
         A["pts"] = A["pts"] + B["pts"][1:]
+        A["street"] = A["street"] or B["street"]
         A["b"] = B["b"]
         alive[j] = False
         adj[B["b"]] = [i if x == j else x for x in adj[B["b"]]]
@@ -298,15 +307,18 @@ def main():
     remap = {old: k for k, old in enumerate(used)}
     out_nodes = [[round(c, 2) for c in newpos[old]] for old in used]
     out_edges = []
+    streets = {}        # one number per real street, so its look runs on past each junction
     for ed in final:
         # keep the real curve: light simplification, then round every bend
         # (Chaikin corner cutting, ends fixed) so a curve is a curve and not
         # three straight roads stitched together
         pts = dp_simplify(smooth(dp_simplify(ed["pts"], 0.3), 3), 0.06)
         wdt, lanes, rank = ROAD[ed["cls"]]
-        out_edges.append({"a": remap[ed["a"]], "b": remap[ed["b"]], "cls": ed["cls"], "w": wdt,
+        st = streets.setdefault(ed["street"], len(streets)) if ed["street"] else -1
+        out_edges.append({"st": st, "a": remap[ed["a"]], "b": remap[ed["b"]], "cls": ed["cls"], "w": wdt,
                           "lanes": lanes, "oneway": ed["oneway"],
                           "pts": [[round(p[0], 2), round(p[1], 2)] for p in pts]})
+    part_roads(out_nodes, out_edges)
     print("graph nodes", len(out_nodes), "edges", len(out_edges),
           "km", round(sum(plen(e["pts"]) for e in out_edges) / 1000, 1), file=sys.stderr)
 
@@ -483,6 +495,184 @@ def main():
         md.line([(p[0] / 4.0, p[1] / 4.0) for p in r], fill=(110, 90, 80), width=1)
     mm.save(os.path.join(OUT, "minimap.png"))
     print("wrote", OUT, file=sys.stderr)
+
+
+def is_bridge(t):
+    return t.get("bridge", "no") != "no" and t.get("layer", "0") not in ("0", "")
+
+
+def crossing_bridges(roads, feats):
+    """Ids of the bridges that carry a street over the railway (or a drain)
+    and come straight down again. They are kept at ground level, as level
+    crossings where they meet the track; long flyovers stay out."""
+    segs = []
+    for el in feats:
+        if el["type"] == "way" and el.get("tags", {}).get("railway") == "rail":
+            g = [project(p["lat"], p["lon"]) for p in el["geometry"]]
+            segs += list(zip(g, g[1:]))
+    br = [el for el in roads if is_bridge(el.get("tags", {})) and el["tags"].get("highway") in ROAD]
+    owner, group = {}, list(range(len(br)))
+
+    def find(i):
+        while group[i] != i:
+            i = group[i]
+        return i
+
+    for i, el in enumerate(br):
+        for p in el["geometry"]:
+            k = (p["lat"], p["lon"])
+            if k in owner:
+                group[find(i)] = find(owner[k])
+            else:
+                owner[k] = i
+    length, over = defaultdict(float), defaultdict(bool)
+    for i, el in enumerate(br):
+        g = [project(p["lat"], p["lon"]) for p in el["geometry"]]
+        length[find(i)] += plen(g) / SCALE
+        over[find(i)] |= any(seg_cross(a, b, c, d) for a, b in zip(g, g[1:]) for c, d in segs)
+    return {el["id"] for i, el in enumerate(br)
+            if length[find(i)] < (RAIL_BRIDGE_MAX if over[find(i)] else 100.0)}
+
+
+def seg_cross(a, b, c, d):
+    """Where segment ab crosses cd, or None."""
+    rx, rz, sx, sz = b[0] - a[0], b[1] - a[1], d[0] - c[0], d[1] - c[1]
+    den = rx * sz - rz * sx
+    if abs(den) < 1e-9:
+        return None
+    t = ((c[0] - a[0]) * sz - (c[1] - a[1]) * sx) / den
+    u = ((c[0] - a[0]) * rz - (c[1] - a[1]) * rx) / den
+    return (a[0] + rx * t, a[1] + rz * t) if 0 < t < 1 and 0 < u < 1 else None
+
+
+def join_bridges(nodes, edges):
+    """A bridge brought down to the ground meets the streets it used to pass
+    over: put a junction where they cross."""
+    work = [i for i, ed in enumerate(edges) if ed["bridge"]]
+    while work:
+        i = work.pop()
+        for j in range(len(edges)):
+            A, B = edges[i], edges[j]
+            if i == j or {A["a"], A["b"]} & {B["a"], B["b"]}:
+                continue
+            hit = next(((k, m, x) for k in range(len(A["pts"]) - 1) for m in range(len(B["pts"]) - 1)
+                        for x in [seg_cross(A["pts"][k], A["pts"][k + 1], B["pts"][m], B["pts"][m + 1])] if x), None)
+            if not hit:
+                continue
+            n = len(nodes)
+            nodes.append(list(hit[2]))
+            for ed, k in ((A, hit[0]), (B, hit[1])):
+                edges.append(dict(ed, a=n, pts=[list(hit[2])] + ed["pts"][k + 1:]))
+                ed["b"], ed["pts"] = n, ed["pts"][:k + 1] + [list(hit[2])]
+            work += [i, len(edges) - 2]
+            break
+
+
+def part_roads(nodes, edges):
+    """Slide roads that run side by side apart until their carriageways clear.
+
+    Halving the map halves the gap between the two sides of a dual road but
+    not their widths, so they would lie on top of each other. Each side of a
+    dual road takes its DUAL width; then every pair of parallel roads pushes
+    apart sideways, a little per pass, the smaller road giving way more. Roads
+    that share a junction part gradually from it."""
+    STEP = 4.0
+    P, T, S, E = [], [], [], []
+    first = []
+    for i, ed in enumerate(edges):
+        pts, L = ed["pts"], plen(ed["pts"])
+        n = max(2, int(L / STEP) + 1)
+        first.append(len(P))
+        k, acc = 0, 0.0
+        for j in range(n):
+            s = L * j / (n - 1)
+            while k < len(pts) - 2 and acc + math.dist(pts[k], pts[k + 1]) < s:
+                acc += math.dist(pts[k], pts[k + 1])
+                k += 1
+            seg = math.dist(pts[k], pts[k + 1]) or 1e-9
+            ux, uz = (pts[k + 1][0] - pts[k][0]) / seg, (pts[k + 1][1] - pts[k][1]) / seg
+            P.append((pts[k][0] + ux * (s - acc), pts[k][1] + uz * (s - acc)))
+            T.append((ux, uz))
+            S.append(s)
+            E.append(i)
+    first.append(len(P))
+    P0, T, S, E = np.array(P), np.array(T), np.array(S), np.array(E)
+    na = np.array([ed["a"] for ed in edges])
+    nb = np.array([ed["b"] for ed in edges])
+    LEN = np.array([plen(ed["pts"]) for ed in edges])
+    # candidate pairs: other roads within 24 m running the same line
+    grid = defaultdict(list)
+    for i, p in enumerate(P0):
+        grid[(int(p[0] // 24), int(p[1] // 24))].append(i)
+    I, J = [], []
+    for (cx, cz), here in sorted(grid.items()):
+        near = np.array([q for dx in (-1, 0, 1) for dz in (-1, 0, 1) for q in grid.get((cx + dx, cz + dz), ())])
+        for i in here:
+            d = P0[near] - P0[i]
+            ok = (E[near] != E[i]) & ((d ** 2).sum(1) < 576) & (np.abs((T[near] * T[i]).sum(1)) > 0.8)
+            I += [i] * int(ok.sum())
+            J += near[ok].tolist()
+    I, J = np.array(I), np.array(J)
+    # dual sides: one-way roads with an opposite one-way road beside them
+    oneway = np.array([ed["oneway"] for ed in edges])
+    opp = oneway[E[I]] & oneway[E[J]] & ((T[I] * T[J]).sum(1) < -0.8)
+    paired = np.zeros(len(P0), bool)
+    paired[I[opp]] = True
+    dual = np.zeros(len(edges), bool)
+    for i, ed in enumerate(edges):
+        if ed["oneway"] and ed["cls"] in DUAL and paired[first[i]:first[i + 1]].mean() > 0.4:
+            dual[i] = True
+            ed["w"], ed["lanes_way"] = DUAL[ed["cls"]]
+    w = np.array([ed["w"] for ed in edges])
+    rank = np.array([ROAD[ed["cls"]][2] for ed in edges], float)
+    gap = (w[E[I]] + w[E[J]]) * 0.5 + np.where(dual[E[I]] & dual[E[J]], MEDIAN, SPLIT_GAP)
+    # part gradually from a shared junction
+    for x, sx in ((na, S), (nb, LEN[E] - S)):
+        for y, sy in ((na, S), (nb, LEN[E] - S)):
+            same = x[E[I]] == y[E[J]]
+            gap = np.where(same, np.minimum(gap, gap * np.clip((np.minimum(sx[I], sy[J]) - 5.0) / 22.0, 0.0, 1.0)), gap)
+    share = (rank[E[I]] + 1.0) / (rank[E[I]] + rank[E[J]] + 2.0)
+    side0 = np.sign(T[I][:, 0] * (P0[J] - P0[I])[:, 1] - T[I][:, 1] * (P0[J] - P0[I])[:, 0])
+    normal = np.stack([-T[I][:, 1], T[I][:, 0]], 1)
+    D = np.zeros_like(P0)
+    ends = [[] for _ in nodes]
+    for i, ed in enumerate(edges):
+        ends[ed["a"]].append(first[i])
+        ends[ed["b"]].append(first[i + 1] - 1)
+    inner = np.ones(len(P0), bool)
+    for q in ends:
+        inner[q] = False
+    for _ in range(140):
+        d = P0[J] + D[J] - P0[I] - D[I]
+        along = np.abs((d * T[I]).sum(1))
+        lat = (d * normal).sum(1) * side0
+        need = np.where(along < STEP * 0.75, gap - lat, 0.0)
+        need = np.clip(need, 0.0, 2.0) * share * 0.5
+        # the strongest push from each side wins
+        push = np.zeros((2, len(P0)))
+        for k, sg in enumerate((1.0, -1.0)):
+            m = side0 == sg
+            np.maximum.at(push[k], I[m], need[m])
+        D += np.stack([-T[:, 1], T[:, 0]], 1) * (push[1] - push[0])[:, None]
+        for q in ends:
+            if q:
+                D[q] = D[q].mean(0)
+        # keep the shift smooth along each road
+        sm = D.copy()
+        sm[1:-1] = D[1:-1] * 0.5 + (D[:-2] + D[2:]) * 0.25
+        D = np.where(inner[:, None], sm, D)
+        far = np.hypot(D[:, 0], D[:, 1])
+        D *= (np.minimum(far, 14.0) / np.maximum(far, 1e-9))[:, None]
+    for i, ed in enumerate(edges):
+        a, b = first[i], first[i + 1]
+        if np.abs(D[a:b]).max() > 0.02:
+            pts = [tuple(p) for p in (P0[a:b] + D[a:b]).tolist()]
+            ed["pts"] = [[round(p[0], 2), round(p[1], 2)] for p in dp_simplify(smooth(pts, 1), 0.05)]
+    for n, q in enumerate(ends):
+        if q:
+            nodes[n] = [round(float(c), 2) for c in (P0[q[0]] + D[q[0]])]
+    for ed in edges:
+        ed["pts"][0], ed["pts"][-1] = list(nodes[ed["a"]]), list(nodes[ed["b"]])
 
 
 def place_buildings(a, edges, P):

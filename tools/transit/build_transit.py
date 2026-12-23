@@ -417,6 +417,8 @@ class Roads:
                 self.out[e["b"]].append((i, -1))
             self.touch[e["a"]].append(i)
             self.touch[e["b"]].append(i)
+            xs, zs = [p[0] for p in e["pts"]], [p[1] for p in e["pts"]]
+            e["x0"], e["x1"], e["z0"], e["z1"] = min(xs), max(xs), min(zs), max(zs)
 
     def length(self, e):
         return self.cum[e][-1]
@@ -430,9 +432,24 @@ class Roads:
     def frame(self, e, s):
         return point_at(self.edges[e]["pts"], self.cum[e], s)
 
+    def off_road(self, p, f, margin=0.6):
+        """Room for a shelter at p, along unit direction f: no carriageway under it."""
+        for k in (-2.6, 0.0, 2.6):
+            q = (p[0] + f[0] * k, p[1] + f[1] * k)
+            for ed in self.edges:
+                lim = ed["w"] * 0.5 + margin
+                if not (ed["x0"] - lim <= q[0] <= ed["x1"] + lim and ed["z0"] - lim <= q[1] <= ed["z1"] + lim):
+                    continue
+                for a, b in zip(ed["pts"], ed["pts"][1:]):
+                    dx, dz = b[0] - a[0], b[1] - a[1]
+                    t = max(0.0, min(1.0, ((q[0] - a[0]) * dx + (q[1] - a[1]) * dz) / (dx * dx + dz * dz or 1.0)))
+                    if math.dist(q, (a[0] + dx * t, a[1] + dz * t)) < lim:
+                        return False
+        return True
+
     def lanes(self, e):
         ed = self.edges[e]
-        return ed["lanes"] * (2 if ed["oneway"] else 1)
+        return ed.get("lanes_way", ed["lanes"] * (2 if ed["oneway"] else 1))
 
     def lane_w(self, e):
         ed = self.edges[e]
@@ -638,7 +655,7 @@ def build_routes(d, gr, R):
                     lw = R.lane_w(e)
                     off = lw * 0.5 + FOOT * 0.5
                     shelter = (p[0] + left[0] * off, p[1] + left[1] * off)
-                    if is_land(gr, *shelter) and ground_at(gr, *shelter) != CLASSES["rail"]:
+                    if R.off_road(shelter, f) and is_land(gr, *shelter) and ground_at(gr, *shelter) != CLASSES["rail"]:
                         i = find_or_add((round(shelter[0], 2), round(shelter[1], 2)),
                                         [round(-left[0], 3), round(-left[1], 3)], [round(f[0], 3), round(f[1], 3)],
                                         terminal, number)
@@ -654,7 +671,7 @@ def build_routes(d, gr, R):
                 left = (f[1], -f[0])
                 off = R.lane_w(e) * 0.5 + FOOT * 0.5
                 shelter = (p[0] + left[0] * off, p[1] + left[1] * off)
-                if is_land(gr, *shelter):
+                if R.off_road(shelter, f) and is_land(gr, *shelter):
                     i = find_or_add((round(shelter[0], 2), round(shelter[1], 2)), [round(-left[0], 3), round(-left[1], 3)],
                                     [round(f[0], 3), round(f[1], 3)], b, number)
                     stop_list.append([i, round(s, 1)])

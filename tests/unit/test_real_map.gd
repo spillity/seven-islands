@@ -148,3 +148,48 @@ func test_footpaths_never_cover_another_road():
 			var q := p + out * (half + w)
 			assert_false(map.on_other_road(q.x, q.z, e), "footpath of road %d on another road" % e)
 	assert_gt(checked, 20, "close road pairs exist")
+
+
+func test_side_by_side_roads_do_not_overlap():
+	# sampled mid-edge, away from the junctions where roads really do meet
+	var over := 0
+	var n := 0
+	for e in map.edge_count():
+		var L := map.edge_length(e)
+		if L < 70.0:
+			continue
+		for t: float in [0.45, 0.5, 0.55]:
+			var fr := map.edge_frame(e, L * t)
+			for side: float in [-1.0, 1.0]:
+				n += 1
+				var q: Vector2 = fr[0] + Vector2(-fr[1].y, fr[1].x) * side * (map.e_w[e] * 0.5 - 0.3)
+				if map.on_other_road(q.x, q.y, e):
+					over += 1
+	assert_gt(n, 1000)
+	assert_lt(float(over) / n, 0.02, "%d of %d kerb points lie on another road" % [over, n])
+
+
+func test_carts_stalls_and_crates_stay_off_the_road():
+	var seen := 0
+	for id in ["sea_curve", "marine_drive_mid", "kalbadevi", "colaba_causeway", "mills", "grant_road"]:
+		var p := Places.pos(id) if Places.has(id) else map.anchor_on_street(id)
+		var c := Vector2i(int(p.x / MapData.CELL), int(p.z / MapData.CELL))
+		var o := CityCell.origin(c)
+		var mb := func() -> Array[MeshBuilder]:
+			return [MeshBuilder.new(), MeshBuilder.new(), MeshBuilder.new(), MeshBuilder.new()] as Array[MeshBuilder]
+		var st := StreetLife.build_streets(c, o, mb.call(), mb.call(), mb.call(), mb.call(), MeshBuilder.new(), [], [] as Array[Vector3])
+		for q: Vector3 in st.spots:
+			seen += 1
+			assert_true(map.off_road(q, 0.4), "%s: something stands in the road at %s" % [id, q])
+			assert_false(map.near_rail(q, 4.5), "%s: something stands on the track at %s" % [id, q])
+	assert_gt(seen, 40)
+
+
+func test_railway_can_be_crossed_at_girgaon():
+	var a := map.node_near(map.anchor("girgaon_chawls"))
+	var best := INF
+	for b in map.nodes_near(map.anchor("chowpatty"), 150.0, 8):
+		var r := map.route(a, b)
+		if not r.is_empty():
+			best = minf(best, map.route_length(r))
+	assert_lt(best, 1200.0, "Girgaon to the beach over the Charni Road bridges")

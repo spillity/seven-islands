@@ -772,7 +772,8 @@ func _spot_ok(p: Vector3) -> bool:
 	if p == Vector3.ZERO or p.y < -1.0:
 		return false
 	var map := MapData.get_map()
-	return map.in_map(p, 160.0) and map.is_land_at(p) and map.district_open(p, state.month())
+	# a map update can put a new building where an old save stood
+	return map.in_map(p, 160.0) and map.is_land_at(p) and map.district_open(p, state.month()) and not map.in_building(p)
 
 
 var _rescue_t := 0.0

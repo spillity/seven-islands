@@ -7,6 +7,7 @@ extends Node
 ## appearing in plain view. `--glitch-spots=N`, `--glitch-secs=N`.
 ## With `--shots-out=DIR` it saves a street picture at each place instead;
 ## `--glitch-from=N` starts at the Nth, to split the work over processes.
+## Place 7 is Kalbadevi and place 8 Bhendi Bazaar, the heaviest streets.
 
 const SHOW := 4                 ## examples printed per kind of glitch
 
@@ -22,6 +23,9 @@ var _shown := {}
 var _was := {}
 var _rescued := false
 var _samples := 0
+var _frames := 0
+var _since := 0
+var _slowest := 0
 
 
 func _init(g: Node) -> void:
@@ -43,8 +47,16 @@ func _ready() -> void:
 	var map := MapData.get_map()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 11
-	for id in ["tapri", "chowpatty", "sea_flat", "fort_fountain", "colaba_causeway", "nariman_point", "mills"]:
+	var best := 0.0
+	for id in ["tapri", "chowpatty", "sea_flat", "fort_fountain", "colaba_causeway", "nariman_point", "mills", "kalbadevi"]:
 		_places.append(Places.pos(id))
+	for e in map.edge_count():           # and the longest street of the densest area
+		var mid := map.edge_point(e, map.edge_length(e) * 0.5)
+		if map.area_id(mid.x, mid.z) == "bhendi_bazaar" and map.e_rank[e] <= 2 and map.edge_length(e) > best:
+			best = map.edge_length(e)
+			if _places.size() > 8:
+				_places.pop_back()
+			_places.append(mid)
 	while _places.size() < spots:
 		var e := rng.randi() % map.edge_count()
 		var p := map.edge_point(e, map.edge_length(e) * 0.5)
@@ -61,11 +73,24 @@ func _note(kind: String, what: String) -> void:
 		print("GLITCH %-26s %s" % [kind, what])
 
 
+## Frame rate at each place, once it has settled (only means much in a window).
+func _process(delta: float) -> void:
+	if _i < 0 or _t > secs:
+		_frames = 0
+		_slowest = 0
+		_since = Time.get_ticks_usec()
+		return
+	_frames += 1
+	_slowest = maxi(_slowest, int(delta * 1000.0))
+
+
 func _physics_process(delta: float) -> void:
 	_t -= delta
 	if game.dialogue.is_open():
 		game.dialogue.advance()
 	if _t <= 0.0:
+		if _i >= 0 and _frames > 1:
+			print("GLITCH FPS %d %.0f average, slowest frame %d ms" % [_i, _frames * 1e6 / maxf(1.0, Time.get_ticks_usec() - _since), _slowest])
 		if shots != "" and _samples > 0:
 			DirAccess.make_dir_recursive_absolute(shots)
 			game.get_viewport().get_texture().get_image().save_png("%s/%02d.png" % [shots, _i])

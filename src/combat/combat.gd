@@ -349,7 +349,7 @@ func _apply_hit(info: Dictionary, dir: Vector3, dist: float, gun: String) -> voi
 	var bone := ""
 	if info.has("crowd"):
 		var cw: Dictionary = info.crowd
-		v = _promote(cw.xf, world.crowd.variant_of(cw.i))
+		v = _promote(cw.xf, world.crowd.outfit_of(cw.i))
 		world.crowd.remove_walker(cw.i)
 	else:
 		var col: Object = info.collider
@@ -363,7 +363,7 @@ func _apply_hit(info: Dictionary, dir: Vector3, dist: float, gun: String) -> voi
 			bone = (col as PhysicalBone3D).bone_name
 		elif col is Npc:
 			var npc: Npc = col
-			v = _promote(npc.global_transform, npc.get_meta("variant", npc.get_index()))
+			v = _promote(npc.global_transform, npc.body.outfit_worn)
 			world.npcs.retire_npc(npc)
 	if v == null:
 		fx.dust(info.pos)
@@ -414,17 +414,17 @@ func _bone_for(part: String, at: Vector3, v: Victim) -> String:
 
 
 ## A pooled Victim standing where `xf` is, with that person's look.
-func _promote(xf: Transform3D, variant: int) -> Victim:
-	var v := _free_victim(variant)
+func _promote(xf: Transform3D, who: Dictionary) -> Victim:
+	var v := _free_victim(who)
 	# a walker's transform faces -Z down the footpath; keep only the yaw
 	v.spawn(xf)
 	return v
 
 
-func _free_victim(variant: int) -> Victim:
+func _free_victim(who: Dictionary) -> Victim:
 	var pick: Victim = null
 	for v in pool:
-		if not v.in_use and v.variant == variant:
+		if not v.in_use and v.body.body_type == Humanoid.body_of(who):
 			pick = v
 			break
 	if pick == null:
@@ -441,11 +441,7 @@ func _free_victim(variant: int) -> Victim:
 				best = score
 				pick = v
 		pick.retire()
-	if pick.variant != variant:
-		# swap the body to the walker's look (same rig, different mesh)
-		var mi: MeshInstance3D = pick.body.skeleton.get_node("Body")
-		mi.mesh = Humanoid._meshes[variant % Humanoid.VARIANTS]
-		pick.variant = variant
+	pick.body.wear(who)
 	return pick
 
 
@@ -471,7 +467,7 @@ func punch() -> void:
 			to.y = 0.0
 			if npc.visible and to.length() < best_d and to.normalized().dot(fwd) > 0.3:
 				best_d = to.length()
-				best = _promote(npc.global_transform, npc.get_meta("variant", npc.get_index()))
+				best = _promote(npc.global_transform, npc.body.outfit_worn)
 				world.npcs.retire_npc(npc)
 	if best == null:
 		_sfx("whoosh", p)
@@ -504,13 +500,13 @@ func run_over(v: Vehicle, mine: bool) -> int:
 	for npc: Npc in world.npcs.npcs:
 		if npc.visible and v.covers(npc.global_position):
 			var xf := npc.global_transform
-			var who: int = npc.get_meta("variant", npc.get_index())
+			var who: Dictionary = npc.body.outfit_worn
 			world.npcs.retire_npc(npc)
 			hit_now.append(_promote(xf, who))
 	for i: int in world.crowd.near(v.global_position, 7.0):
 		var xf: Transform3D = world.crowd.walker_xf(i)
 		if v.covers(xf.origin, 0.15):
-			hit_now.append(_promote(xf, world.crowd.variant_of(i)))
+			hit_now.append(_promote(xf, world.crowd.outfit_of(i)))
 			world.crowd.remove_walker(i)
 	for w in pool + hostiles:
 		if w.in_use and w.is_alive() and not (w in hit_now) and v.covers(w.global_position, 0.1):
@@ -736,7 +732,8 @@ func spawn_hostile(kind: String, pos: Vector3, gun := "") -> Victim:
 
 ## The khaki uniform.
 static func cop_outfit(i: int) -> Dictionary:
-	var o := Humanoid.outfit(Humanoid.SKINS[i % Humanoid.SKINS.size()], Color(0.66, 0.56, 0.38), Color(0.62, 0.52, 0.36), {"cap": true})
+	var o := Humanoid.outfit(Humanoid.SKINS[i % Humanoid.SKINS.size()], Color(0.66, 0.56, 0.38), Color(0.62, 0.52, 0.36),
+		{"look": ["constable", "shinde", "male.guard"][i % 3]})
 	o["cols"][4] = Color(0.12, 0.09, 0.07)
 	o["cols"][5] = Color(0.66, 0.56, 0.38)
 	return o
@@ -746,14 +743,14 @@ func _hostile_outfit(kind: String, i: int) -> Dictionary:
 	var skin: Color = Humanoid.SKINS[i % Humanoid.SKINS.size()]
 	match kind:
 		"cop", "constable":
-			return cop_outfit(i % 2)
+			return cop_outfit(i)
 		"encounter":
 			return Humanoid.outfit(skin, [Color(0.2, 0.22, 0.26), Color(0.36, 0.3, 0.26), Color(0.9, 0.9, 0.88)][i % 3],
-				Color(0.18, 0.2, 0.28), {"bottom_tile": "denim", "body": "male_strong"})
+				Color(0.18, 0.2, 0.28), {"look": ["male.local", "raju", "male_heavy.uncle"][i % 3]})
 	# goons: vests, loud shirts, a lungi or two
 	var tops := [Color(0.85, 0.84, 0.8), Color(0.55, 0.12, 0.14), Color(0.2, 0.35, 0.3), Color(0.72, 0.5, 0.2)]
 	var o := Humanoid.outfit(skin, tops[i % tops.size()], [Color(0.2, 0.2, 0.22), Color(0.36, 0.3, 0.42)][i % 2],
-		{"body": ["male_strong", "male", "male_heavy", "male_thin"][i % 4], "bottom_tile": "plaid" if i % 3 == 0 else "cloth"})
+		{"look": ["dhobi", "male.local", "male_heavy.shopkeeper", "male_thin.lad"][i % 4]})
 	return o
 
 
@@ -1006,7 +1003,7 @@ func _refresh_lobo() -> void:
 	var on: bool = world.state.flags.has("met_lobo")
 	if on and _lobo == null:
 		var o := Humanoid.outfit(Color(0.5, 0.37, 0.3), Color(0.24, 0.3, 0.42), Color(0.86, 0.84, 0.78),
-			{"face": "face_mo", "kurta": true, "hem": 0.15, "body": "male_heavy", "detail": "full", "idle": "idle_cross"})
+			{"look": "male_heavy.trader", "idle": "idle_cross"})
 		_lobo = Humanoid.create(0, o)
 		_lobo.name = "Lobo"
 		add_child(_lobo)

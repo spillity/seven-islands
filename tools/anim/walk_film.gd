@@ -69,9 +69,8 @@ func _build() -> void:
 				var rng := RandomNumberGenerator.new()
 				rng.seed = 40 + i
 				var spec := Humanoid.street_outfit(i, rng)
-				var fem: bool = str(rows[i][0]).begins_with("female")
-				spec.merge({"body": rows[i][0], "walk": rows[i][1], "prop": Gait.style(rows[i][1]).prop, "backpack": false, "tote": false,
-					"kurta": fem, "hem": 0.5, "face": "face_f" if fem else "face_m", "cap": false, "bun": fem, "braid": false}, true)
+				spec.erase("look")
+				spec.merge({"body": rows[i][0], "walk": rows[i][1], "prop": Gait.style(rows[i][1]).prop}, true)
 				var h := Humanoid.create(0, spec)
 				h.set_shadows(true)
 				_root.add_child(h)

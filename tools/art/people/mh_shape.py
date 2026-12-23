@@ -13,7 +13,7 @@ import sys
 import numpy as np
 
 # ethnic blend for the macro targets (MakeHuman's three ethnic sliders)
-ETHNIC = {"caucasian": 0.5, "african": 0.3, "asian": 0.2}
+ETHNIC = {"caucasian": 0.78, "african": 0.06, "asian": 0.16}
 # Body types: sex, age (0 young ~25, 1 MakeHuman "old" ~90), weight, muscle and
 # height in -1..1 (MakeHuman's height targets are strong: keep it small). Variety in build is most of what makes a street read as people.
 BODIES = {
@@ -139,6 +139,8 @@ def main():
     mh, out = sys.argv[1], sys.argv[2]
     os.makedirs(out, exist_ok=True)
     for body, spec in BODIES.items():
+        if len(sys.argv) > 3 and body not in sys.argv[3:]:
+            continue
         v, faces, groups, joints = shape(mh, spec)
         v = to_godot(v)
         jn = {k: to_godot(p) for k, p in joints.items()}

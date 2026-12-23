@@ -1,9 +1,6 @@
 extends GutTest
 ## Realism pass: people detail per tier, skin masks, vehicle look, street kits.
 
-const BODIES := ["male", "male_thin", "male_heavy", "male_strong", "male_old", "female", "female_heavy", "female_old"]
-
-
 func _tris(m: Mesh) -> int:
 	var n := 0
 	for s in m.get_surface_count():
@@ -12,54 +9,46 @@ func _tris(m: Mesh) -> int:
 	return n
 
 
-func test_every_body_has_all_four_detail_levels_with_skin_uvs():
-	for b in BODIES:
-		for lvl in ["_hd", "", "_lite", "_crowd"]:
-			var path := "res://art/people/%s%s.json" % [b, lvl]
-			assert_true(FileAccess.file_exists(path), path)
-		var hd := PeopleMesh.data(b, "_hd")
-		assert_true(hd.parts.body.has("uvs"), "%s hd body carries MakeHuman UVs" % b)
-		assert_true(hd.parts.body.has("smooth"), "%s hd body carries the cloth drape copy" % b)
-		assert_eq(hd.parts.body.uvs.size(), hd.parts.body.verts.size())
-	assert_true(FileAccess.file_exists("res://art/people/skin_masks.png"))
+func test_every_look_has_three_levels_on_its_body():
+	var looks := {}
+	for who: String in PeopleLooks.STORY:
+		looks[PeopleLooks.STORY[who]] = true
+	for body: String in Wardrobe.OUTFITS:
+		for o: Dictionary in Wardrobe.of(body):
+			looks["%s.%s" % [body, o.id]] = true
+	for look: String in looks:
+		var near := PeopleLooks.mesh(look)
+		var mid := PeopleLooks.mesh(look, "_mid")
+		var far := PeopleLooks.mesh(look, "_far")
+		assert_between(_tris(near), 9000, 21000, look)
+		assert_lt(_tris(mid), 4600, look)
+		assert_lt(_tris(far), 1100, look)
+		# walks, seats and the crowd's poses are made for a body: every look must share its joints
+		var body := PeopleLooks.body_of(look)
+		var joints := Humanoid.rest_heads(body)
+		for m: ArrayMesh in [near, mid, far]:
+			assert_eq(str(m.get_meta("body")), body, look)
+			var h: Array = m.get_meta("heads")
+			for i in joints.size():
+				assert_almost_eq((h[i] as Vector3).distance_to(joints[i]), 0.0, 0.0015, "%s bone %d" % [look, i])
 
 
-func test_detail_level_follows_the_tier():
-	assert_eq(PeopleMesh.level_for("full"), "_hd" if PeopleMesh.tier() == "pc" else "")
-	assert_eq(PeopleMesh.level_for("crowd"), "_crowd", "baked city people stay light")
-	assert_eq(PeopleMesh.level_for("crowd", {"crowd_masks": true}), "" if PeopleMesh.tier() == "pc" else "_crowd")
+func test_people_are_dyed_per_person_and_not_rebuilt():
+	var a := Humanoid.create(0)
+	var b := Humanoid.create(0, Humanoid.recoloured(0, RandomNumberGenerator.new()))
+	add_child_autofree(a)
+	add_child_autofree(b)
+	var ma: MeshInstance3D = a.skeleton.get_node("Body")
+	var mb: MeshInstance3D = b.skeleton.get_node("Body")
+	assert_same(ma.mesh, mb.mesh, "same look, same mesh")
+	assert_eq(ma.material_override.resource_name, "people")
+	assert_eq(mb.get_instance_shader_parameter("dye_top"), b.outfit_worn.cols[1])
 
 
-func test_pc_hero_is_much_denser_than_the_phone_hero_but_in_budget():
-	var o := Humanoid.adi_outfit()
-	var hd := PeopleMesh.data("male", "_hd")
-	var phone := PeopleMesh.data("male", "")
-	assert_gt(hd.parts.body.tris.size(), phone.parts.body.tris.size() * 4)
-	# plan budgets: hero 60k triangles on PC, 20k on phones
-	if PeopleMesh.tier() == "pc":
-		var m := PeopleMesh.build("male", o)
-		assert_lt(_tris(m), 60000, "PC hero under 60k triangles")
-	assert_lt(phone.parts.body.tris.size() + phone.parts.hair.tris.size() * 2 + 1000, 20000, "phone hero under 20k")
-
-
-func test_people_mesh_carries_skin_channels_and_the_people_material():
-	var m := PeopleMesh.build("female", Humanoid.friend_outfit())
-	var a := m.surface_get_arrays(0)
-	assert_not_null(a[Mesh.ARRAY_CUSTOM0], "MakeHuman UV + kind")
-	assert_not_null(a[Mesh.ARRAY_CUSTOM1], "hair colour + beard")
-	assert_eq(m.surface_get_material(0).resource_name, "people")
-	# some vertices are skin (kind 1), some hair (3), some eye (2)
-	var c0: PackedFloat32Array = a[Mesh.ARRAY_CUSTOM0]
-	var kinds := {}
-	for i in range(2, c0.size(), 4):
-		kinds[int(round(c0[i]))] = true
-	for k in [0, 1, 2, 3]:
-		assert_true(kinds.has(k), "kind %d present" % k)
-
-
-func test_crowd_mesh_still_builds_with_tints():
-	var m := Crowd.build_mesh("male")
-	assert_gt(_tris(m), 100)
+func test_story_people_wear_their_own_look():
+	for who: String in PeopleLooks.STORY:
+		var o := Humanoid.adi_outfit() if who == "Adi" else SceneCast.outfit(who)
+		assert_eq(PeopleLooks.look_of(o), PeopleLooks.STORY[who], who)
 
 
 func test_vehicle_shaders_expose_wear_per_instance():

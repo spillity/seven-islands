@@ -199,6 +199,6 @@ func test_cells_say_where_the_shops_and_carts_are():
 
 
 func test_crowd_styles_fit_the_shader():
-	for b: Array in Crowd.BODIES:
-		assert_lt(Crowd.styles_of(b[0]).size(), 32, "the shader packs two rows as a + 32 b")
+	for b: String in Crowd.BODIES:
+		assert_lt(Crowd.styles_of(b).size(), 32, "the shader packs two rows as a + 32 b")
 	assert_lt(Gait.PROPS.size(), 16)

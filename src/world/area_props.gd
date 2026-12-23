@@ -9,8 +9,8 @@ extends RefCounted
 const TREES := ["rain", "palm", "peepal", "gulmohar"]
 const STALLS := ["bazaar", "bazaar_bags", "books", "electronics", "flowers", "utensils", "cloth", "sandwich", "vegetables", "bhel", "vada_pav", "chai"]
 
-const BARK := Color(0.82, 0.74, 0.66)
-const PALM_BARK := Color(0.74, 0.68, 0.58)
+const BARK := Color(0.50, 0.48, 0.47)
+const PALM_BARK := Color(0.56, 0.54, 0.50)
 const BAMBOO := Color(0.74, 0.60, 0.34)
 const STEEL := Color(0.45, 0.48, 0.50)
 const PLANK := Color(0.52, 0.37, 0.23)

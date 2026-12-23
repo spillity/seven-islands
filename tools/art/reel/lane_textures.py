@@ -78,6 +78,18 @@ def facade(spec):
     return mix(im, rgb(64, 45, 36), gaussian_filter(m.astype(np.float32), 1.0) * .90)
 
 
+def weather():
+    """The facade's marks on a tile of their own, for every wall in the city
+    (12 m across). R black mould, G how clean or worn the lime is, B rain runs."""
+    s = 1024
+    g = grain(s, s, 14, s * s // 160, (8, 40), 0.5)
+    m = np.clip((noise(s, s, (7, 18), 5, 5, .65) * 2.7 - 1.62) * 1.7, 0, 1) * (.55 + .45 * noise(s, s, (40, 100), 6))
+    p = np.clip(noise(s, s, (8, 13), 9, 5, 0.65) * 3.4 - 2.2, 0, 1) * 0.6 * (0.55 + 0.9 * g)
+    lime = 0.5 + (noise(s, s, (4, 5), 1) - 0.5) * 0.5 + (noise(s, s, (40, 40), 3) - 0.5) * 0.3 + (g - 0.5) * 0.4
+    runs = noise(s, s, (3, 150), 21, 2) * 1.6 - 0.75 + (noise(s, s, (4, 12), 22, 3) - 0.5) * 1.3
+    return np.stack([np.clip(np.maximum(m, p), 0, 1), np.clip(lime, 0, 1), np.clip(runs, 0, 1)], -1)
+
+
 def windows():
     """4 x 2 atlas: wooden shutter pair, casement with curtain, dark grille,
     balcony door, half-open shutter, louvre, AC front, tube-lit room."""
@@ -294,7 +306,7 @@ def main():
     out = os.path.join(sys.argv[1], "art", "lane")
     os.makedirs(out, exist_ok=True)
     from lane_plan import facade_spec
-    jobs = {"strokes": strokes, "facade": lambda: facade(facade_spec()), "windows": windows, "tarp": tarp, "steel": steel,
+    jobs = {"strokes": strokes, "facade": lambda: facade(facade_spec()), "windows": windows, "weather": weather, "tarp": tarp, "steel": steel,
             "tar": lambda: ground("tar"), "paving": lambda: ground("paving"), "kerb": kerb, "wood": wood, "boards": boards,
             "roofsheet": roofsheet, "cloth": lambda: cloth("plain"), "denim": lambda: cloth("denim"), "plaid": lambda: cloth("plaid")}
     only = sys.argv[2:]

@@ -7,6 +7,7 @@ uniform sampler2D atlas : source_color, filter_linear_mipmap, repeat_disable;
 uniform sampler2D strokes : filter_linear_mipmap, repeat_enable, hint_default_white;
 uniform float dab = 0.26;            // strength of the brush dabs
 uniform float dab_scale = 0.55;      // dab tiles per metre
+uniform sampler2D weather : filter_linear_mipmap, repeat_enable;   // art/lane/weather.png
 uniform float grime = 0.0;           // monsoon mould and rain marks on walls
 uniform float grid = 16.0;
 uniform float max_lod = 2.0;
@@ -77,16 +78,20 @@ vec3 dabs(vec3 base) {
 		// trodden, oily patches on the ground
 		float g = texture(strokes, p * 0.05 + 0.13).r * 0.6 + texture(strokes, p * 0.17).g * 0.45;
 		base *= mix(vec3(1.0), vec3(0.80, 0.76, 0.80), smoothstep(0.46, 0.74, g) * grime);
-		base = mix(base, vec3(dot(base, vec3(0.33))) * vec3(1.03, 0.98, 1.05), 0.22 * grime);   // mauve grey
+		base = mix(base, vec3(dot(base, vec3(0.33))) * vec3(0.94, 0.88, 0.98), 0.55 * grime);   // mauve grey
 	}
 	if (grime > 0.001 && an.y < 0.5) {
 		// limewash keeps its colour in the evening sun
-		base = max(mix(vec3(dot(base, vec3(0.3, 0.6, 0.1))), base, 1.0 + 0.45 * grime), vec3(0.0)) * 1.05;
-		// big soft patches, and marks drawn out by the rain
-		float m = texture(strokes, p * 0.045 + 0.37).r * 0.6 + texture(strokes, p * vec2(0.21, 0.035)).g * 0.55;
-		float st = texture(strokes, p * vec2(0.42, 0.030) + 0.11).r;
-		float d = smoothstep(0.58, 0.84, m) * 0.8 + smoothstep(0.58, 0.78, st) * 0.72;
-		base = mix(base, base * vec3(0.40, 0.33, 0.31), clamp(d * grime, 0.0, 0.85));
+		base = max(mix(vec3(dot(base, vec3(0.3, 0.6, 0.1))), base, 1.0 + 0.5 * grime), vec3(0.0));
+		// the painted lane's own mould, worn lime and rain runs; a second, wider
+		// reading of the mould keeps the tile from repeating down a street
+		vec3 w = texture(weather, p * vec2(1.0, -1.0) / 12.0).rgb;
+		float wide = texture(weather, p * vec2(1.0, -1.0) / 41.0 + 0.31).g;
+		base *= mix(0.86, 1.36, w.g);
+		float d = w.r * smoothstep(0.25, 0.62, wide) + w.b * 0.30;
+		// towers and glass are newer than the monsoon
+		d *= mix(1.0, 0.25, smoothstep(24.0, 34.0, v_obj.y)) * (1.0 - smoothstep(0.0, 0.12, base.b - base.r));
+		base = mix(base, dot(base, vec3(0.33)) * vec3(0.36, 0.25, 0.20), clamp(d * grime * 1.35, 0.0, 0.9));
 	}
 	return base * clamp(1.0 + ((s.r - 0.5) * 0.7 + (s.g - 0.5) * 0.3) * dab * 1.5, 0.3, 1.9);
 }

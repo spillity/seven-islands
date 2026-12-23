@@ -703,6 +703,7 @@ for y in (6, 20):
 for x in (0, 16):
     d.rectangle([x, 0, x + 1, 31], fill=(196, 192, 184, 255))
 place("podium", im)
+
 # cutouts: deco railing with a wave, palm frond, carved timber eave board
 im = Image.new("RGBA", (T, T), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
 d.rectangle([0, 1, 31, 3], fill=(235, 233, 226, 255)); d.rectangle([0, 28, 31, 30], fill=(235, 233, 226, 255))
@@ -759,6 +760,82 @@ sunk("win_slide", ("rect", [3, 4, 28, 27]))
 sunk("ribbon", ("rect", [0, 9, 31, 22]))
 sunk("flats", ("rect", [2, 5, 17, 18]), ("rect", [21, 9, 29, 21]))
 sunk("podium", ("rect", [2, 6, 15, 13]), ("rect", [18, 6, 31, 13]), ("rect", [2, 20, 15, 27]), ("rect", [18, 20, 31, 27]))
+
+# ---- goods on the stands in front of shops, two tiles wide
+def goods(name, draw):
+    im = Image.new("RGB", (T * 2, T), (52, 44, 40))
+    draw(ImageDraw.Draw(im), np.random.default_rng(len(name) * 7 + ord(name[-1])))
+    place(name, im.convert("RGBA"), 2, 1)
+
+
+def lit(c, k):
+    return tuple(int(max(0, min(255, v * k))) for v in c)
+
+
+def g_fruit(d, r):
+    cols = [(226, 128, 30), (196, 40, 34), (92, 140, 44), (230, 186, 48), (120, 44, 74), (210, 96, 40)]
+    for row in range(2):
+        for k in range(4):
+            c = cols[(k + row * 3) % 6]
+            x0, y0 = k * 16 + 1, row * 16 + 1
+            d.rectangle([x0, y0, x0 + 13, y0 + 13], fill=lit(c, 0.55))
+            for yy in range(3):
+                for xx in range(3):
+                    x, y = x0 + xx * 5 + (yy % 2) - 1, y0 + yy * 4 + 1
+                    d.ellipse([x, y, x + 4, y + 4], fill=lit(c, 0.82 + 0.2 * r.random()))
+                    d.point([x + 1, y + 1], fill=lit(c, 1.35))
+
+
+def g_tins(d, r):
+    cols = [(206, 52, 40), (238, 196, 60), (44, 96, 160), (232, 224, 206), (50, 128, 84), (222, 120, 40)]
+    for row in range(4):
+        x = 0
+        while x < 64:
+            w = int(r.integers(4, 8))
+            c = cols[int(r.integers(6))]
+            d.rectangle([x, row * 8, x + w - 2, row * 8 + 6], fill=lit(c, 0.9))
+            d.line([x, row * 8, x + w - 2, row * 8], fill=lit(c, 1.25))
+            d.line([x + 1, row * 8 + 3, x + w - 3, row * 8 + 3], fill=lit((236, 226, 200), 0.95))
+            x += w
+
+
+def g_cloth(d, r):
+    cols = [(190, 40, 66), (232, 158, 44), (46, 112, 128), (228, 214, 190), (116, 52, 120), (58, 128, 74), (214, 92, 116)]
+    for k in range(6):
+        x = k * 11
+        for y in range(0, 32, 4):
+            c = cols[int(r.integers(7))]
+            d.rectangle([x, y, x + 9, y + 3], fill=c)
+            d.line([x, y + 3, x + 9, y + 3], fill=lit(c, 0.6))
+            d.line([x, y, x + 9, y], fill=lit(c, 1.2))
+
+
+def g_steel(d, r):
+    for row in range(2):
+        for k in range(5):
+            x, y = k * 13, row * 16 + 2
+            c = (168, 172, 178) if (k + row) % 3 else (190, 134, 74)
+            d.ellipse([x, y, x + 11, y + 12], fill=lit(c, 0.62))
+            d.ellipse([x + 1, y, x + 10, y + 6], fill=lit(c, 1.15))
+            d.ellipse([x + 3, y + 1, x + 8, y + 4], fill=lit(c, 0.4))
+
+
+def g_sacks(d, r):
+    cols = [(226, 190, 120), (196, 88, 40), (238, 222, 180), (150, 98, 50), (214, 160, 50)]
+    for row in range(2):
+        for k in range(4):
+            c = cols[(k * 2 + row) % 5]
+            x, y = k * 16, row * 16
+            d.rectangle([x, y, x + 14, y + 14], fill=(188, 166, 126))
+            d.ellipse([x + 1, y + 1, x + 13, y + 13], fill=lit(c, 0.72))
+            d.ellipse([x + 3, y + 1, x + 11, y + 8], fill=c)
+
+
+goods("goods_fruit", g_fruit)
+goods("goods_tins", g_tins)
+goods("goods_cloth", g_cloth)
+goods("goods_steel", g_steel)
+goods("goods_sacks", g_sacks)
 
 atlas.save(os.path.join(ROOT, "art", "city_atlas.png"))
 lines = [

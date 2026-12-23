@@ -25,7 +25,7 @@ const STYLE_NAMES := ["chawl", "art_deco", "colonial", "shop_house", "mill", "to
 	"theatre", "twin_towers", "cottage_lane", "chawl_block", "koli_house", "sea_fort", "ribbed_tower", "plaster_chawl"]
 const SKYLINE_STYLES := ["twin_towers", "ribbed_tower"]   ## seen from across the city, see LandmarkLayer
 const LIFE_PER_BUILDING := 5    ## most baked people one building gets
-const LIFE_PER_CELL := 133     ## most baked people on the buildings of one cell
+const LIFE_PER_CELL := 124     ## most baked people on the buildings of one cell
 
 static var _ground_style := {
 	MapData.G.LAND: ["dust", 3.0, Color(0.74, 0.68, 0.62)], MapData.G.ROAD: ["dust", 3.0, Color(0.74, 0.68, 0.62)],

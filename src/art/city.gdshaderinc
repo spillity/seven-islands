@@ -27,15 +27,43 @@ void vertex() {
 }
 #endif
 
-vec4 atlas_sample(vec2 uv) {
+float atlas_lod(vec2 uv) {
 	vec2 texel = uv * v_tile.zw * texel_per_tile;
 	vec2 dx = dFdx(texel);
 	vec2 dy = dFdy(texel);
-	float lod = clamp(0.5 * log2(max(dot(dx, dx), dot(dy, dy))), 0.0, max_lod);
+	return clamp(0.5 * log2(max(dot(dx, dx), dot(dy, dy))), 0.0, max_lod);
+}
+
+vec4 atlas_at(vec2 uv, float lod) {
 	// half a texel of this mip inside the edge, or the next tile shows as a line
 	vec2 edge = 0.5 * exp2(ceil(lod)) / (texel_per_tile * v_tile.zw);
 	vec2 auv = (v_tile.xy + clamp(fract(uv), edge, 1.0 - edge) * v_tile.zw) / grid;
 	return textureLod(atlas, auv, lod);
+}
+
+vec4 atlas_sample(vec2 uv) {
+	return atlas_at(uv, atlas_lod(uv));
+}
+
+// How far the sight line slides across the tile (in repeats) for each metre it
+// goes in behind the face; per_m is repeats for a metre along u and v. Both are
+// zero where the face is seen too edge-on. `p` is the view position, n the normal.
+vec2 sight_slide(vec3 p, vec3 n, vec2 uv, out vec2 per_m) {
+	vec3 px = dFdx(p);
+	vec3 py = dFdy(p);
+	vec2 ux = dFdx(uv);
+	vec2 uy = dFdy(uv);
+	float det = ux.x * uy.y - uy.x * ux.y;
+	per_m = vec2(0.0);
+	float facing = -dot(n, normalize(p));
+	if (abs(det) < 1e-12 || facing < 0.08) {
+		return vec2(0.0);
+	}
+	vec3 t = (px * uy.y - py * ux.y) / det;
+	vec3 b = (py * ux.x - px * uy.x) / det;
+	per_m = vec2(1.0 / length(t), 1.0 / length(b));
+	vec3 v = normalize(p) / facing;
+	return vec2(dot(v, t) / dot(t, t), dot(v, b) / dot(b, b));
 }
 
 #ifndef ATLAS_OWN_VERTEX

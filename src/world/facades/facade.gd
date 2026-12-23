@@ -79,6 +79,10 @@ func bay_x(i: int) -> float:
 	return -w * 0.5 + (i + 0.5) * bay_w
 
 
+func chance_at(key: String, pick: int) -> bool:
+	return float(pick % 97) / 97.0 < float(ar.get(key, 0.0))
+
+
 func chance(key: String) -> bool:
 	return rng.randf() < float(ar[key])
 
@@ -105,6 +109,18 @@ func dress_sides(top: float) -> void:
 		_side_wall(1.0, top)
 
 
+## Washing on a rod out of a side window: cloths hang from it along the wall.
+func _side_washing(x: float, side: float, z: float, y: float, pick: int) -> void:
+	var xo := x + side * 0.42
+	detail.face(Vector3(xo, y - 0.03, z), Vector3(xo, y - 0.03, z - side * 2.3), Vector3(xo, y + 0.01, z - side * 2.3), Vector3(xo, y + 0.01, z), Color(0.16, 0.15, 0.14), true)
+	for k in 4:
+		var long := 0.55 + 0.13 * ((pick >> (k * 2)) % 5)
+		var a := z - side * (0.08 + k * 0.56)
+		detail.tile("laundry_%d" % ((pick >> (k + 4)) % 6), Vector2.ONE, Vector2.ZERO, true)
+		detail.face(Vector3(xo, y - long, a), Vector3(xo, y - long, a - side * 0.48), Vector3(xo, y, a - side * 0.48), Vector3(xo, y, a), Color(0.86, 0.82, 0.78), true)
+	detail.tile()
+
+
 ## What gives a bare side wall some depth: slab lines, a drain pipe and a few
 ## air conditioners with their rust. Picks by seed, so `rng` stays in step.
 func _side_wall(side: float, top: float) -> void:
@@ -123,6 +139,10 @@ func _side_wall(side: float, top: float) -> void:
 	detail.tile()
 	var pz := -d * (0.12 if pick % 2 == 0 else 0.86)
 	detail.box(Vector3(x + side * 0.14, top * 0.5, pz), Vector3(0.13, top, 0.13), Color(0.20, 0.18, 0.17))
+	if chance_at("laundry", pick):
+		var lf := 1 + (pick >> 9) % maxi(1, floors - 1)
+		if lf * FLOOR_H + 2.0 < top:
+			_side_washing(x, side, -d * 0.5 + side * 1.1, lf * FLOOR_H + 0.62, pick >> 4)
 	for k in 1 + (pick >> 3) % 2:
 		var fl := 1 + (pick >> (5 + k * 3)) % maxi(1, floors - 1)
 		var z := -d * (0.28 + 0.22 * k)
@@ -280,7 +300,7 @@ func shop_front(x: float, y: float, width: float, height: float, z := 0.03) -> v
 
 ## A pulled-down steel shutter, bottom at y.
 func shutter(x: float, y: float, width: float, height: float, z := 0.03) -> void:
-	detail.tile("shutter", Vector2.ONE, Vector2.ZERO, true, true)
+	detail.tile("shutter", Vector2.ONE, Vector2.ZERO, true, true, "black")
 	detail.box(Vector3(x, y + height * 0.5, z), Vector3(width, height, 0.08), Color(0.9, 0.88, 0.85))
 	detail.tile()
 

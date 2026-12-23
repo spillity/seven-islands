@@ -432,7 +432,7 @@ static func _ground(f: Facade, s: Dictionary) -> void:
 			f.fronts.tile_rect(ShopTiles.RECTS[t], Vector2.ONE, Vector2.ZERO, true, true)
 			f.fronts.box(Vector3(cx, SHOP_H * 0.5, 0.03), Vector3(s.bw - 0.3, SHOP_H, 0.08), Color(0.82, 0.78, 0.74))
 		else:
-			det.tile("shutter", Vector2.ONE, Vector2.ZERO, true, true)
+			det.tile("shutter", Vector2.ONE, Vector2.ZERO, true, true, "black")
 			det.box(Vector3(cx, SHOP_H * 0.5, 0.03), Vector3(s.bw - 0.3, SHOP_H, 0.08), Color(0.46, 0.40, 0.37))
 			det.tile()
 		f.spots.append({"k": "shop", "x": cx, "w": s.bw, "open": open})

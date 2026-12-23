@@ -40,6 +40,7 @@ CAST = {
     "Mehta-sir": ([("hm_psi", 0.8), ("am_eric", 0.2)], -1.0, 1.2, ""),
     "ZipZap": ("hf_alpha", 0.5, 1.05, "phone"),
     "Raju": ([("hm_psi", 0.8), ("am_onyx", 0.2)], -2.5, 1.0, ""),
+    "Builder's son": ([("hm_psi", 0.6), ("am_puck", 0.4)], 1.0, 1.15, ""),
     "Radio": ("hm_psi", 1.0, 1.15, "radio"),
     # one-offs and crowd voices
     "street_m1": ("hm_omega", 0.5, 1.05, ""),

@@ -18,7 +18,7 @@ func test_every_mission_is_well_formed():
 		var mo: int = m.get("month", 6)
 		assert_true(MapData.get_map().district_open(m.start, mo), "%s starts in an open district" % m.id)
 		for s in m.steps:
-			assert_true(s.type in ["talk", "goto", "run", "chase", "snap", "rhythm", "cutscene", "escape", "pay", "give", "shoot", "fight"], "%s step type %s" % [m.id, s.type])
+			assert_true(s.type in ["talk", "goto", "run", "chase", "snap", "rhythm", "cutscene", "escape", "pay", "give", "shoot", "fight", "reel"], "%s step type %s" % [m.id, s.type])
 			if s.has("pos"):
 				assert_true(MapData.get_map().district_open(s.pos, mo) and MapData.get_map().is_land_at(s.pos), "%s target %s is reachable in month %d" % [m.id, s.pos, mo])
 	var types := {}
@@ -84,40 +84,96 @@ func test_run_fails_when_time_runs_out():
 	assert_eq(r.state, MissionRunner.State.FAILED)
 
 
-func test_chase_catch_and_lose():
+func test_chase_on_foot_catch_and_lose():
+	var m := _mission([{"type": "chase", "text": "c", "path": [Vector3(700, 0, 1409)], "speed": 5.0, "catch": 2.2, "lose": 60.0}, {"type": "talk", "lines": []}])
 	var r := MissionRunner.new()
-	r.start(MissionDefs.tapri_1())
-	_talk_through(r)
-	assert_eq(r.step_type(), "chase")
-	r.chase_pos = Vector3(700, 0, 1409)
+	r.start(m)
 	r.tick(0.1, Vector3(690, 0, 1409), "")
 	assert_eq(r.step_type(), "chase", "10 m behind: still chasing")
 	r.tick(0.1, Vector3(699, 0, 1409), "")
 	assert_eq(r.step_type(), "talk", "caught him")
 	var r2 := MissionRunner.new()
-	r2.start(MissionDefs.tapri_1())
-	_talk_through(r2)
-	r2.chase_pos = Vector3(800, 0, 1409)
-	r2.tick(0.1, Vector3(650, 0, 1409), "")
+	r2.start(m)
+	r2.tick(0.1, Vector3(550, 0, 1409), "")
 	assert_eq(r2.state, MissionRunner.State.FAILED, "150 m behind: lost him")
 
 
-func test_snap_needs_aim_range_and_sight():
+func test_car_chase_needs_time_on_his_tail():
+	var r := MissionRunner.new()
+	r.start(MissionDefs.tapri_1())
+	_talk_through(r)
+	assert_true(r.step().has("car"))
+	var at := r.chase_pos
+	r.tick(1.0, at + Vector3(5, 0, 0), "motorbike")
+	assert_eq(r.step_type(), "chase", "touching him once is not enough")
+	var before := r.rattle
+	r.honked_at(5.0)
+	assert_gt(r.rattle, before, "the horn rattles him")
+	r.tick(1.0, at + Vector3(100, 0, 0), "motorbike")
+	assert_eq(r.state, MissionRunner.State.RUNNING, "dropping back is not a fail")
+	for i in 80:
+		r.tick(0.1, at + Vector3(5, 0, 0), "motorbike")
+	assert_eq(r.step_type(), "talk", "he gives up")
+
+
+func test_car_route_is_long_and_stays_in_june():
+	var path: Array = MissionDefs.tapri_1().steps[1].path
+	var car := CarChase.new()
+	car.setup(path, null)
+	assert_gt(car.length(), 1300.0)
+	for p: Vector3 in path:
+		assert_true(MapData.get_map().district_open(p, 6) and MapData.get_map().is_land_at(p), "route point %s" % p)
+	car.free()
+
+
+func test_reel_takes_and_retakes():
 	var r := MissionRunner.new()
 	r.start(MissionDefs.creator_1())
 	_talk_through(r)
-	assert_eq(r.step_type(), "snap")
-	var tapri: Vector3 = r.step().targets[2].pos
-	var cam := tapri + Vector3(-20, 1, 0)
+	assert_eq(r.step_type(), "goto")
+	r.tick(0.1, r.step().pos, "")
+	assert_eq(r.step_type(), "goto", "she has to be driven there")
+	r.tick(0.1, r.step().pos, "scooter")
+	_talk_through(r)
+	assert_eq(r.step_type(), "reel")
+	var again := []
+	r.step_started.connect(func(s): again.append(s.type))
+	r.reel_done(0.2)
+	assert_eq(again, ["reel"], "a bad take is shot again")
+	assert_true(r.is_running())
+	r.reel_done(0.8)
+	assert_eq(r.step_type(), "goto")
+
+
+func test_reworked_missions_come_back_once_on_old_saves():
+	var st := StoryState.new()
+	for id in ["home_1", "tapri_1", "creator_1"]:
+		st.complete(id, 0)
+	var ids: Array = MissionDefs.available(st).map(func(m): return m.id)
+	assert_has(ids, "tapri_1")
+	assert_has(ids, "creator_1")
+	st.flags["tapri_car"] = true
+	st.flags["reels_ride"] = true
+	ids = MissionDefs.available(st).map(func(m): return m.id)
+	assert_does_not_have(ids, "tapri_1")
+	assert_does_not_have(ids, "creator_1")
+
+
+func test_snap_needs_aim_range_and_sight():
+	var targets := []
+	for i in 3:
+		targets.append({"id": "t%d" % i, "name": "T%d" % i, "pos": Vector3(i * 500, 2, 0), "range": 40.0})
+	var r := MissionRunner.new()
+	r.start(_mission([{"type": "snap", "text": "s", "targets": targets}, {"type": "talk", "lines": []}]))
+	var first: Vector3 = targets[0].pos
+	var cam := first + Vector3(-20, 1, 0)
 	assert_eq(r.snap_taken(cam, Vector3(0, 0, 1)).size(), 0, "looking the wrong way")
-	assert_eq(r.snap_taken(cam, tapri - cam, func(_p): return false).size(), 0, "blocked view")
-	assert_eq(r.snap_taken(tapri + Vector3(-80, 1, 0), Vector3(1, 0, 0)).size(), 0, "too far")
-	assert_eq(r.snap_taken(cam, tapri - cam), ["tapri"])
-	assert_eq(r.snapped.size(), 1)
-	for t in r.step().targets:
-		if not r.snapped.has(t.id):
-			r.snap_taken(t.pos + Vector3(-10, 1, 0), Vector3(1, -0.1, 0))
-	assert_eq(r.step_type(), "goto", "all three shots move the mission on")
+	assert_eq(r.snap_taken(cam, first - cam, func(_p): return false).size(), 0, "blocked view")
+	assert_eq(r.snap_taken(first + Vector3(-80, 1, 0), Vector3(1, 0, 0)).size(), 0, "too far")
+	assert_eq(r.snap_taken(cam, first - cam), ["t0"])
+	for t in targets.slice(1):
+		r.snap_taken(t.pos + Vector3(-10, 1, 0), Vector3(1, -0.1, 0))
+	assert_eq(r.step_type(), "talk", "all three shots move the mission on")
 
 
 func test_rhythm_pass_and_fail():

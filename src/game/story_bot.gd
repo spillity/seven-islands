@@ -226,7 +226,7 @@ func step(input: PlayerInput) -> void:
 				shot("%s_arrive%d" % [r.mission.id, r.step_index])
 				_check_spot("%s step %d" % [r.mission.id, r.step_index], s.pos)
 		"chase":
-			var c: ChaseRunner = world.chase
+			var c: Node3D = world.chase
 			if c == null:
 				return
 			if _beat != "chase_" + r.mission.id:
@@ -267,6 +267,10 @@ func step(input: PlayerInput) -> void:
 			_shoot_step(r, s, delta)
 		"fight":
 			_fight_step(r, s, delta)
+		"reel":
+			if world.reel.active and world.reel.t > 4.0 and _beat != "reel_%d" % r.step_index:
+				_beat = "reel_%d" % r.step_index
+				shot("%s_reel_%s" % [r.mission.id, s.id])
 		"rhythm":
 			if world.rhythm.visible and world.rhythm.chart and world.rhythm.chart.t > 6.0 and _beat != "rhythm":
 				_beat = "rhythm"

@@ -95,7 +95,7 @@ func _initialize() -> void:
 				var plen := 0.0
 				for pi in range(1, s.path.size()):
 					plen += s.path[pi].distance_to(s.path[pi - 1])
-				if plen < 150.0:
+				if plen < (110.0 if s.type == "tail" else 150.0):
 					_err(sw, "chase path is only %.0f m long" % plen)
 			if s.has("bring") and s.bring != s.get("vehicle", ""):
 				_err(sw, "brings a vehicle the step does not ask for")

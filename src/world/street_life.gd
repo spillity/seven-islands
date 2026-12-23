@@ -26,8 +26,10 @@ const DOGS := [Color(0.72, 0.55, 0.36), Color(0.55, 0.38, 0.24), Color(0.22, 0.2
 const FRUIT := [Color(0.95, 0.62, 0.12), Color(0.90, 0.80, 0.20), Color(0.32, 0.62, 0.22), Color(0.78, 0.16, 0.14), Color(0.95, 0.85, 0.35)]
 
 ## What stands out in front of an open shop, by trade (tiles in the atlas).
-const GOODS := {"vegetables": "goods_fruit", "flowers": "goods_fruit", "cafe": "goods_tins", "general": "goods_tins", "sweets": "goods_sacks",
-	"snacks": "goods_sacks", "cloth": "goods_cloth", "tailor": "goods_cloth", "bags": "goods_cloth", "utensils": "goods_steel", "hardware": "goods_steel"}
+## What each trade lays out on the footpath. A trade not listed here (and not
+## "garage" or "vegetables") puts nothing out.
+const GOODS := {"vegetables": "goods_fruit", "juice": "goods_fruit", "flowers": "goods_flowers", "general": "goods_sacks",
+	"sweets": "goods_sweets", "cloth": "goods_cloth", "bags": "goods_bags", "utensils": "goods_steel", "hardware": "goods_steel"}
 const BALCONY_KINDS := ["lean_m", "lean_f", "lean_old", "chai_vest", "chai_heavy", "water_aunty", "water_old",
 	"laundry_f", "phone_m", "phone_f", "kid_wave", "kid_wave_f", "cross_f", "lean_f"]
 const GALLERY_KINDS := ["lean_m", "lean_f", "lean_old", "talk_m", "talk_f", "cross_old", "back_old", "kid_wave",
@@ -315,16 +317,11 @@ static func dress_building(bd: BlockGenerator.Building, spots: Array, seed_v: in
 				var x: float = sp.x
 				# shop fronts open on to the raised footpath, or the road near junctions
 				var gy := _street_y(map, bd.xf * Vector3(x, 0, 0.5) + o)
-				if sp.open and String(sp.get("t", "")) in GOODS:
-					_display(lm, Vector3(x, gy, float(sp.get("z", 0.0)) + 0.12), sp.w, GOODS[sp.t], rng)
-				elif sp.open and rng.randf() < 0.35:
-					var stock := rng.randi() % 3
-					for k in rng.randi_range(1, 3):
-						var px := x + rng.randf_range(-0.9, 0.9)
-						match stock:
-							0: _sack(lm, Vector3(px, gy, 0.35), rng)
-							1: _crate(lm, Vector3(px, gy, 0.35), rng, true)
-							_: lm.box(Vector3(px, gy + 0.25, 0.3), Vector3(0.5, 0.5, 0.4), Color(0.75, 0.62, 0.45))
+				var trade := String(sp.get("t", ""))
+				if sp.open and trade in GOODS:
+					_display(lm, Vector3(x, gy, float(sp.get("z", 0.0)) + 0.12), sp.w, GOODS[trade], rng)
+				elif sp.open and trade == "garage":
+					_tyres(lm, Vector3(x + rng.randf_range(-0.7, 0.7), gy, float(sp.get("z", 0.0)) + 0.45), rng)
 				if sp.open and people < budget and rng.randf() < 0.18:
 					var kind: String = ["sit_m", "sit_old", "sit_phone"][rng.randi() % 3]
 					var sx := x + rng.randf_range(-0.6, 0.6)
@@ -448,6 +445,15 @@ static func _display(m: MeshBuilder, p: Vector3, bay: float, goods: String, rng:
 	m.face(down.call(b), down.call(c), c, b, dark)
 	m.face(down.call(d), down.call(a), a, d, dark)
 	m.tile()
+
+
+## A stack of old tyres outside a garage, and one leaning beside it.
+static func _tyres(m: MeshBuilder, p: Vector3, rng: RandomNumberGenerator) -> void:
+	var black := Color(0.09, 0.09, 0.10)
+	var n := rng.randi_range(2, 4)
+	for k in n:
+		_cyl(m, p + Vector3(0, k * 0.19, 0), 0.31, 0.16, black, 8)
+	_cyl(m, p + Vector3(0, n * 0.19, 0), 0.15, 0.01, Color(0.34, 0.33, 0.32), 8)
 
 
 static func _stool(m: MeshBuilder, p: Vector3) -> void:

@@ -240,13 +240,15 @@ static func _ground(f: Facade, pier: float, stone: Color) -> void:
 			f.entrance(x, minf(open_w - 0.4, 1.7))
 		elif shoppy and f.rng.randf() < 0.6:
 			var open := f.rng.randf() < 0.7
+			var trade := f.trade_at(x)
 			if open:
-				f.shop_front(x, 0.0, open_w, 2.3, 0.04)
+				trade = f.shop_front(x, 0.0, open_w, 2.3, 0.04)
 			else:
 				f.shutter(x, 0.0, open_w, 2.3, 0.04)
-			f.spots.append({"k": "shop", "x": x, "w": f.bay_w, "open": open})
+			var spot := {"k": "shop", "x": x, "w": f.bay_w, "open": open, "t": trade}
+			f.spots.append(spot)
 			if f.chance("sign"):
-				f.sign_board(x, 2.1, open_w - 0.15, 0.14)
+				spot.sign = f.sign_board(trade, x, 2.1, open_w - 0.15, 0.14)
 		else:
 			f.window("win_arch", x, 0.5, open_w - 0.2, 2.3, f.wall.lerp(Color.WHITE, 0.3), 0.02)
 

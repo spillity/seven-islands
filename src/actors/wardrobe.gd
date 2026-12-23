@@ -155,6 +155,14 @@ const KIND := {
 	"worli_village": "village",
 }
 
+## How full the footpaths are, 1 = a market street at its busiest.
+const BUSY := {
+	"kalbadevi": 1.0, "bhendi_bazaar": 1.0, "dadar": 1.0, "causeway": 0.95, "churchgate": 0.85, "girgaon": 0.85, "fort": 0.8,
+	"marine_drive": 0.6, "lower_parel": 0.75, "byculla": 0.75, "colaba": 0.65, "worli_seaface": 0.65, "worli_village": 0.65, "tardeo": 0.6,
+	"mahalaxmi": 0.55, "nariman_point": 0.55, "prabhadevi": 0.55, "worli_blocks": 0.5, "worli_edge": 0.45, "cuffe_parade": 0.4,
+	"breach_candy": 0.4, "ballard": 0.35, "malabar_hill": 0.25,
+}
+
 ## Skirts and drapes over the legs: hem height in metres, tint.
 const SKIRTS := {"long": [0.12, Tint.BOTTOM], "kurta": [0.50, Tint.TOP], "lungi": [0.30, Tint.BOTTOM], "frock": [0.48, Tint.BOTTOM]}
 ## Cloth laid over the body: tint, metres off it.
@@ -180,6 +188,18 @@ static func weight(o: Dictionary, area: String, hour: float) -> float:
 		if inside:
 			n *= float(o.hours[span])
 	return n
+
+
+## Share of the crowd that is out in an area at an hour.
+static func busy(area: String, hour: float) -> float:
+	var day := 1.0
+	if hour < 6.0:
+		day = 0.12
+	elif hour < 9.0:
+		day = lerpf(0.4, 1.0, (hour - 6.0) / 3.0)
+	elif hour > 21.0:
+		day = lerpf(1.0, 0.25, (hour - 21.0) / 3.0)
+	return float(BUSY.get(area, 0.7)) * day
 
 
 static func pick(body: String, area: String, hour: float, rng: RandomNumberGenerator) -> int:

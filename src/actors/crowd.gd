@@ -14,7 +14,8 @@ const STANDING := 0.13               ## share who mostly stay at one spot
 const PAIRS := 0.3                   ## share who walk with the person before them
 const FAR_M := 65.0                  ## beyond this, move every other frame
 const RADIUS := 150.0
-const UNSEEN_M := 110.0              ## people may appear this far off in plain view
+const MAP_R := 125.0                 ## the same on the real map, where the street near Adi matters most
+const UNSEEN_M := 85.0              ## people may appear this far off in plain view
 const ELBOW := 0.85                  ## how close two strangers pass
 
 enum Job { WALK, GO, DO, IN }        ## on the path, turning off it, busy, indoors
@@ -95,7 +96,7 @@ const BODIES := [
 
 ## Walkers this close to the focus get the fuller body on PC, everyone else
 ## the ~600 triangle one. 150 full bodies alone would cost 780k triangles.
-const NEAR_M := 22.0
+const NEAR_M := 18.0
 const NEAR_HYST := 3.0
 
 var _mms: Array[MultiMesh] = []      ## near bodies, one per BODIES entry
@@ -570,16 +571,19 @@ func _place_map(i: int, anywhere: bool) -> void:
 	_react_t[i] = 0.0
 	_e[i] = -1
 	var map := MapData.get_map()
-	for attempt in 1 if anywhere else 5:
-		var pick := Footways.pick(focus, RADIUS * (1.0 if anywhere else 0.9), _rng, month)
+	# a quiet area keeps part of the crowd at home
+	if fposmod(i * 0.618034, 1.0) > Wardrobe.busy(map.area_id(focus.x, focus.z), hour):
+		_t[i] = _rng.randf_range(2.0, 6.0)
+		return
+	for attempt in 1 if anywhere else 8:
+		var pick := Footways.pick_near(focus, MAP_R, _rng, month)
 		if pick.is_empty():
 			break
-		var sp := Footways.span(pick[0], pick[1])
-		var s := _rng.randf_range(sp.x, sp.y)
+		var s: float = pick[2]
 		var door: Footways.Spot = null
+		var d := map.walk_pos(pick[0], pick[1], s, 0.0) - focus
+		var m := Vector2(d.x, d.z).length()
 		if not anywhere:
-			var d := map.walk_pos(pick[0], pick[1], s, 0.0) - focus
-			var m := Vector2(d.x, d.z).length()
 			if m < UNSEEN_M and (m < 35.0 or _view == Vector3.ZERO or d.dot(_view) > 0.3 * m):
 				door = _find_spot(i, pick[0], pick[1], ["door"], s, 0.0, 60.0)
 				if door == null or door.pos.distance_squared_to(focus) < 144.0:
@@ -685,7 +689,7 @@ func _update_map(delta: float) -> void:
 				_done(i)
 		if _job[i] == Job.IN:
 			_hide(i)
-			if spot.pos.distance_squared_to(focus) > RADIUS * RADIUS * 1.32:
+			if spot.pos.distance_squared_to(focus) > MAP_R * MAP_R * 1.2:
 				_place_map(i, _jumped)
 			if _mate[i] >= 0:
 				_follow(_mate[i], dt)
@@ -719,7 +723,7 @@ func _update_map(delta: float) -> void:
 				fwd = -_hop_dir[i]
 				if _hop[i] > 1.5 and _hop[i] < _across[i]:
 					p.y = MapData.ROAD_Y_WALK
-		if p.distance_squared_to(focus) > RADIUS * RADIUS * 1.32:
+		if p.distance_squared_to(focus) > MAP_R * MAP_R * 1.2:
 			_place_map(i, _jumped)
 			_dodge[i] = Vector3.ZERO
 			_panic[i] = 0.0

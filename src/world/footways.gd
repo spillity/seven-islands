@@ -104,25 +104,55 @@ static func ok(e: int, side: float) -> bool:
 	return _ok[k]
 
 
-## A path to walk within r of p: [edge, side] or [].
-static func pick(p: Vector3, r: float, rng: RandomNumberGenerator, month := 12) -> Array:
-	var map := MapData.get_map()
-	var edges := map.edges_in_rect(Rect2(p.x - r, p.z - r, r * 2.0, r * 2.0))
-	if edges.is_empty():
-		return []
-	for attempt in 24:
-		var e: int = edges[rng.randi() % edges.size()]
-		# a lane of five metres should not draw as many people as a long street
-		if map.edge_length(e) < rng.randf() * 70.0:
-			continue
-		var side := 1.0 if rng.randf() < 0.5 else -1.0
-		if not ok(e, side):
-			side = -side
-			if not ok(e, side):
+const PIECE_M := 16.0
+const FULL_M := 40.0                 ## people are thickest within this of the player
+static var _bits := {}               ## edge * 2 + side > 0 -> [[edge, side, s, middle], ..]
+static var _near := []               ## the bits round _near_at
+static var _near_sum := PackedFloat32Array()
+static var _near_at := Vector3(INF, 0, INF)
+static var _near_key := Vector2.ZERO
+
+
+static func _bits_of(e: int, side: float) -> Array:
+	var key := e * 2 + int(side > 0.0)
+	if not _bits.has(key):
+		var map := MapData.get_map()
+		var out := []
+		var sp := span(e, side)
+		var n := maxi(1, roundi((sp.y - sp.x) / PIECE_M))
+		for k in n if sp.y > sp.x and ok(e, side) else 0:
+			var s := lerpf(sp.x, sp.y, (k + 0.5) / n)
+			out.append([e, side, s, map.walk_pos(e, side, s, 0.0), (sp.y - sp.x) / n])
+		_bits[key] = out
+	return _bits[key]
+
+
+## A random place on the footpaths round `p`: [edge, side, s], or [] when there
+## are none. Every metre counts the same, but near ones and the bigger streets
+## fill up before far ones and back lanes.
+static func pick_near(p: Vector3, r: float, rng: RandomNumberGenerator, month := 12) -> Array:
+	if _near_at.distance_squared_to(p) > 400.0 or _near_key != Vector2(r, month):
+		_near_at = p
+		_near_key = Vector2(r, month)
+		_near.clear()
+		_near_sum.clear()
+		var map := MapData.get_map()
+		var sum := 0.0
+		for e: int in map.edges_in_rect(Rect2(p.x - r, p.z - r, r * 2.0, r * 2.0)):
+			if not map.district_open(map.edge_point(e, map.edge_length(e) * 0.5), month):
 				continue
-		if map.district_open(map.edge_point(e, map.edge_length(e) * 0.5), month):
-			return [e, side]
-	return []
+			for side: float in [1.0, -1.0]:
+				for bit: Array in _bits_of(e, side):
+					var d := Vector2(bit[3].x - p.x, bit[3].z - p.z).length()
+					if d > r:
+						continue
+					sum += bit[4] * minf(1.0, pow(FULL_M / maxf(d, 1.0), 1.5)) * (2.0 if map.e_rank[e] <= 3 else 1.0)
+					_near.append(bit)
+					_near_sum.append(sum)
+	if _near.is_empty():
+		return []
+	var bit: Array = _near[mini(_near_sum.bsearch(rng.randf() * _near_sum[-1]), _near.size() - 1)]
+	return [bit[0], bit[1], bit[2] + rng.randf_range(-0.5, 0.5) * bit[4]]
 
 
 ## Where someone goes on reaching the end of a path: Vector3(edge, direction,

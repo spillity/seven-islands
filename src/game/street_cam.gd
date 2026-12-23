@@ -102,6 +102,15 @@ func _stand(delta: float) -> void:
 	var snap := int(_t / 1.5) != int((_t - delta) / 1.5)
 	RenderingServer.render_loop_enabled = snap
 	if snap:
+		var n := [0, 0, 0]
+		for i: int in game.crowd.instance_total():
+			var p: Vector3 = game.crowd.walker_xf(i).origin
+			if p.y > -10.0:
+				var d := p.distance_to(at)
+				n[0] += 1 if d < 25.0 else 0
+				n[1] += 1 if d < 60.0 else 0
+				n[2] += 1
+		print("STREETCAM %s walkers within 25 m %d, 60 m %d, all %d" % [places[_i], n[0], n[1], n[2]])
 		RenderingServer.frame_post_draw.connect(_save, CONNECT_ONE_SHOT)
 
 

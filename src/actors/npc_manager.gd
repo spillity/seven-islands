@@ -41,11 +41,10 @@ func _respawn(npc: Npc, focus: Vector3, min_r: float, anywhere := false) -> void
 		var map := MapData.get_map()
 		var last := []
 		for attempt in 8:
-			var pick := Footways.pick(focus, RADIUS - 5.0, _rng, month)
+			var pick := Footways.pick_near(focus, RADIUS - 5.0, _rng, month)
 			if pick.is_empty():
 				continue
-			var sp := Footways.span(pick[0], pick[1])
-			var s := _rng.randf_range(sp.x, sp.y)
+			var s: float = pick[2]
 			var d := map.walk_pos(pick[0], pick[1], s, 0.0) - focus
 			d.y = 0.0
 			if d.length() >= min_r and (anywhere or (view != Vector3.ZERO and d.dot(view) < 0.3 * d.length())):

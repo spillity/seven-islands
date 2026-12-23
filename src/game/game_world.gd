@@ -242,7 +242,7 @@ func _ready() -> void:
 	crowd = Crowd.new()
 	add_child(crowd)
 	crowd.hour = traffic.hour
-	crowd.setup(cfg.crowd_size, 777, state.player_pos, true, state.month())
+	crowd.setup(cfg.street_crowd(), 777, state.player_pos, true, state.month())
 
 	cam = ShoulderCamera.new()
 	add_child(cam)

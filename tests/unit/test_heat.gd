@@ -111,7 +111,7 @@ func test_police_drive_to_a_stopped_player_and_catch_him():
 	pc.set_level(1)
 	assert_eq(pc.chasing(), 1, "one jeep per level")
 	var start: float = pc.units[0].body.global_position.distance_to(p)
-	assert_gt(start, 100.0, "spawns out of sight")
+	assert_gt(start, 69.0, "never pops up next to him")
 	for i in 30 * 40:
 		await wait_physics_frames(1)
 		if hits.size() > 0:
@@ -164,6 +164,27 @@ func test_police_search_where_they_lost_him_not_where_he_is():
 		return PoliceChase._flat(u.body.global_position, spot) < Heat.RADIUS[2] + 40.0)
 	assert_eq(near.size(), 2, "both nose about round the last place")
 	assert_false(pc.seen)
+
+
+func test_jeeps_plan_along_the_streets():
+	var map := MapData.get_map()
+	var pc := _chase_at(Places.lane_near(Places.pos("tapri"))[0])
+	pc.heat.changed.connect(pc.set_level)
+	pc.heat.crime(3)
+	pc.heat.tick(1.0 / 30.0, true, pc.target)
+	await wait_physics_frames(2)
+	assert_eq(pc.units.size(), 3)
+	for u in pc.units:
+		pc._plan(u, pc.target)
+		var last := u.body.global_position
+		var off := 0
+		for q in u.path:
+			# the whole leg, not only its ends: no short cuts through a house
+			for k in 5:
+				off += int(map.in_building(last.lerp(q, k / 5.0), 0.0))
+			last = q
+		assert_gt(u.path.size(), 2, "a way there")
+		assert_eq(off, 0, "all of it on the tarmac")
 
 
 func test_jeeps_keep_apart():

@@ -2176,7 +2176,9 @@ func _crowd_threats(focus: Vector3) -> void:
 		if is_instance_valid(v) and v.linear_velocity.length() > 2.0 and v.global_position.distance_to(focus) < 80.0:
 			t.append({"pos": v.global_position, "vel": v.linear_velocity})
 	if police:
-		police.movers = _movers(focus) if police.units.size() > 0 else []
+		var chased := police.units.size() + extras.goons.units.size() > 0 or heat.level > 0
+		police.movers = _movers(focus) if chased else []
+		extras.goons.movers = police.movers
 		for u: PoliceChase.Unit in police.units + extras.goons.units:
 			if is_instance_valid(u.body) and u.speed > 2.0:
 				t.append({"pos": u.body.global_position, "vel": u.heading * u.speed})

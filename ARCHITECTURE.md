@@ -493,6 +493,9 @@ read `weather.rain`.
   `target`, unless `knows()`. The jeeps tire the longer they are on his tail
   (`tiredness()`). The havaldar who gets out is a `Victim` of kind
   "constable". With `ram` and no `heat` the same class drives Pinto's cars.
+- Jeeps and Pinto's cars drive along the streets (`_plan_streets`), slow for
+  bends, and never pass through a vehicle (`RoadTraffic.may_move`): they scrape
+  past, back up, or, when stuck out of sight, come round another way.
 - `PoliceBooths`: roadside chowkis that take half the usual chai-paani.
 - Checks: `-- --new-game --cops-bot [--cops-levels=3 --cops-ways=taxi,foot
   --cops-runs=N --cops-trace]` drives away with no tricks and reports how

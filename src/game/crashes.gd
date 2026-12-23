@@ -179,7 +179,7 @@ func _take_goon(u: PoliceChase.Unit, kind: String) -> Vehicle:
 	var v := Vehicle.create(kind, 0)
 	v.rail_speed = u.heading * u.speed
 	_place(w, v, world.extras.goons.take(u))
-	_goon_t = 10.0                   # Pinto has more cars
+	_goon_t = 5.0                   # Pinto has more cars
 	return v
 
 

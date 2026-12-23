@@ -32,6 +32,7 @@ var trace := OS.get_cmdline_user_args().has("--cops-trace")
 var _slow := 0
 var _unit_t := 0                   ## jeep ticks watched, and those spent inside a house
 var _wall_t := 0
+var _jam_t := 0
 
 
 func _init(g: Node, shots: String) -> void:
@@ -81,6 +82,7 @@ func _physics_process(delta: float) -> void:
 		_seen_t += delta
 	for u in game.police.units:
 		_unit_t += 1
+		_jam_t += int(u.jam > 1.0)
 		if MapData.get_map().in_building(u.body.global_position, 0.0):
 			_wall_t += 1
 		_near = minf(_near, u.body.global_position.distance_to(game._focus()))
@@ -187,7 +189,7 @@ func _end(how: String) -> void:
 
 
 func _report() -> void:
-	print("CopsBot summary: jeeps inside houses %.1f%% of the time" % (100.0 * _wall_t / maxi(_unit_t, 1)))
+	print("CopsBot summary: jeeps inside houses %.1f%% of the time, stuck in traffic %.0f%%" % [100.0 * _wall_t / maxi(_unit_t, 1), 100.0 * _jam_t / maxi(_unit_t, 1)])
 	for key: String in _results:
 		var rows: Array = _results[key]
 		var got := rows.filter(func(r: Array) -> bool: return r[0] == "lost")

@@ -19,6 +19,7 @@ extends Node3D
 
 const SPEED := 15.0
 const TURN_RATE := 2.2           ## rad/s
+const CORNER := 6.0               ## m/s round a right-angled bend
 const JEEPS := [0, 1, 2, 3, 3, 4]
 const TOP := [12.0, 12.5, 13.5, 14.5, 16.0, 17.5]  ## m/s close behind him, by level
 const CATCH_UP := 17.0           ## m/s when they know where he is but are far off
@@ -34,11 +35,12 @@ const CATCH_HOLD := 2.2          ## seconds stopped near a jeep before he is cau
 const GRAB_R := 1.9
 const GRAB_HOLD := 1.1           ## seconds within a havaldar's reach
 const TIRING := [9.0, 24.0]     ## s on his tail before the jeeps start to flag, and until they have
-const TIRED := 0.62              ## the speed they have left then
-const SEE_TIRED := 34.0          ## m, and how far off they can still pick him out
+const TIRED := 0.52              ## the speed they have left then
+const SEE_TIRED := 28.0          ## m, and how far off they can still pick him out
 const DIRECT_R := 28.0
 const VISITS := 450              ## junctions looked at per route: ~2 ms at the very worst
 const LEAVE_AFTER := 12.0
+const BOX_IN := 12.0             ## s stopped with a goon's car across his nose before the job is lost
 const WIND := 9.0                ## s a havaldar can sprint
 const SPRINT := 5.4              ## Adi does 6.0
 const PUFFED := 3.3
@@ -69,6 +71,9 @@ class Unit:
 	var crew: Victim             ## the havaldar who got out
 	var crew_t := 0.0            ## until another one can
 	var moved := 0.0             ## s since it last got anywhere (backs up then)
+	var corner := INF            ## m/s for the bend coming up
+	var aim := Vector3.ZERO
+	var jam := 0.0               ## how long it has been stuck in traffic, on and off
 	var reverse_t := 0.0
 	var no_way := false          ## no streets lead there
 	var away_t := 0.0            ## until it may turn up somewhere else again
@@ -177,7 +182,7 @@ func _spawn() -> Unit:
 	var u := Unit.new()
 	u.body = AnimatableBody3D.new()
 	u.body.name = "PoliceJeep%d" % units.size()
-	u.body.sync_to_physics = true
+	u.body.sync_to_physics = false
 	u.body.collision_layer = 2
 	u.body.collision_mask = 0
 	u.body.set_meta("goon" if ram else "police", true)
@@ -188,6 +193,7 @@ func _spawn() -> Unit:
 	cs.shape = box
 	cs.position.y = size.y * 0.5
 	u.body.add_child(cs)
+	RoadTraffic.join_rail(u.body, size)     # solid to the street, and it to them
 	var mi := MeshInstance3D.new()
 	mi.mesh = VehicleMeshes.get_mesh(car, 0)
 	u.body.add_child(mi)
@@ -228,9 +234,11 @@ func _spawn_point() -> Dictionary:
 			continue
 		var d := p.distance_to(Vector3(about.x, 0, about.z))
 		var off := p.distance_to(Vector3(target.x, 0, target.z))
-		if d > (130.0 if attempt < 40 and not ram else r) or off < (110.0 if ram else 70.0) or (off < 115.0 and _in_view(p)):
+		if d > ((150.0 if ram else 130.0) if attempt < 40 else r) or off < (110.0 if ram else 70.0) or (off < 115.0 and _in_view(p)):
 			continue
 		if units.any(func(o: Unit) -> bool: return o.body.global_position.distance_to(p) < 25.0):
+			continue
+		if movers.any(func(m: Dictionary) -> bool: return _flat(m.pos, p) < float(m.hl) + 4.0):
 			continue
 		var f: Vector2 = _map.edge_frame(e, s)[1] * float(dir)
 		var res := {"pos": p, "dir": Vector3(f.x, 0, f.y)}
@@ -244,13 +252,82 @@ func _spawn_point() -> Dictionary:
 
 
 func _put(u: Unit, p: Vector3) -> void:
-	u.body.global_transform = Transform3D(Basis.looking_at(u.heading, Vector3.UP), Vector3(p.x, 0.0, p.z))
+	u.body.global_transform = _xf(u, p)
+
+
+func _xf(u: Unit, p: Vector3) -> Transform3D:
+	return Transform3D(Basis.looking_at(u.heading, Vector3.UP), Vector3(p.x, 0.0, p.z))
+
+
+## Along the street the jeep is on to its end, the shortest way over, and
+## along his street to him: never off the tarmac. False when it is not that easy.
+func _plan_streets(u: Unit, to: Vector3) -> bool:
+	var p := u.body.global_position
+	var mine := _map.nearest_road(p, 40.0)
+	var his := _map.nearest_road(to, 60.0)
+	if mine.is_empty() or his.is_empty() or _map.e_rank[his.e] > 3:
+		return false
+	u.no_way = false
+	var end_s: float = his.s
+	if mine.e == his.e:
+		_lay(u, mine.e, mine.s, end_s)
+		u.path.append(to)
+		return true
+	var start := _ends(mine, his.pos, u.heading)
+	for a: int in start:
+		var from := _map.e_b[mine.e] if a > 0 else _map.e_a[mine.e]
+		for b: int in _ends(his, _at(from), Vector3.ZERO):
+			var last := _map.e_b[his.e] if b > 0 else _map.e_a[his.e]
+			var steps := _map.route(from, last, month, 3000 if ram else VISITS, true)
+			if steps.is_empty() and from != last:
+				continue
+			# out by the other end when the way doubles back over the first or last street
+			if not steps.is_empty() and steps[0].x == mine.e:
+				a = -a
+				steps.pop_front()
+			if not steps.is_empty() and steps[-1].x == his.e:
+				b = -b
+				steps.pop_back()
+			_lay(u, mine.e, mine.s, _map.edge_length(mine.e) if a > 0 else 0.0)
+			for st in steps:
+				var l := _map.edge_length(st.x)
+				_lay(u, st.x, 0.0 if st.y > 0 else l, l if st.y > 0 else 0.0)
+			_lay(u, his.e, _map.edge_length(his.e) if b > 0 else 0.0, end_s)
+			u.path.append(to)
+			return true
+	u.no_way = true
+	u.path.append(to)
+	return true
+
+
+func _at(n: int) -> Vector3:
+	return Vector3(_map.node_pos[n].x, 0.0, _map.node_pos[n].y)
+
+
+## Both ends of a street (1 = its far end), the better one to go by first.
+func _ends(on: Dictionary, to: Vector3, heading: Vector3) -> Array[int]:
+	var l := _map.edge_length(on.e)
+	var way := (on.dir as Vector3).dot(heading)
+	var fore := l - float(on.s) + _flat(_at(_map.e_b[on.e]), to) + maxf(0.0, -way) * 25.0
+	var back := float(on.s) + _flat(_at(_map.e_a[on.e]), to) + maxf(0.0, way) * 25.0
+	var first := 1 if fore <= back else -1
+	return [first, -first]
+
+
+## Lane points every 8 m along street `e`, from `s0` (left out) to `s1`.
+func _lay(u: Unit, e: int, s0: float, s1: float) -> void:
+	var dir := 1 if s1 >= s0 else -1
+	var n := maxi(1, int(absf(s1 - s0) / 8.0))
+	for i in range(1, n + 1):
+		u.path.append(_map.lane_point(e, dir, 0, lerpf(s0, s1, float(i) / float(n))))
 
 
 func _plan(u: Unit, target: Vector3) -> void:
 	u.plan_for = target
 	u.path = PackedVector3Array()
 	u.wi = 0
+	if _plan_streets(u, target):
+		return
 	var a := _map.node_near(u.body.global_position)
 	# the nearest node can be on a divided road with no way across; try a
 	# few around Adi and take the shortest drive
@@ -296,7 +373,7 @@ func _physics_process(delta: float) -> void:
 		return
 	_stun_t = maxf(0.0, _stun_t - delta)
 	_look(delta)
-	_tail_t = _tail_t + delta if _tailing else maxf(0.0, _tail_t - delta * 0.6)
+	_tail_t = _tail_t + delta if _tailing else maxf(0.0, _tail_t - delta * 0.35)
 	_tailing = false
 	# a jeep was wrecked or stolen, or there was no street to send one from
 	_short_t = _short_t + delta if chasing() < int(JEEPS[clampi(_wanted, 0, 5)]) else 0.0
@@ -317,7 +394,7 @@ func _physics_process(delta: float) -> void:
 				continue
 			_leave_street(u, delta)
 			continue
-		if _too_far(u, p) and u.away_t <= 0.0:
+		if (_too_far(u, p) or _jammed(u, p, d)) and u.away_t <= 0.0:
 			_come_round(u)
 			continue
 		if _stun_t > 0.0:
@@ -325,7 +402,7 @@ func _physics_process(delta: float) -> void:
 			continue
 		if knows():
 			_chase(u, delta, p, d)
-			if d < CATCH_R and u.speed < 1.5 and target_speed < 2.0 and seen:
+			if d < CATCH_R and u.speed < 3.5 and target_speed < (2.0 if on_foot else 3.0) and seen:
 				near = maxf(near, 1.0 / CATCH_HOLD)
 		else:
 			_search(u, delta, p)
@@ -385,7 +462,7 @@ func _watchers() -> Array:
 	if world != null:
 		for v: Victim in world.combat.hostiles:
 			if v.is_police() and v.is_alive():
-				out.append([v.global_position, -v.global_basis.z, far if v.armed != "" and hot else SEE_FOOT, 0.0 if hot else 0.35])
+				out.append([v.global_position, -v.global_basis.z, far if v.armed != "" and hot else SEE_FOOT * lerpf(1.0, 0.65, tiredness()), 0.0 if hot else 0.35])
 	return out
 
 
@@ -414,9 +491,15 @@ func _too_far(u: Unit, p: Vector3) -> bool:
 	return _flat(p, believed()) > (230.0 if knows() else 150.0 + heat.radius()) and not _in_view(p)
 
 
+## Stuck behind traffic somewhere he can't see: that crew is out of it.
+func _jammed(u: Unit, p: Vector3, d: float) -> bool:
+	return u.jam > 3.0 and d > (90.0 if ram else 45.0) and not _in_view(p)
+
+
 ## Another crew joins in from nearer by.
 func _come_round(u: Unit) -> void:
 	u.away_t = 7.0
+	u.jam = 0.0
 	var at := _spawn_point()
 	if at.is_empty():
 		return
@@ -459,7 +542,7 @@ func _chase(u: Unit, delta: float, p: Vector3, d: float) -> void:
 		if not on_foot and target_top > 0.0:
 			top = minf(top, target_top * 0.94 * top / float(TOP[level]))
 		var gap := 8.0 + target_len * 0.5 + 7.0 * units.find(u)
-		if target_speed < 2.0:
+		if target_speed < (2.0 if on_foot else 3.0):
 			gap = 5.0 + target_len * 0.5 if gd >= d - 1.0 else 1.5      # draw up beside him
 		want = clampf(target_speed + (d - gap) * 0.5, 0.0, top) if gd >= d - 1.0 else clampf((gd - 1.5) * 0.8, 0.0, top)
 	_drive(u, delta, aim, want)
@@ -470,13 +553,42 @@ func _follow_path(u: Unit, delta: float, p: Vector3, goal: Vector3) -> Vector3:
 	if u.replan <= 0.0 or u.path.is_empty() or _flat(goal, u.plan_for) > 45.0:
 		u.replan = 3.0
 		_plan(u, goal)
-	while u.wi < u.path.size() - 1 and _flat(u.path[u.wi], p) < 4.0:
+	while u.wi < u.path.size() - 1 and (_flat(u.path[u.wi], p) < 4.0 or _passed(u, p)):
 		u.wi += 1
+	u.corner = _corner_speed(u, p)
 	if u.no_way and not ram and _flat(p, goal) > 30.0:
 		if not _in_view(p) and u.away_t <= 0.0:
 			_come_round(u)           # another crew tries from another street
 		return p + u.heading * 0.4   # never straight through the houses
 	return u.path[u.wi] if u.wi < u.path.size() else goal
+
+
+## Whether the jeep is already past the path point it is aiming at.
+func _passed(u: Unit, p: Vector3) -> bool:
+	var leg := u.path[u.wi + 1] - u.path[u.wi]
+	leg.y = 0.0
+	return _flat(u.path[u.wi], p) < 9.0 and (p - u.path[u.wi]).dot(leg) > 0.0
+
+
+## How fast it may go now to make the bends in the next 30 m without swinging
+## off the road.
+func _corner_speed(u: Unit, p: Vector3) -> float:
+	var top := INF
+	var way := _flat(p, u.path[u.wi]) if u.wi < u.path.size() else 0.0
+	var i := u.wi
+	var into := u.heading
+	while i < u.path.size() - 1 and way < 30.0:
+		var leg := u.path[i + 1] - u.path[i]
+		leg.y = 0.0
+		if leg.length() > 0.5:
+			var bend := absf(into.signed_angle_to(leg, Vector3.UP))
+			if bend > 0.35:
+				var v := lerpf(14.0 if ram else 11.0, CORNER * (1.6 if ram else 1.0), clampf((bend - 0.35) / 0.9, 0.0, 1.0))
+				top = minf(top, sqrt(v * v + 14.0 * maxf(way - 3.0, 0.0)))
+			into = leg.normalized()
+		way += leg.length()
+		i += 1
+	return top
 
 
 ## Lost him: first the way he was heading, then any street in the circle.
@@ -539,7 +651,8 @@ func _on_foot(u: Unit, delta: float, d: float) -> float:
 		u.crew_t = 14.0
 		return 0.0
 	if v == null:
-		if on_foot and knows() and seen and d < 24.0 and u.speed < 4.0 and u.crew_t <= 0.0:
+		if on_foot and knows() and seen and d < 24.0 and u.speed < 4.0 and u.crew_t <= 0.0 \
+				and units.reduce(func(n: int, o: Unit) -> int: return n + int(o.crew != null), 0) < (1 if _wanted < 3 else 2):
 			var side := u.body.global_basis.x * 1.7
 			if _map.in_building(u.body.global_position + side, 0.4):
 				side = -side
@@ -607,6 +720,7 @@ func _chase_ram(delta: float) -> void:
 	for u in units.duplicate():
 		var p: Vector3 = u.body.global_position
 		var d := _flat(p, target)
+		u.away_t = maxf(0.0, u.away_t - delta)
 		if u.leaving:
 			u.leave_t += delta
 			if d > 120.0 or u.leave_t > LEAVE_AFTER:
@@ -615,26 +729,26 @@ func _chase_ram(delta: float) -> void:
 				continue
 			_drive(u, delta, p + u.heading * 20.0, SPEED * 0.6)
 			continue
-		if d > 280.0:
+		if (d > 155.0 and not _in_view(p) or d > 280.0 or _jammed(u, p, d)) and u.away_t <= 0.0:
 			_come_round(u)
 			continue
 		var sees := d < 100.0 and (_clear(p, target) if check_rays else _was_seen)
 		seen = seen or sees
 		var goal := target if d < DIRECT_R and sees else _follow_path(u, delta, p, target)
 		# room to turn round in when he has stopped
-		var want := _ram_speed(u, d, delta) if target_speed > 2.5 else (SPEED if d > 30.0 else clampf((d - 10.0 - target_len * 0.5) * 0.8, 0.0, SPEED))
+		var want := _ram_speed(u, d, delta) if target_speed > 2.5 else (SPEED if d > 30.0 else clampf((d - 10.0 - target_len * 0.5) * 0.8, -3.0, SPEED))
 		_drive(u, delta, goal, want)
 		if d < 14.0 and u.speed < 1.0:
 			near_stopped = true
 	if check_rays:
 		_was_seen = seen
 	if near_stopped and target_speed < 2.0 and _wanted > 0:
-		hold += delta / 8.0
+		hold += delta / BOX_IN
 		if hold >= 1.0:
 			hold = 0.0
 			caught.emit()
 	else:
-		hold = maxf(0.0, hold - delta / 8.0)
+		hold = maxf(0.0, hold - delta / 4.0)
 
 
 ## Quick when far, a few m/s faster than him when near until it touches, then
@@ -644,7 +758,7 @@ func _ram_speed(u: Unit, d: float, delta: float) -> float:
 	if u.back_off > 0.0:
 		return target_speed * 0.55
 	if d < target_len * 0.5 + 2.9:
-		u.back_off = 4.5
+		u.back_off = 3.0
 		rammed.emit(u.heading)
 	return minf(target_speed + 4.5, SPEED * 1.35) if d < 40.0 else SPEED * 1.35
 
@@ -663,13 +777,17 @@ func _drive(u: Unit, delta: float, goal: Vector3, want: float) -> void:
 	if u.reverse_t > 0.0:
 		u.reverse_t -= delta
 		u.speed = move_toward(u.speed, -3.0, 8.0 * delta)
+		if not ram and u.speed < -0.5:         # swinging the nose round as it goes
+			u.heading = u.heading.rotated(Vector3.UP, clampf(u.heading.signed_angle_to((u.aim - p) * Vector3(1, 0, 1), Vector3.UP), -0.9 * delta, 0.9 * delta)).normalized()
 		_step(u, delta, p)
 		return
 	var asked := want
-	if not ram:
-		var round := _round_others(u, p, goal, want)
-		goal = round[0]
-		want = round[1]
+	want = minf(want, u.corner)
+	u.corner = INF
+	u.aim = goal
+	var round := _round_others(u, p, goal, want)
+	goal = round[0]
+	want = round[1]
 	var to := goal - p
 	to.y = 0.0
 	if to.length() > 0.5:
@@ -685,7 +803,8 @@ func _drive(u: Unit, delta: float, goal: Vector3, want: float) -> void:
 	_step(u, delta, p)
 	# nose against something for a while: back off and think again
 	u.moved = u.moved + delta if asked > 3.0 and absf(u.speed) < 0.7 else 0.0
-	if u.moved > 2.5 and not ram:
+	u.jam = u.jam + delta if asked > 3.0 and absf(u.speed) < 0.7 else maxf(0.0, u.jam - delta * maxf(u.speed, 0.0) * 0.25)
+	if u.moved > 2.5:
 		u.moved = 0.0
 		u.reverse_t = 1.2
 		u.replan = 0.0
@@ -694,16 +813,28 @@ func _drive(u: Unit, delta: float, goal: Vector3, want: float) -> void:
 func _step(u: Unit, delta: float, p: Vector3) -> void:
 	var q := p + u.heading * u.speed * delta
 	if not ram:
-		for o in units:           # never inside one another
-			if o != u:
-				var gap := _flat(o.body.global_position, q)
-				if gap < 4.4 and gap < _flat(o.body.global_position, p):
-					u.speed = 0.0
-					q = p
 		if _map.in_building(q, 0.7) and not _map.in_building(p, 0.7):
 			u.speed = 0.0            # cut the corner too fine: back up and go round
 			q = p
-	_put(u, q)
+	var xf := _xf(u, q)
+	if not RoadTraffic.may_move(u.body, xf):      # never through anybody else
+		# scrape past if there is room to one side
+		var old := u.heading
+		for a: float in [0.35, -0.35, 0.8, -0.8]:
+			var way := old.rotated(Vector3.UP, a)
+			var by := p + way * u.speed * 0.6 * delta
+			u.heading = old.rotated(Vector3.UP, signf(a) * 1.5 * delta)
+			if absf(u.speed) > 0.3 and not (not ram and _map.in_building(by, 0.7)) and RoadTraffic.may_move(u.body, _xf(u, by)):
+				u.speed = move_toward(u.speed, 0.0, 14.0 * delta) if absf(u.speed) > 3.0 else u.speed
+				u.body.global_transform = _xf(u, by)
+				return
+		u.heading = old
+		u.speed = 0.0
+		xf = _xf(u, p)
+		if not RoadTraffic.may_move(u.body, xf):  # no room even to turn
+			u.heading = -u.body.global_basis.z
+			return
+	u.body.global_transform = xf
 
 
 ## Swing out round the slowest thing in the way, or fall in behind it.
@@ -737,7 +868,7 @@ func _round_others(u: Unit, p: Vector3, goal: Vector3, want: float) -> Array:
 		var lat: float = best.lat + side * (best.half + 0.35)
 		var q: Vector3 = p + fwd * best.ahead + right * lat
 		var r := _map.nearest_road(q, 14.0)
-		if r.is_empty() or float(r.dist) > _map.e_w[r.e] * 0.5 + 0.8:
+		if r.is_empty() or float(r.dist) > _map.e_w[r.e] * 0.5 + (2.4 if ram else 0.8):      # goons take the pavement
 			continue
 		if movers.any(func(m: Dictionary) -> bool: return m != best.m and _flat(m.pos, q) < float(m.hl) + 1.6):
 			continue

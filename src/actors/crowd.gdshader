@@ -3,22 +3,27 @@ shader_type spatial;
 // `poses` holds the skinning matrices of every walk and habit of this body
 // (Crowd._pose_texture): 3 texels per bone across, one row per key frame down.
 // UV.x = id of the carried thing this vertex belongs to (0 = the person).
-// UV2.x = 1 on parts tinted per instance (the shirt).
-// UV2.x = 2 on parts tinted per instance with the trouser colour.
+// UV.y = outfits that wear this vertex, one bit each (0 = every outfit).
+// UV2.x = which of the outfit's colours it takes (Wardrobe.Tint).
 // CUSTOM1 = four bone indices / 255, CUSTOM2 = their weights.
 // Instance colour alpha = 1 - id / 16 of the thing this walker carries.
 // INSTANCE_CUSTOM: r = place in the step 0..1, g = style A + 32 * style B,
-// b = top tint + 8 * trouser tint, a = blend from A to B.
+// b = outfit + 8 * top shade + 64 * bottom shade, a = blend from A to B.
 render_mode cull_back, diffuse_lambert, specular_disabled;
 #include "res://src/art/dusk.gdshaderinc"
 #include "res://src/art/soft_light.gdshaderinc"
 
-uniform vec3 tints[8];
+// eight outfits of eight shades each (Wardrobe)
+uniform vec3 tops[64];
+uniform vec3 bottoms[64];
+uniform vec3 accents[64];
+uniform int arms[8];          // 0 bare, 1 short sleeves, 2 long, 3 long in the accent colour
+uniform int bare_legs[8];
+uniform vec3 skin;
 // PC tier: CUSTOM0 = MakeHuman UV (xy) into the shared skin masks, z = kind
 // (1 skin, 3 hair); lips, brows and cavities as on the full people shader
 uniform sampler2D skin_masks : hint_default_white, filter_linear_mipmap, repeat_disable;
 varying vec3 v_mh;
-uniform vec3 bottom_tints[8];
 uniform sampler2D poses : filter_linear, repeat_disable;
 uniform float pose_keys = 32.0;
 uniform float pose_rows = 33.0;
@@ -33,8 +38,10 @@ void bone_rows(float bone, float v, out vec4 r0, out vec4 r1, out vec4 r2) {
 void vertex() {
 	v_mh = CUSTOM0.xyz;
 	float carried = floor((1.0 - COLOR.a) * 16.0 + 0.5);
-	if (UV.x > 0.5 && abs(UV.x - carried) > 0.5) {
-		VERTEX = vec3(0.0);     // somebody else's bag: collapse it
+	int code = int(INSTANCE_CUSTOM.b + 0.5);
+	int worn = code % 8;
+	if ((UV.x > 0.5 && abs(UV.x - carried) > 0.5) || (UV.y > 0.5 && ((int(UV.y + 0.5) >> worn) & 1) == 0)) {
+		VERTEX = vec3(0.0);     // somebody else's bag or saree: collapse it
 	} else {
 		float ga = mod(INSTANCE_CUSTOM.g + 0.5, 32.0) - 0.5;
 		float gb = floor((INSTANCE_CUSTOM.g + 0.5) / 32.0);
@@ -71,12 +78,18 @@ void vertex() {
 		VERTEX = vec3(dot(m0, p), dot(m1, p), dot(m2, p));
 		NORMAL = normalize(vec3(dot(m0.xyz, NORMAL), dot(m1.xyz, NORMAL), dot(m2.xyz, NORMAL)));
 	}
-	if (UV2.x > 1.5) {
-		int bi = int(INSTANCE_CUSTOM.b + 0.5) / 8;
-		COLOR.rgb *= bottom_tints[bi];
-	} else if (UV2.x > 0.5) {
-		int ti = int(INSTANCE_CUSTOM.b + 0.5) % 8;
-		COLOR.rgb *= tints[ti];
+	int tint = int(UV2.x + 0.5);
+	if (tint > 0) {
+		vec3 top = tops[worn * 8 + (code >> 3) % 8];
+		vec3 bottom = bottoms[worn * 8 + (code >> 6) % 8];
+		vec3 accent = accents[worn * 8 + (code >> 3) % 8];
+		vec3 dye = top;
+		if (tint == 2) dye = bottom;
+		else if (tint == 3) dye = arms[worn] < 2 ? skin : (arms[worn] == 3 ? accent : top);
+		else if (tint == 4) dye = arms[worn] == 0 ? skin : (arms[worn] == 3 ? accent : top);
+		else if (tint == 5) dye = bare_legs[worn] == 1 ? skin : bottom;
+		else if (tint == 6) dye = accent;
+		COLOR.rgb *= dye;
 	}
 }
 

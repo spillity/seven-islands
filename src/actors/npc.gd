@@ -51,6 +51,13 @@ func setup(variant: int, seed_value: int) -> void:
 	cs.shape = cap
 	cs.position.y = 0.85
 	add_child(cs)
+	_dress(variant)
+
+
+## Clothes, build, walk and load of one of the ready-made people.
+func _dress(variant: int) -> void:
+	if body != null:
+		body.free()
 	body = Humanoid.create(variant)
 	add_child(body)
 	walk_speed = body.walk_pace() * _rng.randf_range(0.9, 1.1)
@@ -70,6 +77,14 @@ func place_on_lot(lot: Vector2, u_value: float) -> void:
 	global_position = _loop_pos(u)
 	velocity = Vector3.ZERO
 	reset_physics_interpolation()
+
+
+## Look like someone who would be in this area at this hour.
+func suit(area: String, hour: float) -> void:
+	var now: int = get_meta("variant")
+	var want := Wardrobe.suited(now, area, hour, _rng)
+	if want != now:
+		_dress(want)
 
 
 ## Place on a real-map footpath: edge e, side, distance s.

@@ -11,7 +11,9 @@ extends RefCounted
 const DIR := "res://art/people/"
 
 # slots, as in Humanoid.outfit: 0 skin, 1 top, 2 bottom, 3 hair, 4 shoes, 5 bag
-const INFLATE := {1: 0.011, 2: 0.007, 4: 0.012}
+# (8 forearm, 9 upper sleeve and 10 shin only when sleeves are "zones": the crowd
+# colours those per outfit)
+const INFLATE := {1: 0.011, 2: 0.007, 4: 0.012, 8: 0.006, 9: 0.011, 10: 0.007}
 
 static var _data := {}
 
@@ -103,7 +105,7 @@ static func build(sex: String, o: Dictionary) -> ArrayMesh:
 	st.set_custom_format(1, SurfaceTool.CUSTOM_RGBA8_UNORM)
 	st.set_custom(1, Color(hc.r, hc.g, hc.b, beard))
 	var ctx := {"o": o, "cols": cols, "hd": hd, "eye_y": eye_y, "waist": waist, "sleeve": sleeve,
-		"masks": masks, "lip": lip}
+		"masks": masks, "lip": lip, "zones": sleeve == "zones"}
 	_emit(st, d.parts.body, ctx, func(p: Vector3, b: int) -> int: return _region(p, b, ctx))
 	st.set_custom(0, Color(0, 0, 2, 0))
 	_emit(st, d.parts.eye_l, ctx, func(_p: Vector3, _b: int) -> int: return 6)
@@ -115,12 +117,14 @@ static func build(sex: String, o: Dictionary) -> ArrayMesh:
 			_emit_scalp(st, d.parts.body, ctx, sex)
 		if not masks or (sex.begins_with("female") and o.get("hair_style", "") != "short"):
 			_emit_hair(st, d.parts.hair, ctx, sex)
-	if kurta:
+	if kurta and not ctx.get("zones", false):
 		_emit_skirt(st, d.parts.skirt, ctx, hem)
 	# bags and long braids reuse the lofted helpers, on the same bones
 	st.set_custom(0, Color(0, 0, 0, 0))
 	var bb := BodyBuilder.new(st, cols)
 	Humanoid._build_extras(bb, o, hd)
+	for g: String in o.get("wear", []):
+		Wardrobe.add_to(st, bb, g, o, level_for(detail, o), hd)
 	st.index()
 	# automatic LODs (meshoptimizer): a person 15 m away draws a few hundred
 	# triangles instead of 3,500, which keeps a busy street in the phone budget
@@ -155,16 +159,26 @@ static func _region(p: Vector3, bone: int, ctx: Dictionary) -> int:
 			if ctx.sleeve == "none":
 				return 0
 			var mid: float = lerpf(hd[bone + 1].y, hd[bone].y, 0.45)
+			if ctx.zones:
+				return 9 if p.y > mid else 8
 			return 1 if p.y > mid or ctx.sleeve == "long" else 0
 		8, 12:
+			if ctx.zones:
+				return 8 if p.y > hd[bone + 1].y + 0.03 else 0
 			return 1 if ctx.sleeve == "long" and p.y > hd[bone + 1].y + 0.03 else 0
 		9, 13:
 			return 0
-		14, 15, 17, 18:
+		14, 17:
 			return 2
+		15, 18:
+			return _shin(ctx) if p.y < hd[bone].y - 0.03 else 2
 		16, 19:
-			return 4 if p.y < 0.11 else 2
+			return 4 if p.y < 0.11 else _shin(ctx)
 	return 0
+
+
+static func _shin(ctx: Dictionary) -> int:
+	return 10 if ctx.zones else (0 if ctx.o.get("bare_legs", false) else 2)
 
 
 static func _emit(st: SurfaceTool, part: Dictionary, ctx: Dictionary, region: Callable) -> void:
@@ -202,7 +216,7 @@ static func _emit(st: SurfaceTool, part: Dictionary, ctx: Dictionary, region: Ca
 		var uvk := Vector2(mh_uv[k][0], 1.0 - float(mh_uv[k][1])) if not mh_uv.is_empty() else Vector2.ZERO
 		var p := Vector3(v[0], v[1], v[2])
 		var nn := Vector3(n[0], n[1], n[2])
-		if not smooth.is_empty() and (reg[k] == 1 or reg[k] == 2):
+		if not smooth.is_empty() and reg[k] in [1, 2, 9, 10]:
 			# cloth drapes: pull towards the smoothed body, never sink in
 			var sp := Vector3(smooth[k][0], smooth[k][1], smooth[k][2])
 			var q := p.lerp(sp, 0.7)
@@ -227,7 +241,7 @@ static func _emit(st: SurfaceTool, part: Dictionary, ctx: Dictionary, region: Ca
 				t2 = face_t
 				uv = Vector2(clampf(0.5 - p.x / 0.15, 0.0, 0.999), clampf((ctx.eye_y + 0.05 - p.y) / 0.165, 0.0, 0.999))
 			_:
-				col = cols[r]
+				col = cols[5 if r == 1 and o.get("coat", false) and _dominant(rec[2]) in [7, 8, 11, 12] else r]
 				var tt: Array = tiles.get(r, tiles[0])
 				t2 = tt[0]
 				uv = Vector2(p.x + p.z, -p.y) / float(tt[1])
@@ -270,7 +284,7 @@ static func _emit(st: SurfaceTool, part: Dictionary, ctx: Dictionary, region: Ca
 			var recs: Array = [vrec.call(tri[0]), vrec.call(tri[1]), vrec.call(tri[2])]
 			for rec in recs:
 				rec[3] = 0.0
-			tri_out.call(ra, recs[0], recs[1], recs[2])
+			tri_out.call(ra if ra != 0 else rb, recs[0], recs[1], recs[2])
 			continue
 		# two regions: cut the triangle along the true boundary so cuffs, hems
 		# and collars are clean lines instead of a zig-zag of whole triangles
@@ -493,7 +507,7 @@ static func _outward(n: Vector3, p: Vector3, c: Vector3) -> Vector3:
 static func _emit_skirt(st: SurfaceTool, part: Dictionary, ctx: Dictionary, hem: float) -> void:
 	var o: Dictionary = ctx.o
 	var long := hem < 0.4
-	var slot := 2 if long else 1
+	var slot: int = o.get("skirt_slot", 2 if long else 1)
 	var col: Color = ctx.cols[slot]
 	col.a = 1.0
 	var t2 := MeshBuilder.encode_tile(o["bottom_tile"] if long else o["top_tile"])

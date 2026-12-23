@@ -20,17 +20,12 @@ const OFFICE := [Color(0.90, 0.90, 0.88), Color(0.66, 0.74, 0.86), Color(0.78, 0
 	Color(0.58, 0.66, 0.78), Color(0.80, 0.70, 0.74), Color(0.70, 0.78, 0.72), Color(0.90, 0.86, 0.76)]
 const SHIRTS := [Color(0.56, 0.62, 0.70), Color(0.70, 0.52, 0.40), Color(0.44, 0.54, 0.46), Color(0.78, 0.68, 0.48),
 	Color(0.62, 0.34, 0.30), Color(0.42, 0.46, 0.58), Color(0.72, 0.70, 0.62), Color(0.50, 0.42, 0.36)]
-const TEES := [Color(0.16, 0.17, 0.20), Color(0.86, 0.84, 0.78), Color(0.72, 0.22, 0.18), Color(0.20, 0.36, 0.52),
-	Color(0.86, 0.62, 0.16), Color(0.24, 0.44, 0.34), Color(0.46, 0.46, 0.48), Color(0.52, 0.24, 0.38)]
-const TROUSERS := [Color(0.20, 0.21, 0.26), Color(0.34, 0.31, 0.28), Color(0.46, 0.41, 0.33), Color(0.26, 0.29, 0.38),
-	Color(0.15, 0.15, 0.17), Color(0.40, 0.42, 0.44)]
+const TEES := [Color(0.18, 0.19, 0.22), Color(0.86, 0.84, 0.78), Color(0.62, 0.28, 0.25), Color(0.30, 0.42, 0.54), Color(0.80, 0.64, 0.30), Color(0.30, 0.44, 0.36), Color(0.48, 0.48, 0.50), Color(0.48, 0.30, 0.40)]
+const TROUSERS := [Color(0.22, 0.23, 0.27), Color(0.30, 0.30, 0.31), Color(0.46, 0.44, 0.40), Color(0.27, 0.30, 0.37), Color(0.17, 0.17, 0.19), Color(0.40, 0.42, 0.44)]
 const JEANS := [Color(0.24, 0.32, 0.46), Color(0.34, 0.42, 0.54), Color(0.16, 0.18, 0.26), Color(0.20, 0.20, 0.22), Color(0.44, 0.50, 0.58)]
-const SAREES := [Color(0.74, 0.14, 0.20), Color(0.82, 0.46, 0.08), Color(0.10, 0.42, 0.34), Color(0.50, 0.14, 0.36),
-	Color(0.84, 0.64, 0.16), Color(0.14, 0.30, 0.54), Color(0.78, 0.34, 0.42), Color(0.36, 0.48, 0.20)]
-const SUITS := [Color(0.80, 0.30, 0.38), Color(0.22, 0.48, 0.52), Color(0.86, 0.70, 0.32), Color(0.52, 0.60, 0.36),
-	Color(0.44, 0.28, 0.52), Color(0.84, 0.52, 0.34), Color(0.88, 0.82, 0.74), Color(0.24, 0.32, 0.54)]
-const BLOUSES := [Color(0.18, 0.34, 0.26), Color(0.52, 0.10, 0.16), Color(0.82, 0.62, 0.20), Color(0.16, 0.18, 0.32),
-	Color(0.44, 0.12, 0.30), Color(0.78, 0.40, 0.14)]
+const SAREES := [Color(0.62, 0.20, 0.24), Color(0.76, 0.52, 0.20), Color(0.22, 0.40, 0.34), Color(0.46, 0.24, 0.38), Color(0.80, 0.66, 0.34), Color(0.28, 0.38, 0.54), Color(0.72, 0.44, 0.48), Color(0.44, 0.50, 0.32)]
+const SUITS := [Color(0.74, 0.44, 0.46), Color(0.34, 0.50, 0.54), Color(0.82, 0.72, 0.48), Color(0.56, 0.60, 0.44), Color(0.46, 0.36, 0.50), Color(0.78, 0.56, 0.42), Color(0.86, 0.82, 0.74), Color(0.34, 0.40, 0.54)]
+const BLOUSES := [Color(0.26, 0.38, 0.32), Color(0.50, 0.20, 0.24), Color(0.76, 0.62, 0.32), Color(0.26, 0.28, 0.38), Color(0.42, 0.22, 0.32), Color(0.68, 0.44, 0.28)]
 const LUNGIS := [Color(0.28, 0.36, 0.54), Color(0.80, 0.78, 0.70), Color(0.44, 0.24, 0.26), Color(0.26, 0.42, 0.36), Color(0.52, 0.46, 0.38)]
 const VESTS := [Color(0.86, 0.84, 0.76), Color(0.78, 0.76, 0.70), Color(0.58, 0.62, 0.66), Color(0.70, 0.62, 0.50)]
 const TOWELS := [Color(0.74, 0.20, 0.16), Color(0.84, 0.52, 0.14), Color(0.80, 0.76, 0.64), Color(0.24, 0.40, 0.54)]
@@ -164,9 +159,10 @@ const KIND := {
 const SKIRTS := {"long": [0.12, Tint.BOTTOM], "kurta": [0.50, Tint.TOP], "lungi": [0.30, Tint.BOTTOM], "frock": [0.48, Tint.BOTTOM]}
 ## Cloth laid over the body: tint, metres off it.
 const DRAPES := {"pallu": [Tint.BOTTOM, 0.022], "dupatta": [Tint.ACCENT, 0.026], "towel": [Tint.ACCENT, 0.024], "coat": [Tint.ACCENT, 0.022],
-	"scarf": [Tint.ACCENT, 0.032], "skullcap": [Tint.ACCENT, 0.024], "tie": [Tint.BOTTOM, 0.018]}
+	"scarf": [Tint.ACCENT, 0.032], "skullcap": [Tint.ACCENT, 0.024], "tie": [Tint.BOTTOM, 0.018],
+	"lanyard": [Tint.NONE, 0.018]}
 ## Things built of simple solids: tint.
-const SOLIDS := {"backpack": Tint.ACCENT, "tote": Tint.ACCENT, "cap": Tint.ACCENT, "topi": Tint.ACCENT, "lanyard": Tint.NONE,
+const SOLIDS := {"backpack": Tint.ACCENT, "tote": Tint.ACCENT, "cap": Tint.ACCENT, "topi": Tint.ACCENT,
 	"bun": Tint.NONE, "braid": Tint.NONE}
 
 
@@ -178,7 +174,12 @@ static func of(body: String) -> Array:
 static func weight(o: Dictionary, area: String, hour: float) -> float:
 	var w: Dictionary = o.where
 	var n: float = w.get(area, w.get(KIND.get(area, ""), w.get("", 1.0)))
-	return n * VehicleRoster._time_mult(o.get("hours", {}), hour)
+	for span: String in o.get("hours", {}):
+		var ab := span.split_floats("-")
+		var inside := hour >= ab[0] and hour < ab[1] if ab[0] < ab[1] else hour >= ab[0] or hour < ab[1]
+		if inside:
+			n *= float(o.hours[span])
+	return n
 
 
 static func pick(body: String, area: String, hour: float, rng: RandomNumberGenerator) -> int:
@@ -271,6 +272,11 @@ static func _inside(g: String, p: Vector3, hd: Array, eye_y: float) -> float:
 			return neck.y + 0.02 - p.y
 		"tie":
 			return minf(0.024 - absf(p.x), minf(p.y - chest.y + 0.12, neck.y - 0.02 - p.y)) if front else -1.0
+		"lanyard":
+			if not front:
+				return -1.0
+			var card := minf(0.028 - absf(p.x), 0.04 - absf(p.y - chest.y + 0.13))
+			return maxf(card, minf(0.006 - absf(absf(p.x) - (p.y - chest.y + 0.09) * 0.33), minf(p.y - chest.y + 0.10, neck.y - p.y)))
 		"scarf":
 			if p.y < top - 0.10:
 				return -0.1
@@ -317,6 +323,12 @@ static func drape(body: String, level: String, g: String, splits: int) -> Array:
 	return out
 
 
+## How finely the body's triangles are cut first: small things and the plain
+## far body need it, a big drape on the fuller body does not.
+static func splits(g: String, level: String) -> int:
+	return 1 if level == "_crowd" or g in ["lanyard", "tie"] else 0
+
+
 static func _split(t: Array, n: int, done: Callable) -> void:
 	if n == 0:
 		done.call(t)
@@ -360,12 +372,6 @@ static func solid(bb: BodyBuilder, g: String, hd: Array[Vector3]) -> void:
 			var R := BodyBuilder
 			bb.loft([R.ring(c, 0.082, 0.108, {5: 1.0}), R.ring(c + Vector3(0, 0.055, 0.005), 0.062, 0.104, {5: 1.0}),
 				R.ring(c + Vector3(0, 0.082, 0.008), 0.016, 0.092, {5: 1.0})], [5, 5], [["cloth", 0.2], ["cloth", 0.2]], false, true)
-		"lanyard":
-			var c := hd[3]
-			bb.box(3, c + Vector3(0, -0.13, -0.165), Vector3(0.055, 0.075, 0.008), 1, "", 0.2)
-			for sd: float in [1.0, -1.0]:
-				bb.box(3, c + Vector3(0.032 * sd, 0.0, -0.145), Vector3(0.010, 0.20, 0.008), 5, "", 0.2, false,
-					Basis(Vector3.FORWARD, -0.30 * sd) * Basis(Vector3.RIGHT, 0.12))
 		_:
 			o[g] = true
 			Humanoid._build_extras(bb, o, hd)
@@ -390,6 +396,38 @@ static func find(body: String, id: String) -> Dictionary:
 	return {}
 
 
+## The CAST number nearest to an outfit of a body.
+static func cast_of(body: String, id: String) -> int:
+	var same := -1
+	for i in CAST.size():
+		if CAST[i][0] == body:
+			if CAST[i][1] == id:
+				return i
+			if same < 0:
+				same = i
+	return maxi(same, 0)
+
+
+## Whom of CAST to meet in an area: `now` while they fit there, else another.
+static func suited(now: int, area: String, hour: float, rng: RandomNumberGenerator) -> int:
+	var w := PackedFloat32Array()
+	var total := 0.0
+	var top := 0.0
+	for c: Array in CAST:
+		var n := weight(find(c[0], c[1]), area, hour)
+		w.append(n)
+		total += n
+		top = maxf(top, n)
+	if w[now % CAST.size()] > top * 0.3:
+		return now
+	var roll := rng.randf() * total
+	for i in CAST.size():
+		roll -= w[i]
+		if roll <= 0.0:
+			return i
+	return now
+
+
 ## A Humanoid outfit for one of CAST.
 static func spec(v: int, rng: RandomNumberGenerator) -> Dictionary:
 	var body: String = CAST[v % CAST.size()][0]
@@ -403,7 +441,7 @@ static func spec(v: int, rng: RandomNumberGenerator) -> Dictionary:
 			opts["kurta"] = true
 			opts["hem"] = SKIRTS[g][0]
 			opts["skirt_slot"] = 1 if SKIRTS[g][1] == Tint.TOP else 2
-		elif DRAPES.has(g) or g in ["topi", "lanyard"]:
+		elif DRAPES.has(g) or g == "topi":
 			opts["wear"].append(g)
 		else:
 			opts[g] = true
@@ -427,16 +465,12 @@ static func spec(v: int, rng: RandomNumberGenerator) -> Dictionary:
 ## Adds one of DRAPES or the caps and cards to a person being built.
 static func add_to(st: SurfaceTool, bb: BodyBuilder, g: String, o: Dictionary, level: String, hd: Array[Vector3]) -> void:
 	if SOLIDS.has(g):
-		var was: Color = bb.colors[1]
-		bb.colors[1] = Color(0.9, 0.9, 0.86) if g == "lanyard" else was
 		solid(bb, g, hd)
-		bb.colors[1] = was
 		return
-	var slot := 2 if DRAPES[g][0] == Tint.BOTTOM else 5
-	var col: Color = o.cols[slot]
+	var col: Color = {Tint.BOTTOM: o.cols[2], Tint.ACCENT: o.cols[5]}.get(DRAPES[g][0], Color(0.9, 0.9, 0.86))
 	col.a = 1.0
 	st.set_custom(0, Color(0, 0, 0, 0))
-	for v: Array in drape(o.body, level, g, 1):
+	for v: Array in drape(o.body, level, g, splits(g, level)):
 		var bi := PackedInt32Array(v[2].keys())
 		var bw := PackedFloat32Array(v[2].values())
 		while bi.size() < 4:

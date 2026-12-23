@@ -237,9 +237,11 @@ func _ready() -> void:
 	heat.changed.connect(_on_heat_changed)
 	npcs = NpcManager.new()
 	add_child(npcs)
+	npcs.hour = traffic.hour
 	npcs.setup(cfg.smart_npcs, 1234, state.player_pos, true, state.month())
 	crowd = Crowd.new()
 	add_child(crowd)
+	crowd.hour = traffic.hour
 	crowd.setup(cfg.crowd_size, 777, state.player_pos, true, state.month())
 
 	cam = ShoulderCamera.new()

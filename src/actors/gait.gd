@@ -59,6 +59,8 @@ const STYLES := {
 	"straps": {"take": "35_01", "hold": ["strap", "strap"]},
 	"shopping": {"take": "82_11", "hold": ["carry", ""], "side": -1.5, "prop": "bag"},
 	"headload": {"take": "35_01", "hold": ["load", ""], "lean": 0.0, "prop": "basket"},
+	"sackload": {"take": "35_01", "hold": ["load", ""], "lean": -2.0, "prop": "sack"},
+	"crate": {"take": "39_01", "hold": ["load", ""], "lean": 0.0, "prop": "crate"},
 	"heavy": {"take": "32_01", "lean": 1.0, "abduct": 8.0, "width": 0.025},
 	"heavy_back": {"take": "37_01", "lean": 1.0, "abduct": 8.0, "width": 0.025},
 	"heavy_hot": {"take": "12_01", "lean": 0.0, "abduct": 8.0, "width": 0.025},
@@ -78,6 +80,7 @@ const STYLES := {
 	"limp": {"v": 0.9, "stride": 0.86, "crouch": 0.03, "lean": -8.0, "limp": 1.0, "hold": ["", "hip"], "arm": [18.0, 0.0], "strike": 7.0, "push": 26.0, "abduct": 10.0},
 	# hurrying away
 	"run": {"run": true, "take": "09_01", "lean": -7.0},
+	"jog": {"run": true, "take": "09_01", "v": 2.7, "lean": -3.0},
 	"run_w": {"run": true, "take": "09_01", "lean": -6.0, "width": -0.01},
 	"run_heavy": {"run": true, "v": 3.4, "stride": 1.9, "duty": 0.44, "strike": 6.0, "push": 36.0, "lift": 0.07, "bob": 0.04, "lean": -3.0, "arm": [28.0, 28.0],
 		"elbow": 85.0, "flex": 12.0, "abduct": 22.0, "counter": 14.0, "turn": 8.0, "width": 0.9, "inward": 26.0, "crouch": 0.01, "sway": 0.03},
@@ -101,6 +104,8 @@ const IDLES := {
 	"idle_bag": {"look": 18.0, "bias": -0.5, "abduct": 8.0, "elbow": 5.0, "period": 6.5, "prop": "bag"},
 	"idle_stick": {"hold": ["stick", ""], "lean": -10.0, "slump": 10.0, "head": 6.0, "crouch": 0.03, "weight": 0.01, "period": 7.0, "prop": "stick"},
 	"idle_load": {"hold": ["load", "hip"], "look": 10.0, "weight": 0.014, "period": 6.0, "prop": "basket"},
+	"idle_sack": {"hold": ["load", "hip"], "look": 10.0, "weight": 0.014, "period": 6.0, "prop": "sack"},
+	"idle_crate": {"hold": ["load", "hip"], "look": 10.0, "weight": 0.014, "period": 6.0, "prop": "crate"},
 	"idle_talk": {"talk": 1.0, "look": 9.0, "bias": 0.3, "period": 4.2},
 	"idle_listen": {"hold": ["", "pocket"], "look": 6.0, "head": -2.0, "bias": -0.5, "period": 5.5},
 	# things people do in the street. `act` moves the free or holding hand:
@@ -142,18 +147,18 @@ const HOLDS := {
 
 ## Which styles suit which body; the first is the most typical.
 const WALKS_FOR := {
-	"male": ["office", "phone", "pockets", "easy", "swagger", "call", "shopping", "rush", "one_pocket"],
-	"male_thin": ["bouncy", "slouch", "rush", "phone", "straps", "pockets", "call", "headload"],
+	"male": ["office", "phone", "pockets", "easy", "swagger", "call", "shopping", "rush", "one_pocket", "jog"],
+	"male_thin": ["bouncy", "slouch", "rush", "phone", "straps", "pockets", "call", "headload", "sackload", "crate", "jog"],
 	"male_strong": ["swagger", "headload", "easy", "one_pocket", "shopping"],
 	"male_heavy": ["heavy", "heavy_back", "heavy_hot", "call", "shopping", "phone"],
 	"male_old": ["old_back", "old_stick", "old_walk", "old_shuffle"],
-	"female": ["w_easy", "w_brisk", "w_phone", "w_bag", "call", "saree"],
-	"female_heavy": ["heavy_hot", "saree", "w_bag", "heavy"],
+	"female": ["w_easy", "w_brisk", "w_phone", "w_bag", "call", "saree", "jog"],
+	"female_heavy": ["heavy_hot", "saree", "w_bag", "heavy", "saree_load"],
 	"female_old": ["old_w_waddle", "saree", "saree_load", "old_walk", "w_bag"],
 }
 const STANDS_FOR := {
 	"phone": "idle_phone", "w_phone": "idle_phone", "call": "idle_call", "shopping": "idle_bag", "w_bag": "idle_bag",
-	"headload": "idle_load", "saree_load": "idle_load", "old_stick": "idle_stick", "old_back": "idle_back",
+	"headload": "idle_load", "saree_load": "idle_load", "sackload": "idle_sack", "crate": "idle_crate", "old_stick": "idle_stick", "old_back": "idle_back",
 	"heavy_back": "idle_back", "pockets": "idle_shift", "one_pocket": "idle_shift", "swagger": "idle_hips",
 	"heavy": "idle_hips", "slouch": "idle_shift",
 }
@@ -571,7 +576,7 @@ static func matrices(p: Dictionary, heads: Array[Vector3]) -> Array[Transform3D]
 
 # ------------------------------------------------------------------ carried things
 
-const PROPS := ["", "phone", "phone_ear", "bag", "basket", "stick", "cup", "broom"]
+const PROPS := ["", "phone", "phone_ear", "bag", "basket", "stick", "cup", "broom", "crate", "sack"]
 
 
 ## Adds a carried thing to a body mesh, fixed to the bone that holds it.
@@ -589,6 +594,16 @@ static func add_prop(bb: BodyBuilder, prop: String, hd: Array[Vector3]) -> void:
 			var top := hd[5] + Vector3(0, 0.155, 0.035)
 			bb.loft([BodyBuilder.ring(top, 0.15, 0.15, {5: 1.0}), BodyBuilder.ring(top + Vector3(0, 0.14, 0), 0.24, 0.24, {5: 1.0}),
 				BodyBuilder.ring(top + Vector3(0, 0.22, 0), 0.15, 0.15, {5: 1.0})], [5, 1], [["cloth", 0.2], ["cloth", 0.2]], true, true)
+		"crate":
+			# the tiffin men's long tray, two rows of steel boxes
+			var c := hd[5] + Vector3(0, 0.215, 0.035)
+			bb.box(5, c, Vector3(0.36, 0.045, 1.25), 5, "", 0.2)
+			for k in 10:
+				var at := c + Vector3(0.085 if k % 2 == 0 else -0.085, 0.10, -0.50 + 0.25 * (k / 2))
+				bb.loft([BodyBuilder.ring(at + Vector3(0, -0.08, 0), 0.066, 0.066, {5: 1.0}), BodyBuilder.ring(at + Vector3(0, 0.08, 0), 0.066, 0.066, {5: 1.0})],
+					[4], [["cloth", 0.2]], false, true)
+		"sack":
+			bb.pillow(5, hd[5] + Vector3(0, 0.30, 0.04), Vector3(0.40, 0.32, 0.78), 1, "cloth", 0.2, 0.5, Basis.IDENTITY, 5, 8)
 		"stick":
 			# upright: the hand itself is kept level while leaning on it
 			bb.box(9, hand + Vector3(-0.01, -0.09, -0.02), Vector3(0.026, 0.026, 0.13), 3, "", 0.2)

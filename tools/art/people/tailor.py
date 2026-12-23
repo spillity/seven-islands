@@ -300,6 +300,8 @@ class Tailor:
         c0 = cy(np.full(1, hd[B.NECK][1]))[0]
         fr = np.clip(-(v[:, 2] - c0[1]) / .075, -1, 1)
         nk = top - .016 - .020 * np.clip(fr, 0, 1) ** 1.5
+        if not scoop:                                         # at the back it goes up under the collar
+            nk = nk + .016 * step01(0, -.6, fr)
         if scoop:
             u = np.clip(1 - (np.abs(v[:, 0]) / (.055 + scoop * .55)) ** 2.2, 0, 1)
             nk = nk - scoop * np.where(fr > 0, u, .25 * u)
@@ -441,12 +443,19 @@ class Tailor:
         r, axis = self.neck_r()
         y0 = self.hd[B.NECK][1]
         tree = None
+        b = self.b
+        m = np.isin(b.dom, [B.NECK, B.HEAD, B.CHEST, B.LSH, B.RSH]) & (np.abs(b.v[:, 1] - y0) < .09)
+        sv0, sn0 = b.v[m], b.n[m]; skin = cKDTree(sv0)
         G = []
         for i, (dy, off) in enumerate(rows):
             d = np.full_like(th, dy) + dip(th)
             rr = r(d, th) + off
             z = axis(d)
             p = np.stack([rr * np.sin(th), y0 + d, z + rr * np.cos(th)], 1)
+            for _ in range(3):                                # never into the nape or the slope of the shoulders
+                dd, k = skin.query(p, k=5)
+                h = np.einsum("nkd,nkd->nk", p[:, None] - sv0[k], sn0[k]).mean(1)
+                p = p + sn0[k].mean(1) * np.maximum(max(off, .003) - h, 0)[:, None]
             if i in push:
                 if tree is None:
                     sv = np.vstack([a for a, _ in self.shell[1:]]); sn = np.vstack([b for _, b in self.shell[1:]]); tree = cKDTree(sv)
@@ -480,7 +489,7 @@ class Tailor:
             t = t[:, [0, 2, 1]]; n = -n
         w = self.torso_w(v)
         self.add("cloth", v, t, v[:, :2] / .45, cc, w, n)
-        self.add("cloth", v - n * .0015, t[:, [0, 2, 1]], v[:, :2] / .45, cc * .62, w, -n)
+        self.add("cloth", v - n * .0015, t[:, [0, 2, 1]], v[:, :2] / .45, cc * .86, w, -n)
         self.shell.append((v, n))
 
     def neckband(self, scoop, w, tall=0.0, col=np.ones(3)):

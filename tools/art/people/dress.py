@@ -633,13 +633,14 @@ class Dressed(Tailor, Barber, C.Person):
             m = self.torso_v
             self.shell.append((b.v[m] + b.n[m] * .010, b.n[m]))
 
-    def undertee(self):
-        """White tee in the gap of an open shirt."""
+    def undertee(self, col=V(.90, .87, .80), front=False):
+        """The tee in the gap of an open shirt or coat; `front`: what comes
+        next (a chain) lies on it, not on the coat."""
         q = C.Person.torso_field(self, self.cover - .012 if self.cover else .80, self.hd[B.NECK][1] - .020, .02, .017, .2)
         G = self.loft_rings(*q)
         P, ys = self.P, self.ys
-        self.emit_loft("cloth", G, V(.90, .87, .80), np.ones(G.shape[:2]), self.torso_w, inside=False, keep=np.tile(.80 - np.abs(TH - math.pi), (len(G), 1)))
-        self.P, self.ys = P, ys
+        self.emit_loft("cloth", G, col, np.ones(G.shape[:2]), self.torso_w, inside=False, keep=np.tile(.80 - np.abs(TH - math.pi), (len(G), 1)))
+        self.P, self.ys = (G, q[0]) if front else (P, ys)
 
     def watch(self):
         w = self.hd[B.LH] + V(0, .030, 0)

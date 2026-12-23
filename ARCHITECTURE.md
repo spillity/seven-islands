@@ -204,7 +204,7 @@ together. `tools/art/people/looks.py` lists them all: 45 street looks named
 
 | Mesh in `art/people/` | Triangles | Who gets it |
 | --- | --- | --- |
-| `<look>.res` | 15k street, 20k story, with 3 lighter levels | `Humanoid` (phones start lower, `lod_bias`) |
+| `<look>.res` | 18k street, 20k story, with 3 lighter levels (9k, 4.2k, 620) | `Humanoid` (phones start lower, `lod_bias`) |
 | `<look>_mid.res` | 4.2k | crowd within `Crowd.NEAR_M` on PC |
 | `<look>_far.res` | 620 | the rest of the crowd, phones, `StreetPeople` baked in cells |
 
@@ -222,7 +222,11 @@ together. `tools/art/people/looks.py` lists them all: 45 street looks named
   and trousers cut as one solid with the arms held out, so shoulders are
   continuous cloth), `barber.py` (hair, beards, caps grown off the skull),
   `levels.py` (light copies: hidden triangles go first, then simplification).
-  Look at people with `looks_show.gd`, also posed: `--states=ride,sit,w:easy`.
+  Look at people with `looks_show.gd`: posed (`--states=ride,sit,w:easy`),
+  talking (`--jaws=0,1`), from behind (`--views=2.8`) and, always, some metres
+  off through the game's kind of camera (`--dist=5`).
+- The lighter levels come from `levels.py`, not from the engine's
+  `generate_lods`, which tears loose clothes open below about 15k triangles.
 - Rebuild (needs a MakeHuman checkout, numpy, scipy, scikit-image, bpy and
   fast-simplification, all free): `looks.py`, then `bake_looks.gd`, then the
   cells (`tools/bake_blocks.gd -- --cells`), which hold balcony people.

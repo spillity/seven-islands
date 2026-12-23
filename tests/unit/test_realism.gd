@@ -107,3 +107,41 @@ func test_dressed_cell_stays_in_the_phone_draw_budget():
 	# street dressing reuses the cell's materials: no new draw calls per cell
 	assert_lt(meshes, 40, "draw calls per cell")
 	n.free()
+
+
+## Whoever is a few metres off is drawn from a lighter level of the same mesh:
+## it must fill the same outline, or legs and waists thin out as Adi walks away.
+func test_lighter_levels_keep_the_outline() -> void:
+	for look: String in ["adi", "juhi", "salim", "pinto", "male.kurta_cap", "male.lawyer", "male_thin.schoolboy", "female_heavy.office", "female.saree"]:
+		var m: ArrayMesh = load("res://art/people/%s.res" % look)
+		var a := m.surface_get_arrays(0)
+		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var full := _outline(v, a[Mesh.ARRAY_INDEX])
+		var lods: Array = RenderingServer.mesh_get_surface(m.get_rid(), 0).lods
+		assert_eq(lods.size(), 3, look)
+		for l: Dictionary in lods:
+			var raw: PackedByteArray = l.index_data
+			var idx := PackedInt32Array()
+			if v.size() > 65536:
+				idx = raw.to_int32_array()
+			else:
+				idx.resize(raw.size() / 2)
+				for i in idx.size():
+					idx[i] = raw.decode_u16(i * 2)
+			var kept := _outline(v, idx)
+			var lost := full.keys().filter(func(c: Vector2i) -> bool: return not kept.has(c)).size()
+			assert_lt(float(lost) / full.size(), 0.12, "%s at %.3f loses part of its outline" % [look, l.edge_length])
+
+
+## The 3 cm squares a body covers, seen from the front.
+func _outline(v: PackedVector3Array, idx: PackedInt32Array) -> Dictionary:
+	var on := {}
+	for t in range(0, idx.size(), 3):
+		var p := Vector2(v[idx[t]].x, v[idx[t]].y)
+		var e := Vector2(v[idx[t + 1]].x, v[idx[t + 1]].y) - p
+		var f := Vector2(v[idx[t + 2]].x, v[idx[t + 2]].y) - p
+		var n := ceili(maxf(maxf(e.length(), f.length()), (e - f).length()) / 0.02)
+		for i in n + 1:
+			for j in n + 1 - i:
+				on[Vector2i(((p + (e * i + f * j) / maxi(n, 1)) / 0.03).floor())] = true
+	return on

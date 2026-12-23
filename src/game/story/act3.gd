@@ -6,7 +6,7 @@ extends RefCounted
 
 
 static func missions() -> Array[Dictionary]:
-	return [last_pankhudi(), raw_local(), dock_pass(), pani_raat(), someone_pays()]
+	return [last_pankhudi(), raw_local(), dock_pass(), StoryGuns.safety_setting(), pani_raat(), someone_pays()]
 
 
 ## Street point beside a place (for steps that need a parked vehicle).

@@ -40,6 +40,10 @@ const SPOTS := {
 static var _cache := {}
 
 
+static func has(id: String) -> bool:
+	return SPOTS.has(id)
+
+
 ## Footpath point for a place, at kerb height.
 static func pos(id: String) -> Vector3:
 	if _cache.has(id):

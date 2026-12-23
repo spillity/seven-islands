@@ -20,6 +20,7 @@ var vehicle_kind := "scooter"
 var vehicle_pos := Vector3.ZERO
 var vehicle_yaw := 0.0
 var deliveries := 0
+var guns := {}                     ## Arsenal.to_dict(): guns owned, rounds (src/combat/)
 
 
 func month() -> int:
@@ -44,7 +45,7 @@ func add_rep(strand: String, amount: int) -> void:
 func to_dict() -> Dictionary:
 	return {
 		"version": VERSION, "map": MAP_ID, "money": money, "day": day, "completed": completed.duplicate(),
-		"flags": flags.duplicate(), "reputation": reputation.duplicate(), "deliveries": deliveries,
+		"flags": flags.duplicate(), "reputation": reputation.duplicate(), "deliveries": deliveries, "guns": guns.duplicate(true),
 		"player_pos": [player_pos.x, player_pos.y, player_pos.z],
 		"vehicle": {"kind": vehicle_kind, "pos": [vehicle_pos.x, vehicle_pos.y, vehicle_pos.z], "yaw": vehicle_yaw},
 	}
@@ -59,6 +60,7 @@ static func from_dict(d: Dictionary) -> StoryState:
 	s.flags = d.get("flags", {})
 	s.reputation = d.get("reputation", {})
 	s.deliveries = int(d.get("deliveries", 0))
+	s.guns = d.get("guns", {})
 	var v: Dictionary = d.get("vehicle", {})
 	s.vehicle_kind = str(v.get("kind", "scooter"))
 	# positions from another map (the old grid) mean nothing here: keep the

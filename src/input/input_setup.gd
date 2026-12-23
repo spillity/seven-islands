@@ -11,10 +11,14 @@ const ACTIONS := {
 	"interact": [KEY_F, KEY_E],
 	"horn": [KEY_H],
 	"brake": [KEY_SPACE],
+	"reload": [KEY_R],
+	"cycle_gun": [KEY_Q],
+	"swap_shoulder": [KEY_X],
 }
 
 var desktop := PlayerInput.new()
 var _mouse_look := Vector2.ZERO
+var _fire_was := false
 
 
 func _ready() -> void:
@@ -44,3 +48,13 @@ func read_desktop(out: PlayerInput) -> void:
 	out.steer = v.x
 	out.look = _mouse_look
 	_mouse_look = Vector2.ZERO
+	# combat: right mouse aims, left mouse fires (or punches with no gun out)
+	var captured := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+	out.aim = captured and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
+	var f := captured and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+	out.fire_pressed = f and not _fire_was
+	out.fire = f
+	_fire_was = f
+	out.reload = Input.is_action_just_pressed("reload")
+	out.cycle_gun = Input.is_action_just_pressed("cycle_gun")
+	out.swap_shoulder = Input.is_action_just_pressed("swap_shoulder")

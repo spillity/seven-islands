@@ -146,7 +146,11 @@ var _blend := 0.0
 var _state := "loco"
 
 ## Poses the animation tree can switch to besides walking.
-const STATES := ["loco", "ride", "sit", "drive", "wave", "talk", "ride_bike"]
+const STATES := ["loco", "ride", "sit", "drive", "wave", "talk", "ride_bike", "cower", "crouch", "strike"]
+## Upper-body aim layers (combat): blended over whatever the legs do.
+const AIMS := ["aim", "aim_two"]
+const AIM_BONES := ["Spine", "Chest", "Neck", "Head", "L_Shoulder", "L_UpperArm", "L_LowerArm", "L_Hand",
+	"R_Shoulder", "R_UpperArm", "R_LowerArm", "R_Hand"]
 
 
 ## Body type for an outfit: its "body" key (male, male_thin, male_heavy,
@@ -238,7 +242,25 @@ static func _tree_root(idle := "idle") -> AnimationNodeBlendTree:
 		an.animation = STATES[i]
 		bt.add_node(STATES[i], an, Vector2(0, 120 * i))
 		bt.connect_node("state", i, STATES[i])
-	bt.connect_node("output", 0, "state")
+	# combat: an aim pose over the spine and arms, off (0) unless a gun is up
+	var aim_pick := AnimationNodeTransition.new()
+	aim_pick.xfade_time = 0.15
+	for a in AIMS:
+		aim_pick.add_input(a)
+		var an := AnimationNodeAnimation.new()
+		an.animation = a
+		bt.add_node(a, an, Vector2(300, 120 * (STATES.size() + AIMS.find(a))))
+	bt.add_node("aim_kind", aim_pick, Vector2(500, 200))
+	for i in AIMS.size():
+		bt.connect_node("aim_kind", i, AIMS[i])
+	var aim := AnimationNodeBlend2.new()
+	aim.filter_enabled = true
+	for b in AIM_BONES:
+		aim.set_filter_path(NodePath("Skeleton3D:%s" % b), true)
+	bt.add_node("aim_layer", aim, Vector2(650, 0))
+	bt.connect_node("aim_layer", 0, "state")
+	bt.connect_node("aim_layer", 1, "aim_kind")
+	bt.connect_node("output", 0, "aim_layer")
 	return bt
 
 
@@ -259,6 +281,26 @@ func set_state(state: String) -> void:
 
 func get_state() -> String:
 	return _state
+
+
+var _aim := 0.0
+var _aim_kind := ""
+
+
+## Raise a gun: kind "aim" (one hand), "aim_two" (both hands) or "" (down).
+## The legs keep walking underneath.
+func set_aim(kind: String, amount := 1.0) -> void:
+	if kind != "" and kind != _aim_kind and AIMS.has(kind):
+		_aim_kind = kind
+		anim_tree.set("parameters/aim_kind/transition_request", kind)
+	var a := amount if kind != "" else 0.0
+	if not is_equal_approx(a, _aim):
+		_aim = a
+		anim_tree.set("parameters/aim_layer/blend_amount", a)
+
+
+func aim_amount() -> float:
+	return _aim
 
 
 func set_shadows(on: bool) -> void:
@@ -577,6 +619,12 @@ static func _build_library(heads: Array[Vector3], body := "male") -> AnimationLi
 	lib.add_animation("sit", _anim(4.0, hips, _sit))
 	lib.add_animation("wave", _anim(1.2, hips, _wave))
 	lib.add_animation("talk", _anim(2.4, hips, _talk))
+	# combat (research/weapons): aim layers, cowering, crouch (getting up), a swing
+	lib.add_animation("aim", _anim(3.0, hips, _aim_one))
+	lib.add_animation("aim_two", _anim(3.0, hips, _aim_both))
+	lib.add_animation("cower", _anim(1.6, hips, _cower))
+	lib.add_animation("crouch", _anim(2.0, hips, _crouch))
+	lib.add_animation("strike", _anim(0.9, hips, _strike))
 	return lib
 
 
@@ -775,4 +823,71 @@ static func _talk(ph: float) -> Dictionary:
 	p["R_LowerArm"] = _q(55.0 + 25.0 * maxf(0.0, -s), 0, -10.0 * s)
 	p["Chest"] = _q(-1.0, 4.0 * s, 0)
 	p["Head"] = _q(3.0 * s2, -5.0 * s, 0)
+	return p
+
+
+## One-handed gun up: right arm straight out at shoulder height, the left
+## hand low, chest turned a little into the shot.
+static func _aim_one(ph: float) -> Dictionary:
+	var s := sin(ph)
+	return {
+		"Spine": _q(-2.0, -6.0, 0), "Chest": _q(-1.0 + 0.6 * s, -10.0, 0),
+		"Neck": _q(2.0, 8.0, 0), "Head": _q(3.0, 8.0, 0),
+		"R_UpperArm": _q(84.0 + 0.8 * s, 0, 12.0), "R_LowerArm": _q(6.0), "R_Hand": _q(-6.0),
+		"L_UpperArm": _q(18.0, 0, 6.0), "L_LowerArm": _q(30.0),
+	}
+
+
+## Two hands on a shotgun: stock at the right shoulder, left hand forward
+## under the barrels.
+static func _aim_both(ph: float) -> Dictionary:
+	var s := sin(ph)
+	return {
+		"Spine": _q(-3.0, -12.0, 0), "Chest": _q(-2.0 + 0.6 * s, -16.0, 0),
+		"Neck": _q(4.0, 16.0, 0), "Head": _q(6.0, 12.0, 0),
+		"R_UpperArm": _q(55.0, 0, -28.0), "R_LowerArm": _q(80.0, 0, 30.0), "R_Hand": _q(-10.0),
+		"L_UpperArm": _q(72.0, 0, -22.0), "L_LowerArm": _q(28.0, 0, -10.0), "L_Hand": _q(-8.0),
+	}
+
+
+## Crouched low with the arms over the head (gunfire close by).
+static func _cower(ph: float) -> Dictionary:
+	var s := sin(ph * 2.0)
+	return {
+		"_pos": Vector3(0, -0.36, 0.05),
+		"Spine": _q(-28.0 + 2.0 * s), "Chest": _q(-16.0 + 1.5 * s), "Head": _q(-20.0, 6.0 * sin(ph), 0),
+		"L_UpperLeg": _q(78.0, 0, 8.0), "R_UpperLeg": _q(78.0, 0, -8.0),
+		"L_LowerLeg": _q(-118.0), "R_LowerLeg": _q(-118.0),
+		"L_Foot": _q(40.0), "R_Foot": _q(40.0),
+		"L_UpperArm": _q(150.0, 0, -12.0), "R_UpperArm": _q(150.0, 0, 12.0),
+		"L_LowerArm": _q(115.0 + 4.0 * s), "R_LowerArm": _q(115.0 - 4.0 * s),
+	}
+
+
+## One knee down, a hand on the other knee: the middle of getting up.
+static func _crouch(ph: float) -> Dictionary:
+	var s := sin(ph)
+	return {
+		"_pos": Vector3(0, -0.4, 0.06),
+		"Spine": _q(-22.0 + s), "Chest": _q(-10.0), "Head": _q(6.0),
+		"L_UpperLeg": _q(88.0, 0, 6.0), "L_LowerLeg": _q(-96.0), "L_Foot": _q(8.0),
+		"R_UpperLeg": _q(-8.0, 0, -6.0), "R_LowerLeg": _q(-118.0), "R_Foot": _q(60.0),
+		"L_UpperArm": _q(40.0, 0, 6.0), "L_LowerArm": _q(36.0),
+		"R_UpperArm": _q(22.0, 0, -10.0), "R_LowerArm": _q(30.0),
+	}
+
+
+## Overhead swing with the right arm (lathi, a slap, a punch).
+static func _strike(ph: float) -> Dictionary:
+	var t := fposmod(ph / TAU, 1.0)
+	var swing := sin(clampf((t - 0.35) / 0.3, 0.0, 1.0) * PI * 0.5)   # wind-up, then down fast
+	var p := _idle(ph)
+	p["Spine"] = _q(-4.0 - 10.0 * swing, 14.0 - 28.0 * swing, 0)
+	p["Chest"] = _q(-6.0 * swing, 10.0 - 20.0 * swing, 0)
+	p["R_UpperArm"] = _q(150.0 - 110.0 * swing, 0, 10.0)
+	p["R_LowerArm"] = _q(60.0 - 50.0 * swing)
+	p["L_UpperArm"] = _q(30.0, 0, 10.0)
+	p["L_LowerArm"] = _q(50.0)
+	p["L_UpperLeg"] = _q(18.0, 0, 4.0)
+	p["L_LowerLeg"] = _q(-16.0)
 	return p

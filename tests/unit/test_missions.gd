@@ -18,7 +18,7 @@ func test_every_mission_is_well_formed():
 		var mo: int = m.get("month", 6)
 		assert_true(MapData.get_map().district_open(m.start, mo), "%s starts in an open district" % m.id)
 		for s in m.steps:
-			assert_true(s.type in ["talk", "goto", "run", "chase", "snap", "rhythm", "cutscene", "escape", "pay"], "%s step type %s" % [m.id, s.type])
+			assert_true(s.type in ["talk", "goto", "run", "chase", "snap", "rhythm", "cutscene", "escape", "pay", "give", "shoot", "fight"], "%s step type %s" % [m.id, s.type])
 			if s.has("pos"):
 				assert_true(MapData.get_map().district_open(s.pos, mo) and MapData.get_map().is_land_at(s.pos), "%s target %s is reachable in month %d" % [m.id, s.pos, mo])
 	var types := {}

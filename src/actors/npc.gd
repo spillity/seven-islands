@@ -37,6 +37,7 @@ func setup(variant: int, seed_value: int) -> void:
 	add_child(cs)
 	body = Humanoid.create(variant)
 	add_child(body)
+	set_meta("variant", variant)
 
 
 func place_on_lot(lot: Vector2, u_value: float) -> void:

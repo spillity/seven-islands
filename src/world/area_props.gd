@@ -143,12 +143,12 @@ static func _peepal(m: MeshBuilder, cut: MeshBuilder, rng: RandomNumberGenerator
 		StreetLife._cyl(m, Vector3(0, 0.5, 0), 1.45, 0.09, Color(0.90, 0.85, 0.74), 10)
 	var col := BARK * 0.95
 	m.tile("bark", Vector2(0.5, 1.4))
-	_limb(m, Vector3.ZERO, Vector3(0, 3.3, 0), 0.45, 0.32, col, 8)
+	_limb(m, Vector3.ZERO, Vector3(0, 3.3, 0), 0.38, 0.28, col, 8)
 	var turn := rng.randf() * TAU
 	for k in 4:
 		var a := turn + k * TAU / 4.0
 		var dir := Vector3(cos(a), 0, sin(a))
-		_limb(m, dir * 0.62, Vector3(0, 2.0, 0) + dir * 0.15, 0.24, 0.12, col * 0.92, 4)
+		_limb(m, dir * 0.46, Vector3(0, 1.5, 0) + dir * 0.18, 0.18, 0.10, col * 0.92, 4)
 		_limb(m, Vector3(0, 2.9, 0), dir * 2.0 + Vector3(0, 5.6 + (k % 2) * 0.8, 0), 0.2, 0.06, col, 4)
 	m.tile()
 	var c := Vector3(0, 6.6, 0)

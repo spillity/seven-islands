@@ -15,6 +15,8 @@ extends RefCounted
 ##   fronts  open shop fronts (ShopTiles), see shop_front()
 ## Budget: about 900 triangles for a normal building, 1500 for a big one.
 
+## Sun and rain on the shop boards.
+const SIGN_WEAR := [Color(0.95, 0.90, 0.84), Color(0.84, 0.76, 0.70), Color(0.90, 0.78, 0.66), Color(0.78, 0.72, 0.74)]
 const FLOOR_H := BlockGenerator.FLOOR_H
 const WHITE := Color(0.96, 0.96, 0.96)
 
@@ -233,9 +235,10 @@ func shutter(x: float, y: float, width: float, height: float, z := 0.03) -> void
 
 ## One of the 64 painted shop boards, at its own 4:1 shape, bottom at y.
 func sign_board(x: float, y: float, width: float, z := 0.12) -> void:
-	var sh := clampf(width / 4.0, 0.5, 0.95)
+	var sh := clampf(width / 3.3, 0.55, 1.05)
 	boards.tile_rect(SignTiles.RECTS[rng.randi() % SignTiles.COUNT], Vector2.ONE, Vector2.ZERO, true, true)
-	boards.box(Vector3(x, y + sh * 0.5, z), Vector3(width, sh, 0.12), WHITE)
+	var worn: Color = SIGN_WEAR[rng.randi() % SIGN_WEAR.size()]
+	boards.box(Vector3(x, y + sh * 0.5, z), Vector3(width, sh, 0.12), worn)
 
 
 ## Cloth or tarp awning sloping out over the footpath.

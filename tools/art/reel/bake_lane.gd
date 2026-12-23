@@ -12,7 +12,7 @@ const SRC := "res://build/lane/"
 const ERROR := {"": 0.0135, "crowd": 0.08, "hair": 0.011, "brow": 0.0008, "strap": 0.004, "crowd_hair": 0.03}
 const SHADOW_ERROR := 0.10
 ## Metres of the grid that people are welded to: far crowds and shadows.
-const FAR_CELL := 0.05
+const FAR_CELL := 0.11
 const SHADOW_CELL := 0.035
 const MID_CELL := 0.02           ## the main cast from PaintedPerson.FAR_M on
 const NO_SHADOW := ["leaf", "eye", "glow_tube", "glow_fire", "oil"]

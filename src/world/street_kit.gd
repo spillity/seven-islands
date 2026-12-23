@@ -130,6 +130,13 @@ static func clear_cache() -> void:
 	_cache.clear()
 
 
+## City dust on a road or footpath colour: anything paler than `most` comes
+## down to it, a little towards violet grey, as on the painted lane.
+static func _worn(c: Color, most: float) -> Color:
+	var k := minf(1.0, most / maxf(c.get_luminance(), 0.01))
+	return Color(c.r * k, c.g * k, c.b * k).lerp(Color(most * 0.96, most * 0.9, most * 0.95), 0.35 * (1.0 - k) * 2.0)
+
+
 ## The kit for edge e of the map. Pure function of the map data and e.
 static func for_edge(map: MapData, e: int) -> Dictionary:
 	if _cache.has(e):
@@ -152,8 +159,8 @@ static func for_edge(map: MapData, e: int) -> Dictionary:
 		centre = "none"             # Mumbai side lanes mostly have no paint at all
 	var k := {
 		"district": district,
-		"road_tile": road[0], "road_col": road[1] * _jitter(h, 3, 0.05),
-		"foot_tile": foot[0], "foot_col": foot[1] * _jitter(h, 4, 0.05),
+		"road_tile": road[0], "road_col": _worn(road[1], 0.56) * _jitter(h, 3, 0.05),
+		"foot_tile": foot[0], "foot_col": _worn(foot[1], 0.70) * _jitter(h, 4, 0.05),
 		"kerb_tile": rules.kerb[_pick(h, 5, rules.kerb.size())],
 		"centre": centre,
 		"edge_lines": district == "seafront" or (district == "colaba" and rank <= 1),

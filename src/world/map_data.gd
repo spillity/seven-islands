@@ -289,17 +289,37 @@ func buildings_in_cell(c: Vector2i) -> PackedInt32Array:
 	return _cell_buildings.get(c, PackedInt32Array())
 
 
-## Is a generated building (grown by `pad`) standing at p?
+const PLOT := 12.5                ## m, squares of the lookup below
+const PLOT_PAD := 1.7
+var _plots := {}                  ## square -> buildings standing within PLOT_PAD of it
+
+
+func _buildings_at(p: Vector3) -> PackedInt32Array:
+	var k := Vector2i(floori(p.x / PLOT), floori(p.z / PLOT))
+	if not _plots.has(k):
+		var out := PackedInt32Array()
+		var mid := (Vector2(k) + Vector2(0.5, 0.5)) * PLOT
+		var c := Vector2i(floori(p.x / CELL), floori(p.z / CELL))
+		var reach := PLOT * 0.7072 + PLOT_PAD
+		for dx in range(-1, 2):
+			for dz in range(-1, 2):
+				for i in buildings_in_cell(c + Vector2i(dx, dz)):
+					var b: Array = buildings[i]
+					var q := Vector2(mid.x - b[0], mid.y - b[1]).rotated(b[2])
+					if absf(q.x) < b[3] * 0.5 + reach and q.y < reach and q.y > -b[4] - reach:
+						out.append(i)
+		_plots[k] = out
+	return _plots[k]
+
+
+## Is a generated building (grown by `pad`, up to PLOT_PAD) standing at p?
 func in_building(p: Vector3, pad := 0.4) -> bool:
-	var c := Vector2i(floori(p.x / CELL), floori(p.z / CELL))
-	for dx in range(-1, 2):
-		for dz in range(-1, 2):
-			for i in buildings_in_cell(c + Vector2i(dx, dz)):
-				var b: Array = buildings[i]
-				# front centre, yaw (+Z faces the street), width, depth
-				var q := Vector2(p.x - b[0], p.z - b[1]).rotated(b[2])
-				if absf(q.x) < b[3] * 0.5 + pad and q.y < pad and q.y > -b[4] - pad:
-					return true
+	for i in _buildings_at(p):
+		var b: Array = buildings[i]
+		# front centre, yaw (+Z faces the street), width, depth
+		var q := Vector2(p.x - b[0], p.z - b[1]).rotated(b[2])
+		if absf(q.x) < b[3] * 0.5 + pad and q.y < pad and q.y > -b[4] - pad:
+			return true
 	return false
 
 

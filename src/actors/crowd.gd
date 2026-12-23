@@ -66,6 +66,7 @@ var _t := PackedFloat32Array()       ## seconds left of what they are doing
 var _next := PackedFloat32Array()    ## seconds until they want something again
 var _act := PackedInt32Array()       ## pose row for it, -1 = just stand
 var _hop := PackedFloat32Array()     ## metres left of a straight bit off the path
+var _via := PackedVector3Array()     ## a corner to go round on the way there, or INF
 var _hop_dir := PackedVector3Array() ## from its end back to where it began
 var _shove := PackedVector3Array()   ## making room for others
 var _react_t := PackedFloat32Array() ## seconds left of minding Adi
@@ -448,9 +449,10 @@ func setup(n: int, seed_value: int, start_focus: Vector3, on_map := false, open_
 	_speed.resize(n)
 	_side.resize(n)
 	for a in [_pos, _vel, _yaw, _fresh, _size, _phase, _walk, _stand, _from, _to, _blend, _outfit, _pause, _lead, _mate, _dodge, _panic, _job, _still, _goal,
-			_t, _next, _act, _hop, _hop_dir, _shove, _react_t, _react_row, _calm, _dirty, _gy, _across]:
+			_t, _next, _act, _hop, _via, _hop_dir, _shove, _react_t, _react_row, _calm, _dirty, _gy, _across]:
 		a.resize(n)
 	_act.fill(-1)
+	_via.fill(Vector3.INF)
 	_react_row.fill(-1)
 	_gy.fill(-10.0)
 	_lead.fill(-1)
@@ -568,6 +570,7 @@ func _place_map(i: int, anywhere: bool) -> void:
 	_fresh[i] = 1
 	_leave(i)
 	_hop[i] = 0.0
+	_via[i] = Vector3.INF
 	_react_t[i] = 0.0
 	_e[i] = -1
 	var map := MapData.get_map()
@@ -708,6 +711,8 @@ func _update_map(delta: float) -> void:
 			go = _going(i, dt)
 			if _hop[i] > 0.0:
 				_hop[i] = maxf(0.0, _hop[i] - go * dt)
+			elif _via[i] != Vector3.INF:
+				_set_off(i, MapData.get_map().walk_pos(_e[i], _ws[i], _s[i], _side[i]))
 			elif _job[i] == Job.WALK:
 				_walk_on(i, go, dt)
 			if _job[i] == Job.GO:
@@ -715,9 +720,16 @@ func _update_map(delta: float) -> void:
 				if _hop[i] <= 0.0 and _pos[i].distance_squared_to(p) < 0.12:
 					_arrive(i)
 			else:
-				var at := Footways.point(_e[i], _ws[i], _s[i], Footways.lane(_e[i], _ws[i], _s[i], _side[i]))
+				var lat := Footways.lane(_e[i], _ws[i], _s[i], _side[i])
+				var at := Footways.point(_e[i], _ws[i], _s[i], lat)
 				p = at[0]
+				if absf(lat - _side[i]) > 0.1:
+					# squeezing past a cart: nobody gets elbowed into it
+					_shove[i] = Vector3.ZERO
+					p += (p - _pos[i]).limit_length(0.5) if _hop[i] <= 0.0 else Vector3.ZERO
 				fwd = at[1] * (signf(_speed[i]) if _speed[i] != 0.0 else 1.0)
+			if _via[i] != Vector3.INF:
+				p = _via[i]
 			if _hop[i] > 0.0:
 				p += _hop_dir[i] * _hop[i]
 				fwd = -_hop_dir[i]
@@ -738,7 +750,7 @@ func _update_map(delta: float) -> void:
 ## Height of the real ground under someone near enough to look at, felt for a
 ## few times a second.
 func _ground(i: int, guess: float) -> float:
-	var every := 6 if _pos[i].distance_squared_to(focus) < 3600.0 else 12
+	var every := 3 if _pos[i].distance_squared_to(focus) < 3600.0 else 12
 	var turn := i if _lead[i] < 0 else _lead[i]      # far off, pairs move on the leader's frames
 	if _space != null and ((turn + _tick) % every == 0 or _fresh[i] == 1 or _gy[i] < -9.0):
 		_gy[i] = Footing.height(_space, Vector3(_pos[i].x, guess, _pos[i].z))
@@ -781,8 +793,13 @@ func _walk_on(i: int, go: float, dt: float) -> void:
 		_keep_left(i)
 		var to := map.walk_pos(_e[i], _ws[i], _s[i], _side[i])
 		_set_off(i, to)
+		if _hop[i] > 1.0:
+			var round_it := _round_corner(_pos[i], to, map.node_pos[map.e_a[_e[i]] if on.y > 0.0 else map.e_b[_e[i]]])
+			if round_it != Vector3.INF:
+				_set_off(i, round_it)
+				_via[i] = round_it
 		var mid := (_pos[i] + to) * 0.5
-		if _hop[i] > 3.0 and map.on_other_road(mid.x, mid.z, -1):
+		if _via[i] == Vector3.INF and _hop[i] > 3.0 and map.on_other_road(mid.x, mid.z, -1):
 			_across[i] = _hop[i] - 1.5
 			if _panic[i] > 0.0:
 				return
@@ -793,6 +810,30 @@ func _walk_on(i: int, go: float, dt: float) -> void:
 					break
 
 
+## Where to turn when a house stands in the straight way from `a` to `b`: out
+## towards the junction until both legs are clear. INF when the way is clear.
+func _round_corner(a: Vector3, b: Vector3, junction: Vector2) -> Vector3:
+	if _clear_way(a, b):
+		return Vector3.INF
+	var mid := (a + b) * 0.5
+	var out := Vector3(junction.x, 0, junction.y) - mid
+	out.y = 0.0
+	for k in range(1, 8):
+		var at := mid + out * minf(1.0, k * 1.2 / maxf(out.length(), 0.1))
+		if _clear_way(a, at) and _clear_way(at, b):
+			return at
+	return Vector3.INF
+
+
+func _clear_way(a: Vector3, b: Vector3) -> bool:
+	var map := MapData.get_map()
+	var n := ceili(a.distance_to(b) / 0.8)
+	for k in range(1, n):
+		if map.in_building(a.lerp(b, float(k) / n), 0.3):
+			return false
+	return true
+
+
 ## Straight from where they are to `to`, which the caller has made their aim.
 func _set_off(i: int, to: Vector3) -> void:
 	var d := _pos[i] - to
@@ -800,6 +841,7 @@ func _set_off(i: int, to: Vector3) -> void:
 	_hop[i] = d.length() if _fresh[i] == 0 else 0.0
 	_hop_dir[i] = d.normalized()
 	_across[i] = 0.0
+	_via[i] = Vector3.INF
 
 
 ## Kinds of place this person might turn off for.
@@ -869,6 +911,7 @@ func _done(i: int) -> void:
 		_pos[i] = sp.pos
 		_vel[i] = Vector3.ZERO
 		_yaw[i] = sp.yaw + PI
+		_pause[i] = maxf(_pause[i], 4.0)         # does not stop on the step
 		if _mate[i] >= 0:
 			_fresh[_mate[i]] = 1
 		var names: Array = _styles[i % _styles.size()][0]
@@ -1003,13 +1046,34 @@ func _follow(i: int, dt: float) -> void:
 		var sp: Footways.Spot = _goal[l]
 		fwd = Vector3(-sin(sp.yaw), 0, -cos(sp.yaw))
 		p = sp.pos + Vector3(-fwd.z, 0, fwd.x) * 0.72
-	elif use_map and not stopped and not is_equal_approx(Footways.lane(_e[l], _ws[l], _s[l], _side[l] + 0.68), _side[l] + 0.68):
-		p = _pos[l] - fwd * 0.75       # single file past a cart or a house that sticks out
+	elif use_map and _job[l] == Job.WALK and _hop[l] <= 0.0 and _tight(l):
+		# single file past a cart or a house that sticks out, in their footsteps
+		var s := _s[l] - signf(_speed[l]) * 0.8
+		p = Footways.point(_e[l], _ws[l], s, Footways.lane(_e[l], _ws[l], s, _side[l]))[0]
+		p += (p - _pos[i]).limit_length(0.5)
+		_shove[i] = Vector3.ZERO
 	elif stopped and _fresh[i] == 0 and _pos[i].distance_squared_to(_pos[l]) < 1.5:
 		p = _pos[i]        # stand still together, do not orbit as they turn
+	if use_map and MapData.get_map().in_building(p, 0.25):
+		p = _pos[l] - fwd * 0.75       # nor through the corner of one
+		if MapData.get_map().in_building(p, 0.25):
+			if _fresh[i] == 1:            # still in the shop: let the other get clear
+				_hide(i)
+				return
+			p = _pos[l]
 	if _fresh[l] == 1 or _pos[i].distance_squared_to(p) > 64.0:
 		_fresh[i] = 1
 	_step(i, p, fwd, _vel[l].length(), dt)
+
+
+## No room for two abreast where they are, or where they were a moment ago?
+func _tight(l: int) -> bool:
+	for back: float in [0.0, 1.2]:
+		var s := _s[l] - signf(_speed[l]) * back
+		if not is_equal_approx(Footways.lane(_e[l], _ws[l], s, _side[l] + 0.68), _side[l] + 0.68) \
+				or not is_equal_approx(Footways.lane(_e[l], _ws[l], s, _side[l]), _side[l]):
+			return true
+	return false
 
 
 ## Move the body towards where the path says, smoothly: velocity eases, the
@@ -1056,7 +1120,7 @@ func _step(i: int, p: Vector3, fwd: Vector3, going: float, dt: float) -> void:
 		sp = 0.0
 	_vel[i] = v
 	here += v * dt
-	here.y = lerpf(here.y, p.y, minf(1.0, dt * 8.0))
+	here.y = lerpf(here.y, p.y, minf(1.0, dt * 14.0))
 	_pos[i] = here
 	var yaw := _yaw[i]
 	if sp > 0.2:

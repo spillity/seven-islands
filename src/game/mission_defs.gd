@@ -10,15 +10,18 @@ extends RefCounted
 ##   reel     {id, name, pos, seconds, pass, text}
 ##   snap     {targets: [{id, name, pos, range}], text}
 ##   rhythm   {bpm, bars, pass, text}; labels, title and fail rename it, and
-##            parade: {kind, from, to, who, banner} plays it over a procession
+##            parade: {kind, from, to, who, banner} plays it over a procession,
+##            or kind "troupe" / "wash" {who} over people playing on the spot
 ##   tail     {who, path, text, near, far, spotted}: follow without being seen
 ##   stall    {minutes, spots: [{name, pos, minutes, lines}], text, spotted}
 ##   sneak    {who, item, text}, serve {orders, seconds, who, text} and
 ##   haul     {what, seconds, text}: the hands-on games in src/ui/games/
 ## goto and run also take banter: [[who, text]...] (said on the way),
-## load: {name, meter, fragile, tip, lost} (it spills) and pursuit: n (cars
-## that ram). A talk with timer: seconds is a bluff: choices carry sus (0..1)
-## and then: lines said back.
+## meet: who (somebody waits at pos), load: {name, meter, fragile, tip, lost}
+## (it spills) and pursuit: n (cars that ram). A mission or any step may set weather: {rain, flood, dark}
+## (0..1, metres, 0..1), which holds until a later step sets another; a
+## mission with dressing: "film_set" has a shoot standing at its start.
+## A talk with timer: seconds is a bluff: choices carry sus (0..1) and then: lines said back.
 ## Positions are story places on the real-street map (Places), moved onto
 ## footpaths. Names are placeholders from story v2.
 
@@ -217,7 +220,7 @@ static func dhol_1() -> Dictionary:
 				["Adi", "I've never played a dhol."],
 				["Bhau", "Nobody has, the first time. Left hand dha, right hand tin. Follow me."],
 			]},
-			{"type": "rhythm", "text": "Keep the beat with the troupe", "bpm": 100.0, "bars": 8, "pass": 0.6},
+			{"type": "rhythm", "text": "Keep the beat with the troupe", "parade": {"kind": "troupe", "who": ["Adi", "Bhau", "Drummer", "Drummer 2", "Drummer 3", "Drummer 4"]}, "bpm": 100.0, "bars": 8, "pass": 0.6},
 			{"type": "talk", "speaker": "Bhau", "lines": [
 				["Bhau", "Not bad. Not good either. Come every Thursday until Ganpati."],
 			], "choices": [

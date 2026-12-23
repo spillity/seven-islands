@@ -130,6 +130,21 @@ func _aim(ahead: float) -> Vector3:
 	return map.lane_point(st.x, st.y, 0, s if st.y > 0 else L - s)
 
 
+## Sideways step (to the right, traffic keeps left) that takes a rider at `p`
+## round a bus standing at a stop ahead, as anyone would ride it.
+static func round_bus(world: Node, p: Vector3, fwd: Vector3) -> Vector3:
+	for b: BusService.Bus in world.transit.buses.buses:
+		if not b.near or b.speed > 3.0:
+			continue
+		var rel := b.xf.origin - p
+		rel.y = 0.0
+		var ahead := rel.dot(fwd)
+		var right := Vector3(-fwd.z, 0, fwd.x)
+		if ahead > -8.0 and ahead < 28.0 and absf(rel.dot(right)) < 4.5 and (-b.xf.basis.z).dot(fwd) > 0.5:
+			return right * 3.2
+	return Vector3.ZERO
+
+
 func _along(st: Vector2i, p: Vector3) -> float:
 	var map := MapData.get_map()
 	var L := map.edge_length(st.x)
@@ -157,14 +172,15 @@ func _steer(delta: float) -> void:
 		for i in _path.size():
 			_path[i] = Vector2i(_path[i].x, -_path[i].y)
 		_k = 0
-	var look := _aim(5.0 + maxf(sp, 0.0) * 0.55)
+	var fwd := -_v.global_basis.z
+	var pull := round_bus(game, p, fwd)
+	var look := _aim(5.0 + maxf(sp, 0.0) * 0.55) + pull
 	var to := look - p
 	to.y = 0.0
-	var fwd := -_v.global_basis.z
 	var err := fwd.signed_angle_to(to.normalized(), Vector3.UP) if to.length() > 0.5 else 0.0
 	game.input.steer = clampf(-err * 2.4, -1.0, 1.0)
 	# slow enough for the bend coming up
-	var far := _aim(8.0 + maxf(sp, 0.0) * 1.6) - look
+	var far := _aim(8.0 + maxf(sp, 0.0) * 1.6) + pull - look
 	far.y = 0.0
 	var bend := absf(to.angle_to(far)) if far.length() > 1.0 else 0.0
 	var want := minf(12.5, _v.profile.top_speed * 0.8)

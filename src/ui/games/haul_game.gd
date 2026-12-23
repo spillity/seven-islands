@@ -17,6 +17,7 @@ var _helper: Humanoid
 var _load: Node3D
 var _rope: MeshInstance3D
 var _water: MeshInstance3D
+var _flooded := false
 var _bot_t := 0.0
 var _rng := RandomNumberGenerator.new()
 
@@ -56,7 +57,8 @@ func _begin() -> void:
 			for i in 3:
 				stage.person(["Auntie", "Fruitwala", "Old Lady"][i], Vector3(-3.4 - i * 0.55, 0, 0.35 - i * 0.3), -PI * 0.5)
 	_rope = stage.rod(Vector3.ZERO, 0.018, 1.0, Color(0.72, 0.58, 0.36))
-	if step.get("flood", true):
+	_flooded = city.get("weather") != null and city.weather.flood > 0.1       # the street itself is under water
+	if step.get("flood", true) and not _flooded:
 		_water = MeshInstance3D.new()
 		var pm := PlaneMesh.new()
 		pm.size = Vector2(26, 26)
@@ -123,18 +125,22 @@ func _key(k: int, down: bool) -> void:
 
 
 func _pose(_delta: float) -> void:
+	var afloat := _water != null or _flooded
 	var hold := surge > 0.0 and held.has(KEY_SPACE)
 	var lean_back := 0.16 + 0.20 * _pull + (0.22 if hold else 0.0)
 	_adi.lean(lean_back, 0.0)
 	_helper.lean(lean_back * 0.8, 0.0)
-	_load.position = Vector3(lerpf(FROM_X, TO_X, progress), (0.06 if _water else 0.0) + sin(t * 2.2) * (0.03 if _water else 0.0), 0)
+	_load.position = Vector3(lerpf(FROM_X, TO_X, progress), (0.06 if afloat else 0.0) + sin(t * 2.2) * (0.03 if afloat else 0.0), 0)
 	var a := _adi.position + Vector3(0.35, 1.05, 0)
 	var b := _load.position + Vector3(0.36, 0.9, 0)
 	var d := a - b
 	_rope.position = (a + b) * 0.5
 	_rope.basis = Basis(Quaternion(Vector3.UP, d.normalized())) * Basis.IDENTITY.scaled(Vector3(1, d.length(), 1))
+	var swell := sin(t * 1.3) * 0.02 + (0.16 if surge > 0.0 else 0.05 if warn > 0.0 else 0.0)
 	if _water:
-		_water.position.y = 0.34 + sin(t * 1.3) * 0.02 + (0.16 if surge > 0.0 else 0.05 if warn > 0.0 else 0.0)
+		_water.position.y = 0.34 + swell
+	elif _flooded:
+		city.weather.surge = swell
 
 
 func _auto(delta: float) -> void:

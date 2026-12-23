@@ -16,6 +16,7 @@ var autoplay := false
 var step := {}
 var t := 0.0
 var stage: PlaySet
+var city: Node3D                 ## the game world it is played in
 var held := {}                 ## key -> true while down
 var _font: Font
 var _done_t := -1.0
@@ -43,6 +44,7 @@ func _ready() -> void:
 
 ## `home` is open ground, its -Z towards where the camera can stand.
 func open(s: Dictionary, world: Node3D, home: Transform3D) -> void:
+	city = world
 	step = s
 	t = 0.0
 	_done_t = -1.0

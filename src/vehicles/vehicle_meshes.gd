@@ -264,7 +264,7 @@ static func _modelled(kind: String, v: int) -> ArrayMesh:
 			var p := Vector3(pv[k * 3], pv[k * 3 + 1], pv[k * 3 + 2])
 			var occ := lerpf(0.75, 1.0, float(ao[k])) if emissive else lerpf(0.3, 1.0, float(ao[k]))
 			var c := col * occ
-			c.a = 1.0
+			c.a = 0.72 if glass and kind == "bus" else 1.0    # opacity of the glass; 1 = the usual
 			st.set_color(c)
 			st.set_normal(Vector3(pn[k * 3], pn[k * 3 + 1], pn[k * 3 + 2]))
 			st.set_uv(Vector2(fin.x, fin.y))

@@ -152,6 +152,11 @@ func parse_args(args: PackedStringArray) -> void:
 			"--fallback": apply_fallback(int(val))
 
 
+## Walkers on the real map: a computer can fill a Mumbai street.
+func street_crowd() -> int:
+	return int(crowd_size * {"low": 1.3, "medium": 1.9, "high": 1.9}.get(quality, 1.0))
+
+
 ## Fallback steps from the benchmark plan, applied cumulatively (1..5).
 func apply_fallback(level: int) -> void:
 	if level >= 1:

@@ -20,6 +20,8 @@ var aim_on := false         ## AIM is a toggle on touch
 var _fire_was := false
 var _cycle_edge := false
 
+var _jump_edge := false
+
 var _stick_touch := -1
 var _stick_origin := Vector2.ZERO
 var _stick_vec := Vector2.ZERO
@@ -51,6 +53,7 @@ func _layout() -> void:
 	_buttons = {
 		"sprint": {"rect": r.call(right - 170, bottom - 190, 130, 130), "label": "RUN", "mode": "foot"},
 		"enter": {"rect": r.call(right - 300, bottom - 140, 110, 110), "label": "RIDE", "mode": "foot_enter"},
+		"jump": {"rect": r.call(right - 430, bottom - 140, 110, 110), "label": "JUMP", "mode": "foot"},
 		"snap": {"rect": r.call(right - 300, bottom - 300, 110, 110), "label": "SNAP", "mode": "snap"},
 		"gas": {"rect": r.call(right - 170, bottom - 250, 130, 200), "label": "GAS", "mode": "car"},
 		"brake": {"rect": r.call(right - 320, bottom - 170, 130, 120), "label": "BRAKE", "mode": "car"},
@@ -102,6 +105,8 @@ func _input(event: InputEvent) -> void:
 						map_pressed.emit()
 					elif k == "aim":
 						aim_on = not aim_on
+					elif k == "jump":
+						_jump_edge = true
 					elif k == "gun":
 						_cycle_edge = true
 					queue_redraw()
@@ -162,6 +167,8 @@ func apply(out: PlayerInput) -> void:
 	_fire_was = f
 	out.cycle_gun = out.cycle_gun or _cycle_edge
 	_cycle_edge = false
+	out.jump = out.jump or _jump_edge
+	_jump_edge = false
 	out.look += _look_accum
 	_look_accum = Vector2.ZERO
 

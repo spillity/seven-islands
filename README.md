@@ -39,7 +39,7 @@ Bake the city once first, or the first ride streams it live:
 # once: bake the 49 greybox blocks (about 3 s, 22 MB, not committed)
 godot --headless --path . -s res://tools/bake_blocks.gd
 
-# play (WASD, Shift to run, F to enter/leave the taxi, mouse to look; --touch shows the phone UI)
+# play (WASD, Shift to run, Space to jump, F to enter/leave the taxi, mouse to look; --touch shows the phone UI)
 godot --path .
 
 # bench routes: 1 walk, 2 drive, 3 soak (15 min), 4 headroom (no fps cap)

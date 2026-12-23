@@ -10,16 +10,24 @@ extends CharacterBody3D
 const WALK := 2.2
 const SPRINT := 6.0
 const GRAVITY := 18.0
+const JUMP := 5.6               ## m/s off the ground: up 0.87 m, 0.62 s in the air
+const AIR := 3.5                ## m/s2 of steering in the air
 const ACCEL := 9.0              ## m/s2 getting going
 const BRAKE := 13.0             ## m/s2 letting go of the stick
 const TURN_WALK := 11.0         ## rad/s on the spot or walking
 const TURN_RUN := 6.0           ## rad/s flat out
+
+signal landed(speed: float)        ## back on the ground, falling this fast
 
 var input := PlayerInput.new()
 var camera_yaw := 0.0
 var body: Humanoid
 var in_vehicle: Vehicle = null
 var _lean := Vector2.ZERO       ## pitch, roll now
+var _jump_t := 0.0              ## a press waits this long for his feet to touch down
+var _ground_t := 0.0            ## and still counts this long after running off a kerb
+var _air_t := 0.0
+var _fall := 0.0                ## how fast he was dropping last tick
 var aiming := false            ## combat: gun up, walk slower facing the crosshair
 
 
@@ -42,6 +50,12 @@ func _ready() -> void:
 	add_child(body)
 
 
+## Jump now, or as soon as he lands if he is about to.
+func jump() -> void:
+	if in_vehicle == null:
+		_jump_t = 0.14
+
+
 func _physics_process(delta: float) -> void:
 	if in_vehicle:
 		# seated and visible in every vehicle: on the saddle, the auto's front
@@ -49,6 +63,10 @@ func _physics_process(delta: float) -> void:
 		var seat := in_vehicle.seat_transform()
 		global_transform = Transform3D(seat.basis, seat.origin - seat.basis.y * body.seat_height())
 		return
+	if input.jump:
+		input.jump = false
+		jump()
+	var grounded := is_on_floor()
 	var m := input.move
 	var basis_yaw := Basis(Vector3.UP, camera_yaw)
 	var wish := basis_yaw * Vector3(m.x, 0, -m.y)
@@ -63,7 +81,7 @@ func _physics_process(delta: float) -> void:
 	var look := 0.0
 	if aiming:
 		# face where the crosshair is, legs walk whichever way
-		hv = was.move_toward(wish * spd, (ACCEL if wish.length() > 0.1 else BRAKE) * delta)
+		hv = was.move_toward(wish * spd, (AIR if not grounded else ACCEL if wish.length() > 0.1 else BRAKE) * delta)
 	else:
 		# speed along the way he faces; the facing turns towards the stick
 		var yaw := body.basis.get_euler().y
@@ -71,22 +89,32 @@ func _physics_process(delta: float) -> void:
 		var goal := 0.0
 		if m.length() > 0.05:
 			var off := angle_difference(yaw, atan2(-wish.x, -wish.z))
-			var rate := lerpf(TURN_WALK, TURN_RUN, clampf(speed / SPRINT, 0.0, 1.0))
+			var rate := lerpf(TURN_WALK, TURN_RUN, clampf(speed / SPRINT, 0.0, 1.0)) * (1.0 if grounded else 0.35)
 			turned = clampf(off * minf(1.0, 14.0 * delta), -rate * delta, rate * delta)
 			yaw += turned
 			look = off - turned
 			# big changes of direction: plant, swing round, then go
 			goal = spd * minf(m.length(), 1.0) * clampf(cos(off - turned) * 1.15 + 0.1, 0.0, 1.0)
 			body.basis = Basis(Vector3.UP, yaw)
-		speed = move_toward(speed, goal, (ACCEL if goal > speed else BRAKE) * delta)
+		speed = move_toward(speed, goal, (AIR if not grounded else ACCEL if goal > speed else BRAKE) * delta)
 		hv = Vector3(-sin(yaw), 0, -cos(yaw)) * speed
 	velocity.x = hv.x
 	velocity.z = hv.z
-	if is_on_floor():
+	_jump_t -= delta
+	_ground_t = 0.1 if grounded else _ground_t - delta
+	if _jump_t > 0.0 and _ground_t > 0.0:
+		_jump_t = 0.0
+		_ground_t = 0.0
+		velocity.y = JUMP
+		floor_snap_length = 0.0
+		body.jumper().take_off(clampf((hv.length() - 1.0) / 3.5, 0.0, 1.0) if not aiming else 0.0)
+	elif grounded:
 		velocity.y = -0.5
 	else:
 		velocity.y -= GRAVITY * delta
+	_fall = -velocity.y
 	move_and_slide()
+	_in_air(delta)
 	var flat := Vector3(velocity.x, 0, velocity.z)
 	if aiming:
 		body.basis = body.basis.slerp(Basis(Vector3.UP, camera_yaw), 0.4).orthonormalized()
@@ -103,8 +131,28 @@ func _physics_process(delta: float) -> void:
 	body.look(look * 0.7 if sp > 0.3 else 0.0)
 
 
+## Poses for being off the ground, and the landing.
+func _in_air(delta: float) -> void:
+	if is_on_floor():
+		if _air_t > 0.0 and body.jumper().airborne:
+			body.jumper().touch_down(_fall)
+			landed.emit(_fall)
+		_air_t = 0.0
+		floor_snap_length = 0.3
+		return
+	_air_t += delta
+	var j := body.jumper()
+	if not j.airborne and _air_t > 0.16:          # walked off something
+		j.take_off(0.0)
+	j.rise = velocity.y / JUMP
+
+
 func enter(v: Vehicle) -> void:
 	in_vehicle = v
+	_jump_t = 0.0
+	_air_t = 0.0
+	if body.jumper().airborne:
+		body.jumper().touch_down(0.0)
 	v.set_occupied(true)
 	visible = true
 	body.basis = Basis.IDENTITY     # sit facing the way the vehicle points, not the way he walked up

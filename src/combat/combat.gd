@@ -344,7 +344,7 @@ func _apply_hit(info: Dictionary, dir: Vector3, dist: float, gun: String) -> voi
 	var bone := ""
 	if info.has("crowd"):
 		var cw: Dictionary = info.crowd
-		v = _promote(cw.xf, _variant_for(cw.body))
+		v = _promote(cw.xf, world.crowd.variant_of(cw.i))
 		world.crowd.remove_walker(cw.i)
 	else:
 		var col: Object = info.collider
@@ -406,14 +406,6 @@ func _bone_for(part: String, at: Vector3, v: Victim) -> String:
 			var right := v.global_basis.x
 			return "L_UpperLeg" if (at - v.global_position).dot(right) > 0.0 else "R_UpperLeg"
 	return "Chest" if at.y - v.global_position.y > 1.1 else "Spine"
-
-
-## Street walker body type -> a pooled outfit variant with that body.
-func _variant_for(body: String) -> int:
-	for i in Humanoid.VARIANTS:
-		if Humanoid._mesh_body.size() > i and Humanoid._mesh_body[i] == body:
-			return i
-	return _rng.randi() % Humanoid.VARIANTS
 
 
 ## A pooled Victim standing where `xf` is, with that person's look.
@@ -511,8 +503,8 @@ func run_over(v: Vehicle, mine: bool) -> int:
 	for i: int in world.crowd.near(v.global_position, 7.0):
 		var xf: Transform3D = world.crowd.walker_xf(i)
 		if v.covers(xf.origin, 0.15):
+			hit_now.append(_promote(xf, world.crowd.variant_of(i)))
 			world.crowd.remove_walker(i)
-			hit_now.append(_promote(xf, _variant_for(world.crowd.body_of(i))))
 	for w in pool + hostiles:
 		if w.in_use and w.is_alive() and not (w in hit_now) and v.covers(w.global_position, 0.1):
 			hit_now.append(w)

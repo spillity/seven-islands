@@ -4,7 +4,8 @@ extends Node
 ## another and drives it into walkers, smart NPCs, traffic, police, parked
 ## vehicles and walls at every speed, checking after each hit that the game
 ## is still sane. No story missions are played. Exits 0 when every hit
-## passed, 1 otherwise. `--crash-hits=N` sets how many (default 200).
+## passed, 1 otherwise. `--crash-hits=N` sets how many (default 200),
+## `--crash-from=N` starts further down the list (to run parts side by side).
 
 const KINDS := ["scooter", "motorbike", "auto", "taxi", "hatch", "tempo", "police_jeep", "naag", "cycle", "hathi", "cargo_trike"]
 const WHAT := ["npc", "traffic", "crowd", "police", "parked", "wall"]
@@ -21,6 +22,11 @@ var _seen := {}
 var _down := 0
 var _fell := {}
 var _rng := RandomNumberGenerator.new()
+var _last := 0
+var _loosened := 0
+var _thrown := 0
+var _up := true
+var _slowest := 0.0
 
 
 func _init(g: Node) -> void:
@@ -30,10 +36,22 @@ func _init(g: Node) -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--crash-hits="):
 			hits = int(a.substr(13))
+		elif a.begins_with("--crash-from="):
+			_n = int(a.substr(13))
+			_rng.seed = 7 + _n
+	_last = _n + hits
 
 
 func _physics_process(delta: float) -> void:
 	_t -= delta
+	_slowest = maxf(_slowest, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0)
+	if game.crashes.is_adi_down() and _up:
+		_thrown += 1
+	_up = not game.crashes.is_adi_down()
+	for w: Crashes.Wreck in game.crashes.wrecks:
+		if not w.v.has_meta("counted"):
+			w.v.set_meta("counted", true)
+			_loosened += 1
 	for w: Victim in game.combat.pool:
 		if w.in_use and w.is_out() and not _fell.has(w):
 			_fell[w] = true
@@ -46,11 +64,12 @@ func _physics_process(delta: float) -> void:
 		_v.input.throttle = 1.0
 	if _t > 0.0:
 		return
-	if _n > 0:
+	if _v != null:
 		_check()
-	if _n >= hits:
+	if _n >= _last:
 		print("CrashBot: %d people knocked down" % _down)
-		print("CrashBot: %d runs, %d crash events, %d bad. By target: %s" % [_n, _crashes, _bad, _seen])
+		print("CrashBot: %d knocked off their rails, Adi thrown %d times, slowest physics tick %.0f ms" % [_loosened, _thrown, _slowest])
+		print("CrashBot: %d runs, %d crash events, %d bad. By target: %s" % [hits, _crashes, _bad, _seen])
 		game.quit_game(1 if _bad > 0 else 0)
 		return
 	_next()
@@ -72,6 +91,8 @@ func _next() -> void:
 		dir = lane.dir * (1.0 if _rng.randf() < 0.5 else -1.0)
 	var xf := Transform3D(Basis.looking_at(dir, Vector3.UP), at - dir * 7.0 + Vector3(0, 0.3, 0))
 	_v = game._add_borrowed(kind, _n, xf)
+	if _n == 1:
+		_slowest = 0.0             # not the loading
 	_v.crashed.connect(func(_s: float, _o: Node) -> void:
 		_crashes += 1
 		_seen[_what] = int(_seen.get(_what, 0)) + 1)
@@ -115,6 +136,10 @@ func _check() -> void:
 		why = "Adi is at height %.1f" % p.y
 	elif is_instance_valid(_v) and (not _v.global_position.is_finite() or _v.linear_velocity.length() > 60.0):
 		why = "vehicle flung at %.0f m/s" % _v.linear_velocity.length()
+	for w: Crashes.Wreck in game.crashes.wrecks:
+		var wp := w.v.global_position
+		if why == "" and (not wp.is_finite() or wp.y > 8.0 or w.v.linear_velocity.length() > 45.0 or w.v.angular_velocity.length() > 20.0):
+			why = "a knocked %s went wild at %s" % [w.kind, wp]
 	if why != "":
 		_bad += 1
 		print("CrashBot BAD run %d (%s into %s): %s" % [_n, _v.kind, _what, why])

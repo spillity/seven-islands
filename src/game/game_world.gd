@@ -332,6 +332,8 @@ func _ready() -> void:
 		add_child(TransitBot.new(self, shots_out))
 	elif OS.get_cmdline_user_args().has("--crash-bot"):   # collision soak
 		add_child(CrashBot.new(self))
+	elif Array(OS.get_cmdline_user_args()).any(func(a: String) -> bool: return a.begins_with("--crash-film=")):
+		add_child(CrashFilm.new(self))
 	elif OS.get_cmdline_user_args().has("--glitch-bot"):  # looks for visible glitches
 		add_child(GlitchBot.new(self))
 	elif Array(OS.get_cmdline_user_args()).any(func(a: String) -> bool: return a.begins_with("--street-film=")):
@@ -1249,7 +1251,7 @@ func _gather_input(_delta: float) -> void:
 	if bot:
 		bot.step(input)
 		return
-	if has_node("DriveBot"):
+	if has_node("DriveBot") or has_node("CrashFilm"):
 		return                  # it sets the controls itself
 	var keep_interact := input.interact
 	InputSetup.read_desktop(input)

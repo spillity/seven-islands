@@ -156,3 +156,48 @@ func test_ramming_side_on_slides_the_car_it_hits():
 	assert_gt(was.distance_to(hit.global_position), 2.0, "shoved sideways")
 	assert_not_null(VehicleDamage.existing(hit.body_mesh))
 	assert_not_null(VehicleDamage.existing(ram.body_mesh))
+
+
+## A car on rails, swapped for a loose one at the moment it is hit (what
+## Crashes does with traffic).
+func test_a_car_on_rails_comes_loose_and_nobody_somersaults():
+	var kinds := [["taxi", "hatch", 17.0, 0.5], ["pahadi", "taxi", 20.0, 0.0], ["hatch", "auto", 15.0, -0.5], ["tempo", "shaan", 14.0, 0.8]]
+	for row: Array in kinds:
+		var rail := AnimatableBody3D.new()
+		rail.collision_layer = 2
+		rail.collision_mask = 0
+		var size := VehicleMeshes.size_of(row[1])
+		var cs := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = size
+		cs.shape = box
+		cs.position.y = size.y * 0.5
+		rail.add_child(cs)
+		rail.position = Vector3(0, 0, -16)
+		add_child_autofree(rail)
+		var v := _on(row[0], Vector3(row[3], 0, 0))
+		var loose := []
+		v.stand_in = func(_me: Vehicle, other: Node, _c: float) -> Vehicle:
+			var o := Vehicle.create(row[1])
+			add_child_autofree(o)
+			o.global_transform = Transform3D(Basis.IDENTITY, other.global_position + Vector3(0, o.ride_height(), 0))
+			other.position.y = -500
+			loose.append(o)
+			return o
+		await wait_physics_frames(20)
+		v.linear_velocity = Vector3(0, 0, -float(row[2]))
+		var tilt := 1.0
+		var tilt_o := 1.0
+		var back := 0.0
+		for i in 75:
+			await wait_physics_frames(1)
+			tilt = minf(tilt, v.global_transform.basis.y.y)
+			back = maxf(back, v.linear_velocity.z)
+			if not loose.is_empty():
+				tilt_o = minf(tilt_o, loose[0].global_transform.basis.y.y)
+		assert_eq(loose.size(), 1, "%s into %s: knocked loose once" % [row[0], row[1]])
+		assert_gt(tilt, 0.85, "%s stays on its wheels" % row[0])
+		assert_gt(tilt_o, 0.7 if row[1] != "auto" else -1.0, "%s too" % row[1])
+		assert_lt(back, 3.0, "%s does not bounce back" % row[0])
+		v.global_position.x += 200.0
+		loose[0].global_position.x -= 200.0

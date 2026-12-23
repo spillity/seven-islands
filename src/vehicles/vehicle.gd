@@ -298,6 +298,7 @@ func set_occupied(on: bool) -> void:
 func _physics_process(delta: float) -> void:
 	if freeze:
 		return
+	_keep_sane()
 	_crash_check(delta)
 	if occupied and _pull > 0.3:
 		for b in get_colliding_bodies():
@@ -598,7 +599,8 @@ func _touch() -> Dictionary:
 			if nor.dot(global_position - at) < 0.0:
 				nor = -nor
 			var vel := st.get_contact_collider_velocity_at_position(i)
-			out = {"at": at, "normal": nor, "other": other, "vel": Vector3(vel.x, 0, vel.z).limit_length(30.0), "spread": Vector3.ZERO}
+			out = {"at": at, "normal": nor, "other": other, "vel": Vector3(vel.x, 0, vel.z).limit_length(30.0), "spread": Vector3.ZERO,
+				"depth": clampf(absf((st.get_contact_collider_position(i) - at).dot(nor)), 0.0, 0.7)}
 			lo = at
 		else:
 			out.at += at
@@ -652,6 +654,12 @@ func _crash_check(delta: float) -> void:
 		o.freeze = false
 		o._still_t = 0.0
 		_exchange(o, Vector3.ZERO, 0.0, hit)
+	# a car meets things nose first and low: it dips and rocks, it does not flip
+	var rock := global_transform.basis.inverse() * angular_velocity
+	angular_velocity = global_transform.basis * Vector3(clampf(rock.x * 0.2, -1.0, 1.0), rock.y, clampf(rock.z * 0.35, -1.6, 1.6))
+	linear_velocity.y = minf(linear_velocity.y, 1.2)
+	_prev_w = angular_velocity
+	_prev_v = linear_velocity
 	change = _hit_v - linear_velocity
 	change.y = 0.0
 	# the bodywork feels the meeting speed, not only this one's share of it
@@ -662,6 +670,17 @@ func _crash_check(delta: float) -> void:
 	crashed.emit(speed, other)
 
 
+## Squeezed between a wall and something on rails, the engine can spit a car
+## out like a pip. Nothing on these streets is thrown higher than a hop.
+func _keep_sane() -> void:
+	var v := linear_velocity
+	if v.y > 4.0:
+		v.y = 4.0
+	var flat := Vector3(v.x, 0, v.z).limit_length(maxf(profile.top_speed * 1.2, 28.0))
+	linear_velocity = Vector3(flat.x, v.y, flat.z)
+	angular_velocity = angular_velocity.limit_length(9.0)
+
+
 ## Shares out the momentum of a hit on `o`, which was moving at `v`.
 func _exchange(o: Vehicle, v: Vector3, w: float, hit: Dictionary) -> void:
 	var at: Vector3 = hit.at
@@ -669,6 +688,9 @@ func _exchange(o: Vehicle, v: Vector3, w: float, hit: Dictionary) -> void:
 		o.mass, CrashMath.yaw_inertia(o.mass, o.profile.box), v, w, at - o.global_position, hit.normal)
 	linear_velocity = Vector3(res[0].x, linear_velocity.y, res[0].z)
 	angular_velocity.y = clampf(res[1], -5.0, 5.0)
+	# at speed this one is already half a metre inside it: make room, or the
+	# engine shoots them apart
+	o.global_position -= (hit.normal as Vector3) * (float(hit.depth) + 0.03)
 	o.linear_velocity = Vector3(res[2].x, 0.4, res[2].z)
 	o.angular_velocity.y = clampf(res[3], -5.0, 5.0)
 	_prev_v = linear_velocity

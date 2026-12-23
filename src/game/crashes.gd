@@ -37,6 +37,7 @@ var _adi: Ragdoll
 var _adi_up := false
 var _eye: Node3D
 var _police_t := 0.0
+var _ghosts: Array = []          ## [body, ticks] recycled traffic bodies still in flight
 
 
 func setup(w: Node) -> void:
@@ -85,7 +86,7 @@ func _loosen(me: Vehicle, other: Node, closing: float) -> Vehicle:
 	if c != null:
 		var kind := VehicleRoster.drive_kind(c.kind)
 		# handcarts and the like have no physics of their own: only shoved
-		var own := kind == VehicleRoster.LEGACY.get(c.kind, c.kind)
+		var own: bool = kind == VehicleRoster.LEGACY.get(c.kind, c.kind)
 		if own and closing >= LOOSE_AT and _drivable(kind) and _room():
 			return _take_car(c, kind)
 		world.traffic.on_hit(other, me._hit_v, closing)
@@ -134,6 +135,10 @@ func _take_car(c: RoadTraffic.Car, kind: String) -> Vehicle:
 	VehicleDamage.clean(c.mesh)
 	c.driver = null
 	c.mesh.mesh = null               # traffic dresses the slot afresh
+	# a body on rails sweeps to its new place, through anything on the way:
+	# untouchable until it is there
+	c.body.collision_layer = 0
+	_ghosts.append([c.body, 3])
 	world.traffic.take(c)
 	return v
 
@@ -218,6 +223,12 @@ func _physics_process(delta: float) -> void:
 	if world == null:
 		return
 	_tick_adi(delta)
+	for g: Array in _ghosts.duplicate():
+		g[1] -= 1
+		if g[1] <= 0:
+			_ghosts.erase(g)
+			if is_instance_valid(g[0]):
+				g[0].collision_layer = 2
 	if _police_t > 0.0:
 		_police_t -= delta
 		if _police_t <= 0.0:

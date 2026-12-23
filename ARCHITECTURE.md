@@ -46,7 +46,7 @@ with physics interpolation, `max_fps = 30`.
   "On-foot movement"). Bone names match a Rigify export so Blender
   characters can drop in.
 - `Npc` (CharacterBody3D, wander / idle / flee) and `NpcManager` (keeps 20
-  within 60m, recycles, never frees). `Crowd`: one MultiMesh, 150 walkers,
+  within 60m, recycles, never frees). `Crowd`: one MultiMesh per body, 150 walkers (285 on PC),
   posed in `crowd.gdshader` from a pose texture.
 - `TrafficManager`: kinematic `AnimatableBody3D` vehicles on lanes, car-ahead
   gap keeping, red-light stops, Bezier turns at junctions, recycling within
@@ -283,9 +283,21 @@ tests of a particular model.
   obstacles in their root meta `errands`, so rebake after changing them.
 - `Crowd` and `Npc` people have jobs: walk, go to a spot, do something there
   (buy, sip, sweep, lean, chat), or be indoors. They react to being bumped, to a
-  raised gun and to Adi passing. `MIX` sets who is about in each district.
+  raised gun and to Adi passing.
+- `Wardrobe` is who is on the street and what they wear and carry: `OUTFITS` per
+  body, weighted by area, kind of area (`KIND`) and hour; `BUSY` is how full each
+  area is. Every garment of a body is in its one mesh and hidden in the shader by
+  an outfit bitmask, so a crowd stays one draw per body. `CAST` gives the smart
+  NPCs near Adi the same clothes.
+- People are spread per metre of footpath, thickest near Adi (`Footways.pick_near`).
+  A path must be measured before anyone walks it, which is slow for long streets:
+  `Footways._survey` does it a little each frame ahead of Adi. Never call
+  `Footways.ok` for many new edges in one frame.
+- `Player.jump()` (Space, JUMP on phones) with poses from `JumpModifier`, which
+  sits on top of the walk clips; `PlayerInput.jump` is the edge.
 - `StreetCam` films passers-by close up in the real game: `-- --new-game
   --story-from=a4_visarjan --street-film=DIR --film-places=a,b --film-secs=N`.
+  `--film-wide` takes still pictures down the street and counts who is about.
 - `Humanoid` turns styles into clips on first use. All moving clips last one
   second and stay in step (`gait` blend space, `sync`); `set_speed` sets the
   `pace` time scale from ground speed over stride length. `set_walk("limp")`
@@ -314,6 +326,43 @@ tests of a particular model.
 - After a map change run, in this order, `tools/osm/build_map.py`,
   `tools/landmarks/place_landmarks.py`, `tools/transit/build_transit.py`, then
   rebake. Cells baked from another map are ignored (`stamp.res`).
+
+## Scenes
+
+Every `talk` and `cutscene` step is played by the director, `CutscenePlayer`
+(`src/ui/cutscene_player.gd`). It finds open ground near the place
+(`SceneStage`), puts everybody who speaks on a mark (`SceneActor`, dressed by
+`SceneCast`), gives them gestures and eyelines (`Acting`), moves their lips to
+the recorded line and cuts the camera to whoever is talking or listening. A
+line needs no directions to play as a scene. Two scene steps in a row share
+one stage. If Adi is riding with the mission's `companion`, the talk happens
+on the vehicle.
+
+Directions live in `src/cutscene/notes/<act>.gd`, never in the mission data
+(voice files are keyed by the exact line): `NOTES[mission id][start of a line]`
+is a dictionary with any of these keys.
+
+| key | what it does |
+|---|---|
+| `shot` | `"close"`, `"close Raju"`, or a list `[[second, "kind who"], ...]`. Without a name it is the speaker. Kinds, wide to near: `wide high master two full three low medium ots close tight`, and `hands profile back up` |
+| `act`, `acts` | the speaker's move, or `{who: move}`; a move is a name or `[[second, name], ...]` from `Acting.MOVES` |
+| `pose`, `hold` | `{who: name}` held until changed, `""` ends it: `Acting.POSES`, `SceneProps.NAMES` |
+| `to`, `look` | who the line is said to; `{who: name}` or `{who: [x, z, height]}` for eyes |
+| `cast`, `marks` | who is there when the stage is set, and where: `{who: [x, z]}` |
+| `enter`, `go`, `exit` | `{who: [x, z]}`: walks on from there, walks to there, walks off and is gone; `run: true` for all of them |
+| `park`, `mount`, `drive` | `{name: [kind, x, z, degrees]}`, `{who: name}`, `{name: [x, z, m/s, leaves]}` for vehicles on the set |
+| `at` | `[place, east, south]` to stage the whole beat somewhere else |
+| `before`, `after`, `sfx` | seconds of quiet either side of the line, a sound from `art/audio/sfx` |
+
+Stage metres: x runs from Adi (-0.62, 0.10) to the other person (0.62, 0), z
+towards the camera, so negative z is behind them. `cast`, `marks` and `at` count
+from the first line of a scene; on later lines `marks` places someone who enters.
+
+Checks: `tests/unit/test_scenes.gd` (names and line starts), and a picture of
+every camera set-up, without playing the mission:
+`godot --path . --audio-driver Dummy --fixed-fps 10 -- --new-game
+--story-from=a1_debt --scene=a1_debt:2-5 --sheet=/tmp/a.jpg` (steps 2 to 5).
+`tools/anim/cast_sheet.gd` draws the cast.
 
 ## Areas (Dec 23 2026)
 

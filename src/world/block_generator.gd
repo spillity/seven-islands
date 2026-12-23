@@ -20,7 +20,7 @@ const B := CityLayout.BLOCK
 const FLOOR_H := 3.2
 ## Ranges are from each per-lot mesh's centre; a lot's far corner is 71 m out.
 const DETAIL_RANGE := 115.0
-const PROPS_RANGE := 125.0
+const PROPS_RANGE := 110.0
 const CUT_RANGE := 105.0
 const WATER_Y := -1.1         ## sea surface, below the promenade
 const LOTS := [Vector2(0, 0), Vector2(100, 0), Vector2(0, 100), Vector2(100, 100)]
@@ -38,6 +38,8 @@ class Building:
 	var seed_v := 0            ## colours and variants on the real-street map
 	var lane := Vector2i.ZERO  ## which 70 m patch of the city, for shop trades
 	var yard := 0.0            ## front yard depth behind a compound wall, metres
+	var open_left := false     ## no neighbour against the -X / +X side wall
+	var open_right := false
 
 
 static func generate(b: Vector2i, world_seed: int) -> Node3D:

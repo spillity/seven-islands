@@ -22,6 +22,10 @@ uniform sampler2D skin_masks : hint_default_white, filter_linear_mipmap, repeat_
 uniform float wrap = 0.42;                      // how far light bleeds past the terminator
 uniform vec3 scatter_tint : source_color = vec3(0.92, 0.36, 0.26);
 
+// where the chin has gone, in the body's own space (Acting opens the mouth);
+// each skin vertex follows by its jaw weight, kept in 1 - COLOR.a
+instance uniform vec3 jaw = vec3(0.0);
+
 varying float v_kind;
 varying vec4 v_mh;
 varying vec4 v_hair;
@@ -35,6 +39,8 @@ void vertex() {
 	v_mh = CUSTOM0;
 	v_hair = CUSTOM1;
 	v_obj = VERTEX;
+	VERTEX += jaw * (1.0 - COLOR.a);
+	COLOR.a = 1.0;
 }
 
 float hash3(vec3 p) {

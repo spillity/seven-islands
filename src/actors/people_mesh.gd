@@ -11,9 +11,11 @@ extends RefCounted
 const DIR := "res://art/people/"
 
 # slots, as in Humanoid.outfit: 0 skin, 1 top, 2 bottom, 3 hair, 4 shoes, 5 bag
-# (8 forearm, 9 upper sleeve and 10 shin only when sleeves are "zones": the crowd
+# 5 = scarf and bag strap, 8 = saree pallu, 9 = its zari border, all worn over the top
+# (11 forearm, 12 upper sleeve and 13 shin only when sleeves are "zones": the crowd
 # colours those per outfit)
-const INFLATE := {1: 0.011, 2: 0.007, 4: 0.012, 8: 0.006, 9: 0.011, 10: 0.007}
+const INFLATE := {1: 0.011, 2: 0.007, 4: 0.012, 5: 0.02, 8: 0.021, 9: 0.023,
+	11: 0.006, 12: 0.011, 13: 0.007}
 
 static var _data := {}
 
@@ -140,6 +142,49 @@ static func build(sex: String, o: Dictionary) -> ArrayMesh:
 	return im.get_mesh()
 
 
+## How far each vertex goes with the jaw, 0..1: all of the lower lip and the
+## chin, fading out along the jaw line and to nothing on the neck. MakeHuman's
+## face runs down the U axis with the mouth's opening at u = 0.909; the inside
+## of the lower lip is its own patch at u 0.82 to 0.86, v below 0.045.
+static func _jaw_weights(verts: Array, uv: Array, bones: Array) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	out.resize(verts.size())
+	# mouth height and the lip corners, from the vertices on the opening
+	var my := 0.0
+	var mz := 0.0
+	var n := 0
+	for i in verts.size():
+		if absf(uv[i][0] - 0.909) < 0.006 and absf(uv[i][1] - 0.483) < 0.012:
+			my += verts[i][1]
+			mz += verts[i][2]
+			n += 1
+	if n == 0:
+		return out
+	my /= n
+	mz /= n
+	for i in verts.size():
+		var b := int(bones[i][0])
+		if b != 5 and b != 4:
+			continue
+		var u: float = uv[i][0]
+		var v: float = uv[i][1]
+		var inner := u > 0.82 and u < 0.862 and v < 0.05
+		var x := absf(float(verts[i][0]))
+		var dy: float = my - float(verts[i][1])
+		var dz: float = float(verts[i][2]) - mz          # back from the lips
+		if inner:
+			out[i] = 1.0 - smoothstep(0.018, 0.03, x)
+			continue
+		if u < 0.909 or v < 0.2 or dy < -0.004:
+			continue
+		# corners of the mouth stay; the chin moves whole; the cheek line follows less
+		var side := 1.0 - smoothstep(0.016 + clampf(dy, 0.0, 0.03) * 1.1, 0.034 + clampf(dy, 0.0, 0.05) * 0.9, x)
+		var back := 1.0 - smoothstep(0.03, 0.075, dz)
+		var neck := 1.0 - smoothstep(0.055, 0.085, dy)
+		out[i] = side * back * neck
+	return out
+
+
 ## Region slot for a body vertex: 0 skin, 1 top, 2 bottom, 4 shoes; 7 = face.
 static func _region(p: Vector3, bone: int, ctx: Dictionary) -> int:
 	var hd: Array = ctx.hd
@@ -150,21 +195,34 @@ static func _region(p: Vector3, bone: int, ctx: Dictionary) -> int:
 				return 0
 			return 7 if p.z < hd[5].z - 0.04 and p.y < ctx.eye_y + 0.05 and p.y > ctx.eye_y - 0.115 else 0
 		4:
+			if o["scarf"] and p.y < hd[4].y + 0.012:
+				return 5
 			return 1 if p.y < hd[4].y - 0.025 else 0
 		3, 2, 6, 10:
+			if o["sash"]:
+				return _pallu(p, hd, float(ctx.waist))
+			if o["scarf"]:
+				# round the neck, both ends hanging down the front
+				var end: bool = absf(absf(p.x) - 0.062) < 0.03 and p.z < hd[3].z and p.y > hd[3].y - 0.13
+				if end or p.y > hd[4].y - 0.05:
+					return 5
+			if o["tote"] and absf(p.x + 0.118) < 0.013:
+				return 5     # bag strap over the shoulder
 			return 1
 		1:
+			if o["sash"] and p.y > ctx.waist - 0.04:
+				return _pallu(p, hd, float(ctx.waist))
 			return 1 if p.y > ctx.waist or o["kurta"] else 2
 		7, 11:
 			if ctx.sleeve == "none":
 				return 0
 			var mid: float = lerpf(hd[bone + 1].y, hd[bone].y, 0.45)
 			if ctx.zones:
-				return 9 if p.y > mid else 8
+				return 12 if p.y > mid else 11
 			return 1 if p.y > mid or ctx.sleeve == "long" else 0
 		8, 12:
 			if ctx.zones:
-				return 8 if p.y > hd[bone + 1].y + 0.03 else 0
+				return 11 if p.y > hd[bone + 1].y + 0.03 else 0
 			return 1 if ctx.sleeve == "long" and p.y > hd[bone + 1].y + 0.03 else 0
 		9, 13:
 			return 0
@@ -178,7 +236,21 @@ static func _region(p: Vector3, bone: int, ctx: Dictionary) -> int:
 
 
 static func _shin(ctx: Dictionary) -> int:
-	return 10 if ctx.zones else (0 if ctx.o.get("bare_legs", false) else 2)
+	return 13 if ctx.zones else (0 if ctx.o.get("bare_legs", false) else 2)
+
+
+## The loose end of a saree: a band from the right hip across the chest, over
+## the left shoulder and straight down the back.
+static func _pallu(p: Vector3, hd: Array, waist: float) -> int:
+	var top := Vector2(-0.075, hd[4].y)
+	var low := Vector2(0.15, waist - 0.02)
+	var off := absf(p.x + 0.075)
+	if p.z < hd[3].z:
+		var dir := (top - low).normalized()
+		off = absf((Vector2(p.x, p.y) - low).cross(dir))
+	if off > 0.068:
+		return 1
+	return 9 if off > 0.053 else 8
 
 
 static func _emit(st: SurfaceTool, part: Dictionary, ctx: Dictionary, region: Callable) -> void:
@@ -199,8 +271,15 @@ static func _emit(st: SurfaceTool, part: Dictionary, ctx: Dictionary, region: Ca
 		1: [MeshBuilder.encode_tile(o["top_tile"]), 0.24],
 		2: [MeshBuilder.encode_tile(o["bottom_tile"]), 0.3],
 		4: [MeshBuilder.encode_tile("cloth"), 0.2],
+		5: [MeshBuilder.encode_tile("cloth"), 0.2],
+		8: [MeshBuilder.encode_tile("cloth"), 0.24],
+		9: [MeshBuilder.encode_tile("cloth"), 0.2],
 	}
 	var white_t := MeshBuilder.encode_tile("white")
+	# lower lip and chin follow the jaw (see `jaw` in people.gdshader)
+	var jaw := PackedFloat32Array()
+	if not mh_uv.is_empty() and o.get("detail", "") == "full":
+		jaw = _jaw_weights(verts, mh_uv, bones)
 	var reg := PackedInt32Array()
 	reg.resize(verts.size())
 	for i in verts.size():
@@ -216,7 +295,7 @@ static func _emit(st: SurfaceTool, part: Dictionary, ctx: Dictionary, region: Ca
 		var uvk := Vector2(mh_uv[k][0], 1.0 - float(mh_uv[k][1])) if not mh_uv.is_empty() else Vector2.ZERO
 		var p := Vector3(v[0], v[1], v[2])
 		var nn := Vector3(n[0], n[1], n[2])
-		if not smooth.is_empty() and reg[k] in [1, 2, 9, 10]:
+		if not smooth.is_empty() and (reg[k] == 1 or reg[k] == 2 or reg[k] == 5 or (reg[k] >= 8 and reg[k] != 11)):
 			# cloth drapes: pull towards the smoothed body, never sink in
 			var sp := Vector3(smooth[k][0], smooth[k][1], smooth[k][2])
 			var q := p.lerp(sp, 0.7)
@@ -224,7 +303,7 @@ static func _emit(st: SurfaceTool, part: Dictionary, ctx: Dictionary, region: Ca
 			if sink < -0.014:
 				q += nn * (-0.014 - sink)
 			p = q
-		return [p, nn, bw, float(INFLATE.get(reg[k], 0.0)), uvk]
+		return [p, nn, bw, float(INFLATE.get(reg[k], 0.0)), uvk, jaw[k] if not jaw.is_empty() else 0.0]
 	var put := func(r: int, rec: Array) -> void:
 		var p: Vector3 = rec[0]
 		var nn: Vector3 = rec[1]
@@ -241,12 +320,17 @@ static func _emit(st: SurfaceTool, part: Dictionary, ctx: Dictionary, region: Ca
 				t2 = face_t
 				uv = Vector2(clampf(0.5 - p.x / 0.15, 0.0, 0.999), clampf((ctx.eye_y + 0.05 - p.y) / 0.165, 0.0, 0.999))
 			_:
-				col = cols[5 if r == 1 and o.get("coat", false) and _dominant(rec[2]) in [7, 8, 11, 12] else r]
+				if r == 8:
+					col = (cols[1] as Color).darkened(0.22)
+				elif r == 9:
+					col = Color(0.80, 0.62, 0.26)
+				else:
+					col = cols[5 if r == 1 and o.get("coat", false) and _dominant(rec[2]) in [7, 8, 11, 12] else r]
 				var tt: Array = tiles.get(r, tiles[0])
 				t2 = tt[0]
 				uv = Vector2(p.x + p.z, -p.y) / float(tt[1])
 				p += nn * float(rec[3])
-		col.a = 1.0
+		col.a = 1.0 - (float(rec[5]) if rec.size() > 5 and r == 0 else 0.0)
 		# kind for the people shader: 0 cloth, 1 skin, 2 eye
 		var kind := 1.0 if r == 0 or r == 7 else (2.0 if r == 6 else 0.0)
 		var muv: Vector2 = rec[4] if rec.size() > 4 else Vector2.ZERO
@@ -346,7 +430,7 @@ static func _mix(a: Array, b: Array, t: float) -> Array:
 	var na: Vector3 = a[1]
 	var ua: Vector2 = a[4] if a.size() > 4 else Vector2.ZERO
 	var ub: Vector2 = b[4] if b.size() > 4 else Vector2.ZERO
-	return [pa.lerp(b[0], t), na.lerp(b[1], t).normalized(), top, 0.0, ua.lerp(ub, t)]
+	return [pa.lerp(b[0], t), na.lerp(b[1], t).normalized(), top, 0.0, ua.lerp(ub, t), 0.0]
 
 
 static func _dominant(bw: Dictionary) -> int:

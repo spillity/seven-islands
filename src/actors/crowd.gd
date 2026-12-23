@@ -122,8 +122,10 @@ static func build_mesh(body := "male", opts := {}, light := false) -> ArrayMesh:
 	o["detail"] = "crowd"
 	o["sleeves"] = "zones"
 	# stand-ins for the parts each outfit colours: slot -> tint
-	var marks := {1: Wardrobe.Tint.TOP, 2: Wardrobe.Tint.BOTTOM, 8: Wardrobe.Tint.FOREARM, 9: Wardrobe.Tint.SLEEVE, 10: Wardrobe.Tint.SHIN}
-	o["cols"].append_array([skin, skin, Color(1, 1, 0), Color(1, 0.5, 0), Color(0, 1, 0.5)])
+	var marks := {1: Wardrobe.Tint.TOP, 2: Wardrobe.Tint.BOTTOM, 11: Wardrobe.Tint.FOREARM, 12: Wardrobe.Tint.SLEEVE, 13: Wardrobe.Tint.SHIN}
+	while o["cols"].size() < 11:
+		o["cols"].append(skin)
+	o["cols"].append_array([Color(1, 1, 0), Color(1, 0.5, 0), Color(0, 1, 0.5)])
 	if body.ends_with("_old"):
 		o["cols"][3] = Color(0.62, 0.61, 0.58)
 	# PC tier: walkers get the realistic skin and scalp hair too
@@ -344,7 +346,15 @@ func instance_total() -> int:
 	return _xfs.size()
 
 
+## Circles nobody is drawn in while a scene is being played: [Vector3, radius].
+var keep_out: Array = []
+
+
 func _xf(i: int, xf: Transform3D) -> void:
+	for k in keep_out:
+		if Vector2(xf.origin.x - k[0].x, xf.origin.z - k[0].z).length_squared() < k[1] * k[1]:
+			xf.origin.y = -50.0
+			break
 	_xfs[i] = xf
 
 

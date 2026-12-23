@@ -56,7 +56,7 @@ func test_footpaths_are_not_inside_buildings():
 
 func test_one_off_buildings_stand_once():
 	var map := MapData.get_map()
-	for style in ["theatre", "twin_towers", "cottage_lane"]:
+	for style in ["theatre", "twin_towers", "cottage_lane", "ribbed_tower"]:
 		var n := 0
 		for b: Array in map.buildings:
 			if CityCell.STYLE_NAMES[int(b[6])] == style:

@@ -130,6 +130,7 @@
   "specials": [
     {"style": "cottage_lane", "near": [18.9560, 72.8196], "w": 26.0, "d": 30.0, "floors": 2},
     {"style": "theatre", "near": [18.9562, 72.8157], "w": 24.0, "d": 28.0, "floors": 4, "yard": 3.0},
-    {"style": "twin_towers", "near": [18.9716, 72.8130], "w": 56.0, "d": 30.0, "floors": 60, "yard": 4.0}
+    {"style": "twin_towers", "near": [18.9716, 72.8130], "w": 56.0, "d": 30.0, "floors": 60, "yard": 4.0},
+    {"style": "ribbed_tower", "near": [18.9908, 72.8158], "w": 28.0, "d": 28.0, "floors": 24, "yard": 5.0}
   ]
 }

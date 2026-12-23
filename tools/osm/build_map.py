@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Builds the game's South Bombay map from the OpenStreetMap extract.
 
-Reads data/osm/{roads,features}.json and writes:
+Reads data/osm/{roads,features}[_<part>].json[.gz] and writes:
   data/map/map.json    road graph, rail, stations and place anchors (game metres)
   data/map/ground.bin  ground classes at GROUND_RES m per pixel (see CLASSES):
                        u32 width, u32 height, then gzip of width*height bytes
@@ -15,6 +15,8 @@ junctions closer than MERGE_R are merged. North is -Z, east is +X.
 Map data (c) OpenStreetMap contributors, ODbL 1.0. See data/osm/LICENSE.txt.
 Usage: python3 tools/osm/build_map.py
 """
+import glob
+import gzip
 import json
 import math
 import os
@@ -41,7 +43,7 @@ FOOT = 2.6                  # footpath width each side of a road
 # story districts by latitude band, north to south (month the district opens)
 DISTRICTS = [("mill", 9, 18.968, 90.0), ("girgaon", 6, 18.942, 18.968), ("fort", 7, 18.925, 18.942), ("colaba", 8, 0.0, 18.925)]
 STYLES = ["chawl", "art_deco", "colonial", "shop_house", "mill", "tower", "timber", "office", "apartment", "cottage",
-          "theatre", "twin_towers", "cottage_lane"]
+          "theatre", "twin_towers", "cottage_lane", "chawl_block", "koli_house", "sea_fort", "ribbed_tower"]
 AREAS = os.path.join(ROOT, "data", "map", "areas.json")   # what each area looks like
 AREA_RES = 20.0             # game metres per area grid square
 
@@ -93,9 +95,22 @@ def project(lat, lon):
     return x * SCALE, z * SCALE
 
 
+def load_osm(name):
+    """data/osm/<name>.json plus any later download <name>_<part>.json.gz.
+    A way in both is taken from the later one."""
+    els = {}
+    for el in json.load(open(os.path.join(OSM, name + ".json")))["elements"]:
+        els[(el["type"], el["id"])] = el
+    for path in sorted(glob.glob(os.path.join(OSM, name + "_*.json.gz"))):
+        with gzip.open(path, "rt", encoding="utf-8") as f:
+            for el in json.load(f)["elements"]:
+                els[(el["type"], el["id"])] = el
+    return list(els.values())
+
+
 def main():
-    roads = json.load(open(os.path.join(OSM, "roads.json")))["elements"]
-    feats = json.load(open(os.path.join(OSM, "features.json")))["elements"]
+    roads = load_osm("roads")
+    feats = load_osm("features")
     s, w, n, e = CROP
     x0, z0 = project(n, w)
     x1, z1 = project(s, e)
@@ -481,7 +496,6 @@ def main():
                    "areas": {"res": AREA_RES, "w": area_grid.shape[1], "h": area_grid.shape[0], "ids": [r["id"] for r in areas],
                              "rows": ["".join(chr(65 + v) for v in row) for row in area_grid]},
                    "buildings": buildings}, f, separators=(",", ":"))
-    import gzip
     import struct
     with open(os.path.join(OUT, "ground.bin"), "wb") as f:
         f.write(struct.pack("<II", W, H))

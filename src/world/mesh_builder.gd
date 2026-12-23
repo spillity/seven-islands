@@ -21,6 +21,7 @@ var _fit := false                   ## true: one tile stretched over each face
 var _front_only := false            ## true: only +Z faces (local) get the tile
 var _side := Vector2(64.0, 64.0)    ## tile for the other faces when front_only
 const _WHITE := Vector2(64.0, 64.0) ## tile (0,0), size 1x1
+static var _PLASTER := encode_tile("plaster")
 
 
 ## Encodes an atlas tile rect into UV2: x = tx + 64 * tw, y = ty + 64 * th.
@@ -88,6 +89,8 @@ func box(center: Vector3, size: Vector3, color: Color, basis := Basis.IDENTITY, 
 		var face_shade := 1.0 if n.y > 0.5 else (0.92 if absf(n.x) > 0.5 else 1.0)
 		var painted := not (_front_only and n.z < 0.5)
 		var t2 := _tile if painted else _side
+		if _front_only and n.y > 0.5 and _side != _WHITE:
+			t2 = _PLASTER      # a roof, not a wall with windows
 		var vertical := absf(n.y) < 0.5
 		var hax := Vector3.UP.cross(n) if vertical else Vector3.RIGHT
 		var ext_h := absf(hax.dot(size))
@@ -128,6 +131,31 @@ func beam(a: Vector3, b: Vector3, thickness: float, color: Color) -> void:
 	var x := up.cross(z).normalized()
 	var y := z.cross(x)
 	box((a + b) * 0.5, Vector3(thickness, thickness, len), color, Basis(x, y, z), false, false)
+
+
+## Any flat four-sided face, corners in order around it, seen from the side
+## where they run anticlockwise. The tile runs along a->b, its bottom on a->b.
+## `both` adds the back of the face too.
+func face(a: Vector3, b: Vector3, c: Vector3, d: Vector3, color: Color, both := false) -> void:
+	var n := (b - a).cross(d - a)
+	if n.length_squared() < 1e-9:
+		n = (c - b).cross(d - b)
+	n = n.normalized()
+	var u := (b - a).normalized() if a.distance_squared_to(b) > 1e-9 else (c - d).normalized()
+	var v := n.cross(u)
+	for s: float in ([1.0, -1.0] if both else [1.0]):
+		var base := verts.size()
+		for p: Vector3 in [a, b, c, d]:
+			verts.append(p)
+			normals.append(n * s)
+			var r := p - a
+			uvs.append(Vector2(u.dot(r) + _uv_off.x, -v.dot(r) + _uv_off.y) / _tile_m)
+			uv2s.append(_tile)
+			colors.append(Color(color.r, color.g, color.b))
+		if s > 0.0:
+			indices.append_array([base, base + 2, base + 1, base, base + 3, base + 2])
+		else:
+			indices.append_array([base, base + 1, base + 2, base, base + 2, base + 3])
 
 
 ## Flat ground quad (top face only).

@@ -439,7 +439,7 @@ func _drive(c: Car, delta: float) -> void:
 			if _junction_busy(c, node) and to_end > rad - 0.5:
 				target = minf(target, maxf(0.0, (to_end - rad) * 0.8))
 	else:
-		target = minf(target, 6.5)
+		target = minf(target, 6.5 if c.ne != c.e else 2.5)
 	var acc := c.pull_away if target > c.speed else 7.0
 	c.speed = move_toward(c.speed, target, acc * delta)
 	if c.speed < 0.2 and target < 0.2:
@@ -478,11 +478,11 @@ func _drive(c: Car, delta: float) -> void:
 			# dead end or closed district: turn round out of sight, else wait
 			if c.body.global_position.distance_to(focus) > 120.0:
 				_spawn(c, SPAWN_MIN)
+			elif _map.e_oneway[c.e]:
+				c.speed = 0.0
+				c.s = clampf(c.s, 0.0, L2)
 			else:
-				c.dir = -c.dir if not _map.e_oneway[c.e] else c.dir
-				if _map.e_oneway[c.e]:
-					c.speed = 0.0
-					c.s = clampf(c.s, 0.0, L2)
+				_start_u_turn(c)
 			return
 		return
 	_apply(c, _map.lane_point(c.e, c.dir, c.lane, c.s), _fwd(c))
@@ -498,6 +498,22 @@ func _junction_busy(c: Car, node: int) -> bool:
 		if Vector2(p.x, p.z).distance_to(np) < r:
 			return true
 	return false
+
+
+## Loops round onto the other side of the same road, at a dead end in view.
+func _start_u_turn(c: Car) -> void:
+	var f := _fwd(c)
+	c.s = clampf(c.s, 0.0, _map.edge_length(c.e))
+	c.p0 = c.body.global_position - c.shove
+	c.p1 = _map.lane_point(c.e, -c.dir, c.lane, c.s)
+	c.pc = (c.p0 + c.p1) * 0.5 + f * maxf(4.0, c.length * 1.2)
+	c.turn_len = c.p0.distance_to(c.pc) + c.pc.distance_to(c.p1)
+	c.speed = minf(c.speed, 2.5)
+	c.t = 0.0
+	c.ne = c.e
+	c.nd = -c.dir
+	c.ns = c.s
+	c.turning = true
 
 
 ## Picks the next edge at `node` and sets up the curve onto it.

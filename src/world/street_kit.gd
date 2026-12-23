@@ -159,7 +159,7 @@ static func for_edge(map: MapData, e: int) -> Dictionary:
 		centre = "none"             # Mumbai side lanes mostly have no paint at all
 	var k := {
 		"district": district,
-		"road_tile": road[0], "road_col": _worn(road[1], 0.56) * _jitter(h, 3, 0.05),
+		"road_tile": road[0], "road_col": _worn(road[1], 0.47) * _jitter(h, 3, 0.05),
 		"foot_tile": foot[0], "foot_col": _worn(foot[1], 0.70) * _jitter(h, 4, 0.05),
 		"kerb_tile": rules.kerb[_pick(h, 5, rules.kerb.size())],
 		"centre": centre,

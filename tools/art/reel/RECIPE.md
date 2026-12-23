@@ -48,9 +48,15 @@ Needs numpy, scipy, Pillow, scikit-image, and a MakeHuman checkout for people.
 - **Clothes**: `Humanoid.TOPS` and `BOTTOMS`.
 - **Trees**: big leaf cards round a dark heart (`AreaProps._heart`).
 - **Bare side walls**: `Facade.dress_sides`, only where `CityCell._side_open` finds no neighbour.
-- A separate agent scored the streets 5.5 to 6 of 10 against the lane over four rounds; the last
-  round did not move the score. What is left needs new hand-made parts, not more tuning: recessed
-  windows and hanging cloth on plain blocks, deep shop fronts, dark paved roads in Kalbadevi.
+- **Depth without triangles**: window panes are marked in the atlas with alpha near 0.63 (`sunk()` in
+  `tools/art/gen_atlas.py`) and `city.gdshader` slides the sight line in behind them (`sight_slide`,
+  `window_depth`, off beyond `window_range`). `shop.gdshader` does the same with a counter and a back
+  wall (`counter`, `room`). Up and down faces are left alone. After changing the atlas run `--import`.
+- **Cloth on side walls**: `Facade._side_washing`, by the area's `laundry`. The busiest cell sits just
+  under its 450 thousand triangle limit, so anything added there must replace something.
+- A separate agent scored the streets 5.5 to 6 of 10 against the lane over five rounds; the last two
+  did not move the score. It asks for real goods and awnings in front of shops, finer leaves, softer
+  road patches and fewer bare boxes.
 
 ## Known gaps to the reel
 Faces and hands are plainer, the tarp is rounder, leaves are squarer, the counter reads less like

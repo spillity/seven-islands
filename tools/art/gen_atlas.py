@@ -93,6 +93,7 @@ for i in range(6):
     a[T - 2:T] *= 0.78
     place("wall_%d" % i, to_img(a))
 
+side_x = []
 # side and back walls: plaster with one framed, shuttered window per bay,
 # under a sunshade, with its rain marks
 for i in range(3):
@@ -128,6 +129,7 @@ for i in range(3):
     a = a * (1 - st[:, :, None]) + np.array([70, 74, 52], np.float32) * st[:, :, None]
     a[T - 2:T] *= 0.8
     place("side_%d" % i, to_img(a))
+    side_x.append(x0)
 
 # plain plaster for parapets, sides and backs
 a = flat((238, 232, 224), 10, 4)
@@ -725,6 +727,39 @@ place("eave", im)
 
 # ------------------------------------------------------------------ write
 os.makedirs(os.path.join(ROOT, "art"), exist_ok=True)
+# ------------------------------------------------------------------ depth
+# Panes that sit back in the wall: alpha 160 tells city.gdshader to look into
+# them. (Still above 0.5, so the cutout material draws them as solid.)
+def sunk(name, *shapes):
+    x, y, w, h = tiles[name]
+    m = Image.new("L", (T * w, T * h), 0); d = ImageDraw.Draw(m)
+    for kind, box in shapes:
+        if kind == "arch":
+            d.pieslice(box, 180, 360, fill=255)
+        else:
+            d.rectangle(box, fill=255)
+    px = np.asarray(atlas).copy()
+    part = px[y * T:(y + h) * T, x * T:(x + w) * T]
+    part[np.asarray(m) > 0, 3] = 160
+    atlas.paste(Image.fromarray(px, "RGBA"))
+
+
+for i in range(3):
+    sunk("side_%d" % i, ("rect", [side_x[i], 9, side_x[i] + 9, 20]))
+for i in range(10):
+    sunk("win_%d" % i, ("rect", [2, 2, 29, 28]))
+sunk("bay_plain", ("rect", [10, 9, 21, 21]))
+sunk("bay_arch", ("arch", [10, 6, 21, 17]), ("rect", [10, 11, 21, 23]))
+sunk("bay_band", ("rect", [3, 11, 28, 21]))
+sunk("bay_louvre", ("rect", [9, 7, 22, 27]))
+sunk("win_deco", ("rect", [3, 4, 28, 27]))
+sunk("win_arch", ("arch", [6, 3, 25, 22]), ("rect", [6, 12, 25, 30]))
+sunk("win_louvre", ("rect", [2, 2, 29, 30]))
+sunk("win_slide", ("rect", [3, 4, 28, 27]))
+sunk("ribbon", ("rect", [0, 9, 31, 22]))
+sunk("flats", ("rect", [2, 5, 17, 18]), ("rect", [21, 9, 29, 21]))
+sunk("podium", ("rect", [2, 6, 15, 13]), ("rect", [18, 6, 31, 13]), ("rect", [2, 20, 15, 27]), ("rect", [18, 20, 31, 27]))
+
 atlas.save(os.path.join(ROOT, "art", "city_atlas.png"))
 lines = [
     "class_name AtlasTiles",

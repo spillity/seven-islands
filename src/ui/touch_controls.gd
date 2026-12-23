@@ -15,6 +15,10 @@ var can_enter := false
 var enter_label := "RIDE"   ## RIDE near a vehicle, START near a mission giver
 var snap_mode := false      ## photo step: shows the camera shutter button
 var look_sensitivity := 0.006
+var armed := false          ## combat: Adi has a gun (shows AIM, FIRE, GUN)
+var aim_on := false         ## AIM is a toggle on touch
+var _fire_was := false
+var _cycle_edge := false
 
 var _stick_touch := -1
 var _stick_origin := Vector2.ZERO
@@ -55,6 +59,10 @@ func _layout() -> void:
 		"exit": {"rect": r.call(right - 140, 215, 110, 80), "label": "EXIT", "mode": "car"},
 		"horn": {"rect": r.call(right - 270, 215, 110, 80), "label": "HORN", "mode": "car"},
 		"map": {"rect": r.call(right - 140, 305, 110, 70), "label": "MAP", "mode": "always"},
+		# combat: fire under the right thumb, aim toggle above it, gun swap by the map
+		"fire": {"rect": r.call(right - 330, bottom - 330, 130, 130), "label": "FIRE", "mode": "armed"},
+		"aim": {"rect": r.call(right - 170, bottom - 340, 130, 110), "label": "AIM", "mode": "armed"},
+		"gun": {"rect": r.call(right - 270, 305, 110, 70), "label": "GUN", "mode": "has_gun"},
 	}
 	for k in _buttons:
 		_buttons[k]["touch"] = -1
@@ -70,6 +78,10 @@ func _visible_button(k: String) -> bool:
 		return snap_mode
 	if m == "always":
 		return true
+	if m == "armed":
+		return mode == "foot" and armed
+	if m == "has_gun":
+		return mode == "foot" and armed
 	return m == mode
 
 
@@ -88,6 +100,10 @@ func _input(event: InputEvent) -> void:
 						snap_pressed.emit()
 					elif k == "map":
 						map_pressed.emit()
+					elif k == "aim":
+						aim_on = not aim_on
+					elif k == "gun":
+						_cycle_edge = true
 					queue_redraw()
 					get_viewport().set_input_as_handled()
 					return
@@ -137,6 +153,15 @@ func apply(out: PlayerInput) -> void:
 	if st != 0.0:
 		out.steer = st
 	out.horn = out.horn or _held("horn")
+	if not armed:
+		aim_on = false
+	out.aim = out.aim or (aim_on and mode == "foot")
+	var f := _held("fire")
+	out.fire = out.fire or f
+	out.fire_pressed = out.fire_pressed or (f and not _fire_was)
+	_fire_was = f
+	out.cycle_gun = out.cycle_gun or _cycle_edge
+	_cycle_edge = false
 	out.look += _look_accum
 	_look_accum = Vector2.ZERO
 
@@ -153,7 +178,7 @@ func _draw() -> void:
 		var b: Dictionary = _buttons[k]
 		var rect: Rect2 = b.rect
 		var held: bool = b.touch >= 0
-		var bg := Color(0.96, 0.78, 0.05, 0.55) if held else Color(0.05, 0.05, 0.05, 0.45)
+		var bg := Color(0.96, 0.78, 0.05, 0.55) if held or (k == "aim" and aim_on) else Color(0.05, 0.05, 0.05, 0.45)
 		draw_style_box(_box(bg, u), rect)
 		var fs := int(26 * u)
 		var lbl: String = enter_label if k == "enter" else b.label

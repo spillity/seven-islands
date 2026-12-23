@@ -12,6 +12,7 @@ var input := PlayerInput.new()
 var camera_yaw := 0.0
 var body: Humanoid
 var in_vehicle: Vehicle = null
+var aiming := false            ## combat: gun up, walk slower facing the crosshair
 
 
 func _ready() -> void:
@@ -45,6 +46,8 @@ func _physics_process(delta: float) -> void:
 	var spd := SPRINT if input.sprint else WALK
 	if m.length() > 0.95 and not input.sprint:
 		spd = lerpf(WALK, SPRINT, 0.25)
+	if aiming:
+		spd = minf(spd, WALK * 1.05)
 	var hv := wish * spd
 	velocity.x = hv.x
 	velocity.z = hv.z
@@ -54,7 +57,10 @@ func _physics_process(delta: float) -> void:
 		velocity.y -= GRAVITY * delta
 	move_and_slide()
 	var flat := Vector3(velocity.x, 0, velocity.z)
-	if flat.length() > 0.3:
+	if aiming:
+		# face where the crosshair is, legs walk whichever way
+		body.basis = body.basis.slerp(Basis(Vector3.UP, camera_yaw), 0.4).orthonormalized()
+	elif flat.length() > 0.3:
 		var target := Basis.looking_at(flat.normalized(), Vector3.UP)
 		body.basis = body.basis.slerp(target, 0.25).orthonormalized()
 	body.set_speed(flat.length())

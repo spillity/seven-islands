@@ -87,6 +87,7 @@ var chase: ChaseRunner
 var bot: StoryBot
 var autoplay := false
 var story_mode := false            ## --story: the bot plays the whole story, across month reloads
+var story_from := ""               ## --story-from=ID (testing): start a new game with every earlier mission done
 static var _resuming := false      ## a month change reloaded the scene: keep the save
 var _paid_in_mission := 0
 var _owed := 0                     ## a pay step Adi couldn't cover yet; taken from the mission reward
@@ -111,6 +112,7 @@ var meter: MeterDown
 var cutscene: CutscenePlayer
 var deliveries: TempoDeliveries
 var ride: HailedRide               ## Adi in the back of a hailed auto or taxi
+var combat: Combat                 ## guns, health, ragdolls (src/combat/)
 var transit: Transit               ## buses, trains, stops and stations (src/transit/)
 var _meter_obj := false            ## the HUD objective belongs to Meter Down
 var _hail_rng := RandomNumberGenerator.new()
@@ -136,6 +138,8 @@ func _ready() -> void:
 			shots_out = a.substr(12)
 		elif a == "--story":
 			story_mode = true
+		elif a.begins_with("--story-from="):
+			story_from = a.substr(13)
 	if autoplay and not _resuming:
 		new_game = true
 	if _resuming:
@@ -153,6 +157,8 @@ func _ready() -> void:
 		_carry = null
 	if state == null:
 		state = StoryState.new()
+		if story_from != "":
+			_skip_to(story_from)
 	if not _spot_ok(state.player_pos):
 		state.player_pos = Places.pos("adi_chawl") + Vector3(0, 0.2, 0)
 	if not _spot_ok(state.vehicle_pos):
@@ -254,6 +260,13 @@ func _ready() -> void:
 	rhythm = RhythmOverlay.new()
 	ui.add_child(rhythm)
 	rhythm.finished.connect(_on_rhythm_finished)
+	combat = Combat.new()
+	add_child(combat)
+	combat.setup(self)
+	combat.god = autoplay
+	ui.add_child(combat.hud)
+	ui.move_child(combat.hud, hud.get_index() + 1)
+	combat.player_down.connect(_on_player_down)
 
 	objective_marker = WorldMarker.make(GameHud.TEAL, true, 2.2)
 	add_child(objective_marker)
@@ -284,6 +297,18 @@ func _ready() -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	if state.completed.is_empty():
 		hud.toast("June. Girgaon. Aai wants a word.", 5.0)
+
+
+## Testing: every mission before `id` in story order counts as done (choices
+## 0, like the bot), the calendar moves to its month.
+func _skip_to(id: String) -> void:
+	for m in MissionDefs.all():
+		if m.id == id:
+			state.day = maxi(state.day, (int(m.get("month", 6)) - MapLayout.START_MONTH) * StoryState.DAYS_PER_MONTH + 1)
+			state.money = maxi(state.money, 20000)
+			state.player_pos = m.start + Vector3(4, 0.3, 4)
+			return
+		state.completed.append(m.id)
 
 
 # ------------------------------------------------------------------ world
@@ -507,7 +532,15 @@ func _on_step_started(s: Dictionary) -> void:
 	hud.timer = -1.0 if s.type != "run" else s.time
 	touch.snap_mode = s.type == "snap"
 	touch.queue_redraw()
+	if s.type != "shoot":
+		combat.clear_targets()
 	match s.type:
+		"shoot":
+			combat.start_targets(s.targets)
+		"fight":
+			combat.start_fight(s)
+		"give":
+			combat.give(str(s.gun), int(s.get("rounds", -1)))
 		"talk":
 			dialogue.open(s)
 			_frame_talk(s.get("speaker", ""))
@@ -611,6 +644,9 @@ func _on_mission_completed(m: Dictionary) -> void:
 		chase.queue_free()
 		chase = null
 	runner.abort()
+	combat.clear_targets()
+	combat.end_fight(false)
+	combat.refresh_story()
 	if m.get("final", false):
 		_show_credits()
 	var nm := int(m.get("advance_month", 0))
@@ -763,6 +799,8 @@ func _teleport(p: Vector3) -> void:
 
 func save_game() -> void:
 	state.player_pos = player.global_position + Vector3(0, 0.2, 0)
+	if combat:
+		state.guns = combat.arsenal.to_dict()
 	var sc := _vehicle_of("scooter")
 	if sc:
 		state.vehicle_pos = sc.global_position
@@ -802,6 +840,8 @@ func _process(delta: float) -> void:
 		var gid := _nearest_giver(_focus())
 		if gid != "" and not runner.is_running():
 			start_mission(gid)
+		elif not driving and combat.near_lobo(player.global_position):
+			combat.open_lobo()
 		elif player.in_vehicle or nearest_vehicle(player.global_position) or not transit.try_interact():   # transit: stops and platforms
 			_toggle_vehicle()
 		driving = player.in_vehicle != null
@@ -823,6 +863,7 @@ func _process(delta: float) -> void:
 	cam.target = player.in_vehicle if driving else player
 	cam.update_camera(delta, input.look)
 	player.camera_yaw = cam.yaw
+	combat.update(delta, input, busy)
 	var focus := _focus()
 	_rescue_t -= delta
 	if focus.y < -2.0:
@@ -1218,7 +1259,10 @@ func _on_heat_changed(level: int) -> void:
 ## A jeep pulled up while Adi was stopped: pay chai-paani or spend the night
 ## in the thana. Never a game over.
 func _on_caught() -> void:
-	if dialogue.is_open() or heat.level == 0:
+	if dialogue.is_open() or heat.level == 0 or combat.fight_on:
+		return
+	if heat.no_bribe():
+		_caught_armed()
 		return
 	var fine := heat.bribe()
 	var ids: Array[String] = []
@@ -1239,6 +1283,60 @@ func _on_caught() -> void:
 			hud.toast("Chai-paani paid (−₹%d). Havaldar waves you on." % fine, 3.0)
 		else:
 			_night_in_thana()
+
+
+## Caught after a shooting: no chai-paani for that. Pinto can make it go
+## away for a lot of money (it goes in Inspector Salvi's ledger); otherwise
+## the guns go to the evidence room, 10% of the cash goes with them, and
+## Adi sleeps in the thana.
+func _caught_armed() -> void:
+	var price := heat.pinto_price()
+	var ids: Array[String] = []
+	var choices: Array = []
+	if (state.flags.has("met_lobo") or runner.has_flag("met_lobo")) and state.money >= price:
+		ids.append("pinto")
+		choices.append({"text": "Call Pinto (₹%d)" % price})
+	ids.append("thana")
+	choices.append({"text": "Hands up"})
+	dialogue.open({"lines": [["Inspector", "हाथ ऊपर! बंदूक नीचे! एक भी हरकत की तो..."],
+		["Inspector", "Firing in my area? This is not a chai-paani matter, hero."]], "choices": choices})
+	_dialog_cb = func(choice: int) -> void:
+		var pick: String = ids[choice] if choice >= 0 and choice < ids.size() else "thana"
+		if pick == "pinto":
+			state.money -= price
+			heat.clear()
+			state.flags["salvi_ledger"] = true
+			hud.toast("Pinto made a call (−₹%d). The inspector suddenly remembers another case." % price, 4.0)
+		else:
+			var fine := state.money / 10
+			state.money -= fine
+			var had := combat.confiscate()
+			_night_in_thana()
+			if had:
+				hud.toast("The guns went into the evidence room, and ₹%d with them." % fine, 4.0)
+
+
+## Adi's health hit zero: Seva Hospital. A bill, no game over. Outside a
+## mission the guns are gone too; inside one, Pinto's doctor keeps quiet.
+func _on_player_down() -> void:
+	var in_mission := runner.is_running()
+	var keep := combat.arsenal.to_dict() if in_mission else {}
+	var v := player.in_vehicle
+	if v:
+		player.exit_vehicle()
+	var stay := combat.hospital_stay()
+	if in_mission:
+		combat.arsenal.load_dict(keep)
+		for g in combat.arsenal.owned:
+			combat.arsenal.add_ammo(g, int(WeaponDefs.get_def(g).ammo_pack))
+	heat.clear()
+	state.day += 1
+	_teleport(stay.pos)
+	if in_mission:
+		runner.fail_now("Adi woke up in Seva Hospital.")
+	hud.toast("Seva Hospital. Stitches, a lecture, a bill of ₹%d.%s" % [stay.bill,
+		" The guns are gone." if stay.lost_guns and not in_mission else ""], 5.0)
+	save_game()
 
 
 func _night_in_thana() -> void:
@@ -1294,7 +1392,11 @@ func _update_hud(driving: bool, focus: Vector3) -> void:
 		else:
 			var v := nearest_vehicle(player.global_position)
 			var c := traffic.nearest_car(player.global_position, ENTER_RANGE + 0.5) if v == null else null
-			if v:
+			if combat.near_lobo(player.global_position):
+				prompt = "E  ·  Talk to Lobo"
+				can = true
+				label = "TALK"
+			elif v:
 				prompt = "E  ·  Ride the " + v.label().to_lower()
 				can = true
 			elif heat.level >= 2 and police.stealable(player.global_position):
@@ -1313,6 +1415,9 @@ func _update_hud(driving: bool, focus: Vector3) -> void:
 			prompt = "C  ·  Take photo" if prompt == "" else prompt
 	hud.prompt = prompt if not cfg.is_touch() else ""
 	var mode := "car" if driving else "foot"
+	if touch.armed != combat.arsenal.has_any():
+		touch.armed = combat.arsenal.has_any()
+		touch.queue_redraw()
 	if touch.mode != mode or touch.can_enter != can or touch.enter_label != label:
 		touch.mode = mode
 		touch.can_enter = can

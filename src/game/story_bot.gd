@@ -103,10 +103,17 @@ func step(input: PlayerInput) -> void:
 		_pending_interact = false
 		input.interact = true
 		return
+	if _shot_next != "":
+		_shot_delay -= delta
+		if _shot_delay <= 0.0:
+			shot(_shot_next)
+			_shot_next = ""
 	_wait -= delta
 	if _wait > 0.0:
 		return
 	var r: MissionRunner = world.runner
+	if world.story_from != "":
+		ride_tested = true         # started mid-story, the scooter is back home
 	if _ride_t < RIDE_TEST and not ride_tested:
 		_ride_test(input, delta)
 		return
@@ -166,7 +173,7 @@ func step(input: PlayerInput) -> void:
 			# a flow test: wait for the jeeps to show, then pay chai-paani
 			if _beat != "escape_%s_%d" % [r.mission.id, r.step_index]:
 				_beat = "escape_%s_%d" % [r.mission.id, r.step_index]
-				_wait = 3.0
+				_wait = 3.0 if world.heat.level < 4 else 1.2   # armed cops at 4+: don't hang about
 				return
 			if world.dialogue.is_open():
 				world.dialogue.advance(0)
@@ -249,10 +256,164 @@ func step(input: PlayerInput) -> void:
 								_finish("photo miss")
 						_wait = 0.6
 				return
+		"shoot":
+			_shoot_step(r, s, delta)
+		"fight":
+			_fight_step(r, s, delta)
 		"rhythm":
 			if world.rhythm.visible and world.rhythm.chart and world.rhythm.chart.t > 6.0 and _beat != "rhythm":
 				_beat = "rhythm"
 				shot("%s_rhythm" % r.mission.id)
+
+
+## Nothing solid between a shooter standing at `from` and a person at `to`.
+func _clear_shot(from: Vector3, to: Vector3) -> bool:
+	var q := PhysicsRayQueryParameters3D.create(from + Vector3(0, 1.45, 0), to + Vector3(0, 1.2, 0), 1 | 2 | 8)
+	return world.get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+
+
+## Shoot step: walk to 9 m from the bottles, aim at each and fire. The
+## shot goes through Combat exactly like the player's (spread included),
+## so a miss is a real miss and it tries again.
+func _shoot_step(r: MissionRunner, s: Dictionary, delta: float) -> void:
+	var cb: Combat = world.combat
+	if world.player.in_vehicle:
+		world.player.exit_vehicle()
+	var tg := {}
+	for t in s.targets:
+		if not r.shot.has(t.id):
+			tg = t
+			break
+	if tg.is_empty():
+		return
+	var stand := _shoot_spot(s)
+	if not _travel(stand, delta):
+		return
+	_ready_gun(cb, s.get("gun", ""))
+	_face_toward(tg.pos)
+	_fire_at(cb, tg.pos, "%s_shoot" % r.mission.id)
+
+
+var _shoot_spots := {}
+
+
+## A spot 6-11 m from the bottles with nothing (a parked tempo...) between.
+func _shoot_spot(s: Dictionary) -> Vector3:
+	var key := str(s.targets[0].pos)
+	if _shoot_spots.has(key):
+		return _shoot_spots[key]
+	var mid := Vector3.ZERO
+	for t in s.targets:
+		mid += t.pos
+	mid /= s.targets.size()
+	var space: PhysicsDirectSpaceState3D = world.get_world_3d().direct_space_state
+	var best := mid + Vector3(0, 0.3, 8)
+	var found := false
+	for r: float in [8.0, 6.5, 10.0, 11.5]:
+		for k in 16:
+			var a := TAU * k / 16.0
+			var p := mid + Vector3(cos(a), 0, sin(a)) * r
+			var ground := MapData.get_map().nearest_road(p, 6.0)
+			if ground.is_empty() or not MapData.get_map().is_land_at(p):
+				continue
+			p.y = mid.y - 0.95
+			var clear := true
+			for t in s.targets:
+				var q := PhysicsRayQueryParameters3D.create(p + Vector3(0, 1.5, 0), t.pos, 1 | 2 | 8)
+				if not space.intersect_ray(q).is_empty():
+					clear = false
+					break
+			if clear:
+				best = p + Vector3(0, 0.3, 0)
+				found = true
+				break
+		if found:
+			break
+	_log("shoot spot %s (clear %s)" % [best, found])
+	_shoot_spots[key] = best
+	return best
+
+
+## Fight step: get close, then shoot the nearest goon still standing.
+func _fight_step(r: MissionRunner, s: Dictionary, delta: float) -> void:
+	var cb: Combat = world.combat
+	if world.player.in_vehicle:
+		world.player.exit_vehicle()
+	var pp: Vector3 = world.player.global_position
+	var best: Victim = null
+	var near: Victim = null
+	var bd := 1e9
+	var nd := 1e9
+	for v in cb.hostiles:
+		if v.kind.begins_with("goon") and not v.is_out():
+			var d := v.global_position.distance_to(pp)
+			if d < nd:
+				nd = d
+				near = v
+			if d < bd and d <= 20.0 and _clear_shot(pp, v.global_position):
+				bd = d
+				best = v
+	if near == null:
+		return
+	if best == null:
+		# nobody in sight: go round to somewhere the nearest one can be seen
+		var at := near.global_position
+		var spot := at + Vector3(0, 0.3, 4)
+		for radius: float in [7.0, 5.0, 10.0, 3.0]:
+			var found := false
+			for k in 12:
+				var p := at + Vector3(cos(TAU * k / 12.0), 0, sin(TAU * k / 12.0)) * radius
+				if MapData.get_map().is_land_at(p) and _clear_shot(p, at):
+					spot = p + Vector3(0, 0.3, 0)
+					found = true
+					break
+			if found:
+				break
+		_travel(spot, delta)
+		return
+	_ready_gun(cb, "")
+	var aim := best.global_position + Vector3(0, 1.25, 0)
+	_face_toward(aim)
+	_fire_at(cb, aim, "%s_fight" % r.mission.id)
+	var outs: int = s.enemies.size() - cb.fight_left()
+	if outs != _outs_seen:
+		_outs_seen = outs
+		_shot_next = "%s_fight_down%d" % [r.mission.id, outs]
+		_shot_delay = 0.9
+
+
+var _shot_n := 0
+var _outs_seen := 0
+var _shot_next := ""
+var _shot_delay := 0.0
+
+
+func _ready_gun(cb: Combat, want: String) -> void:
+	if cb.arsenal.current == "" or (want != "" and cb.arsenal.current != want):
+		for g in ([want] if want != "" else []) + ["donali", "pistol", "revolver", "katta"]:
+			if cb.arsenal.owned.has(g):
+				cb.arsenal.draw(g)
+				break
+	if cb.arsenal.rounds() == 0 and cb.arsenal.reserve() == 0:
+		# a flow test, not an ammo test
+		cb.arsenal.add_ammo(cb.arsenal.current, 12)
+		_log("bot: topped up %s" % cb.arsenal.current)
+	if cb.arsenal.rounds() == 0 and not cb.arsenal.reloading():
+		cb.arsenal.reload()
+
+
+func _fire_at(cb: Combat, at: Vector3, label: String) -> void:
+	cb._set_aiming(true, world.player)
+	cb._hip_t = 1.0
+	var res := cb.trigger(at)
+	if res == "fired":
+		_shot_n += 1
+		if _shot_n <= 2 or _shot_n % 6 == 0:
+			_shot_next = "%s_fire%d" % [label, _shot_n]   # next frame: flash and hit drawn
+			_shot_delay = 0.0
+		_wait = 0.35
+	elif res == "":
+		_wait = 0.1
 
 
 ## Real riding on real physics: get on the scooter, ride south down the

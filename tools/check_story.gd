@@ -13,7 +13,11 @@ const STEP_FIELDS := {
 	"rhythm": ["bpm", "bars", "pass", "text"],
 	"escape": ["level", "text"],
 	"pay": ["amount", "text"],
+	"give": ["gun", "text"],
+	"shoot": ["targets", "text"],
+	"fight": ["enemies", "text"],
 }
+const ENEMIES := ["goon_melee", "goon_gun", "cop", "encounter"]
 const VEHICLES := ["scooter", "motorbike", "taxi", "hatch", "tempo", "auto", "police_jeep"]
 
 var errors := 0
@@ -57,6 +61,20 @@ func _initialize() -> void:
 			for f in STEP_FIELDS[t]:
 				if not s.has(f):
 					_err(sw, "missing " + f)
+			if t == "give" and not WeaponDefs.GUNS.has(str(s.gun)):
+				_err(sw, "unknown gun " + str(s.gun))
+			if t == "fight":
+				for e in s.enemies:
+					if not ENEMIES.has(str(e.get("kind", ""))):
+						_err(sw, "unknown enemy kind " + str(e.get("kind", "")))
+					if str(e.get("gun", "")) != "" and not WeaponDefs.GUNS.has(str(e.gun)):
+						_err(sw, "enemy with unknown gun " + str(e.gun))
+					if not mp.district_open(e.pos, int(m.get("month", 6))):
+						_err(sw, "enemy in a closed district")
+			if t == "shoot":
+				for tg in s.targets:
+					if not mp.district_open(tg.pos, int(m.get("month", 6))):
+						_err(sw, "target in a closed district")
 			if s.has("vehicle") and not VEHICLES.has(s.vehicle):
 				_err(sw, "unknown vehicle " + str(s.vehicle))
 			if s.has("pos") and not mp.district_open(s.pos, int(m.get("month", 6))):

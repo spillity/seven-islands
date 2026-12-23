@@ -15,6 +15,7 @@ const CATCH_R := 7.0
 const CATCH_HOLD := 1.5          ## seconds stopped near a jeep before he is caught
 const DIRECT_R := 28.0
 const LEAVE_AFTER := 12.0
+const MAX_JEEPS := 4             ## heat 5 (Encounter Squad) adds armed men, not a fifth jeep
 
 signal caught
 
@@ -53,6 +54,7 @@ func _ready() -> void:
 ## Heat level changed: bring in or send away jeeps so there is one per level.
 func set_level(level: int) -> void:
 	_wanted = level
+	level = mini(level, MAX_JEEPS)
 	var active := units.filter(func(u): return not u.leaving)
 	while active.size() < level:
 		var u := _spawn()

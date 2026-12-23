@@ -53,6 +53,11 @@ func _respawn(npc: Npc, focus: Vector3, min_r: float) -> void:
 			return
 
 
+## Combat promoted this NPC to a Victim in its place: move it out of sight.
+func retire_npc(npc: Npc) -> void:
+	_respawn(npc, npc.global_position, RESPAWN_MIN + 15.0)
+
+
 func update_npcs(delta: float, focus: Vector3, threats: Array) -> void:
 	for npc in npcs:
 		var d := npc.global_position.distance_to(focus)

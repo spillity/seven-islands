@@ -6,7 +6,7 @@ extends RefCounted
 
 
 static func missions() -> Array[Dictionary]:
-	return [mandal_night(), rider_convoy(), balcony(), visarjan()]
+	return [StoryGuns.mill_compound(), mandal_night(), rider_convoy(), balcony(), visarjan()]
 
 
 static func mandal_night() -> Dictionary:
@@ -292,6 +292,11 @@ static func visarjan() -> Dictionary:
 			]},
 			{"type": "talk", "speaker": "Havaldar Shinde", "if_flag": "told_shinde", "lines": [
 				["Havaldar Shinde", "You told me the truth at the dock when lying was easier. I remember that, Adi. In this job, I remember very few things."],
+			]},
+			{"type": "talk", "speaker": "Juhi", "if_flag": "blood_on_hands", "lines": [
+				["Juhi", "You don't talk about August. Or the mill. That's fine. I won't ask."],
+				["Juhi", "Just... don't carry it into the water with the idol, okay? Let something go today."],
+				["Adi", "(Some things don't float, Juhi.)"],
 			]},
 			{"type": "talk", "speaker": "Havaldar Shinde", "if_flag": "lied_shinde", "lines": [
 				["Havaldar Shinde", "That night at the dock you lied to my face and ran. I knew your father. I let it go once. Only once."],

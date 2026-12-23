@@ -28,7 +28,10 @@ var flags := {}                    ## flags picked in this mission's dialogue
 var reps: Array[String] = []
 var global_flags := {}             ## flags from earlier missions (StoryState.flags), set by the world
 var heat_level := 0                ## the world's wanted level, for escape steps
+var shot := {}                     ## shoot step: target id -> true
+var fight_left := 0                ## fight step: goons still standing (set by Combat)
 var _escape_t := 0.0
+var _fight_shown := -1
 
 
 func start(m: Dictionary) -> void:
@@ -36,6 +39,7 @@ func start(m: Dictionary) -> void:
 	step_index = -1
 	state = State.RUNNING
 	snapped.clear()
+	shot.clear()
 	flags.clear()
 	reps.clear()
 	_next()
@@ -92,6 +96,15 @@ func _next() -> void:
 			step_started.emit(s)
 			_next()
 			return
+		"give":
+			# a gun handed over: the world gives it, nothing to wait for
+			step_started.emit(s)
+			_next()
+			return
+		"shoot":
+			shot.clear()
+		"fight":
+			fight_left = s.get("enemies", []).size()
 	step_started.emit(s)
 	_emit_objective()
 
@@ -103,6 +116,10 @@ func _emit_objective() -> void:
 			objective.emit(s.text, s.pos, true)
 		"chase":
 			objective.emit(s.text, chase_pos, true)
+		"shoot":
+			objective.emit("%s (%d/%d)" % [s.text, shot.size(), s.targets.size()], _next_shoot_pos(), true)
+		"fight":
+			objective.emit("%s (%d left)" % [s.text, fight_left], s.get("pos", Vector3.ZERO), s.has("pos"))
 		"snap":
 			var left: Array[String] = []
 			for t in s.targets:
@@ -111,6 +128,36 @@ func _emit_objective() -> void:
 			objective.emit("%s (%d/%d): %s" % [s.text, s.targets.size() - left.size(), s.targets.size(), ", ".join(left)], _next_snap_pos(), true)
 		_:
 			objective.emit(s.get("text", ""), Vector3.ZERO, false)
+
+
+func _next_shoot_pos() -> Vector3:
+	for t in step().targets:
+		if not shot.has(t.id):
+			return t.pos
+	return Vector3.ZERO
+
+
+## Shoot step: a target was hit.
+func target_shot(id: String) -> void:
+	if state != State.RUNNING or step_type() != "shoot" or shot.has(id):
+		return
+	shot[id] = true
+	if shot.size() >= step().targets.size():
+		_next()
+	else:
+		_emit_objective()
+
+
+## Fight step: the last goon is down.
+func fight_done() -> void:
+	if state == State.RUNNING and step_type() == "fight":
+		_next()
+
+
+## Adi was taken to hospital (or the thana) mid-mission.
+func fail_now(reason: String) -> void:
+	if state == State.RUNNING:
+		_fail(reason)
 
 
 func _next_snap_pos() -> Vector3:
@@ -150,6 +197,11 @@ func tick(delta: float, focus: Vector3, vehicle_kind: String) -> void:
 			_escape_t += delta
 			if _escape_t > 1.0 and heat_level == 0:
 				_next()
+		"fight":
+			var was := fight_left
+			if was != _fight_shown:
+				_fight_shown = was
+				_emit_objective()
 
 
 func _need_ok(s: Dictionary, vehicle_kind: String) -> bool:

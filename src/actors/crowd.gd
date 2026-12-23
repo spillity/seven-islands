@@ -349,3 +349,95 @@ func update_crowd(delta: float, new_focus: Vector3) -> void:
 		p += right * _side[i]
 		var basis := Basis(right, Vector3.UP, -fwd)
 		_xf(i, Transform3D(basis, p))
+
+
+# ------------------------------------------------------------------ combat
+# (src/combat/) Walkers have no collision; a shot is tested against each
+# one as a standing capsule. A hit walker is "promoted": Combat puts a full
+# Victim in its place and this one is sent off to the edge of the ring.
+
+const HIT_R := 0.32
+const HIT_H := 1.72
+
+
+## The nearest walker the ray from `from` along unit `dir` passes through,
+## within `max_d`: {"i", "t" (distance along the ray), "pos" (hit point),
+## "xf" (walker transform), "body" (body type)}; empty if none.
+func hit_test(from: Vector3, dir: Vector3, max_d: float) -> Dictionary:
+	var best := {}
+	var best_t := max_d
+	var d2 := Vector2(dir.x, dir.z)
+	var dl := d2.length()
+	for i in count:
+		var xf := walker_xf(i)
+		var p := xf.origin
+		if p.y < -10.0:
+			continue
+		# closest approach of the ray to the walker's vertical axis (2D)
+		var rel := Vector2(p.x - from.x, p.z - from.z)
+		if dl < 1e-4:
+			continue
+		var along := rel.dot(d2 / dl)
+		if along < 0.0 or along / dl > best_t + HIT_R:
+			continue
+		var perp := (rel - d2 / dl * along).length()
+		if perp > HIT_R:
+			continue
+		var t := (along - sqrt(maxf(HIT_R * HIT_R - perp * perp, 0.0))) / dl
+		var y := from.y + dir.y * t
+		if y < p.y or y > p.y + HIT_H or t > best_t:
+			continue
+		best_t = t
+		best = {"i": i, "t": t, "pos": from + dir * t, "xf": xf, "body": BODIES[i % _mms.size()][0] if _mms.size() > 0 else "male"}
+	return best
+
+
+func walker_xf(i: int) -> Transform3D:
+	return _mms[i % _mms.size()].get_instance_transform(i / _mms.size())
+
+
+## Take walker i off this street (it reappears at the edge of the ring).
+func remove_walker(i: int) -> void:
+	if use_map:
+		_place_map(i, false)
+	else:
+		_place(i, false)
+	if _dodge.size() == count:
+		_dodge[i] = Vector3.ZERO
+		_panic[i] = 0.0
+
+
+## Gunfire at `pos`: everyone within `radius` hurries away from it.
+func panic_from(pos: Vector3, radius: float) -> int:
+	if _dodge.size() != count:
+		_dodge.resize(count)
+		_panic.resize(count)
+	var n := 0
+	for i in count:
+		var p := walker_xf(i).origin
+		var rel := p - pos
+		rel.y = 0.0
+		var d := rel.length()
+		if d > radius or p.y < -10.0:
+			continue
+		n += 1
+		_panic[i] = maxf(_panic[i], 6.0)
+		# run the way they were going if that's away from the shot, else turn
+		var f2: Vector2 = MapData.get_map().edge_frame(_e[i], _s[i])[1] if use_map and _e[i] >= 0 else Vector2.ZERO
+		var fwd := Vector3(f2.x, 0, f2.y) * signf(_speed[i] if _speed[i] != 0.0 else 1.0)
+		if use_map and fwd.dot(rel) < 0.0:
+			_speed[i] = -_speed[i]
+		if _speed[i] == 0.0:
+			_speed[i] = SPEED_MAX if _rng.randf() < 0.5 else -SPEED_MAX
+		_dodge[i] += rel.normalized() * minf(2.5, 30.0 / maxf(d, 3.0)) if d > 0.01 else Vector3.ZERO
+	return n
+
+
+## Walkers within `radius` of `pos` (witnesses).
+func count_near(pos: Vector3, radius: float) -> int:
+	var n := 0
+	for i in count:
+		var p := walker_xf(i).origin
+		if p.y > -10.0 and Vector2(p.x - pos.x, p.z - pos.z).length() < radius:
+			n += 1
+	return n

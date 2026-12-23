@@ -14,6 +14,8 @@ const BIKE := {"length": 3.6, "height": 1.45, "side": 0.0, "pitch": -0.1}
 ## tempo high and far back so you can see over it.
 const AUTO := {"length": 4.2, "height": 1.75, "side": 0.0, "pitch": -0.13}
 const TALL := {"length": 6.6, "height": 2.7, "side": 0.0, "pitch": -0.2}
+const AIM := {"length": 1.25, "height": 1.58, "side": 0.62, "pitch": -0.05}   ## gun up, over the right shoulder
+const AIM_FOV := 42.0
 const FOV := 56.0
 const FOV_FAST := 63.0           ## widens with speed so it feels fast
 
@@ -24,6 +26,9 @@ var vehicle_cam := "car"         ## profile camera of the vehicle being driven
 var speed_t := 0.0               ## 0..1 of the vehicle's top speed
 var shake := 0.0                ## 0..1, decays; set by crashes
 var mode := "shoulder"
+var aiming := false              ## combat: gun raised, zoomed over the shoulder
+var shoulder := 1.0              ## 1 right shoulder, -1 left (swap button)
+var kick := 0.0                  ## recoil, radians of pitch to climb this frame
 var yaw := 0.0
 var pitch := -0.12
 var camera: Camera3D
@@ -68,14 +73,17 @@ func update_camera(delta: float, look: Vector2) -> void:
 	if target == null:
 		return
 	var p := _profile()
-	camera.fov = lerpf(camera.fov, lerpf(FOV, FOV_FAST, clampf(speed_t, 0.0, 1.0)) if in_car else FOV, 1.0 - exp(-3.0 * delta))
-	_len = lerpf(_len, p.length, 1.0 - exp(-4.0 * delta))
-	_height = lerpf(_height, p.height, 1.0 - exp(-4.0 * delta))
-	_side = lerpf(_side, p.side, 1.0 - exp(-4.0 * delta))
+	var want_fov := lerpf(FOV, FOV_FAST, clampf(speed_t, 0.0, 1.0)) if in_car else (AIM_FOV if aiming else FOV)
+	camera.fov = lerpf(camera.fov, want_fov, 1.0 - exp(-(9.0 if aiming else 3.0) * delta))
+	var rate := 10.0 if aiming else 4.0
+	_len = lerpf(_len, p.length, 1.0 - exp(-rate * delta))
+	_height = lerpf(_height, p.height, 1.0 - exp(-rate * delta))
+	_side = lerpf(_side, p.side, 1.0 - exp(-rate * delta))
 	if look.length_squared() > 0.0:
 		_manual_t = 1.5
 	yaw -= look.x
-	pitch = clampf(pitch - look.y, -1.0, 0.35)
+	pitch = clampf(pitch - look.y + kick, -1.0, 0.45)
+	kick = 0.0
 	_manual_t -= delta
 	if in_car and _manual_t <= 0.0:
 		# swing behind the car when the player is not steering the camera
@@ -102,6 +110,10 @@ func bump(strength: float) -> void:
 
 
 func _profile() -> Dictionary:
+	if aiming and not in_car:
+		var a := AIM.duplicate()
+		a.side *= shoulder
+		return a
 	if mode == "raised":
 		return RAISED
 	if in_car:

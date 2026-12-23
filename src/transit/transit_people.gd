@@ -95,7 +95,7 @@ func _wait_spot(site: String) -> Array:
 	var side := float(parts[3])
 	var s := float(st.s) + _rng.randf_range(-80.0, 80.0)
 	var fr := TransitWorld.line_frame(l, s)
-	var lat := _rng.randf_range(TransitNet.PLATFORM_EDGE + 1.2, TransitNet.PLATFORM_EDGE + TransitNet.PLATFORM_W - 1.4)
+	var lat := _rng.randf_range(TransitNet.PLATFORM_EDGE + 1.2, maxf(TransitNet.PLATFORM_EDGE + 1.3, TransitWorld.platform_edge(l, st, s, side) - 1.4))
 	return [fr[0] + fr[2] * side * lat + Vector3(0, TransitWorld.PLAT_Y, 0), false]
 
 
@@ -108,8 +108,9 @@ func _entry(site: String) -> Vector3:
 	var l := net.line(parts[1])
 	var st := l.station(parts[2])
 	var side := float(parts[3])
-	var fr := TransitWorld.line_frame(l, float(st.s))
-	return fr[0] + fr[2] * side * (TransitNet.PLATFORM_EDGE + TransitNet.PLATFORM_W - 1.0) + Vector3(0, TransitWorld.PLAT_Y, 0)
+	var s := TransitWorld.stairs(l, st, side).x
+	var fr := TransitWorld.line_frame(l, s)
+	return fr[0] + fr[2] * side * (TransitWorld.platform_edge(l, st, s, side) - 1.0) + Vector3(0, TransitWorld.PLAT_Y, 0)
 
 
 func _target_count(site: String) -> int:

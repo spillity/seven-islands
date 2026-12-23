@@ -156,6 +156,75 @@ static func line_frame(l: TransitNet.Line, s: float) -> Array:
 	return [Vector3(p.x, 0, p.y), Vector3(f.x, 0, f.y), Vector3(f.y, 0, -f.x)]
 
 
+const PIECE := 5.0             ## platforms are laid in pieces this long
+const STAIR_LEN := 5.0
+static var _widths := {}        ## [line, station, side] -> width of every piece
+static var _stairs := {}        ## the same key -> Vector2(s, length); length 0: no room for any
+
+
+## Outer edge of a platform `s` along the line, metres from the line centre:
+## the usual width, less where a road runs so close that it would stand in it.
+static func platform_edge(l: TransitNet.Line, st: Dictionary, s: float, side: float) -> float:
+	var w := _plan(l, st, side)
+	var j := floori((s - float(st.s) + TransitNet.PLATFORM_LEN * 0.5) / PIECE)
+	return TransitNet.PLATFORM_EDGE + w[clampi(j, 0, w.size() - 1)]
+
+
+## Stairs from the street up to a platform: Vector2(where along the line, how
+## far out they reach). Length 0 when a road leaves no room for them.
+static func stairs(l: TransitNet.Line, st: Dictionary, side: float) -> Vector2:
+	_plan(l, st, side)
+	return _stairs[[l.id, st.id, side]]
+
+
+static func _plan(l: TransitNet.Line, st: Dictionary, side: float) -> PackedFloat32Array:
+	var key := [l.id, st.id, side]
+	if _widths.has(key):
+		return _widths[key]
+	var map := MapData.get_map()
+	var e0 := TransitNet.PLATFORM_EDGE
+	var n := roundi(TransitNet.PLATFORM_LEN / PIECE)
+	var s0 := float(st.s) - TransitNet.PLATFORM_LEN * 0.5
+	var widths := PackedFloat32Array()
+	for j in n:
+		var w := TransitNet.PLATFORM_W
+		for d: float in [0.0, 0.5, 1.0]:
+			var fr := line_frame(l, s0 + (j + d) * PIECE)
+			while w > 2.0:
+				var p: Vector3 = fr[0] + fr[2] * side * (e0 + w)
+				if not map.on_other_road(p.x, p.z, -1, 0.3):
+					break
+				w -= 0.5
+		widths.append(w)
+	_widths[key] = widths
+	# as near the middle as they come down clear of every road and house
+	var order := range(4, n - 4)
+	order.sort_custom(func(a: int, b: int) -> bool: return absf(a - n * 0.5 + 0.4) < absf(b - n * 0.5 + 0.4))
+	var widest := -1
+	for j: int in order:
+		var s := s0 + (j + 0.5) * PIECE
+		var fr := line_frame(l, s)
+		var clear := true
+		for a: float in [-3.0, 0.0, 3.0]:
+			for o: float in [0.5, 2.5, 5.0, 5.8]:
+				var p: Vector3 = fr[0] + fr[1] * a + fr[2] * side * (e0 + widths[j] + o)
+				clear = clear and not map.on_other_road(p.x, p.z, -1) and not map.in_building(p, 0.0)
+		if clear:
+			_stairs[key] = Vector2(s, STAIR_LEN)
+			return widths
+		if widest < 0 or widths[j] > widths[widest]:
+			widest = j
+	# a road all along it: cut the stairs into the platform where it is widest
+	var len := widths[widest] - 2.4
+	if len < 2.0:
+		len = 0.0
+	else:
+		widths[widest] = 2.4
+		_widths[key] = widths
+	_stairs[key] = Vector2(s0 + (widest + 0.5) * PIECE, len)
+	return widths
+
+
 func _in_crossing(l: TransitNet.Line, s: float, pad := 0.0) -> bool:
 	for c in l.crossings:
 		if absf(float(c.s) - s) < float(c.half) + pad:
@@ -343,7 +412,6 @@ func _build_station(l: TransitNet.Line, st: Dictionary) -> void:
 	var cp: Vector3 = c[0]
 	var m := _mb(cp)
 	var e0 := TransitNet.PLATFORM_EDGE
-	var e1 := TransitNet.PLATFORM_EDGE + TransitNet.PLATFORM_W
 	for side: float in [-1.0, 1.0]:
 		var s := s0
 		while s < s1 - 0.01:
@@ -355,6 +423,7 @@ func _build_station(l: TransitNet.Line, st: Dictionary) -> void:
 			var la: Vector3 = a[2] * side
 			var lb: Vector3 = b[2] * side
 			var top := Vector3(0, PLAT_Y, 0)
+			var e1 := platform_edge(l, st, (s + sb) * 0.5, side)
 			# deck, edge stripe and the face down to the track
 			quad(m, [pa + la * (e0 + 0.45) + top, pb + lb * (e0 + 0.45) + top, pb + lb * e1 + top, pa + la * e1 + top], Vector3.UP,
 				Color(0.78, 0.74, 0.68), "paving", [Vector2(0, s / 2.0), Vector2(0, sb / 2.0), Vector2(3, sb / 2.0), Vector2(3, s / 2.0)])
@@ -367,6 +436,10 @@ func _build_station(l: TransitNet.Line, st: Dictionary) -> void:
 			var pm := (pa + pb) * 0.5 + (la + lb) * 0.5 * (e0 + e1) * 0.5
 			_solid(Transform3D(Basis.looking_at(pb - pa, Vector3.UP), pm + Vector3(0, PLAT_Y * 0.5, 0)),
 				Vector3(e1 - e0, PLAT_Y, sb - s + 0.05))
+			if absf(platform_edge(l, st, sb + 0.1, side) - e1) > 0.1 or absf(platform_edge(l, st, s - 0.1, side) - e1) > 0.1:
+				m.tile("stone", Vector2(2, 2))       # the end faces of a step in the edge
+				m.box(pm + Vector3(0, PLAT_Y * 0.5 - 0.02, 0), Vector3(e1 - e0 - 0.04, PLAT_Y - 0.04, sb - s), STONE, Basis.looking_at(pb - pa, Vector3.UP), false, false)
+				m.tile()
 			s = sb
 		_station_side(l, st, side, s0, s1)
 	_station_name(l, st, cp)
@@ -374,15 +447,15 @@ func _build_station(l: TransitNet.Line, st: Dictionary) -> void:
 
 func _station_side(l: TransitNet.Line, st: Dictionary, side: float, s0: float, s1: float) -> void:
 	var e0 := TransitNet.PLATFORM_EDGE
-	var e1 := TransitNet.PLATFORM_EDGE + TransitNet.PLATFORM_W
-	var mid_lat := (e0 + e1) * 0.5
 	var cs := float(st.s)
 	var m := _mb(l.point(cs))
 	# canopy: green columns down the middle of the platform, sloped sheet roof
 	var s := cs - 70.0
 	while s <= cs + 70.0:
 		var fr := line_frame(l, s)
-		var p: Vector3 = fr[0] + fr[2] * side * (mid_lat + 0.8)
+		var ea := platform_edge(l, st, s, side)
+		var eb := platform_edge(l, st, minf(s + 9.0, cs + 75.0), side)
+		var p: Vector3 = fr[0] + fr[2] * side * ((e0 + ea) * 0.5 + 0.13 * (ea - e0))
 		var bas := Basis.looking_at(fr[1], Vector3.UP)
 		m.tile("metal", Vector2(1, 1))
 		m.box(p + Vector3(0, PLAT_Y + 1.9, 0), Vector3(0.22, 3.8, 0.22), STATION_GREEN, bas, false, true)
@@ -397,7 +470,7 @@ func _station_side(l: TransitNet.Line, st: Dictionary, side: float, s0: float, s
 		var y_in := PLAT_Y + 4.1
 		var y_out := PLAT_Y + 3.7
 		var roof := [q0 + l0 * (e0 - 0.3) + Vector3(0, y_in, 0), q1 + l1 * (e0 - 0.3) + Vector3(0, y_in, 0),
-			q1 + l1 * (e1 + 0.4) + Vector3(0, y_out, 0), q0 + l0 * (e1 + 0.4) + Vector3(0, y_out, 0)]
+			q1 + l1 * (eb + 0.4) + Vector3(0, y_out, 0), q0 + l0 * (ea + 0.4) + Vector3(0, y_out, 0)]
 		quad(m, roof, Vector3.UP, Color(0.62, 0.62, 0.60), "metal", [Vector2(0, s / 1.0), Vector2(0, (s + 9.0) / 1.0), Vector2(6, (s + 9.0) / 1.0), Vector2(6, s / 1.0)])
 		quad(m, [roof[0] - Vector3(0, 0.02, 0), roof[1] - Vector3(0, 0.02, 0), roof[2] - Vector3(0, 0.02, 0), roof[3] - Vector3(0, 0.02, 0)],
 			Vector3.DOWN, Color(0.40, 0.40, 0.38), "metal", [Vector2(0, 0), Vector2(0, 9), Vector2(6, 9), Vector2(6, 0)])
@@ -409,7 +482,11 @@ func _station_side(l: TransitNet.Line, st: Dictionary, side: float, s0: float, s
 	while s <= cs + 60.0:
 		var fr := line_frame(l, s)
 		var bas := Basis.looking_at(fr[1], Vector3.UP)
-		var p: Vector3 = fr[0] + fr[2] * side * (e1 - 1.0) + Vector3(0, PLAT_Y, 0)
+		var p: Vector3 = fr[0] + fr[2] * side * (platform_edge(l, st, s, side) - 1.0) + Vector3(0, PLAT_Y, 0)
+		if platform_edge(l, st, s, side) - e0 < 3.5:
+			k += 1                       # too narrow to sit: keep it clear
+			s += 15.0
+			continue
 		if k % 3 == 1:
 			m.tile("metal", Vector2(1, 1))
 			m.box(p + Vector3(0, 0.6, 0), Vector3(0.7, 1.2, 0.6), Color(0.55, 0.6, 0.62), bas, false, true)
@@ -421,12 +498,19 @@ func _station_side(l: TransitNet.Line, st: Dictionary, side: float, s0: float, s
 				m.box(p + Vector3(0, 0.22, 0) + fr[1] * dz, Vector3(0.4, 0.44, 0.06), Color(0.2, 0.2, 0.22), bas, false, true)
 		k += 1
 		s += 15.0
-	_tea_stall(m, l, cs + 35.0 * side, side, e1)
-	# back fence with the entrance gap and its stairs in the middle
+	for ds: float in [35.0, 50.0, 25.0, -30.0, -50.0]:
+		var e1 := platform_edge(l, st, cs + ds * side, side)
+		if e1 - e0 > 5.0:
+			_tea_stall(m, l, cs + ds * side, side, e1)
+			break
+	# back fence with the entrance gap and its stairs, in the middle if they fit
+	var steps := stairs(l, st, side)
+	var ss := steps.x
 	s = s0
 	while s < s1 - 0.01:
-		var sb := minf(s + 6.0, s1)
-		if absf((s + sb) * 0.5 - cs) > 6.0:
+		var sb := minf(s + PIECE, s1)
+		var e1 := platform_edge(l, st, (s + sb) * 0.5, side)
+		if absf((s + sb) * 0.5 - ss) > 2.0 or steps.y == 0.0:
 			var a := line_frame(l, s)
 			var b := line_frame(l, sb)
 			var pa: Vector3 = a[0] + a[2] * side * (e1 - 0.1) + Vector3(0, PLAT_Y, 0)
@@ -438,48 +522,57 @@ func _station_side(l: TransitNet.Line, st: Dictionary, side: float, s0: float, s
 			_solid(Transform3D(bas, (pa + pb) * 0.5 + Vector3(0, 0.6, 0)), Vector3(0.12, 1.2, pa.distance_to(pb)))
 		s = sb
 	# entrance stairs from the street up to the platform, and the booking office
-	var fr0 := line_frame(l, cs)
+	var fr0 := line_frame(l, ss)
+	var e1 := platform_edge(l, st, ss, side)
 	var out: Vector3 = fr0[2] * side
 	var top_p: Vector3 = fr0[0] + out * e1
-	var stair_len := 5.0
-	var bas_s := Basis.looking_at(out, Vector3.UP)
-	var n_steps := 8
-	for i in n_steps:
-		var t := (i + 0.5) / n_steps
-		var y := PLAT_Y * (1.0 - t)
-		var p := top_p + out * stair_len * t
-		m.tile("stone", Vector2(1, 1))
-		m.box(p + Vector3(0, y * 0.5, 0), Vector3(6.0, y, stair_len / n_steps + 0.02), STONE * (1.0 - 0.03 * (i % 2)), bas_s, false, true)
-	m.tile()
-	var ramp_c := top_p + out * stair_len * 0.5 + Vector3(0, PLAT_Y * 0.5 - 0.25, 0)
-	var ang := atan2(PLAT_Y, stair_len)
-	_solid(Transform3D(bas_s * Basis(Vector3.RIGHT, ang), ramp_c), Vector3(6.0, 0.3, sqrt(stair_len * stair_len + PLAT_Y * PLAT_Y)))
-	var office: Vector3 = fr0[0] + out * (e1 - 2.2) + fr0[1] * 9.0 + Vector3(0, PLAT_Y, 0)
-	var bas_o := Basis.looking_at(fr0[1], Vector3.UP)
-	m.tile("plaster", Vector2(3, 3))
-	m.box(office + Vector3(0, 1.4, 0), Vector3(3.6, 2.8, 5.0), STATION_CREAM, bas_o, true, true)
-	m.tile()
-	m.box(office + Vector3(0, 2.95, 0), Vector3(3.9, 0.3, 5.3), STATION_GREEN, bas_o, false, true)
-	m.box(office + Vector3(0, 1.3, 0) - out * 1.81, Vector3(0.04, 0.6, 1.2), Color(0.15, 0.14, 0.13), bas_o, false, false)  # ticket window
-	_solid(Transform3D(bas_o, office + Vector3(0, 1.4, 0)), Vector3(3.6, 2.8, 5.0))
+	var stair_len := steps.y
+	if stair_len > 0.0:
+		var bas_s := Basis.looking_at(out, Vector3.UP)
+		var n_steps := 8
+		for i in n_steps:
+			var t := (i + 0.5) / n_steps
+			var y := PLAT_Y * (1.0 - t)
+			var p := top_p + out * stair_len * t
+			m.tile("stone", Vector2(1, 1))
+			m.box(p + Vector3(0, y * 0.5, 0), Vector3(6.0, y, stair_len / n_steps + 0.02), STONE * (1.0 - 0.03 * (i % 2)), bas_s, false, true)
+		m.tile()
+		var ramp_c := top_p + out * stair_len * 0.5 + Vector3(0, PLAT_Y * 0.5 - 0.25, 0)
+		var ang := atan2(PLAT_Y, stair_len)
+		_solid(Transform3D(bas_s * Basis(Vector3.RIGHT, ang), ramp_c), Vector3(6.0, 0.3, sqrt(stair_len * stair_len + PLAT_Y * PLAT_Y)))
+	for ds: float in [9.0, -9.0, 16.0, -16.0, 24.0, -24.0]:
+		var fr1 := line_frame(l, ss + ds)
+		var eo := minf(platform_edge(l, st, ss + ds - 2.5, side), platform_edge(l, st, ss + ds + 2.5, side))
+		if eo - e0 > 5.0 and absf(ss + ds - cs) < 80.0:
+			_booking_office(m, fr1, fr1[2] * side, eo)
+			break
 	# ramps down at both platform ends (staff and the brave)
 	for end: float in [-1.0, 1.0]:
 		var se := cs + end * TransitNet.PLATFORM_LEN * 0.5
 		var a := line_frame(l, se)
 		var bdir: Vector3 = a[1] * end
-		var rp: Vector3 = a[0] + a[2] * side * mid_lat
+		var w := platform_edge(l, st, se - end, side) - e0
+		var foot := line_frame(l, se + end * 9.0)
+		while w > 0.0:
+			var far: Vector3 = foot[0] + foot[2] * side * (e0 + w)
+			if not _map.on_other_road(far.x, far.z, -1):
+				break
+			w -= 0.5
+		if w < 2.0:
+			continue                  # it would come down in a road
+		var rp: Vector3 = a[0] + a[2] * side * (e0 + w * 0.5)
 		var bas_r := Basis.looking_at(bdir, Vector3.UP)
 		var rl := 9.0
 		var ra := atan2(PLAT_Y, rl)
 		var c := rp + bdir * rl * 0.5 + Vector3(0, PLAT_Y * 0.5 - 0.12, 0)
 		m.tile("stone", Vector2(1, 1))
-		m.box(c, Vector3(TransitNet.PLATFORM_W - 0.4, 0.24, sqrt(rl * rl + PLAT_Y * PLAT_Y)), STONE, bas_r * Basis(Vector3.RIGHT, -ra), false, true)
+		m.box(c, Vector3(w - 0.4, 0.24, sqrt(rl * rl + PLAT_Y * PLAT_Y)), STONE, bas_r * Basis(Vector3.RIGHT, -ra), false, true)
 		m.tile()
-		_solid(Transform3D(bas_r * Basis(Vector3.RIGHT, -ra), c), Vector3(TransitNet.PLATFORM_W - 0.4, 0.24, sqrt(rl * rl + PLAT_Y * PLAT_Y)))
+		_solid(Transform3D(bas_r * Basis(Vector3.RIGHT, -ra), c), Vector3(w - 0.4, 0.24, sqrt(rl * rl + PLAT_Y * PLAT_Y)))
 	# name boards (Marathi / Hindi script on top, English below), one per 50 m
 	for ds: float in [-60.0, -10.0, 40.0]:
 		var fr := line_frame(l, cs + ds * side)
-		var p: Vector3 = fr[0] + fr[2] * side * (e1 - 0.6) + Vector3(0, PLAT_Y, 0)
+		var p: Vector3 = fr[0] + fr[2] * side * (platform_edge(l, st, cs + ds * side, side) - 0.6) + Vector3(0, PLAT_Y, 0)
 		var bas := Basis.looking_at(-fr[2] * side, Vector3.UP)
 		m.box(p + Vector3(0, 1.3, 0) + fr[1] * 1.3, Vector3(0.1, 2.6, 0.1), Color(0.2, 0.2, 0.2), bas, false, true)
 		m.box(p + Vector3(0, 1.3, 0) - fr[1] * 1.3, Vector3(0.1, 2.6, 0.1), Color(0.2, 0.2, 0.2), bas, false, true)
@@ -499,6 +592,17 @@ func _station_side(l: TransitNet.Line, st: Dictionary, side: float, s0: float, s
 		_cell(ip).node.add_child(ilab)
 		ilab.global_transform = Transform3D(Basis.looking_at(ifr[1] * face, Vector3.UP), ip + ifr[1] * face * 0.07)
 		boards.append({"line": l.id, "station": st.id, "side": int(side), "label": ilab})
+
+
+func _booking_office(m: MeshBuilder, fr: Array, out: Vector3, e1: float) -> void:
+	var office: Vector3 = fr[0] + out * (e1 - 2.2) + Vector3(0, PLAT_Y, 0)
+	var bas_o := Basis.looking_at(fr[1], Vector3.UP)
+	m.tile("plaster", Vector2(3, 3))
+	m.box(office + Vector3(0, 1.4, 0), Vector3(3.6, 2.8, 5.0), STATION_CREAM, bas_o, true, true)
+	m.tile()
+	m.box(office + Vector3(0, 2.95, 0), Vector3(3.9, 0.3, 5.3), STATION_GREEN, bas_o, false, true)
+	m.box(office + Vector3(0, 1.3, 0) - out * 1.81, Vector3(0.04, 0.6, 1.2), Color(0.15, 0.14, 0.13), bas_o, false, false)  # ticket window
+	_solid(Transform3D(bas_o, office + Vector3(0, 1.4, 0)), Vector3(3.6, 2.8, 5.0))
 
 
 func _tea_stall(m: MeshBuilder, l: TransitNet.Line, s: float, side: float, e1: float) -> void:

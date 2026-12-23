@@ -126,5 +126,10 @@
    "w": [16, 26], "d": [12, 16], "join": 0.5, "set": 0.8, "compound": {"apartment": 3.5, "tower": 6.0},
    "laundry": 0.7, "cage": 0.35, "ac": 0.3, "awning": 0.2, "tank": 0.35, "sign": 0.4, "balcony": 0.8, "stain": 0.6,
    "wires": 0.2, "stalls": 0.4, "stall_kinds": ["chai", "fruit"], "tree": 0.45}
- ]
+ ],
+  "specials": [
+    {"style": "cottage_lane", "near": [18.9560, 72.8196], "w": 26.0, "d": 30.0, "floors": 2},
+    {"style": "theatre", "near": [18.9562, 72.8157], "w": 24.0, "d": 28.0, "floors": 4, "yard": 3.0},
+    {"style": "twin_towers", "near": [18.9716, 72.8130], "w": 56.0, "d": 30.0, "floors": 60, "yard": 4.0}
+  ]
 }

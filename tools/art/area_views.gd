@@ -10,6 +10,7 @@ extends SceneTree
 ##   ... -- --out=/tmp/areas --type=art_deco --areas=marine_drive
 ## Props: every tree and stall of AreaProps in two rows.
 ##   ... -- --out=/tmp/areas --type=props
+##   ... -- --out=/tmp/areas --special=theatre   (a one-off building, in place)
 
 var _frame := 0
 var _out := "/tmp/areas"
@@ -40,6 +41,8 @@ func _init() -> void:
 			_areas = a.substr(8).split(",")
 		if a.begins_with("--type="):
 			_type = a.substr(7)
+		if a.begins_with("--special="):
+			_special(a.substr(10))
 	if _areas.is_empty():
 		_areas = PackedStringArray(Areas.ids())
 	DirAccess.make_dir_recursive_absolute(_out)
@@ -52,7 +55,9 @@ func _init() -> void:
 	_cam.fov = 62
 	_cam.far = cfg.far_plane
 	_root.add_child(_cam)
-	if _type == "":
+	if not _shots.is_empty():
+		pass      # --special
+	elif _type == "":
 		_pick_streets()
 	elif _type == "props":
 		_shots.append(["props_trees", Vector3(0, 4.5, 26), Vector3(0, 4.5, 0), "trees"])
@@ -61,6 +66,24 @@ func _init() -> void:
 		for id in _areas:
 			_shots.append(["%s_%s_front" % [_type, id], Vector3(0, 9, 46), Vector3(0, 8, 0), id])
 			_shots.append(["%s_%s_corner" % [_type, id], Vector3(-34, 1.7, 13), Vector3(0, 6.5, -1), id])
+
+
+## A one-off building where it stands: from across the street, from along the
+## street as a driver sees it, and from above.
+func _special(style: String) -> void:
+	var map := MapData.get_map()
+	for b: Array in map.buildings:
+		if CityCell.STYLE_NAMES[int(b[6])] != style:
+			continue
+		var bs := Basis(Vector3.UP, float(b[2]))
+		var p := Vector3(b[0], 0, b[1])
+		var out := bs.z
+		var h := minf(float(b[5]) * BlockGenerator.FLOOR_H, 60.0)
+		var w := float(b[3])
+		var id := map.area_id(b[0], b[1])
+		_shots.append([style + "_front", p + out * 12.0 + Vector3(0, 1.8, 0) - bs.x * 2.0, p + Vector3(0, h * 0.35, 0), id])
+		_shots.append([style + "_drive", p + out * 8.0 + bs.x * (w * 0.5 + 24.0) + Vector3(0, 1.8, 0), p + Vector3(0, h * 0.4, 0), id])
+		_shots.append([style + "_high", p + out * (18.0 + h * 0.8) + bs.x * (w * 0.4) + Vector3(0, 10.0 + h * 0.5, 0), p + Vector3(0, h * 0.4, -b[4] * 0.4), id])
 
 
 ## The best streets of an area: long, with the most buildings of the area on

@@ -391,3 +391,24 @@ Kalbadevi or Colaba while driving. The aim is the feel, not a copy.
 - A full bake (`--month=12`) is 412 cells and about 1 GB; the June one is
   about a third of that. Nearly all of it is vertices, already shared and
   compressed.
+
+
+## Crashes and damage (Dec 23 2026)
+
+- `Vehicle._crash_check` finds a blow from the sudden change of speed plus
+  the contact point. Two loose vehicles are left to Jolt; a parked (frozen)
+  one, or a car on rails, goes through `CrashMath.exchange`.
+- `Crashes` (`src/game/crashes.gd`) takes a traffic car or police jeep off
+  its rails the moment it is hit (over 3.5 m/s) and puts a real `Vehicle`
+  with the same body, colour and driver there. It also owns wrecks, drivers
+  going back into traffic (`RoadTraffic.rejoin`, when present), thrown riders
+  and Adi's tumble. Every new `Vehicle` in the world needs `crashes.watch(v)`.
+- `VehicleDamage` hangs off a body's MeshInstance3D from the first knock:
+  dents, broken glass and lamps, soot and smoke in the vehicle shaders
+  compiled again with `DAMAGED` (`dents.gdshaderinc`). Undamaged vehicles
+  draw exactly as before.
+- A body with `sync_to_physics` sweeps when teleported and hits what is in
+  between: drop its collision layer for a few ticks.
+- Checks: `-- --new-game --crash-bot [--crash-hits=N --crash-from=N]`,
+  `-- --new-game --crash-film=DIR [--crash-take=N]`,
+  `tools/crash/damage_sheet.gd`, `tests/unit/test_crashes.gd`.

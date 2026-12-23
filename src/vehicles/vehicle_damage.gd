@@ -196,6 +196,12 @@ func _process(_delta: float) -> void:
 	_wear_fine()
 
 
+## Never leave a job running: quitting with one unfinished hangs the game.
+func _exit_tree() -> void:
+	if _base != null and _jobs.has(_base.get_instance_id()):
+		_collect(_base.get_instance_id())
+
+
 static func _collect(id: int) -> void:
 	var job: Array = _jobs[id]
 	WorkerThreadPool.wait_for_task_completion(job[0])

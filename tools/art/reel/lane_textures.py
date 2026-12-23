@@ -219,11 +219,11 @@ def kerb():
     """One black block and one yellow block, chipped (tiles along u)."""
     h, w = 128, 512
     g = grain(h, w, 80, 2200, (5, 30), 0.5)
-    y = mix(np.ones((h, w, 3), np.float32) * rgb(168, 108, 34), rgb(196, 134, 48), noise(h, w, (3, 8), 81))
+    y = mix(np.ones((h, w, 3), np.float32) * rgb(134, 86, 28), rgb(170, 112, 40), noise(h, w, (3, 8), 81))
     k = np.ones((h, w, 3), np.float32) * rgb(48, 38, 38)
     edge = 256 + (noise(h, 1, (8, 1), 83)[:, 0] * 26 - 13)
     im = mix(k, y, (np.arange(w)[None] > edge[:, None]).astype(np.float32))
-    im = mix(im, rgb(104, 84, 74), np.clip(noise(h, w, (6, 26), 82, 5, 0.75) * 3.4 - 2.1, 0, 1) * 0.75)
+    im = mix(im, rgb(104, 84, 74), np.clip(noise(h, w, (2, 70), 82, 4, 0.65) * 3.0 - 1.8, 0, 1) * np.where(np.arange(w) > 256, .75, .30)[None])
     im *= (0.86 + 0.28 * g)[..., None]
     im[-22:] *= np.linspace(1, 0.5, 22)[:, None, None]
     return im

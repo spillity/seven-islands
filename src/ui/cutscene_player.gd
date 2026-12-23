@@ -31,6 +31,7 @@ var _i := -1                    ## beat (one shot entry of the step, or the whol
 var _cam: Camera3D
 var _fill: OmniLight3D
 var _on_phone := false
+var _on_line_from_afar := {}
 var _clear := 0.0               ## how clear the last framed shot's view is, 0 = nothing in the way
 var _bars: Letterbox
 var _black: ColorRect
@@ -110,6 +111,7 @@ func play(step: Dictionary, box: DialogueBox, mission := "") -> void:
 	_step = step
 	_mission = mission
 	_beats = _beats_of(step)
+	_find_callers()
 	_i = -1
 	_choice = -1
 	_coda = false
@@ -233,9 +235,27 @@ static func remote(who: String, text: String) -> bool:
 	return false
 
 
-static func _all_remote(lines: Array) -> bool:
+## Not here for this line. Somebody who rings up stays on the phone for the
+## rest of the step, also on lines that do not say so.
+func _away(who: String, text: String) -> bool:
+	return remote(who, text) or _on_line_from_afar.has(who)
+
+
+func _find_callers() -> void:
+	_on_line_from_afar.clear()
+	var met := {}
+	for b in _beats:
+		for l in b.lines:
+			if not met.has(l[0]) and remote(l[0], l[1]):
+				_on_line_from_afar[l[0]] = true
+			if SceneBook.note(_mission, String(l[1])).get("enter", {}).has(l[0]):
+				_on_line_from_afar.erase(l[0])
+			met[l[0]] = true
+
+
+func _all_remote(lines: Array) -> bool:
 	for l in lines:
-		if l[0] != "Adi" and not remote(l[0], l[1]):
+		if l[0] != "Adi" and not _away(l[0], l[1]):
 			return false
 	return not lines.is_empty()
 
@@ -276,7 +296,7 @@ func _cast_of(where: Vector3) -> Array[String]:
 			break
 		for l in b.lines:
 			var n := SceneBook.note(_mission, String(l[1]))
-			if not remote(l[0], l[1]) and not out.has(l[0]) and not n.has("enter"):
+			if not _away(l[0], l[1]) and not out.has(l[0]) and not n.has("enter"):
 				out.append(l[0])
 	return out
 
@@ -383,7 +403,7 @@ func _begin(who: String, text: String) -> void:
 	_same = _same + 1 if who == before else 0
 	_speaker = who
 	_thought = text.begins_with("(") and text.ends_with(")")
-	_muted = remote(who, text) and not _seen_calling(who)
+	_muted = _away(who, text) and not _seen_calling(who)
 	_dur = _seconds(text) + float(n.get("after", 0.25))
 	_blocking(n)
 	var sp := stage.get_actor(who)
@@ -906,6 +926,9 @@ func _on_lines_done(choice: int) -> void:
 		var line := said.substr(q + 1).get_slice("\"", 0)
 		dialogue.show_line("Adi", line)
 		_begin("Adi", line)
+		for a in stage.present():
+			if a.who in said and a.who != "Adi":
+				_listener = a.who            # "Hug Tanvi: ..."
 		if said.begins_with("Hug") and stage.get_actor(_listener) and not stage.seated:
 			_hug(stage.get_actor("Adi"), stage.get_actor(_listener))
 			_cuts = [[0.0, "three", _listener], [1.8, "two", ""]]

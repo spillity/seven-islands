@@ -52,7 +52,7 @@ func find(anchor: Vector3, people: int, ignore: Array[RID] = [], prefer := Vecto
 	var rings: Array[float] = [0.0, 1.5, 3.0, 4.5, 6.5, 9.0, 12.0]
 	for r in rings:
 		# far from the marker only if nothing near it works
-		if best > 6.0 - r * 0.5:
+		if best > 8.0 - r * 0.5:
 			break
 		var around := 1 if r == 0.0 else 10
 		for k in around:
@@ -71,12 +71,25 @@ func find(anchor: Vector3, people: int, ignore: Array[RID] = [], prefer := Vecto
 					axis = ax
 					cam_side = cs
 	center.y = ground_y(center)
+	if "--shot-log" in OS.get_cmdline_user_args():
+		print("STAGE %s best %.1f, %.1f m from the place" % [center, best, Vector2(center.x - anchor.x, center.z - anchor.z).length()])
 
 
 func _score(map: MapData, space: PhysicsDirectSpaceState3D, c: Vector3, ax: Vector3, cs: Vector3, n: int, ignore: Array[RID], sun: Vector3) -> float:
 	var s := 0.0
+	var ball := PhysicsShapeQueryParameters3D.new()
+	ball.shape = SphereShape3D.new()
+	(ball.shape as SphereShape3D).radius = 0.42
+	ball.collision_mask = SOLID
+	ball.exclude = ignore
 	for i in n:
 		var p := c + ax * MARKS[i].x + cs * MARKS[i].y
+		# shop fronts stand out from the building line of the map
+		ball.transform.origin = p + Vector3(0, 1.3, 0)
+		if not space.intersect_shape(ball, 1).is_empty():
+			s -= 6.0
+		elif map.in_building(p, 1.0):
+			s -= 3.5
 		if map.in_building(p, 0.35) or not map.is_land_at(p):
 			return -100.0
 		if not map.off_road(p, 0.2):

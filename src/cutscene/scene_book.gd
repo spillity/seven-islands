@@ -9,7 +9,7 @@ extends RefCounted
 ## `const NOTES := {mission id: {"start of a line": {note}}}`. ARCHITECTURE.md
 ## "Scenes" lists everything a note can say.
 
-const FILES := ["june", "act1", "act2", "act3", "act4"]
+const FILES := ["june", "act1", "act2", "act3", "act4", "finale"]
 
 static var _notes := {}
 

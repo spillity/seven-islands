@@ -35,6 +35,10 @@ static var _ground_style := {
 }
 
 
+## Awnings: nothing bumps into them, only the player's camera stays out.
+const SHADE_LAYER := 512
+
+
 static func origin(c: Vector2i) -> Vector3:
 	return Vector3(c.x * C, 0, c.y * C)
 
@@ -96,6 +100,7 @@ static func generate(c: Vector2i, world_seed: int) -> Node3D:
 		details.append(MeshBuilder.new())
 		boards.append(MeshBuilder.new())
 		fronts.append(MeshBuilder.new())
+	var shades: Array = []                 ## awnings, for the camera
 	var count := 0
 	var people := 0
 	# spread the cell's people over all its buildings: a fair share each, in
@@ -137,6 +142,8 @@ static func generate(c: Vector2i, world_seed: int) -> Node3D:
 		cuts[q].append_transformed(cu, bd.xf)
 		for box: Array in Facades.solids(bd):
 			solids.append([Transform3D(bd.xf.basis, bd.xf * (box[0] as Vector3)), box[1]])
+		for box: Array in bd.shades:
+			shades.append([bd.xf * (box[0] as Transform3D), box[1]])
 		count += 1
 	var dress_tris := _tri_sum(props) + _tri_sum(cuts) - t_dress
 	var tris := ground.triangle_count()
@@ -154,6 +161,8 @@ static func generate(c: Vector2i, world_seed: int) -> Node3D:
 		tris += shells[i].triangle_count() + details[i].triangle_count() + boards[i].triangle_count() + fronts[i].triangle_count() + props[i].triangle_count() + cuts[i].triangle_count()
 		tris += street[i].triangle_count() + life[i].triangle_count()
 	_add_collision(root, faces, solids)
+	if not shades.is_empty():
+		_add_collision(root, PackedVector3Array(), shades, "Shades", SHADE_LAYER)
 	root.set_meta("buildings", count)
 	root.set_meta("triangles", tris)
 	# every pole and trunk people can bump into, whoever planted it, as the
@@ -861,10 +870,10 @@ static func _build_rail(map: MapData, c: Vector2i, o: Vector3, m: MeshBuilder, p
 
 # ------------------------------------------------------------------ collision
 
-static func _add_collision(root: Node3D, faces: PackedVector3Array, solids: Array) -> void:
+static func _add_collision(root: Node3D, faces: PackedVector3Array, solids: Array, name := "Collision", layer := 1) -> void:
 	var body := StaticBody3D.new()
-	body.name = "Collision"
-	body.collision_layer = 1
+	body.name = name
+	body.collision_layer = layer
 	body.collision_mask = 0
 	if not faces.is_empty():
 		var cs := CollisionShape3D.new()

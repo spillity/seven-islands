@@ -118,9 +118,10 @@ func _process(delta: float) -> void:
 		var need := str(s.get("need", "any"))
 		if need == "vehicle" and world.player.in_vehicle == null:
 			var v: Vehicle = world._vehicle_of(str(s.get("vehicle", "scooter")))
-			v.freeze = false
-			v.place(world.player.global_position + Vector3(0, 0.2, 0), Vector3.FORWARD)
-			world.player.enter(v)
+			if v:
+				v.freeze = false
+				v.place(world.player.global_position + Vector3(0, 0.2, 0), Vector3.FORWARD)
+				world.player.enter(v)
 			if r.mission.has("companion"):
 				world._ensure_companion()
 		elif need == "foot" and world.player.in_vehicle:
@@ -136,7 +137,13 @@ func _process(delta: float) -> void:
 		_quiet += delta
 		if _quiet > 1.6:
 			_quiet = 0.0
-			d.advance(0)
+			# a bluff goes back to the start on a wrong answer: give the best one
+			var ch: Array = r.step().get("choices", [])
+			var pick := 0
+			for i in ch.size():
+				if float(ch[i].get("sus", 0.0)) < float(ch[pick].get("sus", 0.0)):
+					pick = i
+			d.advance(pick)
 		return
 	if world.cutscene.get("auto_lines"):
 		return                      # the director turns the lines itself

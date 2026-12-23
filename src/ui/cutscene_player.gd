@@ -175,7 +175,7 @@ func _next_beat() -> void:
 		_finish()
 		return
 	var b: Dictionary = _beats[_i]
-	var where := _where(b)
+	var where := MapData.get_map().out_of_yard(_where(b))
 	_remote_beat = _all_remote(b.lines)
 	if not _staged or stage.seated != _seated() or _far(where, b):
 		await _set_stage(where, b)
@@ -316,6 +316,15 @@ func _set_stage(where: Vector3, b: Dictionary) -> void:
 	_stage_at = where
 	if world:
 		_take_world(where)
+	if was_far:
+		BlockStreamer.update_focus(where)
+	if was_far or (world and not BlockStreamer.is_ready_at(BlockStreamer.cell_for(where))):
+		BlockStreamer.flush()          # the street must stand before the camera is placed
+	if world:
+		stage.look_round(where, [world, BlockStreamer] as Array[Node])
+	if world or was_far:
+		for k in 3 if was_far else 1:
+			await get_tree().physics_frame
 	if _seated():
 		stage.seated = true
 		if world.companion:
@@ -328,11 +337,6 @@ func _set_stage(where: Vector3, b: Dictionary) -> void:
 		stage.axis = f
 		stage.cam_side = Vector3(f.z, 0, -f.x)     # from the kerb side
 	else:
-		if was_far:
-			BlockStreamer.update_focus(where)
-			BlockStreamer.flush()
-			for k in 3:
-				await get_tree().physics_frame
 		var who_all := _cast_of(where)
 		var ignore: Array[RID] = []
 		if world:
@@ -782,7 +786,7 @@ func _first_clear(spots: Array, see: Array[SceneActor], over: Array[SceneActor])
 	if not is_inside_tree():
 		return best
 	var space := get_world_3d().direct_space_state
-	var mask := 1 if stage.seated else SceneStage.SOLID
+	var mask := 1 | SightWalls.LAYER if stage.seated else SceneStage.SOLID
 	for i in spots.size():
 		var p: Vector3 = spots[i]
 		var s := -0.05 * i
@@ -795,6 +799,10 @@ func _first_clear(spots: Array, see: Array[SceneActor], over: Array[SceneActor])
 				q.exclude = _see_through()
 			if not space.intersect_ray(q).is_empty():
 				s -= 3.0
+			# a wall or a car up to their chest
+			q.from = h - Vector3(0, 0.38, 0)
+			if not space.intersect_ray(q).is_empty():
+				s -= 0.8
 			for b in stage.present():
 				if b == a:
 					continue
@@ -810,7 +818,14 @@ func _first_clear(spots: Array, see: Array[SceneActor], over: Array[SceneActor])
 				var near := Geometry2D.get_closest_point_to_segment(Vector2(bh.x, bh.z), Vector2(h.x, h.z), Vector2(p.x, p.z))
 				if see.size() == 1 and near.distance_to(Vector2(bh.x, bh.z)) < 0.42 and near.distance_to(Vector2(h.x, h.z)) > 0.15:
 					s -= 1.5
-		if MapData.get_map().in_building(p, 0.3):
+		if not see.is_empty():
+			# a pillar or a branch across the side of the frame
+			var to := see[0].head() - p
+			for deg: float in [-19.0, -10.0, 10.0, 19.0]:
+				var q := PhysicsRayQueryParameters3D.create(p, p + to.rotated(Vector3.UP, deg_to_rad(deg)) * 0.75, 1 | SightWalls.LAYER)
+				if not space.intersect_ray(q).is_empty():
+					s -= 0.45
+		if MapData.get_map().in_building(p, 0.3) or stage.cramped(p):
 			s -= 3.0
 		for b in stage.present():
 			# nobody up against the lens, nor walking past it on their way in

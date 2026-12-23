@@ -29,10 +29,10 @@ static func far(bd: BlockGenerator.Building, area: Dictionary, m: MeshBuilder) -
 
 
 ## What stops people and cars: [centre in the building's frame, size] boxes.
-## The whole block, unless the type has its own `solids(bd)`.
+## Garden walls are known once `build` has run. The whole block, unless the type has its own `solids(bd)`.
 static func solids(bd: BlockGenerator.Building) -> Array:
 	var t := _type(bd.style)
 	if t.has_method("solids"):
-		return t.solids(bd)
+		return t.solids(bd) + bd.walls
 	var h := bd.floors * BlockGenerator.FLOOR_H
-	return [[Vector3(0, h * 0.5, -bd.depth * 0.5), Vector3(bd.width, h, bd.depth)]]
+	return [[Vector3(0, h * 0.5, -bd.depth * 0.5), Vector3(bd.width, h, bd.depth)]] + bd.walls

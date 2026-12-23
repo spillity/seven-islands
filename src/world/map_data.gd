@@ -323,6 +323,20 @@ func in_building(p: Vector3, pad := 0.4) -> bool:
 	return false
 
 
+## p, or the footpath in front of the garden wall when p is in a front yard.
+func out_of_yard(p: Vector3) -> Vector3:
+	var c := Vector2i(floori(p.x / CELL), floori(p.z / CELL))
+	for dx in range(-1, 2):
+		for dz in range(-1, 2):
+			for i in buildings_in_cell(c + Vector2i(dx, dz)):
+				var b: Array = buildings[i]
+				var q := Vector2(p.x - b[0], p.z - b[1]).rotated(b[2])
+				if float(b[8]) >= 1.2 and absf(q.x) < b[3] * 0.5 + 0.3 and q.y > 0.0 and q.y < b[8] + 1.2:
+					var to := Vector2(q.x, b[8] + 1.2).rotated(-b[2])
+					return Vector3(b[0] + to.x, p.y, b[1] + to.y)
+	return p
+
+
 func cells() -> Vector2i:
 	return Vector2i(ceili(size.x / CELL), ceili(size.y / CELL))
 

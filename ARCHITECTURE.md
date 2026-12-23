@@ -379,6 +379,16 @@ every camera set-up, without playing the mission:
 --story-from=a1_debt --scene=a1_debt:2-5 --sheet=/tmp/a.jpg` (steps 2 to 5).
 `tools/anim/cast_sheet.gd` draws the cast.
 
+**What the camera can see.** Leaves, hedges, awnings and shop goods have no
+collision, so before staging a scene `SightWalls` turns the triangles drawn
+within 16 m into a temporary body on layer 1024 that only the director asks
+about. New street art needs nothing extra. In play, awnings are thin boxes on
+layer 512 (`CityCell.SHADE_LAYER`) that only `ShoulderCamera` meets, leaf cards
+fade out within 2.6 m of the lens (`city_cutout.gdshader`), and garden walls
+from `Facade.compound` are solid. Places given by `MissionDefs.at` are moved
+out of front yards to the footpath (`MapData.out_of_yard`). Awning and wall
+bodies are part of the cell, so rebake after changing them.
+
 ## Areas (Dec 23 2026)
 
 Each part of the city follows its own rules, so a local can tell Fort from

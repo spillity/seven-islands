@@ -31,12 +31,12 @@ const Y := MapData.KERB_H
 static func at(id: String, east := 0.0, south := 0.0) -> Vector3:
 	var map := MapData.get_map()
 	var p := Places.pos(id)
-	# never inside a building: step back towards the footpath
+	# never inside a building or a walled yard: step back towards the footpath
 	for k: float in [1.0, 0.75, 0.5, 0.25]:
 		var q := p + Vector3(east, 0, south) * k
 		if not map.in_building(q, 0.5):
-			return q
-	return p
+			return map.out_of_yard(q)
+	return map.out_of_yard(p)
 
 
 ## A cutscene camera point: metres east/south of a place, `height` up.

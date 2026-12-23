@@ -72,7 +72,7 @@ def facade(spec):
     im = mix(im, np.repeat(im.mean(-1)[..., None], 3, -1) * rgb(268, 250, 226), .16)
     # black monsoon mould: heavy on the parapet, patchy below every ledge
     y = np.arange(h)[:, None] / FACADE_PX
-    m = noise(h, w, (12, 40), 5, 5, .65) * 2.8 - 1.68
+    m = noise(h, w, (12, 40), 5, 5, .65) * 2.7 - 1.76
     m = m + .95 * np.clip(1.9 - y, 0, 1) + .16 * np.clip(1 - np.abs(y - 3.0), 0, 1)
     m = np.clip(m * 1.6, 0, 1) * (.55 + .45 * noise(h, w, (60, 160), 6))
     return mix(im, rgb(64, 45, 36), gaussian_filter(m.astype(np.float32), 1.0) * .90)

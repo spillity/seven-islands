@@ -112,7 +112,7 @@ static func kit_bag() -> Dictionary:
 				["Dhobi-mama", "Hah! Washing is nobody's dream. Stone eleven is free, his back has gone. Show me your arms. ...Those are arms?"],
 				["Dhobi-mama", "Slap, then dip. Slap, dip. You wash with the whole line or you don't wash. The line has one heartbeat. If you break it, you go home."],
 			]},
-			{"type": "rhythm", "text": "Wash with the line: slap, dip", "title": "Stone eleven", "labels": ["SLAP", "DIP"], "sounds": ["wash_slap", "wash_dip"], "bpm": 106.0, "bars": 9, "pass": 0.58,
+			{"type": "rhythm", "text": "Wash with the line: slap, dip", "title": "Stone eleven", "parade": {"kind": "wash", "who": ["Washer", "Dhobi-mama", "Adi", "Washer 2", "Washer 3"]}, "labels": ["SLAP", "DIP"], "sounds": ["wash_slap", "wash_dip"], "bpm": 106.0, "bars": 9, "pass": 0.58,
 				"fail": "Four hundred people stopped and looked at stone eleven. Dhobi-mama points at the stone. Again."},
 			{"type": "talk", "speaker": "Dhobi-mama", "lines": [
 				["Dhobi-mama", "Hm! The arms are useless but the ears are good. You play dhol?"],

@@ -119,7 +119,8 @@ unchanged.
 
 `StoryPlay` (`world.extras`) owns everything that happens while Adi is doing
 something: `Banter` subtitles, loads, goon cars (a `PoliceChase` with `ram`),
-`TailTarget`, the parades (`ParadeStage`) and the hands-on games. A game is a
+`TailTarget`, the parades (`ParadeStage`, and `TroupeStage` for people
+playing on the spot) and the hands-on games. A game is a
 `MiniGame` (src/ui/games/): it builds a little set (`PlaySet`) at the real
 spot, takes the camera and the keys, and reports a score from 0 to 1 through
 `finished`; `_auto()` plays it for the bots. The rules live in `MissionRunner`
@@ -447,3 +448,10 @@ Kalbadevi or Colaba while driving. The aim is the feel, not a copy.
 - Spawns are always clear of everything; with no free spot a slot waits
   hidden (`Car.parked`). Teleports are untouchable for three ticks.
 
+## Weather
+
+`Weather` (src/world/weather.gd) owns the sky and the sun once the world is
+up. Rain is one mesh that wraps round the camera in its shader, the puddles
+and the flood are one sheet of water. Missions ask for it with `weather`;
+outside them July and August have showers. The rain sound and wet footsteps
+read `weather.rain`.

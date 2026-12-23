@@ -109,6 +109,8 @@ var _dialog_cb := Callable()       ## non-mission dialogue (borrow, caught) answ
 var meter: MeterDown
 var cutscene: CutscenePlayer
 var deliveries: TempoDeliveries
+var weather: Weather
+var film_set: FilmSet
 var ride: HailedRide               ## Adi in the back of a hailed auto or taxi
 var combat: Combat                 ## guns, health, ragdolls (src/combat/)
 var crashes: Crashes               ## knocked-loose traffic, wrecks, thrown riders
@@ -218,6 +220,9 @@ func _ready() -> void:
 	add_child(meter)
 	meter.toast_fn = func(t: String, sec: float) -> void: hud.toast(t, sec)
 	meter.paid.connect(_on_fare_paid)
+	weather = Weather.new()
+	add_child(weather)
+	weather.setup((get_node("WorldEnvironment") as WorldEnvironment).environment, sun, state.month())
 	deliveries = TempoDeliveries.new()
 	deliveries.month = state.month()
 	add_child(deliveries)
@@ -606,9 +611,73 @@ func _on_objective(text: String, pos: Vector3, has_pos: bool) -> void:
 		objective_marker.global_position = Vector3(pos.x, CityLayout.KERB_H, pos.z)
 
 
+func _strike_set() -> void:
+	weather.release()
+	if film_set:
+		film_set.queue_free()
+		film_set = null
+
+
+## The sky a mission asks for: "weather" on the mission, or on the last step so
+## far that names one. A scene cuts straight into it.
+func _set_weather(now: bool) -> void:
+	var w: Dictionary = runner.mission.get("weather", {})
+	for i in runner.step_index + 1:
+		w = runner.mission.steps[i].get("weather", w)
+	weather.ask(w, now)
+
+
+## "dressing" on a mission: what is standing at its start while it runs.
+func _dress_set(home: Transform3D) -> void:
+	if runner.mission.get("dressing", "") != "film_set" or film_set:
+		return
+	film_set = FilmSet.new()
+	add_child(film_set)
+	film_set.setup(home)
+
+
+## Something solid that is not a building on the map: a compound wall, a stall.
+func _walled(from: Vector3, out: Vector3, room: float) -> bool:
+	var q := PhysicsRayQueryParameters3D.create(from + Vector3(0, 1.0, 0), from + out * room + Vector3(0, 1.0, 0), 1)
+	return not get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+
+
+## A flat open spot at or near `at` with `room` metres free in front of it (-Z)
+## and a few metres behind.
+func open_ground(at: Vector3, room: float) -> Transform3D:
+	var map := MapData.get_map()
+	var best := Transform3D(Basis.IDENTITY, at)
+	var most := -1.0
+	for ring: float in [0.0, 5.0, 10.0]:
+		for k in (1 if ring == 0.0 else 8):
+			var home := at + Vector3(sin(k * TAU / 8.0), 0, cos(k * TAU / 8.0)) * ring
+			if map.in_building(home, 2.5) or not map.is_land_at(home):
+				continue
+			for i in 16:
+				var out := Vector3(sin(i * TAU / 16.0), 0, cos(i * TAU / 16.0))
+				if _walled(home, out, room) or _walled(home, -out, 3.0):
+					continue
+				var free := -ring * 0.8                    # near the marker if it can be
+				for lane: float in [-4.0, 0.0, 4.0]:
+					for way: float in [1.0, -1.0]:
+						for d in range(1, int(room if way > 0.0 else 4.0) + 1):
+							var p := home + out * float(d) * way + out.cross(Vector3.UP) * lane
+							if map.in_building(p, 0.6) or not map.is_land_at(p):
+								break
+							free += 1.0 if map.off_road(p, 0.0) else 0.75
+				if free > most:
+					most = free
+					best = Transform3D(Basis.looking_at(out, Vector3.UP), home)
+	best.origin.y = CityLayout.KERB_H if map.off_road(best.origin, 0.0) else 0.02
+	return best
+
+
 func _on_step_started(s: Dictionary) -> void:
 	if s.type != "tail" and chase is TailTarget:
 		_drop_chase()
+	_set_weather(s.type in ["talk", "cutscene"] or runner.step_index == 0)
+	if s.type not in ["talk", "cutscene"]:
+		_dress_set(open_ground(runner.mission.start, 13.0))
 	extras.on_step(s)
 	hud.timer = -1.0 if s.type != "run" else s.time
 	touch.snap_mode = s.type == "snap"
@@ -645,7 +714,7 @@ func _on_step_started(s: Dictionary) -> void:
 				var runner_npc := ChaseRunner.new()
 				chase = runner_npc
 				add_child(runner_npc)
-				runner_npc.setup(s.path, s.speed, player)
+				runner_npc.setup(s.path, s.speed, player, s.get("who", ""))
 				runner_npc.reached_end.connect(func(): runner.chase_at_end = true)
 	if not s.type in ["chase", "tail"] and chase:
 		if chase is CarChase:
@@ -797,6 +866,10 @@ func seated_people(s: Dictionary) -> Dictionary:
 ## Nobody walks or drives through the set. Called on a cut.
 func clear_set(center: Vector3) -> void:
 	crowd.keep_out = [[center, 4.2]]
+	if cutscene.active and not cutscene.stage.seated:
+		# the crew works behind the people talking, off to one side
+		var st := cutscene.stage
+		_dress_set(Transform3D(Basis.looking_at((st.axis * 0.45 - st.cam_side).normalized(), Vector3.UP), Vector3(center.x, st.ground_y(center), center.z)))
 	traffic.clear_around(center, 16.0)
 	traffic.untangle(center, 90.0)
 
@@ -812,15 +885,20 @@ func _keep_set_clear() -> void:
 		for k in crowd.keep_out:
 			clear = clear and n.global_position.distance_to(k[0]) > k[1]
 		n.visible = clear
+	if film_set:
+		film_set.keep_clear(crowd.keep_out)
 
 
 ## The set is struck: Adi stands where he stood in the scene if that was
 ## here, and play goes on from behind him.
 func after_scene(mark: Vector3, yaw: float) -> void:
+	scene_focus = Vector3.INF
+	if extras.busy():
+		extras.take_screen.call_deferred()     # the next game opened under the scene
+		return
 	crowd.keep_out = []
 	for n in npcs.npcs:
 		n.visible = true
-	scene_focus = Vector3.INF
 	hud.visible = true
 	touch.visible = cfg.is_touch()
 	combat.hud.visible = true
@@ -900,6 +978,7 @@ func _on_mission_completed(m: Dictionary) -> void:
 	_drop_chase()
 	_drop_companion()
 	extras.clear()
+	_strike_set()
 	if m.has("redo"):
 		state.flags[m.redo] = true
 	runner.abort()
@@ -950,6 +1029,7 @@ func _show_credits() -> void:
 func _on_mission_failed(m: Dictionary, reason: String) -> void:
 	cutscene.abort()
 	extras.clear()
+	_strike_set()
 	_failed_reason = reason
 	state.money += _paid_in_mission   # a retry asks for the payment again
 	_paid_in_mission = 0
@@ -1175,6 +1255,8 @@ func _process(delta: float) -> void:
 	police.view_dir = traffic.view_dir
 	heat.tick(delta, police.seen)
 	meter.update(delta, player.in_vehicle, not runner.is_running() and heat.level == 0)
+	if runner.is_running():
+		deliveries.put_away()
 	deliveries.update(delta, player.in_vehicle, not runner.is_running() and heat.level == 0)
 	_meter_hud()
 	moments.tick(delta, focus)
@@ -1750,6 +1832,7 @@ func _drop_mission(reason: String) -> void:
 	_owed = 0
 	runner.abort()
 	extras.clear()
+	_strike_set()
 	combat.end_fight(false)
 	combat.release_heat()
 	combat.clear_targets()

@@ -25,6 +25,15 @@ var _seed := 3
 var _v: Vehicle
 var _mat: StandardMaterial3D
 var _wait := 0.0
+var _resting := false            ## no new load until he has been out of the tempo
+
+
+## A mission has started: the side job is over without a word, and stays away
+## until Adi next climbs into a tempo.
+func put_away() -> void:
+	if active:
+		_finish(false)
+	_resting = true
 
 
 func _ready() -> void:
@@ -39,6 +48,10 @@ func objective_text() -> String:
 
 func update(delta: float, v: Vehicle, allowed: bool) -> void:
 	var in_tempo := v != null and v.kind == "tempo" and allowed
+	if v == null or v.kind != "tempo":
+		_resting = false
+	if _resting:
+		return
 	if not in_tempo:
 		if active and (v == null or v != _v):
 			_say("Crates abandoned. Seth won't be happy.")

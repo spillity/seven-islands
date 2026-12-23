@@ -14,10 +14,12 @@ var _seg := 0
 var _done := false
 
 
-func setup(points: Array, base_speed: float, chaser: Node3D) -> void:
+func setup(points: Array, base_speed: float, chaser: Node3D, who := "") -> void:
 	path = points
 	speed = base_speed
 	target = chaser
+	if who != "":
+		_dress(who)
 	_seg = 0
 	_done = false
 	global_position = path[0]
@@ -27,6 +29,14 @@ func _ready() -> void:
 	name = "ChaseRunner"
 	# shiny-shirt builder's boy
 	body = Humanoid.create(3, [Color(0.5, 0.35, 0.25), Color(0.75, 0.7, 0.9), Color(0.1, 0.1, 0.12), Color(0.05, 0.05, 0.05), Color(0.15, 0.1, 0.08)])
+	body.set_shadows(true)
+	add_child(body)
+
+
+## Somebody the story knows, instead of the lad in the shiny shirt.
+func _dress(who: String) -> void:
+	body.queue_free()
+	body = SceneCast.create(who)
 	body.set_shadows(true)
 	add_child(body)
 

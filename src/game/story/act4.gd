@@ -27,7 +27,7 @@ static func mandal_night() -> Dictionary:
 				["Adi", "No pressure, then."],
 				["Bhau", "Pressure is the only thing a dhol understands. Strap in."],
 			]},
-			{"type": "rhythm", "text": "Hold the mandal beat at 116 for twelve bars", "bpm": 116.0, "bars": 12, "pass": 0.6},
+			{"type": "rhythm", "text": "Hold the mandal beat at 116 for twelve bars", "parade": {"kind": "troupe", "who": ["Adi", "Bhau", "Juhi", "Drummer", "Drummer 2", "Drummer 3", "Drummer 4"]}, "bpm": 116.0, "bars": 12, "pass": 0.6},
 			{"type": "talk", "speaker": "Bhau", "lines": [
 				["Bhau", "Hm."],
 				["Adi", "\"Hm\" good or \"hm\" go home?"],
@@ -82,10 +82,14 @@ static func rider_convoy() -> Dictionary:
 	}
 
 
+static func _modaks() -> Dictionary:
+	return {"name": "plate of modaks", "meter": "DROPPED", "fragile": 0.7, "tip": 40, "lost": "Forty modaks, one gutter. Aai heard it from the third floor. She is making more. Again!"}
+
+
 static func balcony() -> Dictionary:
 	var street := MissionDefs.sight("adi_chawl")
 	return {
-		"id": "a4_aai", "title": "Balcony", "strand": "Home", "type": "Cutscene",
+		"id": "a4_aai", "title": "Balcony", "strand": "Home", "type": "Run",
 		"giver": "Aai", "start": MissionDefs.at("adi_chawl"), "reward": 0,
 		"month": 9, "requires": ["a3_cost"],
 		"steps": [
@@ -124,7 +128,30 @@ static func balcony() -> Dictionary:
 				["Tanvi", "Dada, if you squeeze any harder my phone will need a loan too."],
 				["Aai", "Let him. He only hugs once a year. On my birthday. Under protest."],
 			]},
-			{"type": "goto", "need": "foot", "text": "Head down the stairs. Bhau wants everyone at the mills tomorrow", "pos": MissionDefs.at("adi_chawl", 6.0, 4.0), "radius": 4.0},
+			{"type": "talk", "speaker": "Aai", "lines": [
+				["Aai", "Enough crying. Forty modaks, nineteen doors. Everyone who signed that paper thinks they are alone. Go and tell them they are not."],
+				["Adi", "Aai, that's a resistance movement. With snacks."],
+				["Aai", "It is dinner. If one modak falls, you are the resistance movement."],
+			]},
+			{"type": "run", "need": "foot", "meet": "Uncle", "text": "Take the modaks round to Joshi-kaka. Smooth hands, no sudden stops", "pos": MissionDefs.at("adi_chawl", 13.0, -36.0), "radius": 4.0, "time": 70.0, "late": "The modaks went cold and three doors went to sleep. Aai is warming them up.", "load": _modaks(),
+				"banter": [
+					["Tanvi", "(call) Dada, I made a group. 'Nineteen Doors'. Forty-one people and one uncle sending good morning flowers."],
+				]},
+			{"type": "run", "need": "foot", "meet": "Fruitwala", "text": "Next plate: the shops down the lane, before the lights come on", "pos": MissionDefs.at("adi_chawl", 12.0, 34.0), "radius": 4.0, "time": 70.0, "late": "The modaks went cold and three doors went to sleep. Aai is warming them up.", "load": _modaks(),
+				"banter": [
+					["Uncle", "Adi! I also signed. I thought it was only me. I told my wife it was a gas form."],
+					["Adi", "It's nineteen of us, kaka. Don't sign anything else. Have a modak."],
+				]},
+			{"type": "run", "need": "foot", "meet": "Old Lady", "text": "Last plate: everyone is waiting at the chawl gate", "pos": MissionDefs.at("adi_chawl", 6.0, 4.0), "radius": 4.0, "time": 70.0, "late": "The modaks went cold and three doors went to sleep. Aai is warming them up.", "load": _modaks(),
+				"banter": [
+					["Fruitwala", "Nobody signs? NOBODY signs? Then I also don't sign! Give me two modaks!"],
+					["Old Lady", "Beta, I signed three times. He had such nice shoes."],
+				]},
+			{"type": "talk", "speaker": "Uncle", "lines": [
+				["Uncle", "So it is decided. Nobody opens for the red file. Nobody signs. And nobody tells my wife about the gas form."],
+				["Adi", "Nineteen doors, kaka. One building."],
+				["Uncle", "Very nice line. Now where is the last modak? I counted forty. There were thirty-nine."],
+			]},
 		],
 	}
 

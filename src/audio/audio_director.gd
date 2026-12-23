@@ -473,6 +473,11 @@ func _unhandled_input(event: InputEvent) -> void:
 			lang_button()
 
 
+## How hard it is raining on screen, 0..1.
+func _raining() -> float:
+	return world.weather.rain if world and world.get("weather") else 0.0
+
+
 func _month() -> int:
 	return int(world.state.month()) if world and world.get("state") else 6
 
@@ -569,9 +574,9 @@ func _update_zone(at: Vector3) -> void:
 		tw.tween_property(nw, "volume_db", 0.0, 2.5)
 		tw.tween_property(old, "volume_db", -40.0, 2.5)
 		tw.chain().tween_callback(old.stop)
-	# monsoon: rain in July, light rain in August
-	var m := _month()
-	var rain_db := 0.0 if m == 7 else (-9.0 if m == 8 else -80.0)
+	# the rain is as loud as it looks (Weather)
+	var falling := _raining()
+	var rain_db := linear_to_db(clampf(falling, 0.05, 1.0)) if falling > 0.05 else -80.0
 	if rain_db > -60.0:
 		if not _rain.playing:
 			_rain.stream = stream("bed_rain_tin" if bed == "bed_chawl" else "bed_rain")
@@ -599,8 +604,7 @@ func _random_one_shot(at: Vector3) -> void:
 	if _rng.randf() < 0.35:
 		list = ONE_SHOTS.city
 	var id: String = list[_rng.randi() % list.size()]
-	var m := _month()
-	if m == 7 and _rng.randf() < 0.15:
+	if _raining() > 0.5 and _rng.randf() < 0.15:
 		id = "thunder_2" if _rng.randf() < 0.7 else "thunder_1"
 	var a := _rng.randf() * TAU
 	var r := _rng.randf_range(18.0, 45.0)
@@ -630,7 +634,7 @@ func _footsteps(delta: float, player: Node) -> void:
 	if _step_t <= 0.0 or thud:
 		_step_t = clampf((player as Player).body.step_time(), 0.22, 0.7) if player is Player else clampf(1.6 / sp, 0.26, 0.6)
 		_step_i = (_step_i + 1) % 4
-		var wet := _month() == 7
+		var wet := _raining() > 0.15
 		play_at(stream("footstep_%s_%d" % ["wet" if wet else "concrete", _step_i + 1]),
 			body.global_position, 1.0 if thud else -6.0 if sp < 3.0 else -2.0, 0.1)
 

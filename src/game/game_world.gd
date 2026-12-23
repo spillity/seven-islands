@@ -328,6 +328,8 @@ func _ready() -> void:
 		add_child(CrashBot.new(self))
 	elif OS.get_cmdline_user_args().has("--glitch-bot"):  # looks for visible glitches
 		add_child(GlitchBot.new(self))
+	elif Array(OS.get_cmdline_user_args()).any(func(a: String) -> bool: return a.begins_with("--street-film=")):
+		add_child(StreetCam.new(self))
 	elif OS.get_cmdline_user_args().has("--drive-bot"):   # street driving test
 		add_child(DriveBot.new(self, shots_out))
 	elif DisplayServer.get_name() != "headless" and not cfg.is_touch():
@@ -1746,8 +1748,9 @@ func _crowd_threats(focus: Vector3) -> void:
 			if c.speed > 2.0 and is_instance_valid(c.body) and c.body.visible:
 				var cp := c.body.global_position
 				if cp.distance_to(focus) < 45.0:
-					t.append({"pos": cp, "vel": traffic._fwd(c) * c.speed})
+					t.append({"pos": cp, "vel": traffic._fwd(c) * c.speed, "in_lane": true})
 	crowd.threats = t
+	crowd.adi_on_foot = player.in_vehicle == null and transit.ride.is_empty()
 
 
 ## Landmarks follow the focus; arriving at one shows its (invented) name.

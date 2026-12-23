@@ -270,11 +270,22 @@ tests of a particular model.
 
 ## On-foot movement
 
-- `Gait` computes every walk, run and standing habit from a short list of
-  numbers (`STYLES`, `IDLES`): foot path first, then hips and knees by two-bone
-  IK, then pelvis, chest, arms. A planted foot travels back exactly `stride`
-  metres per loop, so feet do not slide. No animation files, no licences. To add
-  a style, add a line there and list it in `WALKS_FOR` for the bodies it suits.
+- Walks are recorded human strides: `tools/anim/cmu_walks.py` averages the steady
+  strides of CMU motion-capture takes into `data/anim/walks.json` (source and
+  terms in `data/anim/README.md`). `Gait` fits a take to each body by two-bone IK,
+  so a planted foot travels back exactly `stride` metres per loop. `STYLES` names
+  the take plus what is held and how much the body slumps. Only the limp, Adi's
+  jog and run, two crowd runs, the idles and the `do_*` habits are computed. To add a style, add
+  a line there and list it in `WALKS_FOR`. `export_presets.cfg` must include
+  `data/anim/*`.
+- `Footways` holds the shared footpaths: side of the road, corners, crossings,
+  lanes round carts and poles, and errand spots. Cells report shops, stalls and
+  obstacles in their root meta `errands`, so rebake after changing them.
+- `Crowd` and `Npc` people have jobs: walk, go to a spot, do something there
+  (buy, sip, sweep, lean, chat), or be indoors. They react to being bumped, to a
+  raised gun and to Adi passing. `MIX` sets who is about in each district.
+- `StreetCam` films passers-by close up in the real game: `-- --new-game
+  --story-from=a4_visarjan --street-film=DIR --film-places=a,b --film-secs=N`.
 - `Humanoid` turns styles into clips on first use. All moving clips last one
   second and stay in step (`gait` blend space, `sync`); `set_speed` sets the
   `pace` time scale from ground speed over stride length. `set_walk("limp")`

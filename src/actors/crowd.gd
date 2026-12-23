@@ -5,13 +5,39 @@ extends MultiMeshInstance3D
 ## the player moves away. Each has a Gait style that suits their build and what
 ## they carry, their own pace and height; some walk in pairs, some stop to look
 ## at a phone or talk. Steps advance by the distance actually covered, so feet
-## stay planted.
+## stay planted. On the real map they are out for something: shop windows,
+## stalls, chai, a wall to lean on, a door to go in at (src/world/footways.gd),
+## and they mind each other, carts, traffic and Adi.
 
 const HURRY := 3.0                   ## m/s when getting away from something
-const STANDING := 0.13               ## share who stay put
+const STANDING := 0.13               ## share who mostly stay at one spot
 const PAIRS := 0.3                   ## share who walk with the person before them
 const FAR_M := 65.0                  ## beyond this, move every other frame
 const RADIUS := 150.0
+const UNSEEN_M := 110.0              ## people may appear this far off in plain view
+const ELBOW := 0.85                  ## how close two strangers pass
+
+enum Job { WALK, GO, DO, IN }        ## on the path, turning off it, busy, indoors
+
+## Who walks where: how much likelier a walk is there (1 = as usual).
+const CROWDS := {
+	"business": {"office": 4.0, "rush": 4.0, "call": 2.0, "straps": 2.0, "w_brisk": 4.0, "headload": 0.4, "slouch": 0.4, "saree_load": 0.3},
+	"bazaar": {"shopping": 4.0, "w_bag": 4.0, "saree": 2.5, "saree_load": 2.5, "headload": 5.0, "old_stick": 1.2, "office": 0.5},
+	"homes": {"shopping": 2.5, "w_bag": 3.0, "saree": 2.5, "saree_load": 1.5, "headload": 1.5, "straps": 1.5, "old_stick": 1.8, "old_walk": 1.5, "office": 0.6},
+	"visitors": {"bouncy": 2.0, "phone": 2.0, "w_phone": 3.0, "one_pocket": 2.0, "straps": 3.0, "headload": 0.4, "saree_load": 0.3},
+	"works": {"headload": 3.0, "pockets": 2.0, "slouch": 2.0, "saree_load": 2.0, "call": 1.5, "straps": 0.5},
+	"stroll": {"easy": 4.0, "w_easy": 4.0, "old_back": 3.0, "pockets": 2.0, "headload": 0.1, "saree_load": 0.1, "shopping": 0.3, "rush": 0.4},
+}
+## Which of those crowds each area of the city has (areas.json ids).
+const MIX := {
+	"fort": "business", "ballard": "business", "churchgate": "business", "nariman_point": "business",
+	"lower_parel": "business", "kalbadevi": "bazaar", "bhendi_bazaar": "bazaar",
+	"girgaon": "homes", "tardeo": "homes", "byculla": "homes", "mahalaxmi": "works", "worli_edge": "homes",
+	"colaba": "visitors", "causeway": "visitors",
+	"marine_drive": "stroll", "breach_candy": "stroll", "malabar_hill": "stroll", "cuffe_parade": "stroll",
+	"worli_seaface": "stroll", "worli_blocks": "homes", "worli_village": "bazaar",
+	"prabhadevi": "business", "dadar": "bazaar",
+}
 
 var count := 150
 var focus := Vector3.ZERO
@@ -49,6 +75,31 @@ var _lead := PackedInt32Array()      ## who they walk with (-1 nobody)
 var _mate := PackedInt32Array()      ## who walks with them
 var _tick := 0
 var _skipped := 0.0
+# what each walker is up to
+var _job := PackedByteArray()
+var _still := PackedByteArray()      ## 1 = keeps to one spot most of the time
+var _goal: Array = []                ## Footways.Spot they are heading for or at
+var _t := PackedFloat32Array()       ## seconds left of what they are doing
+var _next := PackedFloat32Array()    ## seconds until they want something again
+var _act := PackedInt32Array()       ## pose row for it, -1 = just stand
+var _hop := PackedFloat32Array()     ## metres left of a straight bit off the path
+var _hop_dir := PackedVector3Array() ## from its end back to where it began
+var _shove := PackedVector3Array()   ## making room for others
+var _react_t := PackedFloat32Array() ## seconds left of minding Adi
+var _react_row := PackedInt32Array()
+var _calm := PackedFloat32Array()    ## seconds before Adi can bother them again
+var _dirty := PackedByteArray()      ## colour (what they carry) must be sent again
+var _across := PackedFloat32Array()  ## the part of _hop that is over a road, 0 = none of it
+var _gy := PackedFloat32Array()      ## ground height under them, -10 = not known
+var _space: PhysicsDirectSpaceState3D = null
+var _acts: Array = []                ## per body: habit name -> pose row
+var _view := Vector3.ZERO            ## where the camera looks, flat; ZERO unknown
+var _adi_v := Vector3.ZERO
+var _jumped := true                  ## focus has just moved a long way: fill in at once
+## False while Adi rides: nobody bumps into someone in a car.
+var adi_on_foot := true
+signal jostled(pos: Vector3)         ## Adi walked into someone (audio hook)
+signal greeted(pos: Vector3)         ## someone waves at Adi (audio hook)
 signal startled(pos: Vector3)        ## someone jumped out of a vehicle's way (audio hook)
 signal bumped(pos: Vector3)          ## a vehicle clipped someone (audio hook)
 
@@ -179,6 +230,7 @@ static func styles_of(body: String) -> Array[String]:
 	for w: String in Gait.WALKS_FOR[body]:
 		if not out.has(Gait.stand_for(w)):
 			out.append(Gait.stand_for(w))
+	out.append_array(Gait.DOINGS)
 	for extra in ["idle_talk", "idle_listen"]:
 		out.append(extra)
 	return out
@@ -217,8 +269,8 @@ static func _append_props(arr: Array, body: String, o: Dictionary, heads: Array[
 	cols[1] = Color(0.62, 0.50, 0.30)    # the load in the basket
 	cols[5] = Color(0.52, 0.34, 0.20)    # basket and bag
 	var done := []
-	for w: String in Gait.WALKS_FOR[body]:
-		var prop: String = Gait.style(w).prop
+	for w in styles_of(body):
+		var prop: String = Gait.idle(w).prop if Gait.IDLES.has(w) else Gait.style(w).prop
 		if prop == "" or done.has(prop):
 			continue
 		done.append(prop)
@@ -244,6 +296,12 @@ static func _append_props(arr: Array, body: String, o: Dictionary, heads: Array[
 				arr[Mesh.ARRAY_CUSTOM0].append_array(PackedFloat32Array([0, 0, 0, 0]))
 		for idx: int in pa[Mesh.ARRAY_INDEX]:
 			arr[Mesh.ARRAY_INDEX].append(base + idx)
+
+
+## Hand back the places people were at: Footways outlives the scene.
+func _exit_tree() -> void:
+	for i in _goal.size():
+		_leave(i)
 
 
 func instance_total() -> int:
@@ -272,7 +330,8 @@ func _flush() -> void:
 		used[k * 2 + set_i] = slot + 1
 		mm.set_instance_transform(slot, _xfs[i].scaled_local(Vector3.ONE * _size[i]))
 		var own: PackedInt32Array = _owner[mm]
-		if own[slot] != i:
+		if own[slot] != i or _dirty[i] == 1:
+			_dirty[i] = 0
 			own[slot] = i
 			_owner[mm] = own
 			mm.set_instance_color(slot, _tone[i])
@@ -353,30 +412,43 @@ func setup(n: int, seed_value: int, start_focus: Vector3, on_map := false, open_
 	_u.resize(n)
 	_speed.resize(n)
 	_side.resize(n)
-	for a in [_pos, _vel, _yaw, _fresh, _size, _phase, _walk, _stand, _from, _to, _blend, _pause, _lead, _mate, _dodge, _panic]:
+	for a in [_pos, _vel, _yaw, _fresh, _size, _phase, _walk, _stand, _from, _to, _blend, _pause, _lead, _mate, _dodge, _panic, _job, _still, _goal,
+			_t, _next, _act, _hop, _hop_dir, _shove, _react_t, _react_row, _calm, _dirty, _gy, _across]:
 		a.resize(n)
+	_act.fill(-1)
+	_react_row.fill(-1)
+	_gy.fill(-10.0)
 	_lead.fill(-1)
 	_mate.fill(-1)
 	_blend.fill(1.0)
 	_styles.clear()
+	_acts.clear()
 	for k in kinds:
 		var names := styles_of(BODIES[k][0])
 		var heads := Humanoid.rest_heads(BODIES[k][0])
 		var per := PackedFloat32Array()
+		var props := PackedInt32Array()
+		var rows := {}
 		for nm in names:
+			rows[nm] = per.size()
+			props.append(Gait.PROPS.find(Gait.idle(nm).prop if Gait.IDLES.has(nm) else Gait.style(nm).prop))
 			per.append(Gait.idle(nm).period if Gait.IDLES.has(nm) else Gait.stride(nm, heads))
 		_styles.append([names, per, Gait.WALKS_FOR[BODIES[k][0]].size(), heads,
-			minf(HURRY, Gait.pace(Gait.run_for(BODIES[k][0]), heads))])
+			minf(HURRY, Gait.pace(Gait.run_for(BODIES[k][0]), heads)), props])
+		_acts.append(rows)
 	for i in n:
 		_cast(i)
 		_place(i, true)
 		var tone := _rng.randf_range(0.82, 1.08)   # a little light and shade per person
-		var prop: String = Gait.style(_styles[i % kinds][0][_walk[i]]).prop
-		_tone[i] = Color(tone, tone * 0.98, tone * 0.96, 1.0 - Gait.PROPS.find(prop) / 16.0)
+		_tone[i] = Color(tone, tone * 0.98, tone * 0.96, 1.0)
+		_carry(i, _walk[i])
 		_custom[i] = Color(0, 0, _rng.randi_range(0, 7) + 8 * _rng.randi_range(0, 7), 1.0)
 		if _rng.randf() < STANDING:
-			_speed[i] = 0.0
-		elif i > 0 and _lead[i - 1] < 0 and _rng.randf() < PAIRS:
+			_still[i] = 1
+			_next[i] = 0.0
+			if not use_map:
+				_speed[i] = 0.0
+		elif i > 0 and _lead[i - 1] < 0 and _still[i - 1] == 0 and _rng.randf() < PAIRS:
 			_lead[i] = i - 1
 			_mate[i - 1] = i
 			_fresh[i] = 1
@@ -387,14 +459,43 @@ func setup(n: int, seed_value: int, start_focus: Vector3, on_map := false, open_
 func _cast(i: int) -> void:
 	var st: Array = _styles[i % _styles.size()]
 	var walks: int = st[2]
-	_walk[i] = (i / _styles.size() + _rng.randi_range(0, 1)) % walks
-	var stand := Gait.stand_for(st[0][_walk[i]])
-	_stand[i] = st[0].find(stand)
+	_dress(i, (i / _styles.size() + _rng.randi_range(0, 1)) % walks)
 	_size[i] = _rng.randf_range(0.93, 1.07)
 	_phase[i] = _rng.randf()
 	_to[i] = _walk[i]
 	_from[i] = _walk[i]
 	_pause[i] = _rng.randf_range(5.0, 60.0)
+	_next[i] = _rng.randf_range(0.0, 45.0)
+
+
+func _dress(i: int, walk: int) -> void:
+	var st: Array = _styles[i % _styles.size()]
+	_walk[i] = walk
+	_stand[i] = st[0].find(Gait.stand_for(st[0][walk]))
+
+
+## Somebody new for this street: a walk that belongs in the area.
+func _recast(i: int, area: String) -> void:
+	var st: Array = _styles[i % _styles.size()]
+	var mix: Dictionary = CROWDS.get(MIX.get(area, ""), {})
+	var total := 0.0
+	for k: int in st[2]:
+		total += float(mix.get(st[0][k], 1.0))
+	var roll := _rng.randf() * total
+	for k: int in st[2]:
+		roll -= float(mix.get(st[0][k], 1.0))
+		if roll <= 0.0:
+			_dress(i, k)
+			return
+
+
+## Show what goes with a pose row: the phone, the bag, a cup, a broom.
+func _carry(i: int, row: int) -> void:
+	var st: Array = _styles[i % _styles.size()]
+	var a: float = 1.0 - st[5][_walk[i] if row == st[2] else row] / 16.0
+	if _tone[i].a != a:
+		_tone[i].a = a
+		_dirty[i] = 1
 
 
 func _new_speed(i: int) -> float:
@@ -423,20 +524,46 @@ func _place(i: int, anywhere: bool) -> void:
 	_side[i] = -_rng.randf_range(0.1, 1.4)     # left of the way they go
 
 
-## Footpath spot within RADIUS (anywhere) or out near the edge of it.
+## Put a walker on a footpath within RADIUS: anywhere when nobody is watching
+## yet, else far off, out of Adi's sight, or about to come out of a door.
 func _place_map(i: int, anywhere: bool) -> void:
 	_fresh[i] = 1
+	_leave(i)
+	_hop[i] = 0.0
+	_react_t[i] = 0.0
+	_e[i] = -1
 	var map := MapData.get_map()
-	var pick := map.random_walk_edge(focus, RADIUS * (1.0 if anywhere else 0.9), _rng, month)
-	if pick.is_empty():
-		_e[i] = -1
+	for attempt in 1 if anywhere else 5:
+		var pick := Footways.pick(focus, RADIUS * (1.0 if anywhere else 0.9), _rng, month)
+		if pick.is_empty():
+			break
+		var sp := Footways.span(pick[0], pick[1])
+		var s := _rng.randf_range(sp.x, sp.y)
+		var door: Footways.Spot = null
+		if not anywhere:
+			var d := map.walk_pos(pick[0], pick[1], s, 0.0) - focus
+			var m := Vector2(d.x, d.z).length()
+			if m < UNSEEN_M and (m < 35.0 or _view == Vector3.ZERO or d.dot(_view) > 0.3 * m):
+				door = _find_spot(i, pick[0], pick[1], ["door"], s, 0.0, 60.0)
+				if door == null or door.pos.distance_squared_to(focus) < 144.0:
+					continue
+		_e[i] = pick[0]
+		_ws[i] = pick[1]
+		_s[i] = s
+		var here := map.walk_pos(pick[0], pick[1], s, 0.0)
+		_recast(i, map.area_id(here.x, here.z))
+		_carry(i, _walk[i])
+		_speed[i] = _new_speed(i)
+		_side[i] = _rng.randf_range(0.1, 0.9)
+		_keep_left(i)
+		if door:
+			_s[i] = door.s
+			_goal[i] = door
+			door.users += 1
+			_job[i] = Job.IN
+			_t[i] = _rng.randf_range(0.0, 5.0)
 		return
-	_e[i] = pick[0]
-	_ws[i] = pick[1]
-	_s[i] = _rng.randf() * map.edge_length(pick[0])
-	_speed[i] = _new_speed(i)
-	_side[i] = _rng.randf_range(0.1, 0.9)
-	_keep_left(i)
+	_t[i] = _rng.randf_range(0.3, 1.2)       # all in plain view: try again shortly
 
 
 ## Sidestep and hurry when a moving vehicle is coming at this walker.
@@ -444,6 +571,8 @@ func _react(i: int, p: Vector3, delta: float) -> Vector3:
 	var off := _dodge[i]
 	var want := Vector3.ZERO
 	for t: Dictionary in threats:
+		if t.get("in_lane", false) and _across[i] <= 0.0:
+			continue                  # on the footpath, passing traffic is nothing new
 		var vel: Vector3 = t.vel
 		var sp := vel.length()
 		if sp < 2.0:
@@ -476,6 +605,8 @@ func _react(i: int, p: Vector3, delta: float) -> Vector3:
 		off = off.lerp(Vector3.ZERO, minf(1.0, delta * 0.8))
 	else:
 		off = off.lerp(off + want, minf(1.0, delta * 9.0))
+	if use_map and off != Vector3.ZERO and MapData.get_map().in_building(p + off, 0.3):
+		off = _dodge[i] * 0.9         # nowhere to go but the wall
 	if off.length() > 4.0:
 		off = off.normalized() * 4.0
 	_dodge[i] = off
@@ -484,56 +615,281 @@ func _react(i: int, p: Vector3, delta: float) -> Vector3:
 
 
 func _update_map(delta: float) -> void:
-	var map := MapData.get_map()
 	_startle_t = maxf(0.0, _startle_t - delta)
+	Footways.prepare(focus, 80 if _jumped else Footways.ROWS_PER_FRAME)
+	_space = get_world_3d().direct_space_state if is_inside_tree() else null
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	if cam:
+		_view = -cam.global_transform.basis.z
+		_view.y = 0.0
+		_view = _view.normalized()
+	if _tick % 2 == 0:
+		_make_room()
 	for i in count:
 		if _lead[i] >= 0:
 			continue
 		if _e[i] < 0:
-			_place_map(i, true)
+			_t[i] -= delta
+			if _t[i] <= 0.0 or _jumped:
+				_place_map(i, _jumped)
 			if _e[i] < 0:
-				_xf(i, Transform3D(Basis.IDENTITY, Vector3(0, -50, 0)))
+				_hide(i)
 				continue
 		var dt := _turn(i, delta)
 		if dt == 0.0:
 			continue
-		var e := _e[i]
-		var L := map.edge_length(e)
-		var go := _going(i, dt)
-		_s[i] += signf(_speed[i]) * go * dt
-		if _s[i] > L or _s[i] < 0.0:
-			var node := map.e_b[e] if _s[i] > L else map.e_a[e]
-			var nx := map.next_walk(node, e, _rng)
-			var side := _ws[i]
-			if not map.walk_side_ok(nx.x, side):
-				side = -side
-			if not map.walk_side_ok(nx.x, side):
-				_place_map(i, false)
-				continue
-			_e[i] = nx.x
-			_ws[i] = side
-			_s[i] = 0.0 if nx.y > 0 else map.edge_length(nx.x)
-			_speed[i] = absf(_speed[i]) * nx.y
-			_keep_left(i)
-			e = nx.x
-		var p := map.walk_pos(e, _ws[i], _s[i], _side[i])
+		_calm[i] = maxf(0.0, _calm[i] - dt)
+		_react_t[i] = maxf(0.0, _react_t[i] - dt)
+		var spot: Footways.Spot = _goal[i]
+		if _job[i] >= Job.DO:
+			_t[i] -= dt
+			if _t[i] <= 0.0 or (_panic[i] > 0.0 and _job[i] == Job.DO):
+				_done(i)
+		if _job[i] == Job.IN:
+			_hide(i)
+			if spot.pos.distance_squared_to(focus) > RADIUS * RADIUS * 1.32:
+				_place_map(i, _jumped)
+			if _mate[i] >= 0:
+				_follow(_mate[i], dt)
+			continue
+		var p: Vector3
+		var fwd: Vector3
+		var go := 0.0
+		if _job[i] == Job.DO:
+			p = spot.pos
+			fwd = Vector3(-sin(spot.yaw), 0, -cos(spot.yaw))
+			if _act[i] >= 0 and _act[i] == _acts[i % _acts.size()]["do_sweep"]:
+				p -= fwd * 1.1               # out on the footpath, back to the shop
+				p += Vector3(-fwd.z, 0, fwd.x) * 0.5 * sin(_t[i] * 0.25)
+				fwd = -fwd
+		else:
+			go = _going(i, dt)
+			if _hop[i] > 0.0:
+				_hop[i] = maxf(0.0, _hop[i] - go * dt)
+			elif _job[i] == Job.WALK:
+				_walk_on(i, go, dt)
+			if _job[i] == Job.GO:
+				p = _goal[i].pos
+				if _hop[i] <= 0.0 and _pos[i].distance_squared_to(p) < 0.12:
+					_arrive(i)
+			else:
+				var at := Footways.point(_e[i], _ws[i], _s[i], Footways.lane(_e[i], _ws[i], _s[i], _side[i]))
+				p = at[0]
+				fwd = at[1] * (signf(_speed[i]) if _speed[i] != 0.0 else 1.0)
+			if _hop[i] > 0.0:
+				p += _hop_dir[i] * _hop[i]
+				fwd = -_hop_dir[i]
+				if _hop[i] > 1.5 and _hop[i] < _across[i]:
+					p.y = MapData.ROAD_Y_WALK
 		if p.distance_squared_to(focus) > RADIUS * RADIUS * 1.32:
-			_place_map(i, false)
+			_place_map(i, _jumped)
 			_dodge[i] = Vector3.ZERO
 			_panic[i] = 0.0
 			continue
 		if not threats.is_empty() or _dodge[i] != Vector3.ZERO:
 			p += _react(i, p, dt)
-		var f2: Vector2 = map.edge_frame(e, _s[i])[1]
-		_step(i, p, Vector3(f2.x, 0, f2.y) * (signf(_speed[i]) if _speed[i] != 0.0 else 1.0), go, dt)
+		_step(i, p, fwd, go, dt)
 		if _mate[i] >= 0:
 			_follow(_mate[i], dt)
+
+
+## Height of the real ground under someone near enough to look at, felt for a
+## few times a second.
+func _ground(i: int, guess: float) -> float:
+	var every := 6 if _pos[i].distance_squared_to(focus) < 3600.0 else 12
+	var turn := i if _lead[i] < 0 else _lead[i]      # far off, pairs move on the leader's frames
+	if _space != null and ((turn + _tick) % every == 0 or _fresh[i] == 1 or _gy[i] < -9.0):
+		_gy[i] = Footing.height(_space, Vector3(_pos[i].x, guess, _pos[i].z))
+	return _gy[i] if _gy[i] > -9.0 else guess
+
+
+func _hide(i: int) -> void:
+	_xf(i, Transform3D(Basis.IDENTITY, Vector3(0, -50, 0)))
+
+
+## Along the footpath: turn off for an errand when level with it, or round the
+## corner at the end.
+func _walk_on(i: int, go: float, dt: float) -> void:
+	var map := MapData.get_map()
+	var dir := signf(_speed[i])
+	_s[i] += dir * go * dt
+	var spot: Footways.Spot = _goal[i]
+	if spot != null:
+		if (_s[i] - spot.s) * dir >= -0.4:
+			_job[i] = Job.GO
+			_set_off(i, spot.pos)
+		return
+	_next[i] -= dt
+	if _next[i] <= 0.0:
+		_next[i] = 2.5
+		if _panic[i] <= 0.0:
+			var got := _find_spot(i, _e[i], _ws[i], _wants(i), _s[i], dir, 30.0)
+			if got:
+				_goal[i] = got
+				got.users += 1
+				return
+	var sp := Footways.span(_e[i], _ws[i])
+	if (_s[i] > sp.y and dir > 0.0) or (_s[i] < sp.x and dir < 0.0):
+		var on := Footways.onward(_e[i], dir, _ws[i], _rng, month)
+		_e[i] = int(on.x)
+		_ws[i] = on.z
+		_speed[i] = absf(_speed[i]) * on.y
+		sp = Footways.span(_e[i], _ws[i])
+		_s[i] = sp.x if on.y > 0.0 else sp.y
+		_keep_left(i)
+		var to := map.walk_pos(_e[i], _ws[i], _s[i], _side[i])
+		_set_off(i, to)
+		var mid := (_pos[i] + to) * 0.5
+		if _hop[i] > 3.0 and map.on_other_road(mid.x, mid.z, -1):
+			_across[i] = _hop[i] - 1.5
+			if _panic[i] > 0.0:
+				return
+			_pause[i] = -_rng.randf_range(0.2, 2.2)       # look before crossing
+			for t: Dictionary in threats:
+				if (t.pos as Vector3).distance_squared_to(mid) < 200.0:
+					_pause[i] -= 2.0
+					break
+
+
+## Straight from where they are to `to`, which the caller has made their aim.
+func _set_off(i: int, to: Vector3) -> void:
+	var d := _pos[i] - to
+	d.y = 0.0
+	_hop[i] = d.length() if _fresh[i] == 0 else 0.0
+	_hop_dir[i] = d.normalized()
+	_across[i] = 0.0
+
+
+## Kinds of place this person might turn off for.
+func _wants(i: int) -> Array:
+	if _still[i] == 1:
+		return ["wall", "chai", "door", "sea"]
+	var roll := _rng.randf()
+	if roll < 0.42:
+		return ["door"]
+	if roll < 0.72:
+		return ["window", "stall", "chai"]
+	if roll < 0.86:
+		return ["chai", "stall"]
+	return ["wall", "sea"] if _mate[i] < 0 else ["sea"]
+
+
+## A free place of one of `kinds` on this path; ahead (dir +-1) or either way
+## (0) within `reach` metres.
+func _find_spot(i: int, e: int, side: float, kinds: Array, s: float, dir: float, reach: float) -> Footways.Spot:
+	var list := Footways.spots(e, side)
+	if list.is_empty():
+		return null
+	var from := _rng.randi() % list.size()
+	for k in mini(list.size(), 40):
+		var sp: Footways.Spot = list[(from + k) % list.size()]
+		var ahead := (sp.s - s) * dir if dir != 0.0 else absf(sp.s - s)
+		if ahead > (1.0 if dir != 0.0 else -1.0) and ahead < reach and sp.users < (3 if sp.kind == "door" and _still[i] == 0 else 1) and sp.kind in kinds:
+			return sp
+	return null
+
+
+## Reached the place: get on with it.
+func _arrive(i: int) -> void:
+	var sp: Footways.Spot = _goal[i]
+	var rows: Dictionary = _acts[i % _acts.size()]
+	_job[i] = Job.DO
+	_act[i] = -1
+	var secs := Vector2(8, 20)
+	match sp.kind:
+		"door":
+			if _still[i] == 1:
+				_act[i] = rows["do_sweep"]           # their own shop front
+				secs = Vector2(25, 60)
+			else:
+				_job[i] = Job.IN
+				secs = Vector2(8, 40)
+		"window", "stall":
+			_act[i] = rows["do_browse"]
+		"chai":
+			_act[i] = rows["do_sip"]
+			secs = Vector2(18, 45)
+		"wall":
+			var habit: int = _stand[i]
+			var busy: bool = _styles[i % _styles.size()][5][habit] > 0       # on the phone, leaning on a stick
+			_act[i] = habit if busy else rows["do_squat" if i % 3 == 0 and _walk[i] % 2 == 0 else "do_wall"]
+			secs = Vector2(20, 70)
+		"sea":
+			secs = Vector2(20, 70)
+	_t[i] = _rng.randf_range(secs.x, secs.y) * (3.0 if _still[i] == 1 else 1.0)
+
+
+## Finished (or frightened off): back to the path, perhaps with shopping.
+func _done(i: int) -> void:
+	var sp: Footways.Spot = _goal[i]
+	if _job[i] == Job.IN:
+		_fresh[i] = 0
+		_pos[i] = sp.pos
+		_vel[i] = Vector3.ZERO
+		_yaw[i] = sp.yaw + PI
+		if _mate[i] >= 0:
+			_fresh[_mate[i]] = 1
+		var names: Array = _styles[i % _styles.size()][0]
+		var bag: int = maxi(names.find("shopping"), names.find("w_bag"))
+		if bag >= 0 and names[_walk[i]] not in ["headload", "saree_load"] and _rng.randf() < 0.45:
+			_dress(i, bag)
+			_carry(i, bag)
+	_leave(i)
+	_set_off(i, MapData.get_map().walk_pos(_e[i], _ws[i], _s[i], _side[i]))
+	_next[i] = _rng.randf_range(3.0, 12.0) if _still[i] == 1 else _rng.randf_range(15.0, 70.0)
+
+
+## Give up whatever place they had or were heading for.
+func _leave(i: int) -> void:
+	if _goal[i] != null:
+		_goal[i].users = maxi(0, _goal[i].users - 1)
+	_goal[i] = null
+	_job[i] = Job.WALK
+	_act[i] = -1
+
+
+## Drop everything and get back to the path, now.
+func _abandon(i: int) -> void:
+	if _job[i] == Job.IN or _e[i] < 0:
+		return
+	var off := _job[i] != Job.WALK
+	_leave(i)
+	if off:
+		_set_off(i, MapData.get_map().walk_pos(_e[i], _ws[i], _s[i], _side[i]))
+
+
+## People near enough to see give each other space as they pass.
+func _make_room() -> void:
+	var who := PackedInt32Array()
+	for i in count:
+		_shove[i] = Vector3.ZERO
+		if _xfs[i].origin.y > -10.0 and _pos[i].distance_squared_to(focus) < 1600.0:
+			who.append(i)
+	for a in who.size():
+		var i := who[a]
+		var p := _pos[i]
+		for b in range(a + 1, who.size()):
+			var j := who[b]
+			var dx := p.x - _pos[j].x
+			if dx > ELBOW or dx < -ELBOW:
+				continue
+			var dz := p.z - _pos[j].z
+			var d2 := dx * dx + dz * dz
+			if d2 > ELBOW * ELBOW or _lead[i] == j or _lead[j] == i:
+				continue
+			var d := maxf(sqrt(d2), 0.05)
+			var push := Vector3(dx, 0, dz) / d * (1.0 - d / ELBOW) * 3.2
+			# meeting head on, both bear left
+			_shove[i] += push + Vector3(_vel[i].z, 0, -_vel[i].x) * (0.5 * (1.0 - d / ELBOW))
+			_shove[j] += -push + Vector3(_vel[j].z, 0, -_vel[j].x) * (0.5 * (1.0 - d / ELBOW))
 
 
 ## People coming the other way pass on the other half of the footpath instead
 ## of walking through each other.
 func _keep_left(i: int) -> void:
-	if _speed[i] != 0.0:
+	if use_map and _mate[i] >= 0:
+		_side[i] = -0.35          # leaves room for two abreast
+	elif _speed[i] != 0.0:
 		_side[i] = absf(_side[i]) * signf(_speed[i]) * _ws[i]
 
 
@@ -549,13 +905,15 @@ func _turn(i: int, delta: float) -> float:
 ## when the body is still catching up round a corner.
 func _going(i: int, dt: float) -> float:
 	var sp := absf(_speed[i])
+	if _react_t[i] > 0.0 and _panic[i] <= 0.0:
+		return 0.0
 	if _panic[i] > 0.0:
 		_pause[i] = maxf(_pause[i], 8.0)
 		return maxf(sp * 1.4, _styles[i % _styles.size()][4]) if sp > 0.0 else 0.0
 	if sp > 0.0:
 		var before := _pause[i]
 		if before > 0.0:
-			_pause[i] = before - dt
+			_pause[i] = before - dt if _hop[i] <= 0.0 else before     # not in the road
 			if _pause[i] <= 0.0:
 				_pause[i] = -_rng.randf_range(4.0, 11.0)
 		else:
@@ -570,6 +928,22 @@ func _going(i: int, dt: float) -> float:
 ## Walks beside their friend, a hand's width apart, whatever the friend does.
 func _follow(i: int, dt: float) -> void:
 	var l := _lead[i]
+	if use_map:
+		_calm[i] = maxf(0.0, _calm[i] - dt)
+		_react_t[i] = maxf(0.0, _react_t[i] - dt)
+		_act[i] = -1
+		if _act[l] >= 0:             # the same thing, in their own body's rows
+			_act[i] = _acts[i % _acts.size()].get(_styles[l % _styles.size()][0][_act[l]], -1)
+		if _job[l] == Job.IN:
+			# in after them
+			var way: Vector3 = _goal[l].pos - _pos[i]
+			way.y = 0.0
+			if _fresh[i] == 1 or way.length_squared() < 0.12 or way.length_squared() > 16.0:
+				_fresh[i] = 1
+				_hide(i)
+			else:
+				_step(i, _goal[l].pos, way.normalized(), 1.1, dt)
+			return
 	var y := _yaw[l]
 	var right := Vector3(cos(y), 0, -sin(y))
 	var fwd := Vector3(-sin(y), 0, -cos(y))
@@ -579,8 +953,17 @@ func _follow(i: int, dt: float) -> void:
 	_side[i] = _side[l]
 	_panic[i] = _panic[l]
 	var stopped := _vel[l].length_squared() < 0.04
-	var p := _pos[l] + (right * (0.68 if i % 2 == 0 else -0.68) + fwd * (0.0 if stopped else -0.12 + 0.05 * (i % 5)))
-	if stopped and _fresh[i] == 0 and _pos[i].distance_squared_to(_pos[l]) < 1.5:
+	# on the side away from the road
+	var hand := -_ws[l] * signf(_speed[l]) if use_map else (1.0 if i % 2 == 0 else -1.0)
+	var p := _pos[l] + (right * 0.68 * hand + fwd * (0.0 if stopped else -0.12 + 0.05 * (i % 5)))
+	if use_map and _job[l] == Job.DO:
+		# side by side at the counter, the wall or the railing
+		var sp: Footways.Spot = _goal[l]
+		fwd = Vector3(-sin(sp.yaw), 0, -cos(sp.yaw))
+		p = sp.pos + Vector3(-fwd.z, 0, fwd.x) * 0.72
+	elif use_map and not stopped and not is_equal_approx(Footways.lane(_e[l], _ws[l], _s[l], _side[l] + 0.68), _side[l] + 0.68):
+		p = _pos[l] - fwd * 0.75       # single file past a cart or a house that sticks out
+	elif stopped and _fresh[i] == 0 and _pos[i].distance_squared_to(_pos[l]) < 1.5:
 		p = _pos[i]        # stand still together, do not orbit as they turn
 	if _fresh[l] == 1 or _pos[i].distance_squared_to(p) > 64.0:
 		_fresh[i] = 1
@@ -590,6 +973,8 @@ func _follow(i: int, dt: float) -> void:
 ## Move the body towards where the path says, smoothly: velocity eases, the
 ## body turns at a human rate, and the step advances by ground covered.
 func _step(i: int, p: Vector3, fwd: Vector3, going: float, dt: float) -> void:
+	if use_map:
+		p.y = _ground(i, p.y)
 	if _fresh[i] == 1:
 		_fresh[i] = 0
 		_pos[i] = p
@@ -607,16 +992,21 @@ func _step(i: int, p: Vector3, fwd: Vector3, going: float, dt: float) -> void:
 	# step round Adi rather than through him
 	var gap := here - focus
 	gap.y = 0.0
-	var near := gap.length_squared()
-	if near < 1.0 and near > 0.001 and going > 0.0:
-		near = sqrt(near)
+	var near := gap.length()
+	if near < 1.0 and near > 0.03 and going > 0.0 and adi_on_foot:
 		want += (gap / near + Vector3(-fwd.z, 0, fwd.x) * 0.3) * (1.0 - near) * 3.5
+	_mind_adi(i, gap, near)
+	if going > 0.0:
+		want += _shove[i]
 	var top := maxf(going * 1.35, 1.3)
 	if _panic[i] > 0.0:
 		top = 4.2
 	want = want.limit_length(top)
 	if off > 1.4 and going > 0.0 and _lead[i] < 0:
-		_s[i] -= signf(_speed[i]) * going * dt     # the path waits
+		if _hop[i] > 0.0:                          # the path waits
+			_hop[i] += going * dt
+		else:
+			_s[i] -= signf(_speed[i]) * going * dt
 	var v := _vel[i].lerp(want, 1.0 - exp(-(9.0 if _panic[i] > 0.0 else 4.5) * dt))
 	var sp := v.length()
 	if want == Vector3.ZERO and sp < 0.06:
@@ -630,6 +1020,12 @@ func _step(i: int, p: Vector3, fwd: Vector3, going: float, dt: float) -> void:
 	if sp > 0.2:
 		var turn := angle_difference(yaw, atan2(-v.x, -v.z))
 		yaw += clampf(turn * minf(1.0, dt * 8.0), -5.0 * dt, 5.0 * dt)
+	elif _react_t[i] > 0.0:
+		var turn := angle_difference(yaw, atan2(gap.x, gap.z))
+		yaw += clampf(turn * minf(1.0, dt * 8.0), -4.0 * dt, 4.0 * dt)
+	elif _job[i] == Job.DO or (_lead[i] >= 0 and _job[_lead[i]] == Job.DO):
+		var turn := angle_difference(yaw, atan2(-fwd.x, -fwd.z))
+		yaw += clampf(turn * minf(1.0, dt * 6.0), -3.0 * dt, 3.0 * dt)
 	else:
 		# stopped with a friend: turn to face each other
 		var pal := _lead[i] if _lead[i] >= 0 else _mate[i]
@@ -647,9 +1043,14 @@ func _step(i: int, p: Vector3, fwd: Vector3, going: float, dt: float) -> void:
 		goal = run_row
 	elif sp < 0.15:
 		goal = _stand[i]
-		if (_lead[i] >= 0 or _mate[i] >= 0) and goal == st[0].find("idle"):
+		if _react_t[i] > 0.0:
+			goal = _react_row[i]
+		elif _act[i] >= 0:
+			goal = _act[i]
+		elif (_lead[i] >= 0 or _mate[i] >= 0) and goal == st[0].find("idle"):
 			goal = st[0].size() - (1 if _lead[i] >= 0 else 2)   # one listens, one talks
 	if goal != _to[i]:
+		_carry(i, goal)
 		if goal == _from[i]:
 			_from[i] = _to[i]
 			_to[i] = goal
@@ -664,7 +1065,56 @@ func _step(i: int, p: Vector3, fwd: Vector3, going: float, dt: float) -> void:
 	_xf(i, Transform3D(Basis(Vector3.UP, yaw), here))
 
 
+## Adi at `gap` metres away (they are at focus + gap): walked into, they step
+## back and let him know; standing about beside him, some say hello.
+func _mind_adi(i: int, gap: Vector3, near: float) -> void:
+	if near > 2.4 or _calm[i] > 0.0 or not adi_on_foot or _panic[i] > 0.0 or not use_map:
+		return
+	var rows: Dictionary = _acts[i % _acts.size()]
+	if near < 0.62 and _adi_v.dot(gap) > 1.0 * maxf(near, 0.05):
+		_vel[i] += gap / maxf(near, 0.05) * 1.8
+		_react_row[i] = rows["do_what"]
+		_react_t[i] = 2.6
+		_calm[i] = 9.0
+		jostled.emit(_pos[i])
+	elif _vel[i].length_squared() < 0.02 and _adi_v.length_squared() < 0.3 and _act[i] < 0:
+		_calm[i] = _rng.randf_range(12.0, 40.0)
+		_react_t[i] = _rng.randf_range(2.5, 5.0)
+		_react_row[i] = _stand[i]
+		if _rng.randf() < 0.35 and i % 2 == 0:
+			_react_row[i] = rows["do_wave"]
+			greeted.emit(_pos[i])
+
+
+## Someone points a gun along `dir` from `from`: those in front of it run.
+func scare(from: Vector3, dir: Vector3, reach := 14.0) -> int:
+	var n := 0
+	for i in near(from, reach):
+		var d := _xfs[i].origin - from
+		d.y = 0.0
+		if d.dot(dir) > 0.6 * d.length() and _panic[i] < 1.0:
+			_run_from(i, d, 5.0)
+			n += 1
+	return n
+
+
+## Away from a danger at -rel, along the path if that leads away.
+func _run_from(i: int, rel: Vector3, secs: float) -> void:
+	_panic[i] = maxf(_panic[i], secs)
+	if _speed[i] == 0.0:
+		_speed[i] = _new_speed(i)
+	if not use_map or _e[i] < 0:
+		return
+	_abandon(i)
+	var f2: Vector2 = MapData.get_map().edge_frame(_e[i], _s[i])[1]
+	if Vector3(f2.x, 0, f2.y).dot(rel) * _speed[i] < 0.0:
+		_speed[i] = -_speed[i]
+
+
 func update_crowd(delta: float, new_focus: Vector3) -> void:
+	var moved := new_focus - focus
+	_jumped = moved.length_squared() > 1600.0
+	_adi_v = moved / maxf(delta, 0.001) if not _jumped else Vector3.ZERO
 	focus = new_focus
 	_tick += 1
 	if use_map:
@@ -775,14 +1225,7 @@ func panic_from(pos: Vector3, radius: float) -> int:
 		if d > radius or p.y < -10.0:
 			continue
 		n += 1
-		_panic[i] = maxf(_panic[i], 6.0)
-		# run the way they were going if that's away from the shot, else turn
-		var f2: Vector2 = MapData.get_map().edge_frame(_e[i], _s[i])[1] if use_map and _e[i] >= 0 else Vector2.ZERO
-		var fwd := Vector3(f2.x, 0, f2.y) * signf(_speed[i] if _speed[i] != 0.0 else 1.0)
-		if use_map and fwd.dot(rel) < 0.0:
-			_speed[i] = -_speed[i]
-		if _speed[i] == 0.0:
-			_speed[i] = _new_speed(i)
+		_run_from(i, rel, 6.0)
 		_dodge[i] += rel.normalized() * minf(2.5, 30.0 / maxf(d, 3.0)) if d > 0.01 else Vector3.ZERO
 	return n
 

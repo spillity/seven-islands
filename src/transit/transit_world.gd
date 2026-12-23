@@ -562,3 +562,4 @@ func _build_stop(i: int) -> void:
 	node.add_child(nums)
 	for x: float in [-2.0, 2.0]:
 		_solid(Transform3D(bas, p - face * 0.3 + bas * Vector3(x, 1.3, -0.55)), Vector3(0.1, 2.6, 0.1))
+		Footways.note(["post", p - face * 0.3 + bas * Vector3(x, 0, -0.55)])

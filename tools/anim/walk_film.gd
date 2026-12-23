@@ -5,7 +5,8 @@ extends SceneTree
 ##     -s res://tools/anim/walk_film.gd -- --out=/tmp/film --shot=lineup [--secs=6]
 ## Shots: lineup (named styles side by side), crowd (the real Crowd walking a
 ## block), street (Adi walking down a real street among the crowd and the smart
-## NPCs), corner (a fixed camera on a street corner), adi (Adi standing, walking, running, turning and stopping).
+## NPCs), corner (a fixed camera on a street corner),
+## shops, shops2 (a fixed camera across from, and beside, the busiest shop fronts nearby), adi (Adi standing, walking, running, turning and stopping).
 
 const FPS := 30
 var _out := "/tmp/film"
@@ -46,7 +47,7 @@ func _build() -> void:
 	var cfg := Cfg.new()
 	_root.add_child(cfg)
 	Lighting.golden_hour(_root, cfg)
-	if _shot in ["street", "corner"]:
+	if _shot in ["street", "corner", "shops", "shops2"]:
 		_street()
 		return
 	var o := Vector3(500, 0, 500) if _shot == "crowd" else Vector3.ZERO
@@ -121,15 +122,21 @@ func _street() -> void:
 			var n := CityCell.generate(b, 71995)
 			n.position = CityCell.origin(b)
 			_root.add_child(n)
+			Footways._cells[b] = true
+			Footways._queue.append_array(n.get_meta("errands"))
 	_crowd = Crowd.new()
 	_root.add_child(_crowd)
 	_crowd.setup(150, 777, at, true, 6)
+	for n in 60:
+		Footways.prepare(at, 40)
 	# a busy evening: bring half the crowd onto this street
 	for i in range(0, 150, 3 if _shot == "corner" else 5):
 		_crowd._e[i] = _edge
 		_crowd._ws[i] = 1.0 if i % 6 < 4 else -1.0
 		_crowd._s[i] = 5.0 + fposmod(i * 13.7, 62.0)
 		_crowd._keep_left(i)
+	for n in 900:                      # half a minute for them to get busy
+		_crowd.update_crowd(1.0 / FPS, at)
 	_crowd.set_meta("focus", at)
 	_npcs = NpcManager.new()
 	_root.add_child(_npcs)
@@ -142,6 +149,25 @@ func _street() -> void:
 		var from := map.walk_pos(_edge, 1.0, 30.0, 1.1)
 		_cam.position = from + Vector3(0, 1.8, 0)
 		_cam.look_at(map.walk_pos(_edge, 1.0, 48.0, -0.7) + Vector3(0, 0.6, 0))
+		return
+	if _shot.begins_with("shops"):
+		var best := 0
+		var mid := 20.0
+		var sd := 1.0
+		for side: float in [-1.0, 1.0]:
+			for s in range(20, int(map.edge_length(_edge)) - 20, 4):
+				var busy := 0
+				for i in 150:
+					if _crowd._e[i] == _edge and _crowd._ws[i] == side and absf(_crowd._s[i] - s) < 9.0:
+						busy += 3 if _crowd._job[i] == Crowd.Job.DO else 1
+				if busy > best:
+					best = busy
+					mid = s
+					sd = side
+		var eye := map.walk_pos(_edge, -sd, mid - 3.0, -0.9) if _shot == "shops" else map.walk_pos(_edge, sd, mid - 9.0, -3.4)
+		_cam.position = eye + Vector3(0, 1.9, 0)
+		_cam.look_at(map.walk_pos(_edge, sd, mid + (1.0 if _shot == "shops" else 2.0), 0.4) + Vector3(0, 0.9, 0))
+		_cam.fov = 34 if _shot == "shops" else 40
 		return
 	var body := StaticBody3D.new()
 	var cs := CollisionShape3D.new()

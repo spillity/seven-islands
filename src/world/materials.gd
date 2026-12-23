@@ -10,6 +10,7 @@ static var _glow: StandardMaterial3D
 static var _actor: ShaderMaterial
 static var _signs: ShaderMaterial
 static var _people: ShaderMaterial
+static var _shops: ShaderMaterial
 
 
 static func atlas() -> Texture2D:
@@ -48,6 +49,19 @@ static func signs() -> ShaderMaterial:
 		_signs.set_shader_parameter("max_lod", 3.0)
 		_signs.resource_name = "shop_signs"
 	return _signs
+
+
+## Open shop fronts by trade: art/shop_atlas.png (see ShopTiles).
+static func shops() -> ShaderMaterial:
+	if _shops == null:
+		_shops = ShaderMaterial.new()
+		_shops.shader = load("res://src/art/shop.gdshader")
+		_shops.set_shader_parameter("atlas", load("res://art/shop_atlas.png"))
+		_shops.set_shader_parameter("grid", float(ShopTiles.GRID))
+		_shops.set_shader_parameter("texel_per_tile", 128.0)
+		_shops.set_shader_parameter("max_lod", 3.0)
+		_shops.resource_name = "shop_fronts"
+	return _shops
 
 
 static func actor() -> ShaderMaterial:

@@ -165,6 +165,9 @@ class Person:
         if scoop:
             fr = np.clip(np.cos(TH - math.pi), 0, 1)
             keep = np.minimum(keep, top - scoop * fr[None] ** 2 - .020 - ys[:, None])
+        if getattr(self, "slit_y", None):                                                            # open side seams
+            side = np.abs(np.abs(TH - math.pi) - math.pi / 2)
+            keep = np.minimum(keep, side[None] * .2 - (.030 * np.clip((self.slit_y - ys) / .25, 0, 1) - .001)[:, None])
         self.P, self.ys = P, ys
         self.cover = None if hem > hd[B.HIPS][1] else hem
         self.emit_loft(mat, P, col, sh, W, keep=keep)
@@ -458,7 +461,7 @@ class Person:
 
     def masks(self):
         from PIL import Image
-        im = np.asarray(Image.open(os.path.join(B.ROOT, "art/people/skin_masks.png")).convert("RGBA"), float) / 255
+        im = np.asarray(Image.open(os.path.join(B.ROOT, "tools/art/people/skin_masks.png")).convert("RGBA"), float) / 255
         h, w = im.shape[:2]
         u = self.b.uv
         x = np.clip((u[:, 0] * w).astype(int), 0, w - 1); y = np.clip(((1 - u[:, 1]) * h).astype(int), 0, h - 1)
@@ -473,7 +476,7 @@ class Person:
         lips = np.where(self.lipm > .45)[0]
         self.lip = b.v[lips] if len(lips) else None
         lipc = np.asarray(s.get("lip", c8(150, 78, 62)))
-        k = np.clip(self.lipm * 1.4, 0, 1)[:, None] * .75
+        k = np.clip((self.lipm - s.get("lip_edge", 0)) * 1.4, 0, 1)[:, None] * .75
         c = c * (1 - k) + lipc * k
         cav = np.clip(m[:, 3:4] * 2, .92, 1.05)
         c = np.where(head[:, None], c * cav, c)
@@ -481,7 +484,11 @@ class Person:
         bw = np.clip(m[:, 1:2] * 1.5, 0, 1) * head[:, None] * .45 * min(1, s.get("brow", 1.0))
         c = c * (1 - bw) + np.asarray(s.get("hair", (.045, .035, .033))) * bw
         # stubble shadow, blush, darker sockets and eyeliner
-        st = (m[:, 2:3] * head[:, None]) * s.get("stubble", .0)
+        st = m[:, 2] * head
+        near = cKDTree(b.v).query(b.v, 24, distance_upper_bound=.016)[1]
+        for _ in range(3):                                   # it thins out towards the cheeks
+            st = np.append(st, 0)[near].mean(1)
+        st = st[:, None] * s.get("stubble", .0)
         c = c * (1 - st * .45) + np.array([.22, .16, .14]) * st * .45
         eye = [e.mean(0) for e in b.eyes]
         self.eye = eye
@@ -569,7 +576,7 @@ class Person:
         hv = b.v[b.dom == B.HEAD]
         top = hv[:, 1].max(); ey = self.eye_y; zf, zb = hv[:, 2].min(), hv[:, 2].max()
         zc = (zf + zb) / 2
-        female = style in ("braid", "bun", "pony")
+        female = style in ("braid", "bun", "pony", "loose", "bob")
         v = b.v
         fz = (zc - v[:, 2]) / ((zb - zf) / 2)                     # 1 forehead .. -1 back
         ax = np.abs(v[:, 0]) / .078
@@ -586,9 +593,13 @@ class Person:
         if not female:
             burn = np.exp(-((fz - .16) / .10) ** 2) * (ax > .72)
             line = line - .034 * burn
+        if style == "fringe":                                     # bald on top, hair round the back and sides
+            line = np.where(fz > .30, 9.0, line)
         ear = (np.abs(v[:, 0]) > .0735) & (np.abs(fz + .02) < .32) & (v[:, 1] < ey + .018)
         f = np.where(head, v[:, 1] - line, -1.0)
         f = np.where(ear, -.01, f)
+        if style == "fringe":
+            f = np.minimum(f, ey + .050 + .012 * np.clip(-fz, 0, 1) - v[:, 1])
         nrm = b.n
         if self.lod == "_hd":
             near = f[b.t].max(1) > -.012
@@ -612,7 +623,7 @@ class Person:
         pp, (nn, cc2), t = B.clip(p, [nrm, cc], ht, f)
         nn = smooth_normals(pp, t)
         self.add("hair", pp, t, pp[:, :2] / .2, cc2, B.HEAD, nn)
-        if style in ("bald", "crowd"):
+        if style in ("bald", "crowd", "fringe"):
             return
         rng = np.random.default_rng(self.seed + 70)
         tree = cKDTree(p[f > 0]); pf, nf = p[f > 0], nrm[f > 0]
@@ -751,6 +762,7 @@ class Person:
                 rq, rc = np.linalg.norm((q - a)[[0, 2]]), np.linalg.norm((c[i] - a)[[0, 2]])
                 if rc < rq + off or i < pull:
                     c[i] = a + (c[i] - a) * ((rq + off) / max(rc, .01)) if c[i][1] < self.hd[B.LUA][1] else V(c[i][0], max(c[i][1], q[1] + off), c[i][2])
+            c = gaussian_filter(c, (1.4, 0), mode="nearest")          # no kinks from thread to thread
         return c
 
     def sling(self, col, side=1, drop=.0, bag=(.34, .26, .10), back=.03):

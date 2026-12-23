@@ -38,8 +38,7 @@ func _build(body: String, styles: Array, yaw: float) -> void:
 	for r in styles.size():
 		var st: String = styles[r]
 		var prop: String = Gait.idle(st).prop if Gait.IDLES.has(st) else Gait.style(st).prop
-		var o := Humanoid.outfit(Humanoid.SKINS[0], Humanoid.TOPS[r % 8], Humanoid.BOTTOMS[r % 2], {"body": body, "prop": prop,
-			"face": "face_f" if body.begins_with("female") else "face_m", "kurta": body.begins_with("female"), "bun": body.begins_with("female")})
+		var o := Humanoid.outfit(Humanoid.SKINS[0], Humanoid.TOPS[r % 8], Humanoid.BOTTOMS[r % 2], {"body": body, "prop": prop})
 		if st.begins_with("adi"):
 			o = Humanoid.adi_outfit()
 		var heads := Humanoid.rest_heads(body)

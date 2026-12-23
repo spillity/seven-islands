@@ -58,7 +58,7 @@ func setup(variant: int, seed_value: int) -> void:
 func _dress(variant: int) -> void:
 	if body != null:
 		body.free()
-	body = Humanoid.create(variant)
+	body = Humanoid.create(variant, Humanoid.recoloured(variant, _rng))
 	add_child(body)
 	walk_speed = body.walk_pace() * _rng.randf_range(0.9, 1.1)
 	_habit = body.idle_style

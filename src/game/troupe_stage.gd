@@ -54,17 +54,15 @@ func gather(kind_: String, home: Transform3D, who: Array) -> void:
 func _dressed(who: String, i: int) -> Humanoid:
 	var o := {}
 	var skin: Color = [SceneCast.S2, SceneCast.S1, SceneCast.S4, SceneCast.S3][i % 4]
-	var build: String = ["male", "male_strong", "male_thin"][i % 3]
 	if who.begins_with("Drummer"):
 		var white := Color(0.95, 0.92, 0.84)
-		o = Humanoid.outfit(skin, white, white, {"body": build, "kurta": true, "hem": 0.5, "scarf": true, "beard": 0.3 * (i % 3)})
+		o = Humanoid.outfit(skin, white, white, {"look": ["bhau", "male_thin.tiffin", "male_heavy.trader"][i % 3]})
 		o["cols"][5] = Color(0.95, 0.52, 0.12)
 	elif who.begins_with("Washer"):
 		o = Humanoid.outfit(skin, Color(0.90, 0.89, 0.85), [Color(0.52, 0.22, 0.20), Color(0.24, 0.42, 0.34)][i % 2],
-			{"body": build, "sleeves": "none", "bottom_tile": "plaid", "kurta": true, "hem": 0.5, "face": "face_mo"})
+			{"look": ["male_thin.porter", "dhobi", "male_heavy.shopkeeper"][i % 3]})
 	else:
 		return SceneCast.create(who)
-	o["detail"] = "full"
 	return Humanoid.create(0, o)
 
 

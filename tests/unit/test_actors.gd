@@ -32,7 +32,7 @@ func test_npc_manager_keeps_npcs_near_player():
 		assert_lt(n.global_position.distance_to(Vector3(680, 0, 500)), NpcManager.RADIUS + 15.0)
 
 
-func test_crowd_is_one_multimesh():
+func test_the_whole_crowd_is_drawn_once():
 	var c := Crowd.new()
 	add_child_autofree(c)
 	c.setup(150, 1, Vector3(500, 0, 500))

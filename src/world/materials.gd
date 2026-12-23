@@ -76,13 +76,22 @@ static func actor() -> ShaderMaterial:
 	return _actor
 
 
-## Modelled people (PeopleMesh): skin masks, wrap-lit skin, wet eyes, hair
-## sheen, cloth weave from the city atlas. See src/art/people.gdshader.
+## The painted people (PeopleLooks). See src/art/people.gdshader.
 static func people() -> ShaderMaterial:
 	if _people == null:
-		_people = _make("res://src/art/people.gdshader", "people")
-		_people.set_shader_parameter("skin_masks", load("res://art/people/skin_masks.png"))
+		_people = ShaderMaterial.new()
+		_people.shader = load("res://src/art/people.gdshader")
+		_people.resource_name = "people"
+		paint(_people)
 	return _people
+
+
+## The weaves and brush strokes every people shader needs.
+static func paint(m: ShaderMaterial) -> void:
+	m.set_shader_parameter("cloth_tex", load("res://art/lane/cloth.png"))
+	m.set_shader_parameter("denim_tex", load("res://art/lane/denim.png"))
+	m.set_shader_parameter("plaid_tex", load("res://art/lane/plaid.png"))
+	m.set_shader_parameter("strokes", load("res://art/lane/strokes.png"))
 
 
 static func glow() -> StandardMaterial3D:

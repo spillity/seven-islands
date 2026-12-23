@@ -2,7 +2,7 @@
 """Skin masks for the modelled people, painted in MakeHuman's own UV layout.
 
 Every body type shares the MakeHuman base topology and UVs, so one texture
-serves all of them: art/people/skin_masks.png (1024 px, RGBA)
+serves all of them: tools/art/people/skin_masks.png (1024 px, RGBA)
     R  lips             (from the CC0 lip-volume targets, so it hugs the real lips)
     G  eyebrows         (an arched band above each eye, thinner at the tail)
     B  beard / stubble  (upper lip, chin, jaw and cheeks below the cheekbone)
@@ -170,7 +170,7 @@ def main():
     g = g.filter(ImageFilter.GaussianBlur(0.8))
     b = b.filter(ImageFilter.GaussianBlur(2.0))
     a = a.filter(ImageFilter.GaussianBlur(1.5))
-    out = os.path.join(root, "art", "people", "skin_masks.png")
+    out = os.path.join(root, "tools", "art", "people", "skin_masks.png")
     Image.merge("RGBA", (r, g, b, a)).save(out)
     print("wrote", out)
 

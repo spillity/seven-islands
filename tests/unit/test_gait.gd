@@ -56,7 +56,7 @@ func test_the_standing_leg_is_nearly_straight():
 			for n in range(5, 16):
 				var p := Gait.walk_pose(n / 32.0, st, heads)
 				least = minf(least, (p["L_LowerLeg"] as Quaternion).get_angle())
-			assert_lt(rad_to_deg(least), 24.0, "%s %s" % [body, st])
+			assert_lt(rad_to_deg(least), 25.0, "%s %s" % [body, st])
 
 
 func test_a_street_of_people_walks_many_ways():

@@ -194,28 +194,43 @@ marked one-line hooks in `game_world.gd` (search for "transit").
 ## Graphics tiers and the realism pass (Dec 2026)
 
 `Config.tier` is `"pc"` on desktop and `"mobile"` on phones (`--tier=mobile`
-previews the phone tier on PC). It picks people detail in `PeopleMesh`:
+previews the phone tier on PC).
 
-| Who | PC | Phone |
+### People (rebuilt Dec 23 2026)
+
+Everybody is a painted **look**: one mesh per kind of person, body and clothes
+together. `tools/art/people/looks.py` lists them all: 45 street looks named
+`<body>.<outfit>` after `Wardrobe.OUTFITS`, and 36 story people.
+
+| Mesh in `art/people/` | Triangles | Who gets it |
 | --- | --- | --- |
-| Adi, friend, mission givers (`full`) | `_hd`, MakeHuman's full 26.7k-triangle body, 3 hair shells | `""`, 5.2k body |
-| Street NPCs (`lite`) | `""` | `_lite` |
-| Moving crowd | `""` with skin masks | `_crowd` |
-| Baked balcony and stall people | `_crowd` | `_crowd` |
+| `<look>.res` | 15k street, 20k story, with 3 lighter levels | `Humanoid` (phones start lower, `lod_bias`) |
+| `<look>_mid.res` | 4.2k | crowd within `Crowd.NEAR_M` on PC |
+| `<look>_far.res` | 620 | the rest of the crowd, phones, `StreetPeople` baked in cells |
 
-Android exports leave the `_hd` files out (`export_presets.cfg`).
+- **Colours** are not in the mesh. Every vertex has a slot (skin, top, bottom,
+  hair, shoes, accent) that the shader dyes: instance uniforms `dye_*` for a
+  `Humanoid` (`PeopleLooks.dye`), eight shades per slot for the crowd. One mesh
+  serves every colour and nothing is built during play.
+- `src/art/people.gdshaderinc` is the paint for both: weaves, brush strokes,
+  soft light on skin, sheen on hair. It draws the eyes itself from the UV.
+- An outfit names its look in `"look"`; `SceneCast` sets the story ones from
+  `PeopleLooks.STORY`. Without it the body type picks a plain look.
+- All looks of a body must have the same joints, because walks, seats and the
+  crowd's pose textures are made per body (tested in `test_realism.gd`).
+- **Tools:** `dress.py` (accessories, skin, face), `tailor.py` (shirts, kurtas
+  and trousers cut as one solid with the arms held out, so shoulders are
+  continuous cloth), `barber.py` (hair, beards, caps grown off the skull),
+  `levels.py` (light copies: hidden triangles go first, then simplification).
+  Look at people with `looks_show.gd`, also posed: `--states=ride,sit,w:easy`.
+- Rebuild (needs a MakeHuman checkout, numpy, scipy, scikit-image, bpy and
+  fast-simplification, all free): `looks.py`, then `bake_looks.gd`, then the
+  cells (`tools/bake_blocks.gd -- --cells`), which hold balcony people.
+- Never store the near mesh with `ARRAY_FLAG_COMPRESS_ATTRIBUTES`: a skeleton
+  can't move compressed vertices on Compatibility.
 
-- **Skin:** every body carries MakeHuman UVs into one shared mask texture,
-  `art/people/skin_masks.png` (lips, brows, stubble, cavities, palms), made by
-  `tools/art/people/face_masks.py`. `src/art/people.gdshader` does wrap-lit
-  skin with a warm terminator (cheap subsurface fake on every renderer), wet
-  eyes, hair sheen and cloth weave. CUSTOM0 = MH UV + kind, CUSTOM1 = hair
-  colour + beard.
-- **Faces:** each body type gets its own CC0 detail targets (`FACES` in
-  `mh_shape.py`), so the eight bodies are eight faces.
-- **Clothes** drape over a smoothed copy of the body (`smooth` per vertex).
-- **Hair** grows from the scalp triangles of the body itself (`_emit_scalp`);
-  long cuts add the MakeHuman hair helper below.
+### Vehicles and streets
+
 - **Vehicles:** `vehicle.gdshader` adds a clear coat with a sharp reflection of
   the sky and a city skyline (`env_reflect.gdshaderinc`, analytic, works on
   Compatibility), chrome, and model-space wear (grime, dust, streaks, chips,

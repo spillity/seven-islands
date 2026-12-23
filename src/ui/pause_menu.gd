@@ -13,12 +13,22 @@ const KEYS := [
 	["Q", "Take out or put away a gun"], ["Mouse buttons", "Right aims, left fires or punches"],
 	["F7", "Street language"], ["F8", "Blood on or off"],
 ]
+## The real recordings (art/audio/real/CREDITS.md has titles and links).
+const CREDITS := [
+	["Mumbai recorded by", ""], ["Jean-Francois Cavro", "market, public domain"],
+	["Francois-Emmanuel Fodere", "Dadar station, CC BY-SA 3.0"], ["pminuss", "horns, CC BY-SA 3.0"],
+	["The_Sound_Side", "rooftops and crows, CC BY 4.0"], ["dropctuned", "Marine Drive, CC0"],
+	["chhavi", "local train, CC BY 4.0"], ["loganbking", "Ganpati drums, CC BY 3.0"],
+	["kalhan", "auto rickshaw, CC BY 4.0"], ["", "Links: art/audio/real/CREDITS.md"],
+	["Map", "OpenStreetMap contributors, ODbL"],
+]
 
 signal quit_chosen
 signal quality_changed
 
 var cfg: Node
 var _sel := 0
+var _credits := false
 var _font: Font
 
 
@@ -34,6 +44,7 @@ func _ready() -> void:
 
 func open() -> void:
 	_sel = 0
+	_credits = false
 	visible = true
 	get_tree().paused = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -48,7 +59,8 @@ func close() -> void:
 
 func items() -> Array[String]:
 	return ["Resume", "Graphics: " + str(cfg.quality).capitalize(),
-		"Full screen: " + ("On" if cfg.fullscreen else "Off"), "Save and quit"]
+		"Full screen: " + ("On" if cfg.fullscreen else "Off"), "Save and quit",
+		"Controls" if _credits else "Credits"]
 
 
 func choose(i: int) -> void:
@@ -67,6 +79,8 @@ func choose(i: int) -> void:
 		3:
 			get_tree().paused = false
 			quit_chosen.emit()
+		4:
+			_credits = not _credits
 	queue_redraw()
 
 
@@ -127,10 +141,11 @@ func _draw() -> void:
 		draw_rect(Rect2(r.position, Vector2((8 if i == _sel else 4) * u, r.size.y)), TEAL)
 		_text(r.position + Vector2(22, 35) * u, list[i], int(24 * u), CREAM if i == _sel else Color(CREAM, 0.75))
 	var x := s.x * 0.5 - 60 * u
-	for i in KEYS.size():
+	var rows: Array = CREDITS if _credits else KEYS
+	for i in rows.size():
 		var y := mid + (-190 + i * 32) * u
-		_text(Vector2(x, y), KEYS[i][0], int(18 * u), Color(0.55, 0.85, 0.8))
-		_text(Vector2(x + 160 * u, y), KEYS[i][1], int(18 * u), CREAM)
+		_text(Vector2(x, y), rows[i][0], int(18 * u), Color(0.55, 0.85, 0.8))
+		_text(Vector2(x + (250 if _credits else 160) * u, y), rows[i][1], int(18 * u), CREAM)
 
 
 func _text(p: Vector2, t: String, size: int, col: Color) -> void:

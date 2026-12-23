@@ -83,3 +83,24 @@ func test_vehicle_gets_engine_players():
 	var au: VehicleAudio = v.audio
 	assert_not_null(au._idle)
 	assert_not_null(au._drive)
+
+
+func test_real_recordings_replace_generated_ones_and_are_credited():
+	var a := _audio()
+	var credits := FileAccess.get_file_as_string("res://art/audio/real/CREDITS.md")
+	var names := 0
+	for f in ResourceLoader.list_directory("res://art/audio/real"):
+		if f.ends_with(".ogg"):
+			names += 1
+			var id := f.get_basename()
+			assert_true(a.stream(id).resource_path.begins_with("res://art/audio/real/"), id)
+			assert_true(id in credits, id + " has a credit")
+	assert_gt(names, 10)
+
+
+func test_spoken_hindi_belongs_to_lines_the_story_has():
+	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/audio/spoken.json"))
+	assert_gt(d.size(), 800)
+	for k in d:
+		assert_eq(k, _audio().voice_key(d[k][0], d[k][1]), str(d[k][1]))
+		assert_true(ResourceLoader.exists("res://art/audio/voice/%s.ogg" % k), "voiced: " + str(d[k][1]))

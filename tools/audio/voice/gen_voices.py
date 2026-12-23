@@ -3,7 +3,9 @@
 Story lines: scans src/ for ["Speaker", "text"] pairs (talk and cutscene
 steps) and quoted choice texts ("text": "\"...\""), which Adi says. Each
 line becomes art/audio/voice/<key>.ogg, key = md5("Speaker|text")[:12], the
-same key VoiceBank computes in game. Lines with format codes (%d) are
+same key VoiceBank computes in game. The words
+spoken come from data/audio/spoken.json when it has the line (Bombay Hindi);
+the English text stays as the subtitle. Lines with format codes (%d) are
 skipped: VoiceBank plays a short bark for those instead.
 Barks: tools/audio/voice/barks.py -> art/audio/barks/<cat>_<i>_<voice>.ogg
 plus data/audio/barks.json (text, level, file list) for the game.
@@ -74,6 +76,19 @@ ALIAS = {"Havaldar": "cop_m1", "Constable": "cop_m1", "Rikshawala": "driver_m1",
 SKIP_SPEAKERS = {"Hips", "June", "DHA", "DHA!"}
 
 
+SPOKEN = os.path.join(ROOT, "data", "audio", "spoken.json")
+
+
+def spoken_lines():
+    """key -> what the actor says. The subtitle stays as written in src/;
+    this is the same line in spoken Bombay Hindi, all in Devanagari so that
+    English words come out in an Indian accent too."""
+    if not os.path.exists(SPOKEN):
+        return {}
+    with open(SPOKEN, encoding="utf-8") as f:
+        return {k: v[2] for k, v in json.load(f).items()}
+
+
 def cast_for(speaker):
     if speaker in CAST:
         return CAST[speaker]
@@ -100,7 +115,7 @@ def scan_story():
     lines = {}
     for dp, _, files in os.walk(os.path.join(ROOT, "src")):
         for f in files:
-            if not f.endswith(".gd"):
+            if not f.endswith(".gd") or f == "pause_menu.gd":
                 continue
             src = open(os.path.join(dp, f), encoding="utf-8").read()
             for m in PAIR.finditer(src):
@@ -243,24 +258,35 @@ def main():
     os.makedirs(VOICE_DIR, exist_ok=True)
     os.makedirs(BARK_DIR, exist_ok=True)
     story = scan_story()
-    print("story lines:", len(story))
+    spoken = spoken_lines()
+    # --shard=0/4 renders every fourth line, to run several at once
+    shard, shards = [int(x) for x in next((a[8:] for a in sys.argv if a.startswith("--shard=")), "0/1").split("/")]
+    print("story lines:", len(story), "spoken in Hindi:", len(spoken))
     index = {}
     for i, (k, (who, text)) in enumerate(sorted(story.items())):
         out = os.path.join(VOICE_DIR, k + ".ogg")
         index[k] = [who, text]
-        if os.path.exists(out) and not force:
+        if (os.path.exists(out) and not force) or i % shards != shard:
             continue
         voice = cast_for(who)
-        r = synth(text, voice)
+        r = synth(spoken.get(k, text), voice)
         if r is None:
             continue
         finish(r[0], r[1], voice, out, text.startswith("(") and text.endswith(")"))
         if i % 25 == 0:
             print(" ", i, who, text[:50])
+    if shards > 1:
+        return
     # drop voice files whose line no longer exists in the story
     for f in os.listdir(VOICE_DIR):
         if f.endswith(".ogg") and f[:-4] not in story:
             os.unlink(os.path.join(VOICE_DIR, f))
+    os.makedirs(os.path.join(ROOT, "data", "audio"), exist_ok=True)
+    with open(os.path.join(ROOT, "data", "audio", "voice_lines.json"), "w", encoding="utf-8") as f:
+        json.dump(index, f, ensure_ascii=False, indent=1, sort_keys=True)
+    # the street lines come from gen_vox.py now; --barks makes Kokoro ones instead
+    if "--barks" not in sys.argv:
+        return
     barks = {}
     for cat, (group, items) in BARKS.items():
         entries = []
@@ -278,11 +304,8 @@ def main():
             entries.append({"text": text, "level": level, "files": files})
         barks[cat] = entries
         print("barks", cat, len(entries))
-    os.makedirs(os.path.join(ROOT, "data", "audio"), exist_ok=True)
     with open(os.path.join(ROOT, "data", "audio", "barks.json"), "w", encoding="utf-8") as f:
         json.dump(barks, f, ensure_ascii=False, indent=1)
-    with open(os.path.join(ROOT, "data", "audio", "voice_lines.json"), "w", encoding="utf-8") as f:
-        json.dump(index, f, ensure_ascii=False, indent=1, sort_keys=True)
 
 
 if __name__ == "__main__":

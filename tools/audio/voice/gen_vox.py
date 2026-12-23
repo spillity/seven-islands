@@ -1,0 +1,177 @@
+"""Voices the game's Hindi lines with VoxCPM2 (Apache-2.0), slower but more
+natural than Kokoro in gen_voices.py. Files have the same names, so the game
+does not change; lines this script has not reached keep their Kokoro voice.
+
+Every character has one designed voice: DESIGN describes a person who does not
+exist, the model speaks a sample as them (tools/audio/voice/refs/), and every
+line is then spoken in that voice. No real person's voice is copied.
+
+  python3 tools/audio/voice/gen_vox.py --refs            make missing samples
+  python3 tools/audio/voice/gen_vox.py --barks           street lines
+  python3 tools/audio/voice/gen_vox.py --story [NAME..]  story lines, all or by speaker
+
+Needs: pip install voxcpm soundfile, the openbmb/VoxCPM2 model folder in
+VOX_DIR (default ~/hf/vox), 8 GB of memory, ffmpeg. Stops and resumes: finished
+files are listed in refs/done.txt with the text they say.
+"""
+import hashlib, json, os, sys, time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import gen_voices as base  # noqa: E402
+
+REFS = os.path.join(HERE, "refs")
+DONE = os.path.join(REFS, "done.txt")
+VOX = os.environ.get("VOX_DIR", os.path.expanduser("~/hf/vox"))
+STEPS = 7
+ENGLISH = {"Captain", "Team Manager", "Kit Man", "Foreigner Aunty"}   # visitors keep Kokoro's English
+
+# name: (who they are, a line for the voice sample)
+DESIGN = {
+    "Adi": ("A young man of 21 from Mumbai, casual, warm, easy-going, natural conversational tone, slightly tired", "हाँ यार, आ रहा हूँ। ट्रैफिक में फँसा हूँ, दस मिनट दे मेरे को।"),
+    "Aai": ("A woman of 48, Marathi mother from Mumbai, firm but loving, natural speech at home", "तू सबको हाँ बोलता है। वही तो प्रॉब्लम है। चल, पहले खाना खा ले।"),
+    "Tanvi": ("A teenage girl of 17 from Mumbai, quick, cheeky, lively, natural", "अरे दादा, रुक ना! सूरज डूबने से पहले रील बनानी है, जल्दी चल!"),
+    "Juhi": ("A young woman of 20 from Mumbai, witty, energetic, slightly husky natural voice", "सुन ना, इमरजेंसी है। मतलब असली वाली नहीं, फिल्म वाली इमरजेंसी।"),
+    "Pandu-kaka": ("An old man of 70, Marathi tea seller, gentle, raspy, slow and kind", "बैठ बेटा, चाय पी ले। चालीस साल से ये टपरी चला रहा हूँ मैं।"),
+    "Bhau": ("A big man of 50, Marathi drum leader, deep, gruff, commanding voice", "पहली बार में कोणी नाही बजाया। बाएँ हाथ से धा, दाएँ से तिन।"),
+    "Pinto": ("A man of 45, smooth-talking Mumbai fixer, male voice, cheerful, oily, fast", "अरे बॉस, सिंपल सेटिंग है। इतनी सिंपल कि बोर हो जाएगा तू।"),
+    "Havaldar Shinde": ("A man of 55, Mumbai police constable, tired, dry, low male voice", "ए, गाड़ी साइड में लगा। लाइसेंस दिखा। ज़्यादा हीरो मत बन।"),
+    "Rhea": ("A young woman of 24, rich Bandra influencer, bright, excited, English-accented Hindi", "ओ माय गॉड गाइज़, ही इज़ डूइंग इट! सच में कर रहा है!"),
+    "Salim-chacha": ("An old man of 68, Mumbai taxi driver, warm, deep, slow, nostalgic Urdu-flavoured Hindi", "अड़तीस साल से इसी स्टैंड पे हूँ बेटा। पहले चालीस टैक्सी थी इधर।"),
+    "Mehta-sir": ("A man of 50, dramatic film director, irritated, theatrical male voice", "कट! किसने छींका? मेरे इमोशनल शॉट पे किसने छींका?"),
+    "ZipZap": ("A cheerful young woman, polished app announcement voice", "नया ऑर्डर! दो मसाला चाय, एक बन मस्का। वादा, दस मिनट।"),
+    "Raju": ("A man of 35, small-time loan recovery agent from Mumbai, cocky, nasal male voice", "चालीस हज़ार, हीरो! एक दिन भी लेट नहीं। मैं समझदार राक्षस हूँ।"),
+    "Radio": ("A man of 30, excited radio cricket commentator, fast energetic male voice", "आखिरी बॉल! जीत के लिए दो रन चाहिए, और पूरा स्टेडियम खड़ा है!"),
+    "Lobo": ("A man of 60, rough gravelly male voice, quiet, dangerous", "सिर्फ़ कैश, रसीद नहीं मिलेगी, और तू इधर कभी आया इच नहीं।"),
+    "Jeweller": ("A man of 60, polite Gujarati shopkeeper in Mumbai, soft sing-song male voice", "आओ, आओ बेटा। बैठो। पानी? चाय? क्या दिखाऊँ आपको?"),
+    "Doorman": ("A man of 55, very formal five-star hotel doorman, refined low male voice", "गुड ईवनिंग, सर। इस तरफ, सर। सीढ़ी संभाल के, सर।"),
+    "street_m1": ("A man of 30, Mumbai street worker, loud, annoyed male voice", "अरे, देख के चला ना! आँखें हैं कि बटन?"),
+    "street_m2": ("A man of 45, Mumbai local, rough, sarcastic male voice", "क्या रे, चढ़ेगा क्या ऊपर? जगह नहीं दिख रही?"),
+    "street_m3": ("A young man of 19, Mumbai tapori, cocky, fast male voice", "बोले तो एकदम झकास है भिडू, टेंशन नहीं लेने का।"),
+    "street_f1": ("A woman of 30 from a Mumbai chawl, sharp, loud", "अरे, धक्का मत दे! सॉरी बोल ना कम से कम।"),
+    "street_f2": ("A young woman of 22, Mumbai college student, annoyed", "एक्सक्यूज़ मी? इतनी जल्दी है तो उड़ के जा ना।"),
+    "driver_m1": ("A man of 40, angry Mumbai auto driver, shouting, hoarse male voice", "अबे, गाड़ी साइड में ले! बाप का रोड है क्या?"),
+    "driver_m2": ("A man of 58, grumpy Mumbai taxi driver, deep male voice", "अरे भाई, इंडिकेटर नाम की चीज़ होती है!"),
+    "cop_m1": ("A man of 40, Mumbai police constable, stern, shouting male voice", "रुक! रुक जा! गाड़ी रोक, अभी के अभी!"),
+    "hawker_m1": ("A man of 40, Mumbai tea hawker calling out loudly, long stretched sing-song male voice", "चाय! गरम चाय! अदरक वाली चाय!"),
+    "hawker_m2": ("An older man, Mumbai vegetable hawker calling out loudly, nasal sing-song male voice", "भाजी घ्या भाजी! ताजी ताजी भाजी!"),
+    "auntie_f1": ("A woman of 60, Mumbai housewife, chatty, scolding, warm", "हेल्मेट पहन, बेटा! घर पे माँ है ना?"),
+    "elder_m": ("An old man of 72 from a Mumbai chawl, thin, friendly male voice", "उस रात पानी घुटने तक आ गया था। बायको को मत बताना।"),
+}
+# speakers who share a designed voice
+SHARE = {"Uncle": "elder_m", "Watchman": "elder_m", "Uncle at the door": "driver_m1", "Red File Man": "street_m2",
+         "Dhobi-mama": "Bhau", "Builder's son": "street_m3", "Builder's boy": "street_m3", "Runaway Bride": "street_f2",
+         "Tourist girl": "street_f2", "Scooterwali": "street_f2", "Banker": "street_f1", "Fruitwala": "street_f1",
+         "Auntie": "auntie_f1", "Old Lady": "auntie_f1", "Rikshawala": "driver_m1", "Truckwala": "driver_m1",
+         "Taxiwala": "driver_m2", "Chauffeur": "driver_m2", "Tempowala": "driver_m2", "Driver": "driver_m1",
+         "Inspector": "cop_m1", "Constable": "cop_m1", "Havaldar": "cop_m1", "Casting guy": "street_m2",
+         "Official": "Doorman", "Rider": "street_m1", "Biker": "street_m3", "Spot boy": "street_m3", "Peon": "elder_m",
+         "Ramesh": "street_m1", "Shetty's man": "street_m2", "Builder's man": "street_m1", "Dabbawala": "elder_m",
+         "Cab driver": "driver_m2", "Crowd": "street_m1"}
+VOICES_PER_BARK = 2
+
+
+def voice_of(who):
+    name = SHARE.get(who, who)
+    return name if name in DESIGN else ["street_m1", "street_m2"][int(hashlib.md5(who.encode()).hexdigest(), 16) % 2]
+
+
+def model():
+    import torch
+    from voxcpm import VoxCPM
+    m = VoxCPM.from_pretrained(VOX, load_denoiser=False, optimize=False)
+    t = m.tts_model
+    if t.device == "cpu":     # the default 8192-token cache is read in full at every step; a line needs far less
+        for lm in (t.base_lm, t.residual_lm):
+            lm.setup_cache(1, 640, "cpu", next(lm.parameters()).dtype)
+        t.config.max_length = 640
+    return m
+
+
+def speak(m, text, ref=None, steps=STEPS):
+    """About 14 characters are spoken a second; a take far off that is a bad one, so try again."""
+    import torch
+    letters = max(4, sum(c.isalnum() or "\u0900" <= c <= "\u097F" for c in text.split(")")[-1]))
+    want = letters / 14.0
+    best, off = None, 1e9
+    for seed in (3, 17, 29):
+        torch.manual_seed(seed)
+        w = m.generate(text=text, reference_wav_path=ref, cfg_value=2.0, inference_timesteps=steps,
+                       max_len=int(want * 6.25 * 2.2) + 12, retry_badcase=False)
+        r = len(w) / m.tts_model.sample_rate / (want + 0.4)
+        miss = max(r, 1 / max(r, 0.01))
+        if miss < off:
+            best, off = w, miss
+        if miss < 1.8:
+            break
+    return best, m.tts_model.sample_rate
+
+
+def refs(m):
+    import soundfile as sf
+    for name, (who, line) in DESIGN.items():
+        path = os.path.join(REFS, name + ".flac")
+        if not os.path.exists(path):
+            w, sr = speak(m, "(%s)%s" % (who, line), steps=10)
+            sf.write(path, w, sr)
+            print("ref", name, flush=True)
+
+
+def jobs(args):
+    """(file, voice, line, thought, effect) still to do."""
+    done = set()
+    if os.path.exists(DONE):
+        with open(DONE, encoding="utf-8") as f:
+            done = {line.rstrip("\n") for line in f}
+    out = []
+    if "--barks" in args:
+        index = {}
+        for cat, (group, items) in base.BARKS.items():
+            index[cat] = []
+            for i, (text, level) in enumerate(items):
+                pool = base.GROUPS[group]
+                voices = [pool[(i + j * 2) % len(pool)] for j in range(min(VOICES_PER_BARK, len(pool)))]
+                files = ["%s_%02d_%s.ogg" % (cat, i, v) for v in dict.fromkeys(voices)]
+                index[cat].append({"text": text, "level": level, "files": files})
+                out += [(os.path.join(base.BARK_DIR, f), v, text, False, "") for f, v in zip(files, dict.fromkeys(voices))]
+        keep = {f for items in index.values() for e in items for f in e["files"]}
+        for f in os.listdir(base.BARK_DIR):
+            if f.endswith(".ogg") and f not in keep:
+                os.unlink(os.path.join(base.BARK_DIR, f))
+        with open(os.path.join(base.ROOT, "data", "audio", "barks.json"), "w", encoding="utf-8") as f:
+            json.dump(index, f, ensure_ascii=False, indent=1)
+    if "--story" in args:
+        only = {a for a in args if not a.startswith("--")}
+        spoken = base.spoken_lines()
+        for k, (who, text) in base.scan_story().items():
+            say = spoken.get(k, text)
+            if who in ENGLISH or (only and who not in only) or not base.DEVA.search(say):
+                continue
+            thought = text.startswith("(") and text.endswith(")")
+            out.append((os.path.join(base.VOICE_DIR, k + ".ogg"), voice_of(who), say, thought, base.cast_for(who)[3]))
+    return [j for j in out if stamp(j) not in done or not os.path.exists(j[0])]
+
+
+def stamp(job):
+    return "%s|%s|%s" % (os.path.basename(job[0]), job[1], job[2])
+
+
+def main():
+    os.makedirs(REFS, exist_ok=True)
+    todo = jobs(sys.argv[1:])
+    print(len(todo), "lines to voice", flush=True)
+    m = model()
+    refs(m)
+    t0 = time.time()
+    for n, job in enumerate(todo):
+        path, voice, text, thought, fx = job
+        w, sr = speak(m, base.clean(text, True), os.path.join(REFS, voice + ".flac"))
+        base.finish(w, sr, (None, 0.0, 1.0, fx), path, thought)
+        with open(DONE, "a", encoding="utf-8") as f:
+            f.write(stamp(job) + "\n")
+        if n % 10 == 9:
+            print(n + 1, "of", len(todo), "%.0f s each" % ((time.time() - t0) / (n + 1)), flush=True)
+
+
+if __name__ == "__main__":
+    main()

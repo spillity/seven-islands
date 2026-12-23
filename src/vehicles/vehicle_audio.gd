@@ -41,6 +41,8 @@ static func stream(id: String) -> AudioStream:
 	if not _streams.has(id):
 		var path := "res://art/audio/%s.wav" % id
 		if not ResourceLoader.exists(path):
+			path = "res://art/audio/real/%s.ogg" % id      # field recordings win
+		if not ResourceLoader.exists(path):
 			path = "res://art/audio/sfx/%s.ogg" % id
 		var s: AudioStream = load(path) if ResourceLoader.exists(path) else null
 		if s is AudioStreamOggVorbis and (id.begins_with("engine_") and (id.ends_with("_idle") or id.ends_with("_drive")) or id == "tyre_skid"):

@@ -51,7 +51,7 @@ func test_pause_menu_pauses_and_resumes():
 	add_child_autofree(pm)
 	pm.open()
 	assert_true(get_tree().paused)
-	assert_eq(pm.items().size(), 4)
+	assert_eq(pm.items().size(), 5)
 	pm.close()
 	assert_false(get_tree().paused)
 	pm.cfg.free()

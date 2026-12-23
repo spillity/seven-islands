@@ -1,8 +1,16 @@
 # Game audio
 
-Every sound in the game is original: synthesised by the scripts here or
-voiced with Kokoro-82M TTS (Apache-2.0 weights; output used under CC BY-SA 4.0
-with the rest of the art). No recordings, sample packs or soundfonts.
+Three kinds of sound, all free to redistribute:
+
+- Synthesised by the scripts here: effects, music, radio, most ambience (CC BY-SA 4.0).
+- Real recordings made in Mumbai: market, stations, Marine Drive, crows, autos,
+  Ganpati drums. Each keeps its own licence, listed in `art/audio/real/CREDITS.md`
+  and shown under Credits in the pause menu.
+- Generated voices (VoxCPM2 and Kokoro-82M, both Apache-2.0). They belong to
+  nobody: no real person's voice is copied. A real person's take, once added,
+  is played instead.
+
+No sample packs, soundfonts, film songs or religious recordings.
 
 | Folder | What | Made by |
 |---|---|---|
@@ -10,18 +18,39 @@ with the rest of the art). No recordings, sample packs or soundfonts.
 | art/audio/sfx/ | engines (idle/drive loops per vehicle), crashes, skids, doors, footsteps, UI, phone, dhol hits | `tools/audio/sfx/gen_engines.py`, `gen_sfx.py` |
 | art/audio/amb/ | stereo beds (traffic, market, sea, chawl, night, rain, station) and one-shots (crows, koels, dogs, bells, trains, thunder) | `tools/audio/sfx/gen_ambience.py` |
 | art/audio/music/ | title theme, stings, chase/tension/explore/festival loops, dhol practice backing, 3 radio stations (9 tracks + idents) | `tools/audio/music/compose.py` |
-| art/audio/voice/ | every story line, `<md5("Speaker|text")[:12]>.ogg` | `tools/audio/voice/gen_voices.py` |
-| art/audio/barks/ + data/audio/barks.json | NPC barks in Hindi/Marathi/English with Clean/Mild/Full levels | `tools/audio/voice/barks.py` + `gen_voices.py` |
+| art/audio/real/ | real Mumbai recordings; a file here replaces the one of the same name in amb/, music/ or sfx/ | `tools/audio/field/cut_field.py` |
+| art/audio/voice/ | every story line, `<md5("Speaker|text")[:12]>.ogg` | `tools/audio/voice/gen_vox.py`, `gen_voices.py` |
+| art/audio/barks/ + data/audio/barks.json | NPC barks in Hindi/Marathi/English with Clean/Mild/Full levels | `tools/audio/voice/barks.py` + `gen_vox.py --barks` |
+| art/audio/human/ | takes by real people; these win over both generated kinds | `tools/audio/booth/` |
 
 ## After editing dialogue
 
-Run `python3 tools/audio/voice/gen_voices.py` (only new lines are rendered,
-deleted lines' files are removed), then let Godot import. The unit test
-`tests/unit/test_audio.gd` fails if more than 2% of story lines are unvoiced.
-Lines with format codes (`%d`) are never voiced. Kokoro setup: `pip install
-kokoro-onnx soundfile`, model files from the kokoro-onnx GitHub release
-`model-files-v1.0` into `~/tts` (or `KOKORO_DIR`). The cast (voice, pitch,
-speed per speaker) is `CAST` in gen_voices.py.
+Subtitles are the English text in `src/`. What is said is the Bombay Hindi in
+`data/audio/spoken.json`: `key: [speaker, English, Hindi in Devanagari]`. Lines
+with no entry (the visitors' lines) are spoken in English.
+
+1. Add the new line's Hindi to `spoken.json`.
+2. `python3 tools/audio/voice/gen_voices.py` gives new lines a quick Kokoro
+   voice (about 5 s each) and removes the files of deleted lines.
+3. `python3 tools/audio/voice/gen_vox.py --story [SPEAKER...]` replaces them with
+   the better VoxCPM2 voice (30 s or more each on a CPU). It resumes where it stopped.
+4. Let Godot import. `tests/unit/test_audio.gd` fails if more than 2% of story
+   lines are unvoiced. Lines with format codes (`%d`) are never voiced.
+
+To change a line's Hindi only, delete its .ogg first; `gen_vox.py` notices by itself.
+
+Kokoro setup: `pip install kokoro-onnx soundfile`, model files from the
+kokoro-onnx GitHub release `model-files-v1.0` into `~/tts` (or `KOKORO_DIR`);
+its cast is `CAST` in gen_voices.py. VoxCPM2 setup is at the top of gen_vox.py;
+its cast is `DESIGN` there, with one sample per voice in `voice/refs/`.
+
+## Real voices
+
+`tools/audio/booth/booth.html` is a page that opens in any browser. It shows
+the lines of one character at a time, records them, and saves a zip with the
+speaker's name and consent. `python3 tools/audio/booth/import_takes.py takes.zip`
+puts them in `art/audio/human/` and adds the credit. Rebuild the page with
+`make_booth.py` after changing lines or barks.
 
 ## In game
 

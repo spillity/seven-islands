@@ -7,11 +7,14 @@ extends Node
 ## Adi's footsteps. Inert until a GameWorld calls attach_game(), so the
 ## bench scenes and tests stay silent.
 ##
-## Sounds: art/audio/{sfx,amb,music,voice,barks}, made by tools/audio/.
+## Sounds: art/audio/{sfx,amb,music,voice,barks}, made by tools/audio/;
+## real recordings in art/audio/{real,human} replace them by name.
 
 signal subtitle(who: String, text: String)
 
 const BUSES := {"Music": -6.0, "Radio": -4.0, "Dialogue": 0.0, "SFX": -2.0, "Ambience": -4.0, "UI": -6.0}
+## Takes by real people (tools/audio/booth); they replace the generated voice.
+const HUMAN := "res://art/audio/human"
 const SETTINGS := "user://audio.cfg"
 ## 0 Clean, 1 Mild (साला, अबे), 2 Full street swearing. Default Mild.
 const SWEAR_NAMES := ["Clean", "Mild", "Full"]
@@ -30,10 +33,10 @@ const ZONES := [["adi_chawl", "bed_chawl", 70.0], ["tanvi", "bed_chawl", 50.0],
 	["the_terminus", "bed_station", 110.0], ["grant_road", "bed_station", 60.0]]
 const ONE_SHOTS := {
 	"city": ["crow_1", "crow_2", "crow_3", "crow_4", "horn_distant_1", "horn_distant_2", "horn_distant_3",
-		"horn_distant_4", "pigeon_coo_1", "dog_bark_1", "koel_1", "temple_bell_1"],
+		"horn_distant_4", "auto_pass", "pigeon_coo_1", "dog_bark_1", "koel_1", "temple_bell_1"],
 	"bed_sea": ["wave_crash_1", "wave_crash_2", "crow_2", "horn_distant_1"],
 	"bed_chawl": ["pressure_cooker_whistle", "crow_1", "pigeon_coo_2", "dog_bark_2", "temple_bell_2"],
-	"bed_market_crowd": ["horn_distant_4", "crow_3", "kettle_whistle_tapri", "pigeon_coo_1"],
+	"bed_market_crowd": ["horn_distant_4", "auto_pass", "crow_3", "kettle_whistle_tapri", "pigeon_coo_1"],
 	"bed_station": ["train_horn", "train_brake_squeal", "train_pass", "crow_4"],
 }
 
@@ -57,6 +60,7 @@ var _ui: Array[AudioStreamPlayer] = []
 var _pool: Array[AudioStreamPlayer3D] = []
 var _pool_i := 0
 var _barks := {}
+var _human_barks := {}           ## "<category>_<line>" -> paths of real takes
 var _bark_cool := {}             ## category -> seconds left
 var _bark_global := 0.0
 var _zone_pos := []              ## [Vector3, bed, radius]
@@ -148,12 +152,12 @@ func cycle_swear_level() -> String:
 	return SWEAR_NAMES[swear_level]
 
 
-## A sound by name from sfx/, amb/, music/ (first match). Cached; null if missing.
+## A sound by name from real/ (field recordings, which win), sfx/, amb/, music/. Cached; null if missing.
 func stream(id: String) -> AudioStream:
 	if _streams.has(id):
 		return _streams[id]
 	var s: AudioStream = null
-	for dir in ["sfx", "amb", "music"]:
+	for dir in ["real", "sfx", "amb", "music"]:
 		var path := "res://art/audio/%s/%s.ogg" % [dir, id]
 		if ResourceLoader.exists(path):
 			s = load(path)
@@ -222,7 +226,9 @@ static func voice_key(who: String, text: String) -> String:
 ## Returns false when there is no recording (format-coded lines, new lines).
 func say(who: String, text: String) -> bool:
 	subtitle.emit(who, text)
-	var path := "res://art/audio/voice/%s.ogg" % voice_key(who, text)
+	var path := "%s/%s.ogg" % [HUMAN, voice_key(who, text)]
+	if not ResourceLoader.exists(path):
+		path = "res://art/audio/voice/%s.ogg" % voice_key(who, text)
 	if not ResourceLoader.exists(path):
 		_voice.stop()
 		return false
@@ -254,6 +260,18 @@ func _load_barks() -> void:
 	var d = JSON.parse_string(f.get_as_text())
 	if d is Dictionary:
 		_barks = d
+	_find_human_barks()
+
+
+## bark_<category>_<line>_<speaker>.ogg in HUMAN, by "<category>_<line>".
+func _find_human_barks() -> void:
+	_human_barks.clear()
+	for f in ResourceLoader.list_directory(HUMAN):
+		if f.begins_with("bark_") and f.ends_with(".ogg"):
+			var line := f.trim_prefix("bark_").get_basename().rsplit("_", true, 1)[0]
+			if not _human_barks.has(line):
+				_human_barks[line] = []
+			_human_barks[line].append(HUMAN + "/" + f)
 
 
 ## A street reaction from data/audio/barks.json at pos, respecting the
@@ -272,6 +290,9 @@ func bark(category: String, pos: Vector3, cooldown := 3.0) -> String:
 	var files: Array = e.files
 	var fn: String = files[_rng.randi() % files.size()]
 	var path := "res://art/audio/barks/" + fn
+	var human: Array = _human_barks.get("%s_%02d" % [category, _barks[category].find(e)], [])
+	if not human.is_empty():
+		path = human[_rng.randi() % human.size()]
 	if not ResourceLoader.exists(path):
 		return ""
 	play_at(load(path), pos, 2.0, 0.03, "Dialogue")

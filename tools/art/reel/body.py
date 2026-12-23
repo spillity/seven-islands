@@ -1,8 +1,9 @@
 """MakeHuman bodies for the painted cast: loading, faces, fingers, slices.
 
-Bodies come from art/people/*.json (tools/art/people), already posed with
+Bodies come from tools/art/people/bodies, already posed with
 arms and legs straight down and skinned to Humanoid's 20 bones. Expressions,
 teeth and finger joints come from a MakeHuman checkout (CC0 data)."""
+import gzip
 import json
 import math
 import os
@@ -37,7 +38,7 @@ def mh_base(mh):
 
 class Body:
     def __init__(self, kind, mh=None, level="_hd", slim=1.0, head=1.0):
-        d = json.load(open(os.path.join(ROOT, "art/people", kind + level + ".json")))
+        d = json.loads(gzip.open(os.path.join(ROOT, "tools/art/people/bodies", kind + level + ".json.gz")).read())
         b = d["parts"]["body"]
         self.kind = kind
         self.v = np.array(b["verts"], float)
@@ -107,7 +108,8 @@ class Body:
         base = os.path.join(self.mh, "makehuman/data/targets/expression/units/caucasian")
         delta = np.zeros_like(self.bv)
         for name, w in face.items():
-            i, d = mh_shape.load_target(os.path.join(base, name + ".target"))
+            # "nose/nose-hump-incr" is a face shape, a plain name an expression
+            i, d = mh_shape.load_target(os.path.join(self.mh, "makehuman/data/targets", name + ".target") if "/" in name else os.path.join(base, name + ".target"))
             delta[i] += d * w
         ok = self.bid >= 0
         mv = np.zeros_like(self.v)

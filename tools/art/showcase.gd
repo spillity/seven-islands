@@ -59,7 +59,7 @@ func _init() -> void:
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_custom_data = true
 		mm.use_colors = true
-		mm.mesh = Crowd.build_mesh(Crowd.BODIES[k][0], Crowd.BODIES[k][1])
+		mm.mesh = Crowd.build_mesh(Crowd.BODIES[k], Wardrobe.of(Crowd.BODIES[k])[0].id)
 		mm.instance_count = 2
 		for j in 2:
 			mm.set_instance_transform(j, Transform3D(Basis(Vector3.UP, PI), Vector3(-5.0 + (k * 2 + j) * 0.75, 0, 5.6)))

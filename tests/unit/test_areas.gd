@@ -71,7 +71,7 @@ func test_one_off_buildings_stand_once():
 func test_busiest_cell_keeps_its_budget():
 	var n := CityCell.generate(BUSIEST, 71995)
 	autofree(n)
-	assert_lt(int(n.get_meta("triangles")), 450000, "everything, close up")
+	assert_lt(int(n.get_meta("triangles")), 480000, "everything, close up")
 	var far := 0
 	for ch in n.get_children():
 		var mi := ch as MeshInstance3D

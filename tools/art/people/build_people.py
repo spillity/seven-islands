@@ -5,13 +5,15 @@ Runs Blender headless as a Python module (`pip install bpy`). For each body
 from mh_shape.py it decimates the MakeHuman mesh to a phone budget, builds an
 armature with the game's 20 bone names, skins it with Blender's bone-heat
 automatic weights, poses arms and legs straight down (the game's rest pose)
-and bakes that in, then exports art/people/<sex>.json for Humanoid.
+and bakes that in, then writes tools/art/people/bodies/<body>.json.gz, which
+tools/art/reel/body.py dresses (build_looks.py makes the game meshes).
 
     python3 build_people.py <npz dir> <repo root>
 
 Output per body: verts, normals, tris, bones (top 4 index + weight per vertex),
 region per vertex (skin, top, bottom, shoes, hair, eye), and the bone heads.
 """
+import gzip
 import json
 import math
 import os
@@ -28,7 +30,12 @@ from mathutils import Vector, Matrix, kdtree
 #   ""     PC street NPCs, phone heroes
 #   _lite  phone street NPCs, PC crowd
 #   _crowd phone crowd
-LEVELS = {"_hd": (40000, 1368, 1600, 140), "": (5200, 400, 400, 140), "_lite": (900, 110, 200, 32), "_crowd": (300, 50, 70, 12)}
+LEVELS = {"_hd": (40000, 1368, 1600, 140), "": (5200, 400, 400, 140)}
+# Slimmer below the chin and a slightly smaller head than MakeHuman's average:
+# (width and depth, head size). Same for everybody on a body, because walks,
+# seats and crowd poses all share the body's bone positions.
+TRIM = {"male": (.90, .95), "male_thin": (.93, .96), "male_heavy": (.94, .97), "male_strong": (.92, .95), "male_old": (.93, .96),
+        "female": (.92, .95), "female_heavy": (.95, .97), "female_old": (.94, .97)}
 
 # game bone list: name, parent, (head joint, tail joint or offset)
 BONES = [
@@ -230,9 +237,26 @@ def build(npz_path, out_path, body_tris, skirt_tris, hair_tris, eye_tris):
             ww.append([round(w, 3) for w, _ in gs])
         out["parts"][key] = {"verts": verts, "normals": normals, "tris": tris_of(ob).tolist(),
                              "bones": wb, "weights": ww}
-    with open(out_path, "w") as f:
-        json.dump(out, f, separators=(",", ":"))
+    out["parts"].pop("skirt"), out["parts"].pop("hair")
+    out["parts"]["body"].pop("smooth", None)
+    trim(out, *TRIM.get(os.path.basename(npz_path)[:-4], (1.0, 1.0)))
+    with open(out_path, "wb") as f:
+        f.write(gzip.compress(json.dumps(out, separators=(",", ":")).encode(), 9, mtime=0))
     print(os.path.basename(out_path), {k: (len(p["verts"]), len(p["tris"])) for k, p in out["parts"].items()})
+
+
+def trim(out, slim, head):
+    """Scale the trunk and limbs sideways, and the head about the neck."""
+    heads = np.array(out["heads"], float)
+    neck_y, o = heads[4][1], heads[5].copy()
+    for part in [out] + list(out["parts"].values()):
+        a = np.array(part["heads"] if part is out else part["verts"], float)
+        k = 1 - (1 - slim) * np.clip((neck_y + .03 - a[:, 1]) / .10, 0, 1)
+        a[:, 0] *= k
+        a[:, 2] *= k
+        h = np.clip((a[:, 1] - o[1] + .06) / .07, 0, 1)[:, None]
+        a += (a - o) * (head - 1) * h
+        part["heads" if part is out else "verts"] = np.round(a, 5).tolist()
 
 
 def _skin(v, idx, key):
@@ -299,11 +323,12 @@ def tris_of(ob):
 
 def main():
     src, root = sys.argv[1], sys.argv[2]
-    os.makedirs(os.path.join(root, "art", "people"), exist_ok=True)
+    dst = os.path.join(root, "tools", "art", "people", "bodies")
+    os.makedirs(dst, exist_ok=True)
     for npz in sorted(f for f in os.listdir(src) if f.endswith(".npz")):
         body = npz[:-4]
         for suffix, (bt, kt, ht, et) in LEVELS.items():
-            build(os.path.join(src, npz), os.path.join(root, "art", "people", "%s%s.json" % (body, suffix)), bt, kt, ht, et)
+            build(os.path.join(src, npz), os.path.join(dst, "%s%s.json.gz" % (body, suffix)), bt, kt, ht, et)
 
 
 if __name__ == "__main__":

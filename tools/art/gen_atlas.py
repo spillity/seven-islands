@@ -546,6 +546,166 @@ a = sflat((70, 66, 60), 14, 2)
 a[:, 0:3] *= 1.6; a[:, 29:] *= 1.6
 place("gutter", to_img(a))
 
+# ------------------------------------------------------------------ areas
+# Building parts for the area facades (src/world/facades). All near-white, so
+# the vertex colour (wall, trim, wood or roof colour of the area) tints them;
+# glass and openings are dark enough to stay dark under any tint. New tiles go
+# at the end of this block, so no earlier tile ever moves.
+arng = np.random.default_rng(1995)
+
+
+def aflat(v, amp=0.0, scale=2):
+    a = np.zeros((T, T, 3), np.float32) + (np.array(v, np.float32) if hasattr(v, "__len__") else float(v))
+    small = arng.random((T // scale, T // scale))
+    n = np.asarray(Image.fromarray((small * 255).astype(np.uint8)).resize((T, T), Image.BILINEAR)).astype(np.float32) - 128.0
+    return a + (n * amp / 128.0)[:, :, None]
+
+
+def apic(v, amp=8.0):
+    im = Image.fromarray(np.clip(aflat(v, amp), 0, 255).astype(np.uint8), "RGB").convert("RGBA")
+    return im, ImageDraw.Draw(im)
+
+
+GLASS, GLASS2, HOLE = (52, 62, 70, 255), (92, 108, 116, 255), (34, 30, 30, 255)
+
+# Mangalore tiles: rows of rounded tiles, each row shading the next
+a = aflat(236, 22, 2)
+for y in range(T):
+    a[y] *= [0.62, 0.86, 1.0, 1.04, 1.0, 0.96, 0.9, 0.8][y % 8]
+for x in range(T):
+    a[:, x] *= [0.78, 0.98, 1.04, 0.98][x % 4]
+place("roof_tile", to_img(a))
+# brick in running bond
+a = aflat(222, 34, 1)
+for y in range(T):
+    for x in range(T):
+        if y % 4 == 3 or (x + (4 if (y // 4) % 2 else 0)) % 8 == 7:
+            a[y, x] = 250
+place("brick", to_img(a))
+# dressed stone blocks
+a = aflat(238, 20, 2)
+for y in range(T):
+    for x in range(T):
+        if y % 8 == 7 or (x + (8 if (y // 8) % 2 else 0)) % 16 == 15:
+            a[y, x] *= 0.74
+        elif y % 8 == 0:
+            a[y, x] *= 1.05
+place("ashlar", to_img(a))
+
+
+def bay(draw_window):
+    """One wall bay with its window: what a facade shows from far away."""
+    im, d = apic(244, 10)
+    draw_window(d)
+    arr = np.asarray(im).astype(np.float32)[:, :, :3]
+    arr[24:27, 9:23] *= 0.9      # damp under the sill
+    return to_img(arr)
+
+
+def w_plain(d):
+    d.rectangle([9, 8, 22, 22], fill=(206, 202, 194, 255)); d.rectangle([10, 9, 21, 21], fill=GLASS)
+    d.line([15, 9, 15, 21], fill=(150, 146, 138, 255)); d.line([8, 7, 23, 7], fill=(196, 192, 184, 255))
+
+
+def w_arch(d):
+    d.pieslice([8, 4, 23, 19], 180, 360, fill=(252, 250, 244, 255)); d.rectangle([8, 11, 23, 24], fill=(252, 250, 244, 255))
+    d.pieslice([10, 6, 21, 17], 180, 360, fill=GLASS); d.rectangle([10, 11, 21, 23], fill=GLASS)
+    d.line([15, 6, 15, 23], fill=(170, 160, 146, 255)); d.line([10, 12, 21, 12], fill=(170, 160, 146, 255))
+
+
+def w_band(d):
+    d.rectangle([2, 8, 29, 10], fill=(255, 255, 252, 255)); d.rectangle([3, 11, 28, 21], fill=GLASS)
+    for x in (9, 15, 22):
+        d.line([x, 11, x, 21], fill=(196, 192, 184, 255))
+    d.line([3, 11, 28, 11], fill=(30, 32, 34, 255)); d.rectangle([2, 22, 29, 22], fill=(214, 210, 202, 255))
+
+
+def w_louvre(d):
+    d.rectangle([8, 6, 23, 28], fill=(200, 194, 184, 255))
+    for x0 in (9, 16):
+        d.rectangle([x0, 7, x0 + 6, 27], fill=(150, 140, 126, 255))
+        for y in range(8, 27, 2):
+            d.line([x0, y, x0 + 6, y], fill=(96, 88, 78, 255))
+
+
+place("bay_plain", bay(w_plain))
+place("bay_arch", bay(w_arch))
+place("bay_band", bay(w_band))
+place("bay_louvre", bay(w_louvre))
+# close-up windows: fill the whole tile, frame takes the tint
+im, d = apic(244, 6)                       # deco: wide steel casement, three lights
+d.rectangle([2, 3, 29, 28], fill=GLASS)
+for x0, c in ((3, GLASS2), (12, GLASS), (21, GLASS2)):
+    d.rectangle([x0, 4, x0 + 7, 27], fill=c)
+for x in (2, 11, 20, 29):
+    d.line([x, 2, x, 29], fill=(238, 236, 230, 255), width=1)
+for y in (3, 11, 19, 28):
+    d.line([2, y, 29, y], fill=(238, 236, 230, 255))
+place("win_deco", im)
+im = Image.new("RGBA", (T, T), (0, 0, 0, 255)); im.paste(apic(248, 8)[0]); d = ImageDraw.Draw(im)   # arched, stone head
+d.pieslice([4, 1, 27, 24], 180, 360, fill=(206, 196, 178, 255)); d.pieslice([6, 3, 25, 22], 180, 360, fill=GLASS)
+d.rectangle([6, 12, 25, 30], fill=GLASS); d.rectangle([5, 12, 5, 30], fill=(206, 196, 178, 255)); d.rectangle([26, 12, 26, 30], fill=(206, 196, 178, 255))
+for x in (11, 16, 21):
+    d.line([x, 13, x, 30], fill=(150, 128, 104, 255))
+d.rectangle([6, 12, 25, 13], fill=(150, 128, 104, 255)); d.line([6, 21, 25, 21], fill=(150, 128, 104, 255))
+d.line([16, 3, 16, 12], fill=(150, 128, 104, 255)); d.rectangle([14, 0, 18, 3], fill=(255, 252, 244, 255))
+place("win_arch", im)
+im, d = apic(232, 10)                      # tall louvred double door
+for x0 in (2, 17):
+    d.rectangle([x0, 2, x0 + 12, 30], fill=(214, 210, 202, 255))
+    for y in range(4, 29, 2):
+        d.line([x0 + 2, y, x0 + 10, y], fill=(132, 126, 118, 255))
+    d.rectangle([x0 + 1, 15, x0 + 11, 16], fill=(222, 218, 210, 255))
+d.line([15, 1, 15, 31], fill=(40, 34, 30, 255), width=2)
+place("win_louvre", im)
+im, d = apic(238, 6)                       # sliding aluminium window, one pane open
+d.rectangle([2, 3, 29, 28], fill=GLASS); d.rectangle([3, 4, 15, 27], fill=GLASS2); d.rectangle([17, 4, 28, 27], fill=HOLE)
+d.rectangle([18, 5, 22, 27], fill=(150, 120, 110, 255)); d.line([16, 3, 16, 28], fill=(236, 234, 230, 255), width=2)
+place("win_slide", im)
+# tower and office skins: one tile is one floor and one bay
+a = aflat((150, 196, 204), 16, 4)
+a[:12] *= 1.1; a[24:28] *= 0.62; a[28:] *= 0.8
+a[:, 15:16] *= 0.66; a[:, 31:] *= 0.66
+place("curtain", to_img(a))
+im, d = apic(238, 8)                       # concrete frame, ribbon window under a fin
+d.rectangle([0, 9, 31, 22], fill=GLASS); d.rectangle([0, 9, 31, 11], fill=(28, 30, 34, 255))
+for x in (0, 8, 16, 24):
+    d.line([x, 10, x, 22], fill=(176, 174, 168, 255))
+d.rectangle([12, 14, 15, 22], fill=GLASS2); d.rectangle([0, 6, 31, 8], fill=(255, 255, 252, 255))
+place("ribbon", im)
+im, d = apic(236, 8)                       # flats: balcony bay beside a window bay
+d.rectangle([2, 5, 17, 27], fill=HOLE); d.rectangle([4, 7, 9, 26], fill=GLASS2); d.rectangle([2, 19, 17, 27], fill=(214, 224, 226, 255))
+d.line([2, 19, 17, 19], fill=(150, 150, 148, 255)); d.rectangle([21, 9, 29, 21], fill=GLASS); d.line([25, 9, 25, 21], fill=(200, 198, 192, 255))
+d.rectangle([0, 28, 31, 30], fill=(205, 202, 194, 255))
+place("flats", im)
+im, d = apic(222, 10)                      # parking podium: open slots
+for y in (6, 20):
+    d.rectangle([0, y, 31, y + 7], fill=(44, 42, 42, 255))
+for x in (0, 16):
+    d.rectangle([x, 0, x + 1, 31], fill=(196, 192, 184, 255))
+place("podium", im)
+# cutouts: deco railing with a wave, palm frond, carved timber eave board
+im = Image.new("RGBA", (T, T), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+d.rectangle([0, 1, 31, 3], fill=(235, 233, 226, 255)); d.rectangle([0, 28, 31, 30], fill=(235, 233, 226, 255))
+for x in range(T):
+    y = int(15 + 7 * np.sin(x / 32.0 * 2 * np.pi))
+    d.rectangle([x, y, x, y + 2], fill=(235, 233, 226, 255))
+for x in (0, 8, 16, 24):
+    d.rectangle([x, 3, x, 28], fill=(210, 208, 200, 255))
+place("rail_deco", im)
+im = Image.new("RGBA", (T, T), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+d.line([0, 16, 31, 16], fill=(96, 112, 52, 255), width=2)
+for x in range(1, 31, 2):
+    L = int(13 * np.sin((x + 3) / 36.0 * np.pi)) + 2
+    g = (70 + (x * 7) % 30, 112 + (x * 5) % 34, 44, 255)
+    d.line([x, 16, min(31, x + 4), 16 - L], fill=g); d.line([x, 16, min(31, x + 4), 16 + L], fill=g)
+place("frond", im)
+im = Image.new("RGBA", (T, T), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+d.rectangle([0, 0, 31, 12], fill=(238, 234, 226, 255))
+for x in range(0, T, 8):
+    d.pieslice([x, 4, x + 7, 24], 0, 180, fill=(238, 234, 226, 255)); d.ellipse([x + 2, 6, x + 5, 9], fill=(0, 0, 0, 0))
+place("eave", im)
+
 # ------------------------------------------------------------------ write
 os.makedirs(os.path.join(ROOT, "art"), exist_ok=True)
 atlas.save(os.path.join(ROOT, "art", "city_atlas.png"))

@@ -130,6 +130,31 @@ func beam(a: Vector3, b: Vector3, thickness: float, color: Color) -> void:
 	box((a + b) * 0.5, Vector3(thickness, thickness, len), color, Basis(x, y, z), false, false)
 
 
+## Any flat four-sided face, corners in order around it, seen from the side
+## where they run anticlockwise. The tile runs along a->b, its bottom on a->b.
+## `both` adds the back of the face too.
+func face(a: Vector3, b: Vector3, c: Vector3, d: Vector3, color: Color, both := false) -> void:
+	var n := (b - a).cross(d - a)
+	if n.length_squared() < 1e-9:
+		n = (c - b).cross(d - b)
+	n = n.normalized()
+	var u := (b - a).normalized() if a.distance_squared_to(b) > 1e-9 else (c - d).normalized()
+	var v := n.cross(u)
+	for s: float in ([1.0, -1.0] if both else [1.0]):
+		var base := verts.size()
+		for p: Vector3 in [a, b, c, d]:
+			verts.append(p)
+			normals.append(n * s)
+			var r := p - a
+			uvs.append(Vector2(u.dot(r) + _uv_off.x, -v.dot(r) + _uv_off.y) / _tile_m)
+			uv2s.append(_tile)
+			colors.append(Color(color.r, color.g, color.b))
+		if s > 0.0:
+			indices.append_array([base, base + 2, base + 1, base, base + 3, base + 2])
+		else:
+			indices.append_array([base, base + 1, base + 2, base, base + 2, base + 3])
+
+
 ## Flat ground quad (top face only).
 func quad(x0: float, z0: float, x1: float, z1: float, y: float, color: Color) -> void:
 	var base := verts.size()

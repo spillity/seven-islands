@@ -1,0 +1,225 @@
+extends SceneTree
+## Pictures for checking that each area looks like itself. Two modes:
+##
+## Streets: for each area, `per` street views from the middle of a road (a
+## driver's eye) and one from 14 m up, on the built map with its landmarks.
+##   xvfb-run -a godot --path . --rendering-driver opengl3 --resolution 1280x720 \
+##       -s res://tools/art/area_views.gd -- --out=/tmp/areas --areas=girgaon,fort --per=2
+## Buildings: a row of one building type with one area's colours, five
+## different seeds and sizes, front view and corner view.
+##   ... -- --out=/tmp/areas --type=art_deco --areas=marine_drive
+## Props: every tree and stall of AreaProps in two rows.
+##   ... -- --out=/tmp/areas --type=props
+
+var _frame := 0
+var _out := "/tmp/areas"
+var _areas := PackedStringArray()
+var _type := ""
+var _per := 2
+var _shots: Array = []      # [name, from, to]
+var _root: Node3D
+var _cam: Camera3D
+var _cells: Node3D
+
+
+class Cfg:
+	extends Node
+	var shadow_distance := 90.0
+	var shadow_splits := 2
+	var fog_begin := 160.0
+	var far_plane := 420.0
+
+
+func _init() -> void:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--out="):
+			_out = a.substr(6)
+		if a.begins_with("--per="):
+			_per = int(a.substr(6))
+		if a.begins_with("--areas="):
+			_areas = a.substr(8).split(",")
+		if a.begins_with("--type="):
+			_type = a.substr(7)
+	if _areas.is_empty():
+		_areas = PackedStringArray(Areas.ids())
+	DirAccess.make_dir_recursive_absolute(_out)
+	_root = Node3D.new()
+	get_root().add_child.call_deferred(_root)
+	var cfg := Cfg.new()
+	_root.add_child(cfg)
+	Lighting.golden_hour(_root, cfg)
+	_cam = Camera3D.new()
+	_cam.fov = 62
+	_cam.far = cfg.far_plane
+	_root.add_child(_cam)
+	if _type == "":
+		_pick_streets()
+	elif _type == "props":
+		_shots.append(["props_trees", Vector3(0, 4.5, 26), Vector3(0, 4.5, 0), "trees"])
+		_shots.append(["props_stalls", Vector3(0, 2.6, 13), Vector3(0, 1.0, 0), "stalls"])
+	else:
+		for id in _areas:
+			_shots.append(["%s_%s_front" % [_type, id], Vector3(0, 9, 46), Vector3(0, 8, 0), id])
+			_shots.append(["%s_%s_corner" % [_type, id], Vector3(-34, 1.7, 13), Vector3(0, 6.5, -1), id])
+
+
+## The best streets of an area: long, with the most buildings of the area on
+## them, far enough apart to show different places.
+func _pick_streets() -> void:
+	var map := MapData.get_map()
+	var count := {}
+	for b: Array in map.buildings:
+		var id := map.area_id(b[0], b[1])
+		if not _areas.has(id):
+			continue
+		var c := Vector2i(int(b[0] / 40.0), int(b[1] / 40.0))
+		if not count.has(id):
+			count[id] = {}
+		count[id][c] = count[id].get(c, 0) + 1
+	var score := {}
+	for e in map.edge_count():
+		var L := map.edge_length(e)
+		if L < 55.0 or map.e_rank[e] > 3:
+			continue
+		var m := map.edge_point(e, L * 0.5)
+		var id := map.area_id(m.x, m.z)
+		if not _areas.has(id):
+			continue
+		var n := 0.0
+		var c := Vector2i(int(m.x / 40.0), int(m.z / 40.0))
+		for dx in [-1, 0, 1]:
+			for dz in [-1, 0, 1]:
+				n += count.get(id, {}).get(c + Vector2i(dx, dz), 0)
+		n += 12.0 if map.e_rank[e] <= 1 else 0.0
+		if not score.has(id):
+			score[id] = []
+		score[id].append([n + minf(L, 120.0) * 0.05, e, m])
+	for id: String in _areas:
+		var list: Array = score.get(id, [])
+		list.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
+		var taken: Array[Vector3] = []
+		for it: Array in list:
+			if taken.size() >= _per:
+				break
+			var near := false
+			for t in taken:
+				near = near or t.distance_to(it[2]) < 160.0
+			if near:
+				continue
+			taken.append(it[2])
+			var e: int = it[1]
+			var fr := map.edge_frame(e, map.edge_length(e) * 0.12)
+			var p: Vector2 = fr[0]
+			var q: Vector2 = map.edge_frame(e, minf(map.edge_length(e), map.edge_length(e) * 0.12 + 45.0))[0]
+			_shots.append(["%s_%d" % [id, taken.size() - 1], Vector3(p.x, 1.9, p.y), Vector3(q.x, 4.2, q.y), id])
+			if taken.size() == 1:
+				_shots.append(["%s_high" % id, Vector3(p.x, 15, p.y), Vector3(q.x, 5.0, q.y), id])
+
+
+func _show(i: int) -> void:
+	if _cells:
+		_cells.free()
+	_cells = Node3D.new()
+	_root.add_child(_cells)
+	var from: Vector3 = _shots[i][1]
+	var to: Vector3 = _shots[i][2]
+	if _type == "props":
+		_props(_shots[i][3])
+	elif _type != "":
+		_lineup(_shots[i][3])
+	else:
+		var map := MapData.get_map()
+		var c := Vector2i(int(from.x / MapData.CELL), int(from.z / MapData.CELL))
+		var tris := 0
+		for dz in range(-1, 2):
+			for dx in range(-1, 2):
+				var b := c + Vector2i(dx, dz)
+				if b.x < 0 or b.y < 0 or b.x >= map.cells().x or b.y >= map.cells().y:
+					continue
+				var n := CityCell.generate(b, 71995)
+				n.position = CityCell.origin(b)
+				_cells.add_child(n)
+				tris += int(n.get_meta("triangles"))
+		print("%s from %s, 3x3 cells: %d triangles" % [_shots[i][0], from, tris])
+		var sea := MeshBuilder.new()
+		sea.tile("water", Vector2(6, 6))
+		sea.quad(-2000, -2000, map.size.x + 2000, map.size.y + 2000, BlockGenerator.WATER_Y, Color.WHITE)
+		_add(sea, WorldMaterials.world())
+	_cam.global_transform = Transform3D(Basis.looking_at(to - from, Vector3.UP), from)
+	_cam.current = true
+
+
+func _props(what: String) -> void:
+	var ap: GDScript = load("res://src/world/area_props.gd")
+	var g := MeshBuilder.new()
+	g.tile("asphalt", Vector2(4, 4))
+	g.quad(-80, -60, 80, 80, -0.02, Color(0.55, 0.54, 0.54))
+	_add(g, WorldMaterials.world())
+	var kinds: Array = ap.TREES if what == "trees" else ap.STALLS
+	for k in kinds.size():
+		var m := MeshBuilder.new()
+		var cu := MeshBuilder.new()
+		var bo := MeshBuilder.new()
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 40 + k
+		if what == "trees":
+			ap.tree(m, cu, Vector3((k - (kinds.size() - 1) * 0.5) * 11.0, 0, 0), 1.0, kinds[k], rng)
+		else:
+			# a stall's customers stand on its -Z side: turn it to the camera
+			ap.stall(m, bo, cu, Transform3D(Basis(Vector3.UP, PI), Vector3((k - (kinds.size() - 1) * 0.5) * 3.2, 0, 0)), kinds[k], rng)
+		print("%s: %d + %d triangles" % [kinds[k], m.triangle_count(), cu.triangle_count()])
+		_add(m, WorldMaterials.world())
+		_add(cu, WorldMaterials.cutout())
+		_add(bo, StreetLife.street_material())
+
+
+func _lineup(id: String) -> void:
+	var ar := Areas.rules(id)
+	var g := MeshBuilder.new()
+	g.tile("asphalt", Vector2(4, 4))
+	g.quad(-80, -60, 80, 80, -0.02, Color(0.55, 0.54, 0.54))
+	_add(g, WorldMaterials.world())
+	var x := -48.0
+	for k in 5:
+		var bd := BlockGenerator.Building.new()
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 100 + k * 77
+		bd.seed_v = 1000 + k * 977
+		bd.style = _type
+		bd.width = rng.randf_range(ar.w[0], ar.w[1])
+		bd.depth = rng.randf_range(ar.d[0], ar.d[1])
+		var fl: Array = ar.floors.get(_type, [2, 4])
+		bd.floors = rng.randi_range(int(fl[0]), int(fl[1]))
+		bd.yard = float(ar.compound.get(_type, 0.0))
+		bd.xf = Transform3D(Basis.IDENTITY, Vector3(x + bd.width * 0.5, 0, -bd.yard))
+		x += bd.width
+		var s := MeshBuilder.new()
+		var d := MeshBuilder.new()
+		var cu := MeshBuilder.new()
+		var bo := MeshBuilder.new()
+		Facades.build(bd, ar, rng, s, d, cu, bo, [])
+		var far := MeshBuilder.new()
+		Facades.far(bd, ar, far)
+		print("%s %d: %.0f x %.0f m, %d floors, shell %d detail %d cut %d boards %d, far %d triangles" % [_type, k, bd.width, bd.depth, bd.floors,
+			s.triangle_count(), d.triangle_count(), cu.triangle_count(), bo.triangle_count(), far.triangle_count()])
+		for part: Array in [[s, WorldMaterials.world()], [d, WorldMaterials.world()], [cu, WorldMaterials.cutout()], [bo, WorldMaterials.signs()]]:
+			_add(part[0], part[1], bd.xf)
+
+
+func _add(m: MeshBuilder, mat: Material, xf := Transform3D.IDENTITY) -> void:
+	if m.is_empty():
+		return
+	var mi := MeshInstance3D.new()
+	mi.mesh = m.build(mat)
+	mi.transform = xf
+	_cells.add_child(mi)
+
+
+func _process(_d: float) -> bool:
+	_frame += 1
+	var i := (_frame - 5) / 5
+	if _frame >= 5 and (_frame - 5) % 5 == 0 and i < _shots.size():
+		_show(i)
+	if _frame >= 5 and (_frame - 5) % 5 == 4 and i < _shots.size():
+		get_root().get_texture().get_image().save_jpg("%s/%s.jpg" % [_out, _shots[i][0]], 0.88)
+	return _frame > 5 + 5 * _shots.size()

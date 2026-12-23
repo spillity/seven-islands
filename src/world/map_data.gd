@@ -52,6 +52,7 @@ var anchors := {}                 ## id -> Vector2
 var districts: Array = []         ## [{id, month, z0, z1}] north to south
 var buildings: Array = []         ## raw rows from map.json
 var _cell_buildings := {}         ## Vector2i -> PackedInt32Array
+var areas := {}                   ## {res, w, h, ids, rows}: which area each square is in
 
 
 const RANK := {"trunk": 0, "primary": 0, "secondary": 1, "tertiary": 2, "trunk_link": 1,
@@ -114,6 +115,7 @@ func _load() -> void:
 		stations.append({"real": s.real, "pos": Vector2(s.pos[0], s.pos[1])})
 	for k in d.anchors:
 		anchors[k] = Vector2(d.anchors[k][0], d.anchors[k][1])
+	areas = d.areas
 	buildings = d.buildings
 	for i in buildings.size():
 		var c := Vector2i(int(buildings[i][0] / CELL), int(buildings[i][1] / CELL))
@@ -311,6 +313,13 @@ func district_at(p: Vector3) -> Dictionary:
 		if p.z >= d.z0 and p.z < d.z1:
 			return d
 	return districts[0] if p.z < districts[0].z0 else districts[districts.size() - 1]
+
+
+## Id of the area (areas.json) at a world point.
+func area_id(x: float, z: float) -> String:
+	var gx := clampi(int(x / areas.res), 0, int(areas.w) - 1)
+	var gz := clampi(int(z / areas.res), 0, int(areas.h) - 1)
+	return areas.ids[areas.rows[gz].unicode_at(gx) - 65]
 
 
 func district_open(p: Vector3, month: int) -> bool:

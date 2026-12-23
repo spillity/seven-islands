@@ -21,7 +21,7 @@ const DISC_Y := 0.035           ## junction discs, over every road surface
 const SKIRT := 2.6              ## coast face depth below ground
 const FLOOR_H := BlockGenerator.FLOOR_H
 const QUADS := [Vector2(0, 0), Vector2(100, 0), Vector2(0, 100), Vector2(100, 100)]
-const STYLE_NAMES := ["chawl", "art_deco", "colonial", "shop_house", "mill", "tower"]
+const STYLE_NAMES := ["chawl", "art_deco", "colonial", "shop_house", "mill", "tower", "timber", "office", "apartment", "cottage"]
 const LIFE_PER_BUILDING := 5    ## most baked people one building gets
 const LIFE_PER_CELL := 140     ## most baked people on the buildings of one cell
 
@@ -97,7 +97,7 @@ static func generate(c: Vector2i, world_seed: int) -> Node3D:
 	for bi: int in in_cell:
 		var row: Array = map.buildings[bi]
 		# a landmark stands here: no generated street-front building under it
-		if Landmarks.clears_point(float(row[0]), float(row[1])):
+		if Landmarks.clears_point(float(row[0]), float(row[1])) or Areas.is_clear(float(row[0]), float(row[1]), 4.0):
 			continue
 		var bd := _building_of(row, o)
 		var brng := RandomNumberGenerator.new()
@@ -108,8 +108,9 @@ static func generate(c: Vector2i, world_seed: int) -> Node3D:
 		var cu := MeshBuilder.new()
 		var bo := MeshBuilder.new()
 		var spots := []
-		BlockGenerator._build_building(bd, s, d, brng, cu, bo, spots)
-		people += StreetLife.dress_building(bd, spots, int(row[7]), props[q], cuts[q], life[q], mini(per_bd, LIFE_PER_CELL - people), o)
+		var area := Areas.at(float(row[0]), float(row[1]))
+		Facades.build(bd, area, brng, s, d, cu, bo, spots)
+		people += StreetLife.dress_building(bd, spots, int(row[7]), props[q], cuts[q], life[q], mini(ceili(per_bd * float(area.people)), LIFE_PER_CELL - people), o)
 		boards[q].append_transformed(bo, bd.xf)
 		shells[q].append_transformed(s, bd.xf)
 		details[q].append_transformed(d, bd.xf)
@@ -154,17 +155,12 @@ static func _tri_sum(mbs: Array[MeshBuilder]) -> int:
 
 static func _building_of(row: Array, o: Vector3) -> BlockGenerator.Building:
 	var bd := BlockGenerator.Building.new()
-	var style: String = STYLE_NAMES[int(row[6])]
 	bd.width = row[3]
 	bd.depth = row[4]
 	bd.floors = int(row[5])
-	match style:
-		"mill":
-			bd.style = "colonial"
-		"tower":
-			bd.style = "art_deco"
-		_:
-			bd.style = style
+	bd.style = STYLE_NAMES[int(row[6])]
+	bd.seed_v = int(row[7])
+	bd.yard = float(row[8])
 	bd.xf = Transform3D(Basis(Vector3.UP, float(row[2])), Vector3(row[0], 0, row[1]) - o)
 	return bd
 
@@ -779,10 +775,11 @@ static func generate_far_mesh(c: Vector2i, world_seed: int) -> ArrayMesh:
 	_build_ground(map, c, o, m, faces, props, [], rng)
 	for bi in map.buildings_in_cell(c):
 		var row: Array = map.buildings[bi]
+		if Landmarks.clears_point(float(row[0]), float(row[1])) or Areas.is_clear(float(row[0]), float(row[1]), 4.0):
+			continue
 		var bd := _building_of(row, o)
-		var h := bd.floors * FLOOR_H
-		var col: Color = Palette.WALLS[int(row[7]) % Palette.WALLS.size()]
-		m.tile("plaster", Vector2(3, 3))
-		m.box(bd.xf * Vector3(0, h * 0.5, -bd.depth * 0.5), Vector3(bd.width, h, bd.depth), col, bd.xf.basis, true)
+		var b := MeshBuilder.new()
+		Facades.far(bd, Areas.at(float(row[0]), float(row[1])), b)
+		m.append_transformed(b, bd.xf)
 	m.tile()
 	return m.build(WorldMaterials.world())

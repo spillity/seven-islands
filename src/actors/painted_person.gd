@@ -7,6 +7,9 @@ extends Node3D
 const CAST := "cast/"
 const FAR_M := 8.5       ## metres from the camera where the one-surface body takes over
 
+const CROWD_MID_M := 10.0 ## where the crowd behind the stall goes to a lighter body
+const CROWD_FAR_M := 30.0 ## where the crowd behind the stall goes to its simplest body
+
 static var _skins := {}
 
 var skeleton: Skeleton3D
@@ -48,6 +51,13 @@ static func create(who: String) -> PaintedPerson:
 		var one := PaintedMesh.instance(CAST + who, "Body")
 		sk.add_child(one)
 		dress.call(one)
+		one.visibility_range_end = CROWD_MID_M
+		for lv: Array in [["_mid", CROWD_MID_M, CROWD_FAR_M], ["_far", CROWD_FAR_M, 0.0]]:
+			var small := PaintedMesh.instance(CAST + who + lv[0], "Body" + lv[0])
+			sk.add_child(small)
+			dress.call(small)
+			small.visibility_range_begin = lv[1]
+			small.visibility_range_end = lv[2]
 		return p
 	var body := PaintedMesh.place(sk, CAST + who, "Body", dress)
 	body.visibility_range_end = FAR_M

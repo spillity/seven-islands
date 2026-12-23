@@ -94,7 +94,7 @@ const BODIES := ["male", "female", "male_thin", "male_heavy", "female_heavy", "m
 
 ## Walkers this close to the focus get the fuller body on PC, everyone else
 ## the lightest one. 150 full bodies alone would cost 600k triangles.
-const NEAR_M := 22.0
+const NEAR_M := 16.0
 const NEAR_HYST := 3.0
 
 var _mms: Array[MultiMesh] = []      ## near bodies, one per look (body and outfit)

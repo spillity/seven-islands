@@ -98,6 +98,7 @@ var _acting: Acting
 const STATES := ["loco", "ride", "sit", "drive", "wave", "talk", "ride_bike", "cower", "crouch", "strike"]
 ## Upper-body aim layers (combat): blended over whatever the legs do.
 const AIMS := ["aim", "aim_two"]
+const LIGHT_M := 22.0      ## where lighten_far() changes bodies; the crowd changes at 22 m
 const AIM_BONES := ["Spine", "Chest", "Neck", "Head", "L_Shoulder", "L_UpperArm", "L_LowerArm", "L_Hand",
 	"R_Shoulder", "R_UpperArm", "R_LowerArm", "R_Hand"]
 
@@ -418,6 +419,8 @@ func wear(o: Dictionary) -> void:
 	var mi: MeshInstance3D = skeleton.get_node("Body")
 	mi.mesh = mesh_for(o)
 	PeopleLooks.dye(mi, o)
+	if skeleton.has_node("BodyFar"):
+		lighten_far()
 	var held: MeshInstance3D = skeleton.get_node_or_null("Prop")
 	if held:
 		skeleton.remove_child(held)
@@ -431,6 +434,24 @@ func wear(o: Dictionary) -> void:
 		held.skeleton = NodePath("..")
 		held.cast_shadow = mi.cast_shadow
 		skeleton.add_child(held)
+
+
+## Past LIGHT_M draw the light body the far crowd wears: 600 triangles for
+## 14,000. For drivers and riders, who are seen up to 250 m away.
+func lighten_far() -> void:
+	var near: MeshInstance3D = skeleton.get_node("Body")
+	var far: MeshInstance3D = skeleton.get_node_or_null("BodyFar")
+	if far == null:
+		far = MeshInstance3D.new()
+		far.name = "BodyFar"
+		far.skin = near.skin
+		far.skeleton = NodePath("..")
+		far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		far.visibility_range_begin = LIGHT_M
+		near.visibility_range_end = LIGHT_M
+		skeleton.add_child(far)
+	far.mesh = PeopleLooks.boned_far(PeopleLooks.look_of(outfit_worn))
+	PeopleLooks.dye(far, outfit_worn)
 
 
 ## The colours Gait.add_prop paints with: 1 loads and straw, 3 dark things,

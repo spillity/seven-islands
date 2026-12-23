@@ -258,6 +258,7 @@ func _seat_driver(c: Car) -> void:
 	if cls == "thela":
 		pass        # pushed from behind, facing the way it goes
 	h.set_state("loco" if c.walker else driver_pose(c.kind))
+	h.lighten_far()
 	c.body.add_child(h)
 	c.driver = h
 

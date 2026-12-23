@@ -51,6 +51,29 @@ static func mesh(look: String, level := "") -> ArrayMesh:
 	return _meshes[key]
 
 
+## The "_far" mesh of a look on real bones, for a Humanoid seen from afar
+## (the crowd poses the same mesh in its shader instead).
+static func boned_far(look: String) -> ArrayMesh:
+	var key := look + "_far_boned"
+	if not _meshes.has(key):
+		var arr := mesh(look, "_far").surface_get_arrays(0)
+		arr[Mesh.ARRAY_BONES] = PackedInt32Array(Array(arr[Mesh.ARRAY_CUSTOM1] as PackedByteArray))
+		var part: PackedByteArray = arr[Mesh.ARRAY_CUSTOM2]
+		var weights := PackedFloat32Array()
+		weights.resize(part.size())
+		for i in range(0, part.size(), 4):
+			var sum := maxf(1.0, part[i] + part[i + 1] + part[i + 2] + part[i + 3])
+			for k in 4:
+				weights[i + k] = part[i + k] / sum
+		arr[Mesh.ARRAY_WEIGHTS] = weights
+		arr[Mesh.ARRAY_CUSTOM1] = null
+		arr[Mesh.ARRAY_CUSTOM2] = null
+		var m := ArrayMesh.new()
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+		_meshes[key] = m
+	return _meshes[key]
+
+
 static func body_of(look: String) -> String:
 	return look.get_slice(".", 0) if "." in look else str(mesh(look).get_meta("body"))
 

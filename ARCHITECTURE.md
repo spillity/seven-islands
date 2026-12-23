@@ -303,3 +303,33 @@ tests of a particular model.
 - After a map change run, in this order, `tools/osm/build_map.py`,
   `tools/landmarks/place_landmarks.py`, `tools/transit/build_transit.py`, then
   rebake. Cells baked from another map are ignored (`stamp.res`).
+
+## Areas (Dec 23 2026)
+
+Each part of the city follows its own rules, so a local can tell Fort from
+Kalbadevi or Colaba while driving. The aim is the feel, not a copy.
+
+- `data/map/areas.json` is the one place for them: 18 areas with colours,
+  building mix and heights, laundry, cages, shops by trade, stalls, trees,
+  wires and street kit. An area can have a `parent`. `specials` are one-off
+  buildings (cottage lane, theatre, twin towers), put on the free frontage
+  nearest to `near` (lat, lon). `clear` rectangles stay empty for hand-built
+  places.
+- `tools/osm/build_map.py` reads it to choose and place the buildings and
+  writes a 20 m grid of area numbers; `Areas` (`src/world/areas.gd`) reads it
+  in the game. Neighbours in a joined row share corners. A wall may never
+  stand on a footpath (checked on a 0.5 m raster and in `test_areas.gd`).
+- Building row: `[x, z, yaw, w, d, floors, style, seed, set]`. `set` is the
+  front yard; -1 is a building behind the front row, drawn as an outline.
+- `src/world/facades/<style>.gd` draws one building type through the shared
+  kit in `facade.gd`; `far()` is the outline for distant cells. Add a type:
+  a file there, its name at the end of STYLES in `build_map.py` and
+  STYLE_NAMES in `city_cell.gd`, then use it in an area's `mix`.
+- `AreaProps` has the trees and stalls, `SeaFront` the sea wall with its
+  sitters, `ShopTiles` the open shop fronts (`tools/art/gen_shops.py`).
+- Budget: under 450k triangles in the busiest cell and under 32k of it drawn
+  at every distance. Street views come to 95k-460k triangles and 34-69 draw
+  calls (PC gate 1M).
+- Look at it: `tools/art/area_views.gd` (`--areas=`, `--type=`, `--special=`).
+- The world is still flat: hills, flyovers and the big rail bridges wait for a
+  height system. Worli proper needs a larger map crop.

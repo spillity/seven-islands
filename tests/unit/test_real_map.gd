@@ -77,14 +77,43 @@ func test_traffic_drives_on_lanes_and_spawns_out_of_sight():
 			autos += 1
 		if c.turning or not c.body.visible or c.shove != Vector3.ZERO:
 			continue
-		var lp := map.lane_point(c.e, c.dir, c.lane, c.s)
-		assert_almost_eq(c.body.global_position.distance_to(lp), 0.0, 0.05, "on its lane")
+		var centre := map.edge_point(c.e, c.s)
+		assert_lt(c.at.distance_to(centre), map.e_w[c.e] * 0.5 + 0.5, "on its own road (bends are rounded off)")
 		assert_true(map.is_land_at(c.body.global_position), "on land")
 	assert_eq(autos, 0, "real rule: no autos south of Bandra and Sion")
 	# a recycled car comes back beyond the fog
 	var car: RoadTraffic.Car = tm.cars[0]
 	tm._spawn(car, RoadTraffic.SPAWN_MIN)
 	assert_gt(car.body.global_position.distance_to(start), RoadTraffic.SPAWN_MIN - 1.0)
+
+
+func test_traffic_never_starts_or_drives_on_top_of_itself():
+	var tm := RoadTraffic.new()
+	add_child_autofree(tm)
+	tm.setup(15, 0, 10, 99, Places.pos("tapri"))
+	assert_eq(_piled(tm), 0, "nobody spawned inside anybody")
+	var worst := 0
+	for i in 40:
+		await wait_physics_frames(15)
+		if tm.squeezes == 0:
+			worst = maxi(worst, _piled(tm))
+	assert_eq(worst, 0, "nobody drove into anybody")
+	for c in tm.cars:
+		tm._spawn(c, 20.0, false)
+	assert_eq(_piled(tm), 0, "nor when a whole street respawns at once")
+
+
+func _piled(tm: RoadTraffic) -> int:
+	var n := 0
+	for i in tm.cars.size():
+		var a := tm.cars[i]
+		for j in i:
+			var b := tm.cars[j]
+			if a.parked or b.parked:
+				continue
+			if RoadTraffic.boxes_meet(Vector2(a.at.x, a.at.z), Vector2(a.fwd.x, a.fwd.z), a.shape.size, b, -0.05):
+				n += 1
+	return n
 
 
 func test_crowd_walks_only_on_land():

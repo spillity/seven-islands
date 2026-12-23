@@ -1,9 +1,9 @@
 class_name PaintedMesh
 extends RefCounted
-## Loads the painted models made by tools/art/reel (.pmesh.gz): arrays as
-## base64 in gzipped JSON, one surface per material name. Materials come from
-## `material()`: all of them share src/art/painted.gdshader, so a surface name
-## only picks a texture and a few numbers.
+## Loads the painted models made by tools/art/reel and baked by bake_lane.gd,
+## one surface per material name. Materials come from `material()`: all of them
+## share src/art/painted.gdshader, so a surface name only picks a texture and a
+## few numbers.
 
 const DIR := "res://art/lane/"
 
@@ -58,59 +58,12 @@ static func material(name: String) -> ShaderMaterial:
 	return _mats[name]
 
 
-static func read(path: String) -> Dictionary:
+## The baked mesh with its painted materials; `path` is under DIR, no extension.
+static func build(path: String) -> ArrayMesh:
 	if not _files.has(path):
-		var raw := FileAccess.get_file_as_bytes(path)
-		assert(not raw.is_empty(), "missing painted mesh " + path)
-		_files[path] = JSON.parse_string(raw.decompress_dynamic(-1, FileAccess.COMPRESSION_GZIP).get_string_from_utf8())
+		var m: ArrayMesh = load(DIR + path + ".res")
+		assert(m != null, "missing painted mesh " + path)
+		for i in m.get_surface_count():
+			m.surface_set_material(i, material(m.surface_get_name(i)))
+		_files[path] = m
 	return _files[path]
-
-
-## Builds the mesh with automatic LODs. Skinned files carry bones/weights for
-## Humanoid's skeleton. `textures` overrides the texture of a surface by name.
-static func build(path: String, textures := {}) -> ArrayMesh:
-	var d := read(path)
-	var im := ImporterMesh.new()
-	for s: Dictionary in d.surfaces:
-		var a := []
-		a.resize(Mesh.ARRAY_MAX)
-		a[Mesh.ARRAY_VERTEX] = _v3(s.v)
-		a[Mesh.ARRAY_NORMAL] = _v3(s.n)
-		a[Mesh.ARRAY_TEX_UV] = _v2(s.uv)
-		var cb := Marshalls.base64_to_raw(s.c)
-		var cols := PackedColorArray()
-		cols.resize(cb.size() / 4)
-		for i in cols.size():
-			cols[i] = Color8(cb[i * 4], cb[i * 4 + 1], cb[i * 4 + 2], cb[i * 4 + 3])
-		a[Mesh.ARRAY_COLOR] = cols
-		a[Mesh.ARRAY_INDEX] = Marshalls.base64_to_raw(s.i).to_int32_array()
-		if s.has("b"):
-			a[Mesh.ARRAY_BONES] = Marshalls.base64_to_raw(s.b).to_int32_array()
-			a[Mesh.ARRAY_WEIGHTS] = Marshalls.base64_to_raw(s.w).to_float32_array()
-		var mat := material(s.mat)
-		if textures.has(s.mat):
-			mat = mat.duplicate()
-			mat.set_shader_parameter("tex", textures[s.mat])
-			mat.set_shader_parameter("use_tex", 1.0)
-			mat.set_shader_parameter("tex_gain", 1.0)
-		im.add_surface(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, mat, s.mat)
-	im.generate_lods(25.0, 60.0, [])
-	return im.get_mesh()
-
-
-static func _v3(s: String) -> PackedVector3Array:
-	var f := Marshalls.base64_to_raw(s).to_float32_array()
-	var out := PackedVector3Array()
-	out.resize(f.size() / 3)
-	for i in out.size():
-		out[i] = Vector3(f[i * 3], f[i * 3 + 1], f[i * 3 + 2])
-	return out
-
-
-static func _v2(s: String) -> PackedVector2Array:
-	var f := Marshalls.base64_to_raw(s).to_float32_array()
-	var out := PackedVector2Array()
-	out.resize(f.size() / 2)
-	for i in out.size():
-		out[i] = Vector2(f[i * 2], f[i * 2 + 1])
-	return out

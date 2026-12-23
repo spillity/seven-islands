@@ -17,7 +17,7 @@ func _ready() -> void:
 	for p: String in PIECES:
 		var mi := MeshInstance3D.new()
 		mi.name = p.capitalize()
-		mi.mesh = PaintedMesh.build(PaintedMesh.DIR + p + ".pmesh.gz")
+		mi.mesh = PaintedMesh.build(p)
 		add_child(mi)
 	# the houses on the camera's side of the lane: they keep the stall in shade
 	var sh := MeshInstance3D.new()

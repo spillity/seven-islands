@@ -4,9 +4,8 @@ extends Node3D
 ## 20-bone skeleton. Poses are set in code: joint angles as in Humanoid
 ## (degrees, model faces -Z), plus arms that reach for a point.
 
-const CAST := "res://art/lane/cast/"
+const CAST := "cast/"
 
-static var _meshes := {}
 static var _skins := {}
 
 var skeleton: Skeleton3D
@@ -15,15 +14,12 @@ var _leg := false      ## knees point forward, elbows back
 
 
 static func mesh_of(who: String) -> ArrayMesh:
-	if not _meshes.has(who):
-		_meshes[who] = PaintedMesh.build(CAST + who + ".pmesh.gz")
-	return _meshes[who]
+	return PaintedMesh.build(CAST + who)
 
 
 static func heads_of(who: String) -> Array[Vector3]:
 	var out: Array[Vector3] = []
-	for h: Array in PaintedMesh.read(CAST + who + ".pmesh.gz").meta.heads:
-		out.append(Vector3(h[0], h[1], h[2]))
+	out.assign(mesh_of(who).get_meta("heads"))
 	return out
 
 

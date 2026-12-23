@@ -3,7 +3,7 @@
 Each person is a MakeHuman body wearing real garments: shirts, kurtas and
 trousers are lofted round the body's outline and hang from chest, seat and
 shoulder, with modelled folds that are also painted into the colour. Skinned
-to Humanoid's skeleton. Output: art/lane/cast/<name>.pmesh.gz
+to Humanoid's skeleton. Output: build/lane/cast/<name>.pmesh.gz (then run bake_lane.gd)
 
 To add a person, add one entry to CAST."""
 import math
@@ -84,12 +84,15 @@ class Person:
         cs = np.stack([gaussian_filter(cs[:, k], 3, mode="nearest") for k in range(2)], 1)
         R = []
         prev = None
+        lo = self.s.get("taper_lo", taper)                     # below the seat cloth hangs free
         for y, c in zip(ys, cs):
+            seat = y < self.hd[B.HIPS][1] - .02
+            tp = lo if seat else taper
             r = self.b.slice_r(max(y, .55), c, TH[:-1], self.torso)
-            r = prev - taper * step if r is None else r + ease * min(1.0, max(.25, (self.hd[B.NECK][1] - y) / .12)) + over * np.clip((self.hd[B.HIPS][1] + .06 - y) / .08, 0, 1)
+            r = prev - tp * step if r is None else r + ease * min(1.0, max(.25, (self.hd[B.NECK][1] - y) / .12)) + over * np.clip((self.hd[B.HIPS][1] + .06 - y) / .08, 0, 1)
             if prev is not None and y < self.hd[B.LUA][1] - .06:
-                r = np.maximum(r, prev - taper * step)
-                r = r + flare * step
+                r = np.maximum(r, prev - tp * step)
+                r = r + (flare if seat or "taper_lo" not in self.s else 0) * step
             R.append(r); prev = r
         R = gaussian_filter(np.array(R), (1.3, 1.6), mode=("nearest", "wrap"))
         return ys, cs, R
@@ -264,7 +267,7 @@ class Person:
             if near.sum() > 8:
                 r = B.hull_r(np.stack([q[near] @ x, q[near] @ z], 1), TH[:-1]) + ease
             if r is None or t < .1:
-                r = np.full(SEG, thick + .006 + ease) if prev is None else prev
+                r = np.full(SEG, thick + .001 + ease) if prev is None else prev
             if prev is not None:
                 r = np.maximum(r, prev - .30 * step) + flare * step
             prev = r
@@ -510,7 +513,7 @@ class Person:
             if i == 1:                                   # lower teeth stay behind the lip
                 continue
             if s.get("laugh") and i == 0:
-                p = p + V(0, -.0045, -.0025)
+                p = p + V(0, -.0030, .0010)
             col = (.92, .87, .79) if i < 2 else (.50, .18, .17)
             n = smooth_normals(p, t)
             self.add("skin", p, t, None, np.tile(col, (len(p), 1)), B.HEAD, n)
@@ -730,7 +733,7 @@ class Person:
         ch = hd[B.CHEST][1]
         for z in (-1, 1):
             pts = [sh, V(-side * .06, ch + .08, .14 * z), V(side * .06, ch - .10, .15 * z), hip + V(-.02 * side, bag[1] / 2 + .02, .11 * z)]
-            pts = self.hug(pts, .006, pull=20)
+            pts = self.hug(pts, .013, pull=20)
             self.prim("leather", self.torso_w, lambda m: m.tube(pts, .014, c * 1.2, 7, squash=.3))
         R = np.array([[0, 0, 1], [0, 1, 0], [-1, 0, 0]], float)
         self.prim("leather", B.HIPS, lambda m: (m.blob(hip, (bag[2], bag[1], bag[0]), c, 10, 6), m.blob(hip + V(side * .02, .045, 0), (bag[2] * .9, bag[1] * .62, bag[0] * 1.02), c * 1.3, 10, 6)))
@@ -863,7 +866,7 @@ def build(name, s, mh, out):
     else:
         p.skin(skin, show_std(p, sl, hem, .10 if s.get("scoop") else .035, sandal or s.get("ankle", False), s.get("open", .05), sandal))
     if kind == "shirt":
-        p.shirt(s["top"], s.get("hem", .80), sl, s.get("ease", .022), s.get("top_mat", "cloth"), gap=s.get("gap", 0), pocket=s.get("pocket", False), fold=s.get("fold", 1.0))
+        p.shirt(s["top"], s.get("hem", .80), sl, s.get("ease", .022), s.get("top_mat", "cloth"), gap=s.get("gap", 0), pocket=s.get("pocket", False), fold=s.get("fold", 1.0), flare=s.get("flare", .02), taper=s.get("taper", .12))
         if s.get("gap"):
             P, ys = p.P, p.ys
             q = Person.torso_field(p, s.get("hem", .8) + .03, p.hd[B.NECK][1] - .03, .02, .010, .2)
@@ -893,17 +896,17 @@ def build(name, s, mh, out):
     p.save(os.path.join(out, name + ".pmesh.gz"))
 
 
-LAUGH = {"mouth-corner-puller": 1.0, "mouth-open": .42, "mouth-upward-retraction": .75, "eye-left-slit": .8, "eye-right-slit": .8, "eye-left-closure": .45, "eye-right-closure": .45, "eyebrows-left-up": .3, "eyebrows-right-up": .3, "mouth-part-later": .4}
+LAUGH = {"mouth-corner-puller": 1.0, "mouth-open": .42, "mouth-upward-retraction": .75, "eye-left-slit": .8, "eye-right-slit": .8, "eye-left-closure": .3, "eye-right-closure": .3, "eyebrows-left-up": .3, "eyebrows-right-up": .3, "mouth-part-later": .4}
 TALK = {"mouth-open": .12, "mouth-corner-puller": .3, "eyebrows-left-up": .3, "eyebrows-right-up": .3}
-STERN = {"eyebrows-left-down": .15, "eyebrows-right-down": .15, "eye-left-slit": .3, "eye-right-slit": .3, "eye-left-closure": .32, "eye-right-closure": .32}
+STERN = {"eye-left-slit": .3, "eye-right-slit": .3, "eye-left-closure": .32, "eye-right-closure": .32}
 CAST = {
-    "adi": dict(body="male", slim=.88, head=.93, wear="shirt", top=c8(56, 72, 66), bottom=c8(88, 92, 114), bottom_mat="denim", gap=.36, hem=.855, t_ease=.006, sleeve=.86, ease=.026, style="quiff", volume=.024, locks=26, stubble=.4, moustache=.85,
-                face=TALK, trouser_hem=.135, cuff=.05, knee=.068, foot=.068, feet="sneaker", shoe=c8(222, 204, 184), sole=c8(226, 212, 194), curl_l=.55, curl_r=.12, extra={"backpack": {}}, seed=3, ankle=True),
+    "adi": dict(body="male", slim=.88, head=.93, wear="shirt", top=c8(64, 84, 80), bottom=c8(88, 92, 114), bottom_mat="denim", gap=.36, hem=.855, t_ease=.006, sleeve=.86, ease=.026, style="quiff", volume=.024, locks=26, stubble=.4, moustache=.85,
+                face=TALK, trouser_hem=.135, cuff=.05, knee=.068, foot=.068, feet="sneaker", shoe=c8(222, 204, 184), sole=c8(226, 212, 194), curl_l=.55, curl_r=.12, extra={"backpack": {}}, seed=3, ankle=True, flare=.22, taper=.12, taper_lo=0),
     "friend": dict(laugh=True, body="female", slim=.90, wear="kurta", top=c8(204, 74, 44), bottom=c8(232, 208, 172), hem=.70, sleeve=.62, trouser_hem=.14, knee=.064, foot=.082, t_ease=.010, ease=.010, feet="sandals", style="braid", earrings=True,
-                   face=LAUGH, skin=c8(186, 108, 64), lip=c8(160, 62, 50), curl_l=.55, curl_r=.62, extra={"tote": {"side": -1}}, seed=5, braid_side=-1, stack=.3, t_fold=.35, flare=.15, fold=.7),
+                   face=LAUGH, skin=c8(186, 108, 64), lip=c8(160, 62, 50), curl_l=.55, curl_r=.62, extra={"tote": {"side": -1}}, seed=5, braid_side=-1, stack=.3, t_fold=.35, flare=.24, taper=.30, taper_lo=0, fold=.7),
     "cook": dict(body="male_strong", wear="vest", top=c8(232, 214, 192), bottom=c8(70, 62, 66), style="side", volume=.016, moustache=1.7, face=STERN, skin=c8(166, 96, 58), curl_l=.8, curl_r=.85, stubble=.5,
-                 look_y=-.25, extra={"towel": {"col": c8(196, 112, 104), "side": -1}}, seed=7),
-    "chai": dict(body="male", slim=.85, wear="shirt", top=c8(228, 176, 124), bottom=c8(88, 74, 66), hem=.80, sleeve=.78, style="side", volume=.020, moustache=1.6, face=STERN, skin=c8(164, 96, 60), curl_l=.75, curl_r=.7, stubble=.5, pocket=True, look_y=-.25, seed=9, open=.09),
+                 look_y=.2, extra={"towel": {"col": c8(196, 112, 104), "side": -1}}, seed=7),
+    "chai": dict(body="male", slim=.85, wear="shirt", top=c8(228, 176, 124), bottom=c8(88, 74, 66), hem=.80, sleeve=.78, style="side", volume=.020, moustache=1.6, face=STERN, skin=c8(164, 96, 60), curl_l=.75, curl_r=.7, stubble=.5, pocket=True, look_y=.2, seed=9, open=.09),
     "auntie": dict(body="female_heavy", wear="kurta", top=c8(78, 48, 76), bottom=c8(66, 40, 64), hem=.45, sleeve=.8, trouser_hem=.08, foot=.10, feet="sandals", style="braid", braid_back=True, face={"mouth-part-later": .5}, skin=c8(178, 104, 64), curl_l=.6, curl_r=.6, seed=11,
                    extra={"sling": {"col": c8(62, 30, 24), "side": 1, "bag": (.40, .28, .13)}}),
     "clerk_a": dict(body="male", slim=.90, wear="tucked", top=c8(166, 150, 184), bottom=BLACK, sleeve=.80, style="side", seed=13, extra={"sling": {"col": c8(42, 34, 36), "side": 1}}, crease=True, curl_l=.4, curl_r=.4, stubble=.4),
@@ -918,7 +921,7 @@ for i, (top, bot, bd, w) in enumerate(((c8(222, 204, 178), BLACK, "male", "tucke
 
 def main():
     root, mh = sys.argv[1], sys.argv[2]
-    out = os.path.join(root, "art", "lane", "cast")
+    out = os.path.join(root, "build", "lane", "cast")
     os.makedirs(out, exist_ok=True)
     for k in (sys.argv[3:] or CAST):
         build(k, CAST[k], mh, out)

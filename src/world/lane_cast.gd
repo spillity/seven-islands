@@ -8,8 +8,8 @@ const DEG := PI / 180.0
 
 ## who, reel column, metres from the camera, ground height, yaw
 const PLACES := {
-	"adi": [330, 4.22, 0.15, -82.0],
-	"friend": [684, 4.62, 0.15, 134.0],
+	"adi": [338, 4.32, 0.15, -78.0],
+	"friend": [690, 4.70, 0.15, 134.0],
 	"cook": [192, 6.22, 0.33, -150.0],
 	"chai": [505, 6.62, 0.36, -156.0],
 	"auntie": [-58, 4.75, 0.15, -78.0],
@@ -54,13 +54,13 @@ func _dir(p: Node3D, x: float, y: float, z: float) -> Vector3:
 
 func _adi(p: PaintedPerson) -> void:
 	p.pose({"_pos": Vector3(0, -0.012, 0), "Spine": Vector3(-3, 0, 1), "Chest": Vector3(-3, -6, 0), "Neck": Vector3(-6, 4, 0), "Head": Vector3(-3, 6, 0),
-		"L_UpperLeg": Vector3(-8, 0, 3), "L_LowerLeg": Vector3(-4, 0, 0), "R_UpperLeg": Vector3(10, 0, -3), "R_LowerLeg": Vector3(-3, 0, 0), "R_Foot": Vector3(6, 0, 0)})
+		"L_UpperLeg": Vector3(11, 0, 3), "L_LowerLeg": Vector3(-7, 0, 0), "R_UpperLeg": Vector3(-6, 0, -3), "R_LowerLeg": Vector3(-5, 0, 0), "R_Foot": Vector3(6, 0, 0)})
 	p.reach("L", _px(p, 448, 1402, 4.02), _px(p, 380, 1560, 4.0), _dir(p, 0.75, 0.6, -0.1), _dir(p, -0.1, 0.2, -0.9))
 	p.reach("R", _px(p, 452, 1350, 4.42), _px(p, 440, 1560, 4.6), _dir(p, 0.45, 0.85, 0), _dir(p, -0.7, 0.2, 0.6))
 
 
 func _friend(p: PaintedPerson) -> void:
-	p.pose({"Spine": Vector3(5, 0, 0), "Chest": Vector3(4, 0, 0), "Neck": Vector3(6, 0, 0), "Head": Vector3(8, -18, 4),
+	p.pose({"Spine": Vector3(5, 0, 0), "Chest": Vector3(4, 0, 0), "Neck": Vector3(3, 0, 0), "Head": Vector3(2, -18, 4),
 		"L_UpperLeg": Vector3(-3, 0, 3), "R_UpperLeg": Vector3(6, 0, -2), "R_LowerLeg": Vector3(-5, 0, 0)})
 	p.reach("L", _px(p, 682, 1396, 4.32), _px(p, 540, 1520, 4.3), _dir(p, -0.35, 0.85, 0.1), _dir(p, -0.2, 0.2, 0.95))
 	p.reach("R", _px(p, 756, 1436, 4.24), _px(p, 850, 1580, 4.5), _dir(p, -0.85, 0.3, 0.3), _dir(p, -0.3, 0.1, -0.9))
@@ -130,17 +130,20 @@ func _bridge_crowd() -> void:
 			mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, s[3]), Vector3(s[0], s[1], s[2])))
 		var mi := MultiMeshInstance3D.new()
 		mi.multimesh = mm
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mi)
 
 
 func _vehicles() -> void:
 	# the red double-decker crossing behind, and the taxi after it
 	var bus := _vehicle("bus", Vector3(4.78, 0, -29.1), 40.5)
-	for deck: float in [0.30, 2.05]:
-		for i in 14:
+	bus.scale = Vector3.ONE * 1.06
+	for deck: float in [0.10, 1.85]:
+		for i in 8:
 			var p := MeshInstance3D.new()
 			p.mesh = PaintedPerson.mesh_of("crowd%d" % ((i * 7 + int(deck)) % 6))
-			p.position = Vector3(-0.75 if i % 2 else 0.75, deck, -3.9 + i * 0.58)
+			p.position = Vector3(-0.8, deck, -3.6 + i * 1.02 + 0.3 * sin(i * 5.0))
+			p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			bus.add_child(p)
 	_vehicle("taxi", Vector3(5.95, 0, -17.6), -106.0)
 

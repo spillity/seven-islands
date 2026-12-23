@@ -173,10 +173,10 @@ def steel():
     h, w = 512, 1024
     g = grain(h, w, 50, 11000, (8, 70), 0.85)
     n = noise(h, w, (3, 12), 51)
-    im = mix(np.ones((h, w, 3), np.float32) * rgb(62, 48, 46), rgb(104, 82, 74), n)
+    im = mix(np.ones((h, w, 3), np.float32) * rgb(56, 48, 48), rgb(98, 86, 82), n)
     col = gaussian_filter(np.random.default_rng(54).random((1, w)), (0, 2.2), mode='wrap')
     col = .5 + (col - .5) * 2.2
-    im *= (0.90 + 0.20 * g)[..., None] * (0.82 + 0.36 * col)[..., None]      # upright brushing
+    im *= (0.90 + 0.20 * g)[..., None] * (0.92 + 0.16 * col)[..., None]      # upright brushing
     glow = np.zeros((h, w), np.float32)
     rng = np.random.default_rng(52)
     yy, xx = np.mgrid[0:h, 0:w]

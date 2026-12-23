@@ -133,7 +133,7 @@ class Body:
         # skin that would stretch across the open mouth is cut
         el = lambda v: np.stack([np.linalg.norm(v[self.t[:, i]] - v[self.t[:, (i + 1) % 3]], axis=1) for i in range(3)], 1)
         a, b = el(was), el(self.v)
-        self.t = self.t[~(((b > .0055) & (b > a * 2.2)).any(1) & (self.dom[self.t[:, 0]] == HEAD))]
+        self.t = self.t[~(((b > .0055) & (b > a * 3.4)).any(1) & (self.dom[self.t[:, 0]] == HEAD))]
         self.teeth = []
         for g in ("helper-upper-teeth", "helper-lower-teeth", "helper-tongue"):
             fs = self.grp[g]

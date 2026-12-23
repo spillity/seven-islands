@@ -1,6 +1,6 @@
 """Models the reel lane: python3 build_lane.py <repo root>.
 
-Writes art/lane/*.pmesh.gz: the chawl, the stall, the street, the station
+Writes build/lane/*.pmesh.gz (then run bake_lane.gd): the chawl, the stall, the street, the station
 bridge, trees and small props. Needs numpy, scipy, pillow and bpy (only for its
 ray caster). Positions come from lane_plan.at(), so the pieces line up with
 the reel's stall shot."""
@@ -15,7 +15,7 @@ from lane_textures import FACADE_H, FACADE_L
 from paintkit import Mesh, V, bake_ao, basis, export, grid_tris, rgb, unit
 
 at = P.at
-OUT = ""
+OUT = BUILD = ""
 RY = lambda a: np.array([[math.cos(a), 0, math.sin(a)], [0, 1, 0], [-math.sin(a), 0, math.cos(a)]])
 
 
@@ -34,7 +34,7 @@ class Set:
         ms = [m for m in self.m.values() if m.count]
         if rays:
             bake_ao([m for m in ms if not m.mat.startswith(("glow", "smoke"))], rays, dist, floor, extra=extra)
-        n = export(os.path.join(OUT, self.name + ".pmesh.gz"), ms)
+        n = export(os.path.join(BUILD, self.name + ".pmesh.gz"), ms)
         print("%-10s %6d triangles" % (self.name, n))
 
 
@@ -283,7 +283,7 @@ def stall():
         paint.tube([st(-W, y, z), st(.05, y, z)], .0045, c, 5)
     paint.box(st(-W / 2, .03, .05), (W, .06, .1), (.12, .09, .09), SROT)
     # raised work shelf at the back
-    paint.box(st(-W / 2 - .2, H + .08, D - .2), (W - .4, .16, .4), (.36, .30, .29), SROT, bevel=.02, sub=.2)
+    paint.box(st(-2.2, H + .08, D - .2), (1.8, .16, .4), (.36, .30, .29), SROT, bevel=.02, sub=.2)
         # vendors stand on a plank floor
     wood.box(st(-1.5, .1, D + .75), (3.4, .2, 1.4), (.6, .5, .45), SROT, uvm=.6)
     # posts and top rails
@@ -296,7 +296,7 @@ def stall():
     posts = [(col(36, .16), .16), (col(640, 1.0), 1.0), (col(325, D + .9), D + .9), (col(452, D + 1.4), D + 1.4)]
     for i, (x, z) in enumerate(posts):
         h = ph + .05 * (z > .5)
-        wood.box(st(x, h / 2, z), (.078, h, .078), (1.02, .84, .66), SROT, uvm=.7, bevel=.012, sub=.3)
+        wood.box(st(x, h / 2, z), (.078, h, .078), (.74, .66, .60), SROT, uvm=.7, bevel=.012, sub=.3)
     for a, b in (((-3.1, ph - .08, .16), (-.2, ph - .12, .16)), ((-3.1, ph + .02, D + .9), (-.1, ph - .06, D + .9)), ((-1.95, ph - .05, .1), (-1.95, ph + .05, D + 1)), ((-.30, ph - .1, .1), (-.2, ph, D + 1.4))):
         a, b = st(*a), st(*b)
         wood.box((a + b) / 2, (.07, .07, np.linalg.norm(b - a)), (.7, .58, .5), basis(b - a), uvm=.7)
@@ -393,7 +393,7 @@ def stall():
     for i in range(24):
         S["paper"].box(st(nx1 + rng.normal(0, .006), H + .008 + i * .0072, nz1 + .13 + rng.normal(0, .006)), (.27, .0052, .25), np.array([.86, .78, .68]) * (.78 + .25 * (i % 2)), SROT @ RY(rng.normal(0, .03)))
     # tall steel canisters, stacked glasses, kettle, chai glasses with chai
-    st_c = (.62, .55, .52)
+    st_c = (.82, .74, .69)
     for px_, w_, y0_, h in ((547, 58, 1405, .33), (584, 32, 1405, .16), (516, 24, 1412, .12), (606, 26, 1400, .12), (60, 60, 1395, .2)):
         x, z = on(px_, y0_)
         d_ = -(st(x, 0, z)[2]); r = w_ / 2 * d_ / P.F
@@ -417,7 +417,7 @@ def stall():
 
 def street():
     S = Set("street")
-    k0, k1 = V(-.93, 0, -3.79), V(.86, 0, -4.40)
+    k0, k1 = V(-.93, 0, -3.66), V(.44, 0, -4.06)
     d = unit(k1 - k0)                                   # kerb runs right and away
     n = V(d[2], 0, -d[0])
     n = n if n[2] < 0 else -n                           # toward the stall
@@ -624,7 +624,7 @@ def green():
 
 # ----------------------------------------------------------------- props
 
-def dog(S, o, yaw, k=.66, c0=(.74, .47, .24), c1=(.90, .76, .58)):
+def dog(S, o, yaw, k=.66, c0=(.64, .43, .26), c1=(.86, .74, .60)):
     """Indie street dog, tan with a pale belly, mid step. Nose along +x."""
     m = S["paint"]
     r = RY(yaw) * k
@@ -690,7 +690,7 @@ def props():
     steel_lathe(m, p0 - ax * .085, [(0, 0), (.066, .002), (.070, .02), (.070, .145), (.076, .15), (.066, .148), (.060, .04), (0, .035)], steel, 22, rot)
     m.tube([p0 + V(-.05, .06, .03), p0 + V(-.09, .13, .05), p0 + V(-.02, .13, .05), p0 + V(.02, .05, .04)], .009, steel, 6)
     q = [at(576 + 37 * (1 - (1 - t) ** 2.2), 1066 + 210 * t ** 1.3, d) for t in np.linspace(0, 1, 18)]
-    S["food"].tube(q, np.linspace(.013, .007, 18), (.90, .66, .38), 8)
+    S["food"].tube(q, np.linspace(.0085, .004, 18), (.90, .66, .38), 8)
     # vada pav in her right hand, the chai glass in her left
     def pav(p, s, yaw=0.0):
         b = RY(yaw)
@@ -747,7 +747,9 @@ def props():
 
 
 def main():
-    global OUT
+    global OUT, BUILD
+    BUILD = os.path.join(sys.argv[1], "build", "lane")
+    os.makedirs(BUILD, exist_ok=True)
     OUT = os.path.join(sys.argv[1], "art", "lane")
     only = sys.argv[2:]
     import json

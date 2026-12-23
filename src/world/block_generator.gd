@@ -20,7 +20,7 @@ const B := CityLayout.BLOCK
 const FLOOR_H := 3.2
 ## Ranges are from each per-lot mesh's centre; a lot's far corner is 71 m out.
 const DETAIL_RANGE := 115.0
-const PROPS_RANGE := 125.0
+const PROPS_RANGE := 110.0
 const CUT_RANGE := 105.0
 const WATER_Y := -1.1         ## sea surface, below the promenade
 const LOTS := [Vector2(0, 0), Vector2(100, 0), Vector2(0, 100), Vector2(100, 100)]

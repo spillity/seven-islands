@@ -4,7 +4,7 @@ The lane stands in the map at `ReelSite.ORIGIN` (src/world/reel_site.gd, the onl
 that holds its position). `data/map/areas.json` "clear" keeps generated buildings off it.
 If the map's z shifts, move ORIGIN and the "clear" rectangle together.
 
-**Do not spread this look before Aarsh approves the lane.**
+**Aarsh approved the lane and asked to spread it (Dec 23 2026).**
 
 ## Rebuild
 Needs numpy, scipy, Pillow, scikit-image, and a MakeHuman checkout for people.
@@ -37,18 +37,18 @@ Needs numpy, scipy, Pillow, scikit-image, and a MakeHuman checkout for people.
 - People within `PaintedPerson.FAR_M` use the full body (6 to 8 draws), beyond it the one-surface body.
 - Crowds are `_far` bodies in a MultiMesh and cast no shadow.
 
-## Spreading it (Sonnet can do these, one pull request each)
-1. **Light and city colours, together in one commit.** Remove the extra colour conversion in
-   `src/art/city.gdshaderinc`, move `Lighting` to the SUN and ENV values in `LaneLight`, and use the
-   painted sky everywhere. Then `ReelSite` no longer has to fade the light. Doing one without the
-   other makes the city too bright or too dark. Check one view in each area before and after.
-2. **Chawl as a building type.** New file in `src/world/facades/` (see "Areas" in ARCHITECTURE.md),
-   made from `chawl()` in build_lane.py: mouldy parapet, sunshades, balconies with washing,
-   sooty band with three worn sign boards.
-3. **Stall kit.** Counter, tarp, tea shelf and tiffin rack from `stall()` and `props()` as street kit pieces.
-4. **Crowd clothes.** Use the cast's cloth colours in the city crowd. The movement thread owns
-   `Crowd.build_mesh` and the vertex part of `crowd.gdshader`.
-Render each step from three street views and have a separate agent compare it with the lane.
+## How it spreads through the city
+- **Light and colour**: `Lighting` builds on `LaneLight`; every matte shader calls `dusk_tint`
+  (`src/art/dusk.gdshaderinc`) and the soft light in `soft_light.gdshaderinc`. Write plain daylight
+  colours in code, the shader warms them.
+- **Walls and roads**: `grime` and `dab` in `src/art/city.gdshaderinc` paint strokes, rain marks and
+  worn patches. `Areas.limewash` leans grey plaster to ochre, `StreetKit._worn` holds pale roads down.
+- **Buildings**: `src/world/facades/plaster_chawl.gd` is the lane's chawl for any street.
+- **Stalls**: `vada_pav` and `chai` in `AreaProps`, at most one hot stall every few shops.
+- **Clothes**: `Humanoid.TOPS` and `BOTTOMS`.
+- A separate agent scored the streets 6 of 10 against the lane. Still open, most important first:
+  a dense hanging tree crown like the lane's, a continuous band of big worn shop boards, relief on
+  exposed side walls, a painted sky for high views.
 
 ## Known gaps to the reel
 Faces and hands are plainer, the tarp is rounder, leaves are squarer, the counter reads less like

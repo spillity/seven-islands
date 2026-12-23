@@ -215,11 +215,6 @@ func _vehicle(kind: String, at: Vector3, yaw: float) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.name = kind.capitalize()
 	mi.mesh = VehicleMeshes.get_mesh(kind)
-	# the game's own vehicle finish, with its paint lifted for the lane's light
-	var m: ShaderMaterial = mi.mesh.surface_get_material(0).duplicate()
-	m.set_shader_parameter("lift", 0.85)
-	m.set_shader_parameter("coat", 0.35)
-	mi.set_surface_override_material(0, m)
 	mi.position = at
 	mi.rotation.y = yaw * DEG
 	add_child(mi)

@@ -44,7 +44,7 @@ FOOT = 2.6                  # footpath width each side of a road
 # story districts by latitude band, north to south (month the district opens)
 DISTRICTS = [("mill", 9, 18.968, 90.0), ("girgaon", 6, 18.942, 18.968), ("fort", 7, 18.925, 18.942), ("colaba", 8, 0.0, 18.925)]
 STYLES = ["chawl", "art_deco", "colonial", "shop_house", "mill", "tower", "timber", "office", "apartment", "cottage",
-          "theatre", "twin_towers", "cottage_lane", "chawl_block", "koli_house", "sea_fort", "ribbed_tower"]
+          "theatre", "twin_towers", "cottage_lane", "chawl_block", "koli_house", "sea_fort", "ribbed_tower", "plaster_chawl"]
 AREAS = os.path.join(ROOT, "data", "map", "areas.json")   # what each area looks like
 AREA_RES = 20.0             # game metres per area grid square
 

@@ -68,6 +68,18 @@ static func is_clear(x: float, z: float, pad := 0.0) -> bool:
 ## A building's wall colour: from its area's list and its own seed, so the
 ## far shell and the near building always match.
 static func wall(ar: Dictionary, seed_v: int) -> Color:
+	return limewash(_wall(ar, seed_v))
+
+
+## Old lime plaster in the evening: greys and pale creams lean to ochre, as on
+## the painted lane; walls with a colour of their own keep it.
+static func limewash(c: Color) -> Color:
+	var v := c.v
+	var k := 0.36 * clampf(1.0 - c.s / 0.34, 0.0, 1.0)
+	return c.lerp(Color(v * 1.08, v * 0.86, v * 0.54), k)
+
+
+static func _wall(ar: Dictionary, seed_v: int) -> Color:
 	var h := hash(seed_v)
 	var c: Color = ar.walls[h % ar.walls.size()]
 	return shade(c, 0.93 + 0.12 * float((h >> 8) & 0xFF) / 255.0)

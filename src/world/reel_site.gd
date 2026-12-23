@@ -2,8 +2,8 @@ class_name ReelSite
 extends Node3D
 ## Stands the painted reel lane (ReelLane) in the real map, a block east of the
 ## Girgaon maidan. The "clear" rectangle in data/map/areas.json keeps generated
-## buildings off it. The lane loads when the player comes near, and the light
-## fades from the city's golden hour to LaneLight on the way in.
+## buildings off it. The lane loads when the player comes near, and the sun
+## turns to the reel's side on the way in.
 
 ## Lane origin (the reel camera's foot) in the world, and the lane's yaw. The
 ## yaw keeps LaneLight's sun within 20 degrees of the city's.
@@ -44,9 +44,9 @@ static func site_transform() -> Transform3D:
 	return Transform3D(Basis(Vector3.UP, YAW), ORIGIN)
 
 
-## Give the site the city's light so it can fade it.
-func use_light(sun: DirectionalLight3D, env: Environment, grade: ShaderMaterial) -> void:
-	light = LaneLight.new(sun, env, grade, Basis(Vector3.UP, YAW))
+## Give the site the city's sun so it can turn it.
+func use_light(sun: DirectionalLight3D) -> void:
+	light = LaneLight.new(sun, Basis(Vector3.UP, YAW))
 
 
 ## Metres from a world point to the site's ground, 0 inside.

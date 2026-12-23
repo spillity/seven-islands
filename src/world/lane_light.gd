@@ -1,8 +1,8 @@
 class_name LaneLight
 extends RefCounted
 ## Light for the painted look: a low warm sun that only reaches the upper
-## walls, soft violet shade in the street, a violet-to-peach painted sky, and a
-## grade that keeps blacks brown. Same node set as Lighting.golden_hour.
+## walls, soft violet shade in the street and a violet-to-peach painted sky.
+## Lighting.golden_hour puts it over the whole city.
 
 const TO_SUN := Vector3(0.62, 0.36, 0.70)
 
@@ -15,46 +15,24 @@ const ENV := {"ambient_light_color": Color(1.0, 0.90, 0.80), "ambient_light_ener
 	"fog_depth_curve": 0.9, "fog_sun_scatter": 0.0, "glow_intensity": 0.35, "glow_strength": 1.0, "glow_bloom": 0.02, "glow_hdr_threshold": 0.95}
 
 var _sun: DirectionalLight3D
-var _env: Environment
-var _grade: ShaderMaterial
-var _from := {}
 var _q0: Quaternion
 var _q1: Quaternion
-var _sky: Sky
 var _k := 0.0
 
 
-## Fades an existing sun, environment and grade toward the painted look.
-func _init(sun: DirectionalLight3D, env: Environment, grade: ShaderMaterial, turn := Basis.IDENTITY) -> void:
+## The whole city has this light; the lane only turns the sun to the reel's side.
+func _init(sun: DirectionalLight3D, turn := Basis.IDENTITY) -> void:
 	_sun = sun
-	_env = env
-	_grade = grade
-	for k: String in SUN:
-		_from[k] = sun.get(k)
-	for k: String in ENV:
-		_from[k] = env.get(k)
-	_from.sky = env.sky
-	_from.tonemap = env.tonemap_mode
 	_q0 = sun.basis.get_rotation_quaternion()
 	_q1 = (turn * Basis.looking_at(-TO_SUN.normalized(), Vector3.UP)).get_rotation_quaternion()
-	_sky = painted_sky()
 
 
-## 0 is the light the game came with, 1 the painted look.
+## 0 is the city's sun, 1 the reel's.
 func blend(k: float) -> void:
 	if is_equal_approx(k, _k):
 		return
 	_k = k
-	for p: String in SUN:
-		_sun.set(p, lerp(_from[p], SUN[p], k))
-	for p: String in ENV:
-		_env.set(p, lerp(_from[p], ENV[p], k))
-	_env.adjustment_enabled = k > 0.0
 	_sun.basis = Basis(_q0.slerp(_q1, k))
-	_env.sky = _sky if k > 0.5 else _from.sky
-	_env.tonemap_mode = Environment.TONE_MAPPER_LINEAR if k > 0.5 else _from.tonemap
-	if _grade != null:
-		_grade.set_shader_parameter("strength", 1.0 - k)
 
 
 static func painted_sky() -> Sky:

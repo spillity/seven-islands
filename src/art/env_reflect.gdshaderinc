@@ -1,16 +1,15 @@
 // Analytic environment for sharp reflections on cars, glass and wet road:
-// the painted golden-hour sky (same colours as sky.gdshader), a city skyline
+// the painted golden-hour sky (same colours as painted_sky.gdshader), a city skyline
 // band at the horizon and warm dark street below. Works on every renderer
 // (Compatibility has no SSR and a 32 px sky radiance, far too blurry for car
 // paint). Direction in world space.
-uniform vec3 env_zenith : source_color = vec3(0.52, 0.36, 0.78);
-uniform vec3 env_mid : source_color = vec3(0.92, 0.42, 0.55);
-uniform vec3 env_horizon : source_color = vec3(1.0, 0.62, 0.32);
+uniform vec3 env_zenith : source_color = vec3(0.56, 0.50, 0.86);
+uniform vec3 env_mid : source_color = vec3(0.95, 0.62, 0.70);
+uniform vec3 env_horizon : source_color = vec3(1.0, 0.68, 0.48);
 uniform vec3 env_city : source_color = vec3(0.30, 0.20, 0.20);
 uniform vec3 env_ground : source_color = vec3(0.16, 0.11, 0.10);
-// the sky is drawn as a plain colour, the lit scene runs at sun energy ~2.6:
-// reflections are scaled to sit at the same brightness as what they mirror
-uniform float env_energy = 2.4;
+// reflections sit at the brightness of the sky they mirror
+uniform float env_energy = 1.0;
 
 float env_hash(float n) {
 	return fract(sin(n * 127.1) * 43758.5453);

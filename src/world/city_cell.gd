@@ -22,7 +22,7 @@ const SKIRT := 2.6              ## coast face depth below ground
 const FLOOR_H := BlockGenerator.FLOOR_H
 const QUADS := [Vector2(0, 0), Vector2(100, 0), Vector2(0, 100), Vector2(100, 100)]
 const STYLE_NAMES := ["chawl", "art_deco", "colonial", "shop_house", "mill", "tower", "timber", "office", "apartment", "cottage",
-	"theatre", "twin_towers", "cottage_lane", "chawl_block", "koli_house", "sea_fort", "ribbed_tower"]
+	"theatre", "twin_towers", "cottage_lane", "chawl_block", "koli_house", "sea_fort", "ribbed_tower", "plaster_chawl"]
 const SKYLINE_STYLES := ["twin_towers", "ribbed_tower"]   ## seen from across the city, see LandmarkLayer
 const LIFE_PER_BUILDING := 5    ## most baked people one building gets
 const LIFE_PER_CELL := 140     ## most baked people on the buildings of one cell
@@ -629,8 +629,14 @@ static func _dress_road(map: MapData, e: int, s0: float, s1: float, live0: float
 					var w := rng.randf_range(1.2, 3.5)
 					var l := rng.randf_range(1.0, 4.0)
 					g.tile("asphalt_new", Vector2(4, 4))
-					_flat(g, [cc + Vector3(-w, PATCH_Y, -l) * 0.5, cc + Vector3(w, PATCH_Y, -l) * 0.5, cc + Vector3(w, PATCH_Y, l) * 0.5, cc + Vector3(-w, PATCH_Y, l) * 0.5],
-						Color(kit.road_col).darkened(rng.randf_range(0.08, 0.22)))
+					# cut by hand along the road: no two corners square
+					var ax := sd2 * w * 0.5
+					var al := Vector2(-sd2.y, sd2.x) * l * 0.5
+					var pts := []
+					for q4: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+						var v := ax * q4.x * rng.randf_range(0.78, 1.1) + al * q4.y * rng.randf_range(0.78, 1.1)
+						pts.append(Vector3(cc.x + v.x, PATCH_Y, cc.z + v.y))
+					_flat(g, pts, Color(kit.road_col).lightened(rng.randf_range(0.02, 0.10)))
 					g.tile()
 				"manhole":
 					_decal(g, cc, 0.9, "manhole", Color(1, 1, 1), DECAL_Y)

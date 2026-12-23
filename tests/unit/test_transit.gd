@@ -144,3 +144,45 @@ func test_platform_lookup():
 	assert_eq(pl.side, 1)
 	var track: Vector3 = fr[0] + fr[2] * TransitNet.TRACK_OFF
 	assert_true(net.nearest_platform(track).is_empty(), "the track is not a platform")
+
+
+func test_station_stairs_climb_from_the_street_to_the_platform():
+	var tw := TransitWorld.new()
+	add_child_autofree(tw)
+	tw.setup(12)
+	var street := StaticBody3D.new()
+	var flights := []
+	for l in tw.net.lines:
+		for st in l.stations:
+			if l.id == "dock" and st.id in ["the_terminus", "nal_bazaar"]:
+				continue                      # the same platforms and stairs as the mill line's
+			for side: float in [-1.0, 1.0]:
+				var steps := TransitWorld.stairs(l, st, side)
+				if steps.y > 0.0:
+					flights.append([l, st, side, steps])
+	assert_gt(flights.size(), 30, "nearly every platform has stairs")
+	var climbers := []
+	for f: Array in flights:
+		var fr := TransitWorld.line_frame(f[0], f[3].x)
+		var out: Vector3 = fr[2] * f[2]
+		var edge := TransitWorld.platform_edge(f[0], f[1], f[3].x, f[2])
+		var ground := CollisionShape3D.new()
+		ground.shape = BoxShape3D.new()
+		ground.shape.size = Vector3(4, 0.2, 4)
+		ground.position = fr[0] + out * (edge + f[3].y + 1.0) - Vector3(0, 0.1, 0)
+		street.add_child(ground)
+		var p := Player.new()
+		add_child_autofree(p)
+		p.global_position = ground.position + Vector3(0, 0.15, 0)
+		p.camera_yaw = atan2(out.x, out.z)       # facing the platform
+		p.input.move = Vector2(0, 1)
+		climbers.append(p)
+	add_child_autofree(street)
+	for n in 200:
+		await wait_physics_frames(1)
+		for p: Player in climbers:
+			if p.global_position.y > TransitWorld.PLAT_Y - 0.05:
+				p.input.move = Vector2.ZERO
+	for i in climbers.size():
+		var f: Array = flights[i]
+		assert_almost_eq(climbers[i].global_position.y, TransitWorld.PLAT_Y, 0.1, "%s %s side %d: up on the platform" % [f[0].id, f[1].id, f[2]])

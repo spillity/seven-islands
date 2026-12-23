@@ -39,6 +39,7 @@ var _map: MapData
 var _body: StaticBody3D
 var _line_hash := {}           ## Vector2i(8 m) -> Array[line id]
 var _font: Font
+var _feet: Array[Vector3] = []   ## where station stairs meet the street
 
 
 func setup(open_month: int) -> void:
@@ -273,6 +274,8 @@ func _build_line(l: TransitNet.Line) -> void:
 				continue
 			if _other_line_near(pm, l.id, WALL_OFF - 0.5):
 				continue
+			if _stair_foot_near(pm):
+				continue
 			_wall_piece(m, pa, pb)
 		if s >= mast_next:
 			mast_next += MAST_EVERY
@@ -285,6 +288,22 @@ func _build_line(l: TransitNet.Line) -> void:
 		if st.has("shared") and st.shared != l.id:
 			continue
 		_build_station(l, st)
+
+
+## Does a flight of station stairs, of whichever line, come down here?
+func _stair_foot_near(p: Vector3, r := 9.0) -> bool:
+	if _feet.is_empty():
+		for l in net.lines:
+			for st in l.stations:
+				for side: float in [-1.0, 1.0]:
+					var steps := stairs(l, st, side)
+					if steps.y > 0.0:
+						var fr := line_frame(l, steps.x)
+						_feet.append(fr[0] + fr[2] * side * (platform_edge(l, st, steps.x, side) + steps.y))
+	for f: Vector3 in _feet:
+		if f.distance_to(p) < r:
+			return true
+	return false
 
 
 func _bed_piece(m: MeshBuilder, a: Array, b: Array, s0: float, s1: float, crossing: bool) -> void:
@@ -539,7 +558,7 @@ func _station_side(l: TransitNet.Line, st: Dictionary, side: float, s0: float, s
 		m.tile()
 		var ramp_c := top_p + out * stair_len * 0.5 + Vector3(0, PLAT_Y * 0.5 - 0.25, 0)
 		var ang := atan2(PLAT_Y, stair_len)
-		_solid(Transform3D(bas_s * Basis(Vector3.RIGHT, ang), ramp_c), Vector3(6.0, 0.3, sqrt(stair_len * stair_len + PLAT_Y * PLAT_Y)))
+		_solid(Transform3D(bas_s * Basis(Vector3.RIGHT, -ang), ramp_c), Vector3(6.0, 0.3, sqrt(stair_len * stair_len + PLAT_Y * PLAT_Y)))
 	for ds: float in [9.0, -9.0, 16.0, -16.0, 24.0, -24.0]:
 		var fr1 := line_frame(l, ss + ds)
 		var eo := minf(platform_edge(l, st, ss + ds - 2.5, side), platform_edge(l, st, ss + ds + 2.5, side))

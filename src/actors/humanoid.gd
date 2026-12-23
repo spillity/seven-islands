@@ -153,6 +153,7 @@ var _blend := 0.0
 var _pace := 0.0                    ## loops per second
 var _state := "loco"
 var _look: LookModifier
+var _jump: JumpModifier
 
 ## Poses the animation tree can switch to besides walking.
 const STATES := ["loco", "ride", "sit", "drive", "wave", "talk", "ride_bike", "cower", "crouch", "strike"]
@@ -361,6 +362,15 @@ func run_pace() -> float:
 ## whatever they are doing; it eases there. 0 looks ahead again.
 func look(yaw: float, pitch := 0.0) -> void:
 	_look.want = Vector2(clampf(yaw, -1.1, 1.1), clampf(pitch, -0.5, 0.4))
+
+
+## Jump poses: made the first time someone jumps.
+func jumper() -> JumpModifier:
+	if _jump == null:
+		_jump = JumpModifier.new()
+		skeleton.add_child(_jump)
+		skeleton.move_child(_jump, _look.get_index())
+	return _jump
 
 
 ## Lean the whole body from the feet (radians): forward/back when speeding up

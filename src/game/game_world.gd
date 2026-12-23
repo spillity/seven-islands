@@ -914,6 +914,7 @@ func _spot_ok(p: Vector3) -> bool:
 	return map.in_map(p, 160.0) and map.is_land_at(p) and map.district_open(p, state.month()) and not map.in_building(p)
 
 
+var _was_busy := false
 var _rescue_t := 0.0
 
 
@@ -997,6 +998,9 @@ func _process(delta: float) -> void:
 		input.sprint = false
 		input.brake = 1.0
 		input.interact = false
+	if busy or _was_busy:
+		input.jump = false          # the Space that closed a dialogue is not a jump
+	_was_busy = busy
 	if ride:
 		_ride_tick()
 		return
@@ -1029,7 +1033,9 @@ func _process(delta: float) -> void:
 		_shape_steering(player.in_vehicle, delta)
 		player.in_vehicle.input.copy_from(input)
 	else:
+		var waiting := player.input.jump     # frames can be quicker than ticks
 		player.input.copy_from(input)
+		player.input.jump = input.jump or waiting
 	cam.in_car = driving
 	cam.on_bike = driving and player.in_vehicle.is_two_wheeler()
 	if driving:

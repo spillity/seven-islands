@@ -139,8 +139,10 @@ static func _measure(w: Dictionary, until := 0) -> bool:
 
 
 static func _room_at(map: MapData, e: int, side: float, s: float) -> float:
+	var yards := map.yards_near(map.walk_pos(e, side, s, 0.0))
 	for lat: float in [1.15, 0.7, 0.3, -0.05]:
-		if not map.in_building(map.walk_pos(e, side, s, lat), 0.35):
+		var p := map.walk_pos(e, side, s, lat)
+		if not map.in_building(p, 0.35) and not MapData.in_yard(yards, p, 0.35):
 			return lat
 	return -0.4
 

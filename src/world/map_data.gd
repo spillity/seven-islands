@@ -323,6 +323,31 @@ func in_building(p: Vector3, pad := 0.4) -> bool:
 	return false
 
 
+## Garden walls that reach within `r` of p, for in_yard: [building row, ..].
+func yards_near(p: Vector3, r := 6.0) -> Array:
+	var c := Vector2i(floori(p.x / CELL), floori(p.z / CELL))
+	var out := []
+	for dx in range(-1, 2):
+		for dz in range(-1, 2):
+			for i in buildings_in_cell(c + Vector2i(dx, dz)):
+				var b: Array = buildings[i]
+				if float(b[8]) < 1.2:
+					continue
+				var q := Vector2(p.x - b[0], p.z - b[1]).rotated(b[2])
+				if absf(q.x) < b[3] * 0.5 + r and q.y > -r and q.y < b[8] + r:
+					out.append(b)
+	return out
+
+
+## Is p in one of these front yards, or within `pad` of its wall?
+static func in_yard(yards: Array, p: Vector3, pad := 0.3) -> bool:
+	for b: Array in yards:
+		var q := Vector2(p.x - b[0], p.z - b[1]).rotated(b[2])
+		if absf(q.x) < b[3] * 0.5 + pad and q.y > 0.0 and q.y < b[8] + pad:
+			return true
+	return false
+
+
 ## p, or the footpath in front of the garden wall when p is in a front yard.
 func out_of_yard(p: Vector3) -> Vector3:
 	var c := Vector2i(floori(p.x / CELL), floori(p.z / CELL))

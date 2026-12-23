@@ -74,3 +74,5 @@ func update_npcs(delta: float, focus: Vector3, threats: Array) -> void:
 				if ahead:
 					npc.threaten(tp, tv)
 		npc.tick(delta)
+		if npc.get_index() % 2 == 0:      # half the street is curious
+			npc.notice(focus)

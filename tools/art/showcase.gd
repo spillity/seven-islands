@@ -64,7 +64,7 @@ func _init() -> void:
 		for j in 2:
 			mm.set_instance_transform(j, Transform3D(Basis(Vector3.UP, PI), Vector3(-5.0 + (k * 2 + j) * 0.75, 0, 5.6)))
 			mm.set_instance_color(j, Color.WHITE)
-			mm.set_instance_custom_data(j, Color(0.3 * j, 1.0 * j, (k + j * 3) % 8 / 8.0 + 0.01, (k * 3 + j) % 8 / 8.0 + 0.01))
+			mm.set_instance_custom_data(j, Color(0.3 * j, 33.0 * j, (k + j * 3) % 8 + 8 * ((k * 3 + j) % 8), 1.0))
 		var mmi := MultiMeshInstance3D.new()
 		mmi.multimesh = mm
 		root.add_child(mmi)

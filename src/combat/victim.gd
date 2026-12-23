@@ -45,6 +45,9 @@ var _flee_t := 0.0
 var _rng := RandomNumberGenerator.new()
 var _gun_mesh: Node3D
 var _fall_vel := Vector3.ZERO
+var _stuck_t := 0.0
+var _detour_t := 0.0
+var _detour_side := 1.0
 
 
 func setup(v: int, outfit := {}) -> void:
@@ -241,12 +244,24 @@ func tick(delta: float) -> void:
 				_flee_t = 6.0
 		Mind.HOSTILE:
 			want = _hostile_move()
+			# no pathfinding: blocked by a parked car or a corner, go round it
+			if _detour_t > 0.0:
+				_detour_t -= delta
+				want = want.rotated(Vector3.UP, _detour_side * PI * 0.45)
 	strike_cool = maxf(0.0, strike_cool - delta)
 	gun_cool = maxf(0.0, gun_cool - delta)
 	velocity.x = want.x
 	velocity.z = want.z
 	velocity.y = -0.5 if is_on_floor() else velocity.y - 18.0 * delta
+	var before := global_position
 	move_and_slide()
+	if mind == Mind.HOSTILE and want.length() > 0.5:
+		var got := Vector2(global_position.x - before.x, global_position.z - before.z).length()
+		_stuck_t = _stuck_t + delta if got < want.length() * delta * 0.35 else 0.0
+		if _stuck_t > 0.5:
+			_stuck_t = 0.0
+			_detour_t = 1.3
+			_detour_side = -_detour_side
 	var flat := Vector3(velocity.x, 0, velocity.z)
 	if mind == Mind.HOSTILE:
 		face(goal)

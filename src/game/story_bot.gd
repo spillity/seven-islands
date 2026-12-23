@@ -266,6 +266,12 @@ func step(input: PlayerInput) -> void:
 				shot("%s_rhythm" % r.mission.id)
 
 
+## Nothing solid between a shooter standing at `from` and a person at `to`.
+func _clear_shot(from: Vector3, to: Vector3) -> bool:
+	var q := PhysicsRayQueryParameters3D.create(from + Vector3(0, 1.45, 0), to + Vector3(0, 1.2, 0), 1 | 2 | 8)
+	return world.get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+
+
 ## Shoot step: walk to 9 m from the bottles, aim at each and fire. The
 ## shot goes through Combat exactly like the player's (spread included),
 ## so a miss is a real miss and it tries again.
@@ -335,19 +341,35 @@ func _fight_step(r: MissionRunner, s: Dictionary, delta: float) -> void:
 		world.player.exit_vehicle()
 	var pp: Vector3 = world.player.global_position
 	var best: Victim = null
+	var near: Victim = null
 	var bd := 1e9
+	var nd := 1e9
 	for v in cb.hostiles:
 		if v.kind.begins_with("goon") and not v.is_out():
 			var d := v.global_position.distance_to(pp)
-			if d < bd:
+			if d < nd:
+				nd = d
+				near = v
+			if d < bd and d <= 20.0 and _clear_shot(pp, v.global_position):
 				bd = d
 				best = v
-	if best == null:
+	if near == null:
 		return
-	if bd > 18.0:
-		var to := best.global_position - pp
-		to.y = 0.0
-		_travel(best.global_position - to.normalized() * 14.0 + Vector3(0, 0.3, 0), delta)
+	if best == null:
+		# nobody in sight: go round to somewhere the nearest one can be seen
+		var at := near.global_position
+		var spot := at + Vector3(0, 0.3, 4)
+		for radius: float in [7.0, 5.0, 10.0, 3.0]:
+			var found := false
+			for k in 12:
+				var p := at + Vector3(cos(TAU * k / 12.0), 0, sin(TAU * k / 12.0)) * radius
+				if MapData.get_map().is_land_at(p) and _clear_shot(p, at):
+					spot = p + Vector3(0, 0.3, 0)
+					found = true
+					break
+			if found:
+				break
+		_travel(spot, delta)
 		return
 	_ready_gun(cb, "")
 	var aim := best.global_position + Vector3(0, 1.25, 0)

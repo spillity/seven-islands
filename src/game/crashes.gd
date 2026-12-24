@@ -342,7 +342,7 @@ func _is_vehicle(n: Node) -> bool:
 
 func _shout(what: String, at: Vector3) -> void:
 	if has_node("/root/Audio"):
-		get_node("/root/Audio").bark(what, at + Vector3(0, 0.6, 0), 1.5)
+		get_node("/root/Audio").bark(what, at + Vector3(0, 0.6, 0), 1.5, 0.6)
 
 
 func _take_jeep(u: PoliceChase.Unit) -> Vehicle:

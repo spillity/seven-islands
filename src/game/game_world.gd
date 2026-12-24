@@ -1091,7 +1091,11 @@ func _on_vehicle_crashed(strength: float, other: Node, v: Vehicle) -> void:
 			crashes.throw_adi(v)
 		hud.toast("Ouch. Back on the bike.", 2.5)
 	elif strength > 4.0:
-		hud.toast(SHOUTS[randi() % SHOUTS.size()], 2.0)
+		var said := ""
+		# the driver shouts, angrier the harder the knock
+		if not police.is_police(other) and (other is AnimatableBody3D or (other is Vehicle and crashes.wreck_of(other) != null)):
+			said = get_node("/root/Audio").bark("road_rage", v.global_position + Vector3(0, 1.4, 0), 2.5, strength / 8.0)
+		hud.toast(said if said != "" else SHOUTS[randi() % SHOUTS.size()], 2.0)
 	if strength > 4.0:
 		meter.on_bump()
 
@@ -1499,6 +1503,12 @@ func _update_navigation(delta: float) -> void:
 		hud.compass_dist = lead.remaining()
 
 
+## The driver Adi pulled out shouts after him.
+func _shout_thief() -> void:
+	var said: String = get_node("/root/Audio").bark("carjacked", player.global_position + Vector3(2, 1.4, 0), 2.0, 1.0)
+	hud.toast(said if said != "" else VICTIM_SHOUTS[randi() % VICTIM_SHOUTS.size()], 2.5)
+
+
 func _toggle_vehicle() -> void:
 	if crashes.is_adi_down():
 		return
@@ -1510,7 +1520,7 @@ func _toggle_vehicle() -> void:
 	if v:
 		if crashes.claim(v):
 			commit_crime(1)
-			hud.toast(VICTIM_SHOUTS[randi() % VICTIM_SHOUTS.size()], 2.5)
+			_shout_thief()
 		player.enter(v)
 		return
 	if heat.level >= 2:
@@ -1567,7 +1577,7 @@ func _talk_to_driver(c: RoadTraffic.Car) -> void:
 				commit_crime(1)
 				_swap_into(c, true)
 				heat.stolen(player.in_vehicle.get_instance_id(), player.in_vehicle.label().to_lower())
-				hud.toast(VICTIM_SHOUTS[randi() % VICTIM_SHOUTS.size()], 2.5)
+				_shout_thief()
 			_:
 				traffic.release(c)
 

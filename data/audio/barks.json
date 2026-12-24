@@ -4,133 +4,181 @@
    "text": "अरे! देख के चला ना!",
    "level": 0,
    "files": [
-    "near_miss_00_street_m1.ogg",
-    "near_miss_00_street_m2.ogg",
-    "near_miss_00_street_m3.ogg",
-    "near_miss_00_street_f1.ogg",
-    "near_miss_00_street_f2.ogg"
-   ]
+    "near_miss_00_annoyed_street_m1.ogg",
+    "near_miss_00_angry_street_m3.ogg",
+    "near_miss_00_furious_street_f2.ogg"
+   ],
+   "tones": true
   },
   {
    "text": "अरे बाप रे!",
    "level": 0,
    "files": [
-    "near_miss_01_street_m1.ogg",
-    "near_miss_01_street_m2.ogg",
-    "near_miss_01_street_m3.ogg",
-    "near_miss_01_street_f1.ogg",
-    "near_miss_01_street_f2.ogg"
-   ]
+    "near_miss_01_annoyed_street_m2.ogg",
+    "near_miss_01_angry_street_f1.ogg",
+    "near_miss_01_furious_street_m1.ogg"
+   ],
+   "tones": true
   },
   {
    "text": "भाई, साइड से!",
    "level": 0,
    "files": [
-    "near_miss_02_street_m1.ogg",
-    "near_miss_02_street_m2.ogg",
-    "near_miss_02_street_m3.ogg",
-    "near_miss_02_street_f1.ogg",
-    "near_miss_02_street_f2.ogg"
-   ]
+    "near_miss_02_annoyed_street_m3.ogg",
+    "near_miss_02_angry_street_f2.ogg",
+    "near_miss_02_furious_street_m2.ogg"
+   ],
+   "tones": true
   },
   {
    "text": "आँखें हैं कि बटन?",
    "level": 0,
    "files": [
-    "near_miss_03_street_m1.ogg",
-    "near_miss_03_street_m2.ogg",
-    "near_miss_03_street_m3.ogg",
-    "near_miss_03_street_f1.ogg",
-    "near_miss_03_street_f2.ogg"
-   ]
+    "near_miss_03_annoyed_street_f1.ogg",
+    "near_miss_03_angry_street_m1.ogg",
+    "near_miss_03_furious_street_m3.ogg"
+   ],
+   "tones": true
   },
   {
    "text": "अरे बाबा, हळू!",
    "level": 0,
    "files": [
-    "near_miss_04_street_m1.ogg",
-    "near_miss_04_street_m2.ogg",
-    "near_miss_04_street_m3.ogg",
-    "near_miss_04_street_f1.ogg",
-    "near_miss_04_street_f2.ogg"
-   ]
+    "near_miss_04_annoyed_street_f2.ogg",
+    "near_miss_04_angry_street_m2.ogg",
+    "near_miss_04_furious_street_f1.ogg"
+   ],
+   "tones": true
   },
   {
    "text": "अबे ओ, अंधा है क्या?",
    "level": 1,
    "files": [
-    "near_miss_05_street_m1.ogg",
-    "near_miss_05_street_m2.ogg",
-    "near_miss_05_street_m3.ogg",
-    "near_miss_05_street_f1.ogg",
-    "near_miss_05_street_f2.ogg"
-   ]
+    "near_miss_05_annoyed_street_m1.ogg",
+    "near_miss_05_angry_street_m3.ogg",
+    "near_miss_05_furious_street_f2.ogg"
+   ],
+   "tones": true
   },
   {
    "text": "साला, मारेगा क्या?",
    "level": 1,
    "files": [
-    "near_miss_06_street_m1.ogg",
-    "near_miss_06_street_m2.ogg",
-    "near_miss_06_street_m3.ogg",
-    "near_miss_06_street_f1.ogg",
-    "near_miss_06_street_f2.ogg"
-   ]
+    "near_miss_06_annoyed_street_m2.ogg",
+    "near_miss_06_angry_street_f1.ogg",
+    "near_miss_06_furious_street_m1.ogg"
+   ],
+   "tones": true
   },
   {
    "text": "अबे, तेरे बाप का रस्ता है क्या?",
    "level": 1,
    "files": [
-    "near_miss_07_street_m1.ogg",
-    "near_miss_07_street_m2.ogg",
-    "near_miss_07_street_m3.ogg",
-    "near_miss_07_street_f1.ogg",
-    "near_miss_07_street_f2.ogg"
-   ]
+    "near_miss_07_annoyed_street_m3.ogg",
+    "near_miss_07_angry_street_f2.ogg",
+    "near_miss_07_furious_street_m2.ogg"
+   ],
+   "tones": true
   },
   {
    "text": "आयला, डोकं फिरलंय का?",
    "level": 1,
    "files": [
-    "near_miss_08_street_m1.ogg",
-    "near_miss_08_street_m2.ogg",
-    "near_miss_08_street_m3.ogg",
-    "near_miss_08_street_f1.ogg",
-    "near_miss_08_street_f2.ogg"
-   ]
+    "near_miss_08_annoyed_street_f1.ogg",
+    "near_miss_08_angry_street_m1.ogg",
+    "near_miss_08_furious_street_m3.ogg"
+   ],
+   "tones": true
   },
   {
    "text": "चूतिया है क्या बे?",
    "level": 2,
    "files": [
-    "near_miss_09_street_m1.ogg",
-    "near_miss_09_street_m2.ogg",
-    "near_miss_09_street_m3.ogg",
-    "near_miss_09_street_f1.ogg",
-    "near_miss_09_street_f2.ogg"
-   ]
+    "near_miss_09_annoyed_street_f2.ogg",
+    "near_miss_09_angry_street_m2.ogg",
+    "near_miss_09_furious_street_f1.ogg"
+   ],
+   "tones": true
   },
   {
    "text": "भेनचोद, देख के चला!",
    "level": 2,
    "files": [
-    "near_miss_10_street_m1.ogg",
-    "near_miss_10_street_m2.ogg",
-    "near_miss_10_street_m3.ogg",
-    "near_miss_10_street_f1.ogg",
-    "near_miss_10_street_f2.ogg"
-   ]
+    "near_miss_10_annoyed_street_m1.ogg",
+    "near_miss_10_angry_street_m3.ogg",
+    "near_miss_10_furious_street_f2.ogg"
+   ],
+   "tones": true
   },
   {
    "text": "भोसडीके, धीरे चला!",
    "level": 2,
    "files": [
-    "near_miss_11_street_m1.ogg",
-    "near_miss_11_street_m2.ogg",
-    "near_miss_11_street_m3.ogg",
-    "near_miss_11_street_f1.ogg",
-    "near_miss_11_street_f2.ogg"
-   ]
+    "near_miss_11_annoyed_street_m2.ogg",
+    "near_miss_11_angry_street_f1.ogg",
+    "near_miss_11_furious_street_m1.ogg"
+   ],
+   "tones": true
+  },
+  {
+   "text": "ए ढक्कन, सामने देख!",
+   "level": 0,
+   "files": [
+    "near_miss_12_annoyed_street_m3.ogg",
+    "near_miss_12_angry_street_f2.ogg",
+    "near_miss_12_furious_street_m2.ogg"
+   ],
+   "tones": true
+  },
+  {
+   "text": "काय रे, गाडी आहे की विमान?",
+   "level": 0,
+   "files": [
+    "near_miss_13_annoyed_street_f1.ogg",
+    "near_miss_13_angry_street_m1.ogg",
+    "near_miss_13_furious_street_m3.ogg"
+   ],
+   "tones": true
+  },
+  {
+   "text": "अपुन अभी मरते मरते बचा रे!",
+   "level": 0,
+   "files": [
+    "near_miss_14_annoyed_street_f2.ogg",
+    "near_miss_14_angry_street_m2.ogg",
+    "near_miss_14_furious_street_f1.ogg"
+   ],
+   "tones": true
+  },
+  {
+   "text": "येड़ा है क्या?",
+   "level": 1,
+   "files": [
+    "near_miss_15_annoyed_street_m1.ogg",
+    "near_miss_15_angry_street_m3.ogg",
+    "near_miss_15_furious_street_f2.ogg"
+   ],
+   "tones": true
+  },
+  {
+   "text": "हवा आने दे, चल!",
+   "level": 1,
+   "files": [
+    "near_miss_16_annoyed_street_m2.ogg",
+    "near_miss_16_angry_street_f1.ogg",
+    "near_miss_16_furious_street_m1.ogg"
+   ],
+   "tones": true
+  },
+  {
+   "text": "गांडू, फुटपाथ पे चढ़ाएगा क्या?",
+   "level": 2,
+   "files": [
+    "near_miss_17_annoyed_street_m3.ogg",
+    "near_miss_17_angry_street_f2.ogg",
+    "near_miss_17_furious_street_m2.ogg"
+   ],
+   "tones": true
   }
  ],
  "hit": [
@@ -139,31 +187,22 @@
    "level": 0,
    "files": [
     "hit_00_street_m1.ogg",
-    "hit_00_street_m2.ogg",
-    "hit_00_street_m3.ogg",
-    "hit_00_street_f1.ogg",
-    "hit_00_street_f2.ogg"
+    "hit_00_street_m3.ogg"
    ]
   },
   {
    "text": "अरे मार डाला!",
    "level": 0,
    "files": [
-    "hit_01_street_m1.ogg",
     "hit_01_street_m2.ogg",
-    "hit_01_street_m3.ogg",
-    "hit_01_street_f1.ogg",
-    "hit_01_street_f2.ogg"
+    "hit_01_street_f1.ogg"
    ]
   },
   {
    "text": "कोई पकड़ो इसको!",
    "level": 0,
    "files": [
-    "hit_02_street_m1.ogg",
-    "hit_02_street_m2.ogg",
     "hit_02_street_m3.ogg",
-    "hit_02_street_f1.ogg",
     "hit_02_street_f2.ogg"
    ]
   },
@@ -171,22 +210,16 @@
    "text": "आई गं!",
    "level": 0,
    "files": [
-    "hit_03_street_m1.ogg",
-    "hit_03_street_m2.ogg",
-    "hit_03_street_m3.ogg",
     "hit_03_street_f1.ogg",
-    "hit_03_street_f2.ogg"
+    "hit_03_street_m1.ogg"
    ]
   },
   {
    "text": "साला, गिरा दिया!",
    "level": 1,
    "files": [
-    "hit_04_street_m1.ogg",
-    "hit_04_street_m2.ogg",
-    "hit_04_street_m3.ogg",
-    "hit_04_street_f1.ogg",
-    "hit_04_street_f2.ogg"
+    "hit_04_street_f2.ogg",
+    "hit_04_street_m2.ogg"
    ]
   },
   {
@@ -194,32 +227,55 @@
    "level": 1,
    "files": [
     "hit_05_street_m1.ogg",
-    "hit_05_street_m2.ogg",
-    "hit_05_street_m3.ogg",
-    "hit_05_street_f1.ogg",
-    "hit_05_street_f2.ogg"
+    "hit_05_street_m3.ogg"
    ]
   },
   {
    "text": "मादरचोद, रुक तू!",
    "level": 2,
    "files": [
-    "hit_06_street_m1.ogg",
     "hit_06_street_m2.ogg",
-    "hit_06_street_m3.ogg",
-    "hit_06_street_f1.ogg",
-    "hit_06_street_f2.ogg"
+    "hit_06_street_f1.ogg"
    ]
   },
   {
    "text": "भेनचोद, पैसे दे अब!",
    "level": 2,
    "files": [
-    "hit_07_street_m1.ogg",
-    "hit_07_street_m2.ogg",
     "hit_07_street_m3.ogg",
-    "hit_07_street_f1.ogg",
     "hit_07_street_f2.ogg"
+   ]
+  },
+  {
+   "text": "अरे देवा! पाय गेला माझा!",
+   "level": 0,
+   "files": [
+    "hit_08_street_f1.ogg",
+    "hit_08_street_m1.ogg"
+   ]
+  },
+  {
+   "text": "एम्बुलेंस बुलाओ रे कोई!",
+   "level": 0,
+   "files": [
+    "hit_09_street_f2.ogg",
+    "hit_09_street_m2.ogg"
+   ]
+  },
+  {
+   "text": "नंबर नोट कर इसका, नंबर!",
+   "level": 0,
+   "files": [
+    "hit_10_street_m1.ogg",
+    "hit_10_street_m3.ogg"
+   ]
+  },
+  {
+   "text": "तेरी तो वाट लगाता है मैं, रुक!",
+   "level": 1,
+   "files": [
+    "hit_11_street_m2.ogg",
+    "hit_11_street_f1.ogg"
    ]
   }
  ],
@@ -228,78 +284,111 @@
    "text": "सॉरी बोल ना कम से कम।",
    "level": 0,
    "files": [
-    "bump_00_street_m1.ogg",
-    "bump_00_street_m2.ogg",
-    "bump_00_street_m3.ogg",
-    "bump_00_street_f1.ogg",
-    "bump_00_street_f2.ogg"
-   ]
+    "bump_00_annoyed_street_m1.ogg",
+    "bump_00_angry_street_m3.ogg",
+    "bump_00_furious_street_f2.ogg"
+   ],
+   "tones": true
   },
   {
    "text": "ओ भाई, धक्का मत दे।",
    "level": 0,
    "files": [
-    "bump_01_street_m1.ogg",
-    "bump_01_street_m2.ogg",
-    "bump_01_street_m3.ogg",
-    "bump_01_street_f1.ogg",
-    "bump_01_street_f2.ogg"
-   ]
+    "bump_01_annoyed_street_m2.ogg",
+    "bump_01_angry_street_f1.ogg",
+    "bump_01_furious_street_m1.ogg"
+   ],
+   "tones": true
   },
   {
    "text": "Excuse me, hello?",
    "level": 0,
    "files": [
-    "bump_02_street_m1.ogg",
-    "bump_02_street_m2.ogg",
-    "bump_02_street_m3.ogg",
-    "bump_02_street_f1.ogg",
-    "bump_02_street_f2.ogg"
-   ]
+    "bump_02_annoyed_street_m3.ogg",
+    "bump_02_angry_street_f2.ogg",
+    "bump_02_furious_street_m2.ogg"
+   ],
+   "tones": true
   },
   {
    "text": "अरे, जगह नहीं दिख रही?",
    "level": 0,
    "files": [
-    "bump_03_street_m1.ogg",
-    "bump_03_street_m2.ogg",
-    "bump_03_street_m3.ogg",
-    "bump_03_street_f1.ogg",
-    "bump_03_street_f2.ogg"
-   ]
+    "bump_03_annoyed_street_f1.ogg",
+    "bump_03_angry_street_m1.ogg",
+    "bump_03_furious_street_m3.ogg"
+   ],
+   "tones": true
   },
   {
    "text": "क्या रे, चढ़ेगा क्या ऊपर?",
    "level": 1,
    "files": [
-    "bump_04_street_m1.ogg",
-    "bump_04_street_m2.ogg",
-    "bump_04_street_m3.ogg",
-    "bump_04_street_f1.ogg",
-    "bump_04_street_f2.ogg"
-   ]
+    "bump_04_annoyed_street_f2.ogg",
+    "bump_04_angry_street_m2.ogg",
+    "bump_04_furious_street_f1.ogg"
+   ],
+   "tones": true
   },
   {
    "text": "अबे हट!",
    "level": 1,
    "files": [
-    "bump_05_street_m1.ogg",
-    "bump_05_street_m2.ogg",
-    "bump_05_street_m3.ogg",
-    "bump_05_street_f1.ogg",
-    "bump_05_street_f2.ogg"
-   ]
+    "bump_05_annoyed_street_m1.ogg",
+    "bump_05_angry_street_m3.ogg",
+    "bump_05_furious_street_f2.ogg"
+   ],
+   "tones": true
   },
   {
    "text": "चल निकल, चूतिये।",
    "level": 2,
    "files": [
-    "bump_06_street_m1.ogg",
-    "bump_06_street_m2.ogg",
-    "bump_06_street_m3.ogg",
-    "bump_06_street_f1.ogg",
-    "bump_06_street_f2.ogg"
-   ]
+    "bump_06_annoyed_street_m2.ogg",
+    "bump_06_angry_street_f1.ogg",
+    "bump_06_furious_street_m1.ogg"
+   ],
+   "tones": true
+  },
+  {
+   "text": "काय को धक्का मारता है रे?",
+   "level": 0,
+   "files": [
+    "bump_07_annoyed_street_m3.ogg",
+    "bump_07_angry_street_f2.ogg",
+    "bump_07_furious_street_m2.ogg"
+   ],
+   "tones": true
+  },
+  {
+   "text": "भीड़ू, शांति से।",
+   "level": 0,
+   "files": [
+    "bump_08_annoyed_street_f1.ogg",
+    "bump_08_angry_street_m1.ogg",
+    "bump_08_furious_street_m3.ogg"
+   ],
+   "tones": true
+  },
+  {
+   "text": "लोकल ट्रेन है क्या ये?",
+   "level": 0,
+   "files": [
+    "bump_09_annoyed_street_f2.ogg",
+    "bump_09_angry_street_m2.ogg",
+    "bump_09_furious_street_f1.ogg"
+   ],
+   "tones": true
+  },
+  {
+   "text": "ज़्यादा शाणा मत बन।",
+   "level": 1,
+   "files": [
+    "bump_10_annoyed_street_m1.ogg",
+    "bump_10_angry_street_m3.ogg",
+    "bump_10_furious_street_f2.ogg"
+   ],
+   "tones": true
   }
  ],
  "road_rage": [
@@ -307,73 +396,131 @@
    "text": "अरे भाई, इंडिकेटर नाम की चीज़ होती है!",
    "level": 0,
    "files": [
-    "road_rage_00_driver_m1.ogg",
-    "road_rage_00_driver_m2.ogg"
-   ]
+    "road_rage_00_annoyed_driver_m1.ogg",
+    "road_rage_00_angry_driver_m1.ogg",
+    "road_rage_00_furious_driver_m1.ogg"
+   ],
+   "tones": true
   },
   {
    "text": "लाइसेंस किसने दिया तेरे को?",
    "level": 0,
    "files": [
-    "road_rage_01_driver_m1.ogg",
-    "road_rage_01_driver_m2.ogg"
-   ]
+    "road_rage_01_annoyed_driver_m2.ogg",
+    "road_rage_01_angry_driver_m2.ogg",
+    "road_rage_01_furious_driver_m2.ogg"
+   ],
+   "tones": true
   },
   {
    "text": "गाड़ी है या खिलौना?",
    "level": 0,
    "files": [
-    "road_rage_02_driver_m1.ogg",
-    "road_rage_02_driver_m2.ogg"
-   ]
+    "road_rage_02_annoyed_driver_m1.ogg",
+    "road_rage_02_angry_driver_m1.ogg",
+    "road_rage_02_furious_driver_m1.ogg"
+   ],
+   "tones": true
   },
   {
    "text": "साला, नया नया चलाना सीखा है क्या?",
    "level": 1,
    "files": [
-    "road_rage_03_driver_m1.ogg",
-    "road_rage_03_driver_m2.ogg"
-   ]
+    "road_rage_03_annoyed_driver_m2.ogg",
+    "road_rage_03_angry_driver_m2.ogg",
+    "road_rage_03_furious_driver_m2.ogg"
+   ],
+   "tones": true
   },
   {
    "text": "अबे, गाड़ी साइड में ले!",
    "level": 1,
    "files": [
-    "road_rage_04_driver_m1.ogg",
-    "road_rage_04_driver_m2.ogg"
-   ]
+    "road_rage_04_annoyed_driver_m1.ogg",
+    "road_rage_04_angry_driver_m1.ogg",
+    "road_rage_04_furious_driver_m1.ogg"
+   ],
+   "tones": true
   },
   {
    "text": "बाप का रोड है क्या, साले?",
    "level": 1,
    "files": [
-    "road_rage_05_driver_m1.ogg",
-    "road_rage_05_driver_m2.ogg"
-   ]
+    "road_rage_05_annoyed_driver_m2.ogg",
+    "road_rage_05_angry_driver_m2.ogg",
+    "road_rage_05_furious_driver_m2.ogg"
+   ],
+   "tones": true
   },
   {
    "text": "भेनचोद, ठोक दिया ना!",
    "level": 2,
    "files": [
-    "road_rage_06_driver_m1.ogg",
-    "road_rage_06_driver_m2.ogg"
-   ]
+    "road_rage_06_annoyed_driver_m1.ogg",
+    "road_rage_06_angry_driver_m1.ogg",
+    "road_rage_06_furious_driver_m1.ogg"
+   ],
+   "tones": true
   },
   {
    "text": "भोसडीके, पैसे कौन देगा अब?",
    "level": 2,
    "files": [
-    "road_rage_07_driver_m1.ogg",
-    "road_rage_07_driver_m2.ogg"
-   ]
+    "road_rage_07_annoyed_driver_m2.ogg",
+    "road_rage_07_angry_driver_m2.ogg",
+    "road_rage_07_furious_driver_m2.ogg"
+   ],
+   "tones": true
   },
   {
    "text": "मादरचोद, रुक, बताता हूँ!",
    "level": 2,
    "files": [
-    "road_rage_08_driver_m1.ogg",
-    "road_rage_08_driver_m2.ogg"
-   ]
+    "road_rage_08_annoyed_driver_m1.ogg",
+    "road_rage_08_angry_driver_m1.ogg",
+    "road_rage_08_furious_driver_m1.ogg"
+   ],
+   "tones": true
+  },
+  {
+   "text": "अरे टकल्या, सिग्नल लाल है!",
+   "level": 1,
+   "files": [
+    "road_rage_09_annoyed_driver_m2.ogg",
+    "road_rage_09_angry_driver_m2.ogg",
+    "road_rage_09_furious_driver_m2.ogg"
+   ],
+   "tones": true
+  },
+  {
+   "text": "खाली पीली टाइम खोटी मत कर!",
+   "level": 0,
+   "files": [
+    "road_rage_10_annoyed_driver_m1.ogg",
+    "road_rage_10_angry_driver_m1.ogg",
+    "road_rage_10_furious_driver_m1.ogg"
+   ],
+   "tones": true
+  },
+  {
+   "text": "आईच्या गावात! मेरा बंपर!",
+   "level": 1,
+   "files": [
+    "road_rage_11_annoyed_driver_m2.ogg",
+    "road_rage_11_angry_driver_m2.ogg",
+    "road_rage_11_furious_driver_m2.ogg"
+   ],
+   "tones": true
+  },
+  {
+   "text": "लेन में चल रे, लेन में!",
+   "level": 0,
+   "files": [
+    "road_rage_12_annoyed_driver_m1.ogg",
+    "road_rage_12_angry_driver_m1.ogg",
+    "road_rage_12_furious_driver_m1.ogg"
+   ],
+   "tones": true
   }
  ],
  "honked_at": [
@@ -381,67 +528,91 @@
    "text": "हाँ हाँ, जा रहा हूँ!",
    "level": 0,
    "files": [
-    "honked_at_00_street_m1.ogg",
-    "honked_at_00_street_m2.ogg",
-    "honked_at_00_street_m3.ogg",
-    "honked_at_00_street_f1.ogg",
-    "honked_at_00_street_f2.ogg"
-   ]
+    "honked_at_00_annoyed_street_m1.ogg",
+    "honked_at_00_angry_street_m3.ogg",
+    "honked_at_00_furious_street_f2.ogg"
+   ],
+   "tones": true
   },
   {
    "text": "हॉर्न मत बजा, सुनाई देता है!",
    "level": 0,
    "files": [
-    "honked_at_01_street_m1.ogg",
-    "honked_at_01_street_m2.ogg",
-    "honked_at_01_street_m3.ogg",
-    "honked_at_01_street_f1.ogg",
-    "honked_at_01_street_f2.ogg"
-   ]
+    "honked_at_01_annoyed_street_m2.ogg",
+    "honked_at_01_angry_street_f1.ogg",
+    "honked_at_01_furious_street_m1.ogg"
+   ],
+   "tones": true
   },
   {
    "text": "इतनी जल्दी है तो उड़ के जा।",
    "level": 0,
    "files": [
-    "honked_at_02_street_m1.ogg",
-    "honked_at_02_street_m2.ogg",
-    "honked_at_02_street_m3.ogg",
-    "honked_at_02_street_f1.ogg",
-    "honked_at_02_street_f2.ogg"
-   ]
+    "honked_at_02_annoyed_street_m3.ogg",
+    "honked_at_02_angry_street_f2.ogg",
+    "honked_at_02_furious_street_m2.ogg"
+   ],
+   "tones": true
   },
   {
    "text": "अबे, सब्र कर!",
    "level": 1,
    "files": [
-    "honked_at_03_street_m1.ogg",
-    "honked_at_03_street_m2.ogg",
-    "honked_at_03_street_m3.ogg",
-    "honked_at_03_street_f1.ogg",
-    "honked_at_03_street_f2.ogg"
-   ]
+    "honked_at_03_annoyed_street_f1.ogg",
+    "honked_at_03_angry_street_m1.ogg",
+    "honked_at_03_furious_street_m3.ogg"
+   ],
+   "tones": true
   },
   {
    "text": "बजा ले, साला।",
    "level": 1,
    "files": [
-    "honked_at_04_street_m1.ogg",
-    "honked_at_04_street_m2.ogg",
-    "honked_at_04_street_m3.ogg",
-    "honked_at_04_street_f1.ogg",
-    "honked_at_04_street_f2.ogg"
-   ]
+    "honked_at_04_annoyed_street_f2.ogg",
+    "honked_at_04_angry_street_m2.ogg",
+    "honked_at_04_furious_street_f1.ogg"
+   ],
+   "tones": true
   },
   {
    "text": "हॉर्न अपने गांड में डाल।",
    "level": 2,
    "files": [
-    "honked_at_05_street_m1.ogg",
-    "honked_at_05_street_m2.ogg",
-    "honked_at_05_street_m3.ogg",
-    "honked_at_05_street_f1.ogg",
-    "honked_at_05_street_f2.ogg"
-   ]
+    "honked_at_05_annoyed_street_m1.ogg",
+    "honked_at_05_angry_street_m3.ogg",
+    "honked_at_05_furious_street_f2.ogg"
+   ],
+   "tones": true
+  },
+  {
+   "text": "कान फाड़ेगा क्या रे?",
+   "level": 0,
+   "files": [
+    "honked_at_06_annoyed_street_m2.ogg",
+    "honked_at_06_angry_street_f1.ogg",
+    "honked_at_06_furious_street_m1.ogg"
+   ],
+   "tones": true
+  },
+  {
+   "text": "ट्रैफिक है भिडू, उड़ेगा क्या?",
+   "level": 0,
+   "files": [
+    "honked_at_07_annoyed_street_m3.ogg",
+    "honked_at_07_angry_street_f2.ogg",
+    "honked_at_07_furious_street_m2.ogg"
+   ],
+   "tones": true
+  },
+  {
+   "text": "बजा, बजा, पोंगा बजा!",
+   "level": 0,
+   "files": [
+    "honked_at_08_annoyed_street_f1.ogg",
+    "honked_at_08_angry_street_m1.ogg",
+    "honked_at_08_furious_street_m3.ogg"
+   ],
+   "tones": true
   }
  ],
  "carjacked": [
@@ -449,15 +620,13 @@
    "text": "अरे! मेरी गाड़ी!",
    "level": 0,
    "files": [
-    "carjacked_00_driver_m1.ogg",
-    "carjacked_00_driver_m2.ogg"
+    "carjacked_00_driver_m1.ogg"
    ]
   },
   {
    "text": "चोर! चोर! पकड़ो!",
    "level": 0,
    "files": [
-    "carjacked_01_driver_m1.ogg",
     "carjacked_01_driver_m2.ogg"
    ]
   },
@@ -465,15 +634,13 @@
    "text": "पुलिस! पुलिस!",
    "level": 0,
    "files": [
-    "carjacked_02_driver_m1.ogg",
-    "carjacked_02_driver_m2.ogg"
+    "carjacked_02_driver_m1.ogg"
    ]
   },
   {
    "text": "साला, गाड़ी लेके भागा!",
    "level": 1,
    "files": [
-    "carjacked_03_driver_m1.ogg",
     "carjacked_03_driver_m2.ogg"
    ]
   },
@@ -481,8 +648,7 @@
    "text": "भेनचोद, मेरी EMI बाकी है!",
    "level": 2,
    "files": [
-    "carjacked_04_driver_m1.ogg",
-    "carjacked_04_driver_m2.ogg"
+    "carjacked_04_driver_m1.ogg"
    ]
   }
  ],
@@ -513,6 +679,20 @@
    "level": 0,
    "files": [
     "cop_warn_03_cop_m1.ogg"
+   ]
+  },
+  {
+   "text": "ए हीरो, इकडे ये। कागद दाखव।",
+   "level": 0,
+   "files": [
+    "cop_warn_04_cop_m1.ogg"
+   ]
+  },
+  {
+   "text": "नो पार्किंग दिसत नाही का?",
+   "level": 0,
+   "files": [
+    "cop_warn_05_cop_m1.ogg"
    ]
   }
  ],
@@ -558,6 +738,20 @@
    "files": [
     "cop_chase_05_cop_m1.ogg"
    ]
+  },
+  {
+   "text": "ए थांब! थांब रे!",
+   "level": 0,
+   "files": [
+    "cop_chase_06_cop_m1.ogg"
+   ]
+  },
+  {
+   "text": "पकड़ो उसको, गली से घुमाओ!",
+   "level": 0,
+   "files": [
+    "cop_chase_07_cop_m1.ogg"
+   ]
   }
  ],
  "cop_bribe": [
@@ -588,15 +782,13 @@
    "text": "चाय! गरम चाय!",
    "level": 0,
    "files": [
-    "hawker_00_hawker_m1.ogg",
-    "hawker_00_hawker_m2.ogg"
+    "hawker_00_hawker_m1.ogg"
    ]
   },
   {
    "text": "वडा पाव! गरमा गरम वडा पाव!",
    "level": 0,
    "files": [
-    "hawker_01_hawker_m1.ogg",
     "hawker_01_hawker_m2.ogg"
    ]
   },
@@ -604,15 +796,13 @@
    "text": "भुट्टा! भुट्टा ले लो!",
    "level": 0,
    "files": [
-    "hawker_02_hawker_m1.ogg",
-    "hawker_02_hawker_m2.ogg"
+    "hawker_02_hawker_m1.ogg"
    ]
   },
   {
    "text": "नींबू पानी, ठंडा ठंडा!",
    "level": 0,
    "files": [
-    "hawker_03_hawker_m1.ogg",
     "hawker_03_hawker_m2.ogg"
    ]
   },
@@ -620,15 +810,13 @@
    "text": "दस का दो, दस का दो!",
    "level": 0,
    "files": [
-    "hawker_04_hawker_m1.ogg",
-    "hawker_04_hawker_m2.ogg"
+    "hawker_04_hawker_m1.ogg"
    ]
   },
   {
    "text": "कांदा भजी, ताज़ा ताज़ा!",
    "level": 0,
    "files": [
-    "hawker_05_hawker_m1.ogg",
     "hawker_05_hawker_m2.ogg"
    ]
   },
@@ -636,16 +824,56 @@
    "text": "पेपर! आज का पेपर!",
    "level": 0,
    "files": [
-    "hawker_06_hawker_m1.ogg",
-    "hawker_06_hawker_m2.ogg"
+    "hawker_06_hawker_m1.ogg"
    ]
   },
   {
    "text": "छत्री, छत्री! बारिश आ रही है!",
    "level": 0,
    "files": [
-    "hawker_07_hawker_m1.ogg",
     "hawker_07_hawker_m2.ogg"
+   ]
+  },
+  {
+   "text": "ए बर्फ़ गोला! काला खट्टा!",
+   "level": 0,
+   "files": [
+    "hawker_08_hawker_m1.ogg"
+   ]
+  },
+  {
+   "text": "भाजी घ्या भाजी! ताजी भाजी!",
+   "level": 0,
+   "files": [
+    "hawker_09_hawker_m2.ogg"
+   ]
+  },
+  {
+   "text": "पाव वाला, पाव!",
+   "level": 0,
+   "files": [
+    "hawker_10_hawker_m1.ogg"
+   ]
+  },
+  {
+   "text": "चना जोर गरम!",
+   "level": 0,
+   "files": [
+    "hawker_11_hawker_m2.ogg"
+   ]
+  },
+  {
+   "text": "सौ का तीन, सौ का तीन! खाली पीली मत देखो, ले लो!",
+   "level": 0,
+   "files": [
+    "hawker_12_hawker_m1.ogg"
+   ]
+  },
+  {
+   "text": "मच्छी घे, ताजी मच्छी! बोंबील, सुरमई!",
+   "level": 0,
+   "files": [
+    "hawker_13_hawker_m2.ogg"
    ]
   }
  ],
@@ -677,6 +905,20 @@
    "files": [
     "auntie_03_auntie_f1.ogg"
    ]
+  },
+  {
+   "text": "काय गं बाई, कसा चालवतोय बघ!",
+   "level": 0,
+   "files": [
+    "auntie_04_auntie_f1.ogg"
+   ]
+  },
+  {
+   "text": "जेवलास का रे बाळा?",
+   "level": 0,
+   "files": [
+    "auntie_05_auntie_f1.ogg"
+   ]
   }
  ],
  "greet": [
@@ -685,31 +927,22 @@
    "level": 0,
    "files": [
     "greet_00_street_m1.ogg",
-    "greet_00_street_m2.ogg",
-    "greet_00_street_m3.ogg",
-    "greet_00_street_f1.ogg",
-    "greet_00_street_f2.ogg"
+    "greet_00_street_m3.ogg"
    ]
   },
   {
    "text": "बोल भाई।",
    "level": 0,
    "files": [
-    "greet_01_street_m1.ogg",
     "greet_01_street_m2.ogg",
-    "greet_01_street_m3.ogg",
-    "greet_01_street_f1.ogg",
-    "greet_01_street_f2.ogg"
+    "greet_01_street_f1.ogg"
    ]
   },
   {
    "text": "नमस्ते।",
    "level": 0,
    "files": [
-    "greet_02_street_m1.ogg",
-    "greet_02_street_m2.ogg",
     "greet_02_street_m3.ogg",
-    "greet_02_street_f1.ogg",
     "greet_02_street_f2.ogg"
    ]
   },
@@ -717,22 +950,16 @@
    "text": "काय रे, कसा आहेस?",
    "level": 0,
    "files": [
-    "greet_03_street_m1.ogg",
-    "greet_03_street_m2.ogg",
-    "greet_03_street_m3.ogg",
     "greet_03_street_f1.ogg",
-    "greet_03_street_f2.ogg"
+    "greet_03_street_m1.ogg"
    ]
   },
   {
    "text": "Hello hello!",
    "level": 0,
    "files": [
-    "greet_04_street_m1.ogg",
-    "greet_04_street_m2.ogg",
-    "greet_04_street_m3.ogg",
-    "greet_04_street_f1.ogg",
-    "greet_04_street_f2.ogg"
+    "greet_04_street_f2.ogg",
+    "greet_04_street_m2.ogg"
    ]
   },
   {
@@ -740,10 +967,39 @@
    "level": 0,
    "files": [
     "greet_05_street_m1.ogg",
-    "greet_05_street_m2.ogg",
-    "greet_05_street_m3.ogg",
-    "greet_05_street_f1.ogg",
-    "greet_05_street_f2.ogg"
+    "greet_05_street_m3.ogg"
+   ]
+  },
+  {
+   "text": "बोले तो, एकदम झकास!",
+   "level": 0,
+   "files": [
+    "greet_06_street_m2.ogg",
+    "greet_06_street_f1.ogg"
+   ]
+  },
+  {
+   "text": "क्या बोलता है भिडू?",
+   "level": 0,
+   "files": [
+    "greet_07_street_m3.ogg",
+    "greet_07_street_f2.ogg"
+   ]
+  },
+  {
+   "text": "मस्त है रे, तू बोल।",
+   "level": 0,
+   "files": [
+    "greet_08_street_f1.ogg",
+    "greet_08_street_m1.ogg"
+   ]
+  },
+  {
+   "text": "चाय मारेगा क्या?",
+   "level": 0,
+   "files": [
+    "greet_09_street_f2.ogg",
+    "greet_09_street_m2.ogg"
    ]
   }
  ],
@@ -753,31 +1009,22 @@
    "level": 0,
    "files": [
     "panic_00_street_m1.ogg",
-    "panic_00_street_m2.ogg",
-    "panic_00_street_m3.ogg",
-    "panic_00_street_f1.ogg",
-    "panic_00_street_f2.ogg"
+    "panic_00_street_m3.ogg"
    ]
   },
   {
    "text": "अरे, बचाओ!",
    "level": 0,
    "files": [
-    "panic_01_street_m1.ogg",
     "panic_01_street_m2.ogg",
-    "panic_01_street_m3.ogg",
-    "panic_01_street_f1.ogg",
-    "panic_01_street_f2.ogg"
+    "panic_01_street_f1.ogg"
    ]
   },
   {
    "text": "पुलिस आई, पुलिस!",
    "level": 0,
    "files": [
-    "panic_02_street_m1.ogg",
-    "panic_02_street_m2.ogg",
     "panic_02_street_m3.ogg",
-    "panic_02_street_f1.ogg",
     "panic_02_street_f2.ogg"
    ]
   },
@@ -785,11 +1032,24 @@
    "text": "आयला, बघ बघ!",
    "level": 0,
    "files": [
-    "panic_03_street_m1.ogg",
-    "panic_03_street_m2.ogg",
-    "panic_03_street_m3.ogg",
     "panic_03_street_f1.ogg",
-    "panic_03_street_f2.ogg"
+    "panic_03_street_m1.ogg"
+   ]
+  },
+  {
+   "text": "पळा, पळा!",
+   "level": 0,
+   "files": [
+    "panic_04_street_f2.ogg",
+    "panic_04_street_m2.ogg"
+   ]
+  },
+  {
+   "text": "लफड़ा हो गया रे, निकल!",
+   "level": 0,
+   "files": [
+    "panic_05_street_m1.ogg",
+    "panic_05_street_m3.ogg"
    ]
   }
  ],
@@ -799,31 +1059,22 @@
    "level": 0,
    "files": [
     "cheer_00_street_m1.ogg",
-    "cheer_00_street_m2.ogg",
-    "cheer_00_street_m3.ogg",
-    "cheer_00_street_f1.ogg",
-    "cheer_00_street_f2.ogg"
+    "cheer_00_street_m3.ogg"
    ]
   },
   {
    "text": "एक नंबर!",
    "level": 0,
    "files": [
-    "cheer_01_street_m1.ogg",
     "cheer_01_street_m2.ogg",
-    "cheer_01_street_m3.ogg",
-    "cheer_01_street_f1.ogg",
-    "cheer_01_street_f2.ogg"
+    "cheer_01_street_f1.ogg"
    ]
   },
   {
    "text": "क्या बात है!",
    "level": 0,
    "files": [
-    "cheer_02_street_m1.ogg",
-    "cheer_02_street_m2.ogg",
     "cheer_02_street_m3.ogg",
-    "cheer_02_street_f1.ogg",
     "cheer_02_street_f2.ogg"
    ]
   },
@@ -831,22 +1082,40 @@
    "text": "गणपती बाप्पा मोरया!",
    "level": 0,
    "files": [
-    "cheer_03_street_m1.ogg",
-    "cheer_03_street_m2.ogg",
-    "cheer_03_street_m3.ogg",
     "cheer_03_street_f1.ogg",
-    "cheer_03_street_f2.ogg"
+    "cheer_03_street_m1.ogg"
    ]
   },
   {
    "text": "जोरात!",
    "level": 0,
    "files": [
-    "cheer_04_street_m1.ogg",
-    "cheer_04_street_m2.ogg",
-    "cheer_04_street_m3.ogg",
-    "cheer_04_street_f1.ogg",
-    "cheer_04_street_f2.ogg"
+    "cheer_04_street_f2.ogg",
+    "cheer_04_street_m2.ogg"
+   ]
+  },
+  {
+   "text": "एक नंबर, भावा!",
+   "level": 0,
+   "files": [
+    "cheer_05_street_m1.ogg",
+    "cheer_05_street_m3.ogg"
+   ]
+  },
+  {
+   "text": "कडक!",
+   "level": 0,
+   "files": [
+    "cheer_06_street_m2.ogg",
+    "cheer_06_street_f1.ogg"
+   ]
+  },
+  {
+   "text": "मोरया रे, बाप्पा मोरया रे!",
+   "level": 0,
+   "files": [
+    "cheer_07_street_m3.ogg",
+    "cheer_07_street_f2.ogg"
    ]
   }
  ],
@@ -856,31 +1125,22 @@
    "level": 0,
    "files": [
     "passenger_00_street_m1.ogg",
-    "passenger_00_street_m2.ogg",
-    "passenger_00_street_m3.ogg",
-    "passenger_00_street_f1.ogg",
-    "passenger_00_street_f2.ogg"
+    "passenger_00_street_m3.ogg"
    ]
   },
   {
    "text": "भैया, लेफ्ट से लेना।",
    "level": 0,
    "files": [
-    "passenger_01_street_m1.ogg",
     "passenger_01_street_m2.ogg",
-    "passenger_01_street_m3.ogg",
-    "passenger_01_street_f1.ogg",
-    "passenger_01_street_f2.ogg"
+    "passenger_01_street_f1.ogg"
    ]
   },
   {
    "text": "मीटर से ही चलना, हाँ?",
    "level": 0,
    "files": [
-    "passenger_02_street_m1.ogg",
-    "passenger_02_street_m2.ogg",
     "passenger_02_street_m3.ogg",
-    "passenger_02_street_f1.ogg",
     "passenger_02_street_f2.ogg"
    ]
   },
@@ -888,22 +1148,40 @@
    "text": "आराम से भाई, जान प्यारी है।",
    "level": 0,
    "files": [
-    "passenger_03_street_m1.ogg",
-    "passenger_03_street_m2.ogg",
-    "passenger_03_street_m3.ogg",
     "passenger_03_street_f1.ogg",
-    "passenger_03_street_f2.ogg"
+    "passenger_03_street_m1.ogg"
    ]
   },
   {
    "text": "बढ़िया चलाया, ये रख लो।",
    "level": 0,
    "files": [
-    "passenger_04_street_m1.ogg",
-    "passenger_04_street_m2.ogg",
-    "passenger_04_street_m3.ogg",
-    "passenger_04_street_f1.ogg",
-    "passenger_04_street_f2.ogg"
+    "passenger_04_street_f2.ogg",
+    "passenger_04_street_m2.ogg"
+   ]
+  },
+  {
+   "text": "बांद्रा चलेगा क्या?",
+   "level": 0,
+   "files": [
+    "passenger_05_street_m1.ogg",
+    "passenger_05_street_m3.ogg"
+   ]
+  },
+  {
+   "text": "छुट्टा नहीं है भैया, जी पे चलेगा?",
+   "level": 0,
+   "files": [
+    "passenger_06_street_m2.ogg",
+    "passenger_06_street_f1.ogg"
+   ]
+  },
+  {
+   "text": "शॉर्टकट से लो ना, इधर बहुत खड्डे हैं।",
+   "level": 0,
+   "files": [
+    "passenger_07_street_m3.ogg",
+    "passenger_07_street_f2.ogg"
    ]
   }
  ]

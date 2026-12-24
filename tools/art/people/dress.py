@@ -358,7 +358,7 @@ class Dressed(Tailor, Barber, C.Person):
         v, t = grid(field, V(-.12, hd[B.NECK][1] - .02, sk["zc"] - sk["zh"] - .03), V(.12, sk["top"] + .03, sk["zc"] + sk["zh"] + .04), .0040)
         q, n, h = self.near_skull(v)
         f = oval(q)
-        w = self.neck_w(v)
+        w = self.on_skull(v, self.neck_w(v))
         c = W1 * (.80 + .20 * np.clip(f / .012, 0, 1))[:, None] * (1 + .06 * np.sin(v[:, 1:2] * 160 + v[:, 0:1] * 60))
         v, (c, w), t = B.clip(v, [c, w], t, np.where(h > .0002, f + .004, -.01))
         self.add("cloth", v, t, v[:, :2] / .45, c, w, smooth_normals(v, t))
@@ -486,6 +486,22 @@ class Dressed(Tailor, Barber, C.Person):
         side = np.clip(1 - (x / (w + np.clip(dy, 0, .05) * .7)) ** 3, 0, 1) ** (1 + np.clip(dy, 0, .03) / .03)
         return low * side * (1 - st(.03, .075, dz)) * (1 - st(.055, .085, dy))
 
+    def on_skull(self, v, W):
+        """Weights with the whole face, chin and all, fixed to the skull.
+        The body's own let the lower face follow the neck by half, which slides
+        it off the teeth, moustache and beard whenever the head turns. All the
+        bending happens in the throat and the nape instead."""
+        b = self.b; hd = self.hd
+        head, neck = hd[B.HEAD], hd[B.NECK]
+        front = b.v[(np.abs(b.v[:, 0]) < .008) & (np.abs(b.v[:, 1] - head[1] + .07) < .035)]
+        z = np.quantile(front[:, 2], .02)
+        chin = front[front[:, 2] < z + .022, 1].min()
+        at = [z, head[2], head[2] + .05]                      # chin, corner of the jaw, nape (where the hair is fixed too)
+        edge = np.interp(v[:, 2], at, [chin, chin + .025, neck[1] + .078])
+        a = np.clip(1 + (v[:, 1] - edge) / np.interp(v[:, 2], at, [.035, .035, .070]), 0, 1)
+        a = (a * a * (3 - 2 * a) * (W[:, [B.HEAD, B.NECK]].sum(1) > .5))[:, None]
+        return W * (1 - a) + np.eye(20)[B.HEAD] * a
+
     def skin_all(self, show):
         """Head, hands and whatever else shows, painted as ratios of skin."""
         self.slot = SKIN
@@ -510,7 +526,7 @@ class Dressed(Tailor, Barber, C.Person):
         self._jaw = self.jaw_at(b.v) * np.isin(b.dom, [B.HEAD, B.NECK])
         jw = self._jaw
         f = show(b.v, b.dom)
-        v, (nn, uv, cc, w, jw), t = B.clip(b.v, [n, b.uv, c / col, b.W, jw], b.t, f)
+        v, (nn, uv, cc, w, jw), t = B.clip(b.v, [n, b.uv, c / col, self.on_skull(b.v, b.W), jw], b.t, f)
         nn /= np.maximum(np.linalg.norm(nn, axis=1, keepdims=True), 1e-9)
         self._jaw = jw
         self.add("skin", v, t, uv, cc, w, nn)

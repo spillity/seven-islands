@@ -36,6 +36,14 @@ const PLAIN := [
 	{"emission_enabled": true},
 	{"emission_enabled": true, "cull_mode": 2},
 ]
+## Writing in the world (bus boards, station names, mission tags) makes its own
+## material for every mix of these.
+const LABELS := [
+	{},
+	{"double_sided": false},
+	{"double_sided": false, "shaded": true},
+	{"billboard": 1, "no_depth_test": true},
+]
 
 var _frames := 0
 var _lamp: OmniLight3D
@@ -89,7 +97,23 @@ func _ready() -> void:
 		var m := StandardMaterial3D.new()
 		for k: String in props:
 			m.set(k, props[k])
-		_show(m, speck)
+		var g := _show(m, speck)
+		if m.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED and m.shading_mode != BaseMaterial3D.SHADING_MODE_UNSHADED:
+			g.layers = 1 | LAMP_LAYER
+	for props: Dictionary in LABELS:
+		var l := Label3D.new()
+		l.text = "A"
+		l.pixel_size = 0.000001
+		for k: String in props:
+			l.set(k, props[k])
+		_hang(l, null)
+	# the painted lane is only built when Adi gets near it: a hidden one is
+	# here for these few frames, to be copied like the rest
+	var lane := ReelLane.new()
+	lane.in_map = true
+	lane.visible = false
+	lane.process_mode = Node.PROCESS_MODE_DISABLED
+	add_child(lane)
 	_show_what_is_there()
 	_lamp = OmniLight3D.new()
 	_lamp.omni_range = 0.5
@@ -105,7 +129,7 @@ func _show_what_is_there() -> void:
 	var seen := {}
 	var found := get_tree().root.find_children("*", "GeometryInstance3D", true, false)
 	for n: GeometryInstance3D in found:
-		if is_ancestor_of(n):
+		if n.get_parent() == self:
 			continue
 		var many := n is MultiMeshInstance3D
 		var mesh: Mesh = null
@@ -115,6 +139,10 @@ func _show_what_is_there() -> void:
 			mesh = (n as MeshInstance3D).mesh
 		if mesh == null:
 			continue
+		# people's bodies are bent before they are drawn, which counts as another layout
+		var bones: Skeleton3D = null
+		if n is MeshInstance3D and (n as MeshInstance3D).skin != null:
+			bones = n.get_node_or_null((n as MeshInstance3D).skeleton) as Skeleton3D
 		var fresh := false
 		for i in mesh.get_surface_count():
 			var m := n.material_override
@@ -126,7 +154,7 @@ func _show_what_is_there() -> void:
 				continue
 			var kind: Variant = (m as ShaderMaterial).shader if m is ShaderMaterial else m
 			var format := (mesh as ArrayMesh).surface_get_format(i) if mesh is ArrayMesh else 0
-			var key := [kind, format, many]
+			var key := [kind, format, many, bones != null]
 			if not seen.has(key):
 				seen[key] = true
 				fresh = true
@@ -142,6 +170,10 @@ func _show_what_is_there() -> void:
 			for i in mesh.get_surface_count():
 				(twin as MeshInstance3D).set_surface_override_material(i, (n as MeshInstance3D).get_surface_override_material(i))
 		_hang(twin, n.material_override)
+		twin.layers = 1 | LAMP_LAYER
+		if bones != null:
+			(twin as MeshInstance3D).skin = (n as MeshInstance3D).skin
+			(twin as MeshInstance3D).skeleton = twin.get_path_to(bones)
 		twin.scale = Vector3.ONE * 0.00001
 		twin.custom_aabb = AABB(Vector3.ONE * -50000.0, Vector3.ONE * 100000.0)
 	_kinds = seen.size()

@@ -52,12 +52,13 @@ func reach(from: Vector3, x: float, z: float) -> Vector3:
 
 
 ## Learn what stands round a place before working out where to film. `roots`
-## hold the city and its landmarks.
-func look_round(where: Vector3, roots: Array[Node]) -> void:
+## hold the city and its landmarks. `slice`: see SightWalls.round.
+func look_round(where: Vector3, roots: Array[Node], slice := 0.0) -> void:
+	var t0 := Time.get_ticks_msec()
+	var fresh: SightWalls = await SightWalls.round(where, roots, slice)
 	if _sight:
 		_sight.free()
-	var t0 := Time.get_ticks_msec()
-	_sight = SightWalls.round(where, roots)
+	_sight = fresh
 	add_child(_sight)
 	_sight.global_transform = Transform3D.IDENTITY
 	if "--shot-log" in OS.get_cmdline_user_args():

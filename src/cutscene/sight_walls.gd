@@ -13,15 +13,24 @@ const FLOOR := 0.35          ## kerbs, mats and road paint are not in the way
 var triangles := 0
 
 
-## Everything drawn under `roots` within reach of `at` (world).
-static func round(at: Vector3, roots: Array[Node]) -> SightWalls:
+## Everything drawn under `roots` within reach of `at` (world). With `slice`
+## milliseconds given, no frame spends longer than that on it.
+static func round(at: Vector3, roots: Array[Node], slice := 0.0) -> SightWalls:
 	var s := SightWalls.new()
 	s.name = "SightWalls"
 	s.collision_layer = LAYER
 	s.collision_mask = 0
 	var faces := PackedVector3Array()
+	var t0 := Time.get_ticks_usec()
+	var near := _reach(at)
 	for r in roots:
-		_gather(r, at, faces)
+		var tree := r.get_tree()
+		for mi: MeshInstance3D in _near(r, near):
+			if slice > 0.0 and Time.get_ticks_usec() - t0 > slice * 1000.0:
+				await tree.process_frame
+				t0 = Time.get_ticks_usec()
+			if is_instance_valid(mi):
+				_take(mi, near, faces)
 	s.triangles = faces.size() / 3
 	if not faces.is_empty():
 		var sh := ConcavePolygonShape3D.new()
@@ -33,27 +42,35 @@ static func round(at: Vector3, roots: Array[Node]) -> SightWalls:
 	return s
 
 
-static func _gather(n: Node, at: Vector3, out: PackedVector3Array) -> void:
-	if n is Skeleton3D or n is CharacterBody3D or n is RigidBody3D or n is SceneStage or n is CanvasItem or n is CanvasLayer:
-		return
-	if n is Node3D and not (n as Node3D).visible:
-		return
-	var nm := String(n.name)
-	if n is MeshInstance3D and nm != "Ground" and not nm.begins_with("Life"):
-		_take(n, at, out)
-	for c in n.get_children():
-		_gather(c, at, out)
+static func _reach(at: Vector3) -> AABB:
+	return AABB(at + Vector3(-R, FLOOR, -R), Vector3(R * 2.0, TOP, R * 2.0))
 
 
-static func _take(mi: MeshInstance3D, at: Vector3, out: PackedVector3Array) -> void:
-	if mi.mesh == null:
-		return
-	var xf := mi.global_transform
-	var near := AABB(at - Vector3(R, 0.0, R), Vector3(R * 2.0, TOP, R * 2.0))
-	near.position.y += FLOOR
-	if not (xf * mi.get_aabb()).intersects(near):
-		return
-	var f := xf * mi.mesh.get_faces()
+## The meshes to look at. A list, not typed: some may be gone by their turn.
+static func _near(root: Node, near: AABB) -> Array:
+	var out := []
+	for mi: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+		if mi.mesh == null or not (mi.global_transform * mi.get_aabb()).intersects(near) or not mi.is_visible_in_tree():
+			continue
+		var nm := String(mi.name)
+		if nm != "Ground" and not nm.begins_with("Life") and not _moves(mi, root):
+			out.append(mi)
+	return out
+
+
+## Part of a person, a vehicle or the scene itself.
+static func _moves(n: Node, root: Node) -> bool:
+	while n != null:
+		if n is Skeleton3D or n is CharacterBody3D or n is RigidBody3D or n is SceneStage or n is CanvasItem or n is CanvasLayer:
+			return true
+		if n == root:
+			return false
+		n = n.get_parent()
+	return false
+
+
+static func _take(mi: MeshInstance3D, near: AABB, out: PackedVector3Array) -> void:
+	var f := mi.global_transform * mi.mesh.get_faces()
 	var lo := near.position
 	var hi := near.end
 	for i in range(0, f.size() - 2, 3):

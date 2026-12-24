@@ -93,7 +93,7 @@ func _text(pos: Vector2, txt: String, size: int, col := CREAM, align := HORIZONT
 		pos.x -= _font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x * 0.5
 		align = HORIZONTAL_ALIGNMENT_LEFT
 		width = -1.0
-	draw_string_outline(_font, pos, txt, align, width, size, maxi(2, size / 6), Color(0.05, 0.03, 0.02, 0.85))
+	draw_string_outline(_font, pos, txt, align, width, size, maxi(2, size / 6), Color(0.05, 0.03, 0.02, 0.85 * col.a))
 	draw_string(_font, pos, txt, align, width, size, col)
 
 
@@ -181,8 +181,12 @@ func _draw() -> void:
 	for t in _toasts:
 		var a := clampf(t.t * 2.0, 0.0, 1.0)
 		for ln in _wrap(t.text, int(26 * u), 860 * u):
+			# a dark plate behind: the outline alone was lost against a sunset,
+			# worst on Devanagari's thin strokes
+			var half := _font.get_string_size(ln, HORIZONTAL_ALIGNMENT_LEFT, -1, int(26 * u)).x * 0.5 + 14 * u
+			draw_rect(Rect2(vs.x * 0.5 - half, ty - 27 * u, half * 2.0, 38 * u), Color(INK, INK.a * a))
 			_text(Vector2(vs.x * 0.5, ty), ln, int(26 * u), Color(CREAM, a), HORIZONTAL_ALIGNMENT_CENTER, 0)
-			ty += 34 * u
+			ty += 40 * u
 	_draw_minimap(Vector2(vs.x - (MAP_R + 14) * u, (MAP_R + 14) * u), u)
 	if big_t > 0.0 and big_title != "":
 		var a := clampf(big_t, 0.0, 1.0)

@@ -1053,7 +1053,9 @@ func _on_mission_failed(m: Dictionary, reason: String) -> void:
 	_owed = 0
 	if m.has("moment"):               # no second tries: the street has moved on
 		_drop_mission(reason)
-		hud.toast(reason, 4.0)
+		hud.big_title = str(m.get("lost_title", "MISSION FAILED"))
+		hud.big_sub = reason
+		hud.big_t = 4.0
 		return
 	hud.toast("Mission failed: " + reason, 4.0)
 	hud.timer = -1.0
@@ -1292,6 +1294,7 @@ func _process(delta: float) -> void:
 			if chase is CarChase and driving:
 				(chase as CarChase).player_ready = true
 		runner.heat_level = heat.level
+		runner.gate_shut = transit.gate_shut_near(focus)
 		extras.feed(focus)
 		runner.tick(delta, focus, player.in_vehicle.kind if driving else "")
 	elif _meter_obj:
@@ -2177,6 +2180,21 @@ func quit_game(code := 0) -> void:
 	get_tree().quit(code)
 
 
+## The ground taken by the drivable vehicles near Adi, parked or moving.
+static func vehicle_solids(list: Array, focus: Vector3) -> Array:
+	var out: Array = []
+	for v: Vehicle in list:
+		if not is_instance_valid(v) or v.global_position.distance_to(focus) > 80.0:
+			continue
+		var side := v.global_transform.basis.x
+		var ahead := v.global_transform.basis.z
+		side.y = 0.0
+		ahead.y = 0.0
+		out.append({"pos": v.global_position, "side": side.normalized(), "ahead": ahead.normalized(),
+			"half": Vector2(v.profile.box.x, v.profile.box.z) * 0.5})
+	return out
+
+
 ## Moving vehicles near Adi that pedestrians should step away from.
 func _crowd_threats(focus: Vector3) -> void:
 	var t: Array = []
@@ -2197,6 +2215,8 @@ func _crowd_threats(focus: Vector3) -> void:
 				if cp.distance_to(focus) < 45.0:
 					t.append({"pos": cp, "vel": traffic._fwd(c) * c.speed, "in_lane": true})
 	crowd.threats = t
+	crowd.solids = vehicle_solids(vehicles, focus)
+	npcs.solids = crowd.solids
 	crowd.adi_on_foot = player.in_vehicle == null and transit.ride.is_empty()
 
 

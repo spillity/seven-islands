@@ -8,7 +8,7 @@ const DIR := "res://art/people/"
 ## Outfit slots in `cols` order, as shader names.
 const DYES := ["dye_skin", "dye_top", "dye_bottom", "dye_hair", "dye_shoes", "dye_accent"]
 ## Story people with a look of their own.
-const STORY := {"Adi": "adi", "Juhi": "juhi", "Aai": "aai", "Pandu-kaka": "pandu", "Tanvi": "tanvi", "Bhau": "bhau", "ZipZap": "zipzap", "Rider": "rider",
+const STORY := {"Adi": "adi", "Juhi": "juhi", "Aai": "aai", "Pandu-kaka": "pandu", "Tanvi": "tanvi", "Bhau": "bhau", "ZipZap": "zipzap", "Rider": "rider", "Green Rider": "rider",
 	"Pinto": "pinto", "Raju": "raju", "Havaldar Shinde": "shinde", "Constable": "constable", "Rhea": "rhea", "Salim-chacha": "salim", "Mehta-sir": "mehta",
 	"Uncle": "uncle", "Casting guy": "casting", "Builder's boy": "builder_son", "Builder's son": "builder_son", "Jeweller": "jeweller", "Ramesh": "ramesh",
 	"Peon": "peon", "Spot boy": "spotboy", "Banker": "banker", "Foreigner Aunty": "foreigner", "Old Lady": "old_lady", "Auntie": "auntie",

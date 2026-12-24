@@ -103,6 +103,9 @@ func retire_npc(npc: Npc) -> void:
 		_respawn(npc, was, RESPAWN_MIN, true)       # nowhere hidden: anywhere but here
 
 
+var solids: Array = []               ## vehicles nobody may stand in, see Crowd.solids
+
+
 func update_npcs(delta: float, focus: Vector3, threats: Array) -> void:
 	var moved := focus - _was
 	_was = focus
@@ -134,5 +137,7 @@ func update_npcs(delta: float, focus: Vector3, threats: Array) -> void:
 				if ahead:
 					npc.threaten(tp, tv)
 		npc.tick(delta)
+		if not solids.is_empty():
+			npc.global_position = Crowd.out_of(npc.global_position, solids)
 		if npc.get_index() % 2 == 0 or npc.global_position.distance_squared_to(focus) < 1.0:   # half the street is curious
 			npc.notice(focus, adi_v)

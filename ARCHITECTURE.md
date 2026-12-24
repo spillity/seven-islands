@@ -313,6 +313,12 @@ tests of a particular model.
   jog and run, two crowd runs, the idles and the `do_*` habits are computed. To add a style, add
   a line there and list it in `WALKS_FOR`. `export_presets.cfg` must include
   `data/anim/*`.
+- Nine in ten of the crowd (`Crowd.STANDING`) and four in five smart NPCs just
+  stand: at a stall, a shop front, a wall, or in a knot of two or three talking.
+  `Footways.stand_near` finds the place, `DRAW` weighs the kinds, knots are laid
+  out from the map in `_knot`. They are put there out of Adi's sight and stay
+  until something scares them off; `_settled` people cost next to nothing. For a
+  moment after a teleport they may appear in view, while the street fills.
 - `Footways` holds the shared footpaths: side of the road, corners, crossings,
   lanes round carts and poles, and errand spots. Cells report shops, stalls and
   obstacles in their root meta `errands`, so rebake after changing them. Poles

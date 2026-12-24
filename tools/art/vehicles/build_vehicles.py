@@ -939,13 +939,13 @@ def bus():
         for z in (-1.6, 0.4, 2.0):
             seam("panel%d%.1f" % (s, z), [(s * 1.252, 0.45, z), (s * 1.252, 1.3, z)], 0.006)
         rbox("route_s%d" % s, (s * 1.256, 1.75, -2.0 if s > 0 else 2.0), (0.01, 0.26, 0.5), "light", 0.0)
-        text("route_st%d" % s, side_plane(s * 1.262, 1.75), "123", 0.15, "decal_dark", side_u(s, -2.0 if s > 0 else 2.0))
         tube("mir_arm%d" % s, [(s * 1.2, 2.0, -5.1), (s * 1.45, 2.05, -5.2), (s * 1.45, 1.85, -5.3)], 0.018, "dark", 4)
         rbox("mirror%d" % s, (s * 1.45, 1.7, -5.3), (0.16, 0.32, 0.05), "dark", 0.02)
         mud_flap("flap%d" % s, s * 1.0, 3.55, 0.5, 0.36, 0.3)
-    # front: destination board, windscreen frame, lamps, wipers, plate
+    # front: destination board, windscreen frame, lamps, wipers, plate.
+    # The number and destination boards are left blank: BusService writes
+    # each route's own on them.
     rbox("dest", (0, 2.45, -5.27), (1.7, 0.28, 0.04), "light", 0.02)
-    text("dest_t", front_plane(-5.295, 2.45), "123  COLABA DEPOT", 0.13, "decal_dark", off=0.002)
     tube("dest_f", [(-0.86, 2.3, -5.29), (0.86, 2.3, -5.29), (0.86, 2.6, -5.29), (-0.86, 2.6, -5.29)], 0.02, "dark", 4,
          cyclic=True)
     tube("ws_mid", [(0.0, 1.35, -5.28), (0.0, 2.05, -5.28)], 0.03, "dark", 4)
@@ -964,7 +964,6 @@ def bus():
     text("badge_f", front_plane(-5.255, 1.15), "SITC", 0.14, "decal_yellow", off=0.003)
     # rear: route number board, engine grille, emergency window
     rbox("route_r", (0, 3.25, 5.27), (0.6, 0.3, 0.04), "light", 0.01)
-    text("route_rt", rear_plane(5.295, 3.25), "123", 0.18, "decal_dark", off=0.002)
     grille_slats("eng", 0, 0.82, 5.26, 1.5, 0.44, 8, "dark", 0.014, face="back")
     for x in (-0.82, 0.82):
         seam("eng_hinge%.1f" % x, [(x, 0.56, 5.27), (x, 1.12, 5.27)], 0.008)

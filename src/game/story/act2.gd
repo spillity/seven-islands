@@ -97,7 +97,7 @@ static func monsoon_surge() -> Dictionary:
 				["Adi", "The app has promised the customer that I can outrun water. Great. Great company."],
 			]},
 			{"type": "goto", "need": "vehicle", "text": "Get on a bike or scooter (any traffic two-wheeler will do)", "pos": hub, "radius": 14.0},
-			{"type": "run", "need": "vehicle", "text": "Deliver the bhutta to the office by the Oval before it goes soggy", "pos": drop1, "radius": 8.0, "time": _run_time(hub, drop1),
+			{"type": "run", "late": "Too late. The customer cancelled.", "need": "vehicle", "text": "Deliver the bhutta to the office by the Oval before it goes soggy", "pos": drop1, "radius": 8.0, "time": _run_time(hub, drop1),
 				"banter": [
 					["ZipZap", "Rider, you have stopped smiling. Smiling improves ratings."],
 					["Adi", "There is a fish on the road. An actual fish."],
@@ -112,7 +112,7 @@ static func monsoon_surge() -> Dictionary:
 				["ZipZap", "BACK-TO-BACK BONUS UNLOCKED! Order: 1 cutting chai, 1 phone charger, 'please hurry, meeting'. Nariman Point, 21st floor."],
 				["Adi", "Nariman Point in this rain. The sea's going to be in the lobby."],
 			]},
-			{"type": "run", "need": "vehicle", "text": "Race the rain to Nariman Point", "pos": drop2, "radius": 9.0, "time": _run_time(drop1, drop2) + 15.0,
+			{"type": "run", "late": "Too late. The customer cancelled.", "need": "vehicle", "text": "Race the rain to Nariman Point", "pos": drop2, "radius": 9.0, "time": _run_time(drop1, drop2) + 15.0,
 				"load": {"name": "cutting chai", "meter": "SPILLED", "fragile": 1.0, "tip": 60, "lost": "The chai is in your shoe. The kitchen is making another. Go again."}},
 			{"type": "cutscene", "shots": [
 				{"cam": MissionDefs.cam("nariman_point", -22.0, 8.0, 4.0), "look": MissionDefs.sight("nariman_point"), "time": 3.0, "lines": [
@@ -167,8 +167,8 @@ static func background_artist() -> Dictionary:
 				["Adi", "Sir, I have a job. I'm a delivery rider. I am extremely qualified to look sad."],
 				["Mehta-sir", "Good. Use that. Marks are taped on the ground. Hit them. ACTION in thirty seconds."],
 			]},
-			{"type": "run", "need": "foot", "text": "Hit mark one: the bus stop", "pos": MissionDefs.at("azad_maidan", -40.0, 36.0), "radius": 3.0, "time": 30.0},
-			{"type": "run", "need": "foot", "text": "Hit mark two: walk to the gate, looking sad", "pos": MissionDefs.at("azad_maidan", -27.0, 8.0), "radius": 3.0, "time": 25.0},
+			{"type": "run", "late": "CUT! You missed your mark. From the top.", "need": "foot", "text": "Hit mark one: the bus stop", "pos": MissionDefs.at("azad_maidan", -40.0, 36.0), "radius": 3.0, "time": 30.0},
+			{"type": "run", "late": "CUT! The light's gone and so is the mood. Again.", "need": "foot", "text": "Hit mark two: walk to the gate, looking sad", "pos": MissionDefs.at("azad_maidan", -27.0, 8.0), "radius": 3.0, "time": 25.0},
 			{"type": "talk", "speaker": "Mehta-sir", "lines": [
 				["Mehta-sir", "CUT! Who sneezed? Who sneezed on my emotional long shot?"],
 				["Adi", "That was... me. Sir. The rain went up my nose."],
@@ -183,8 +183,8 @@ static func background_artist() -> Dictionary:
 				["Mehta-sir", "Then I'm making a silent film. Starring my headache."],
 				["Juhi", "Adi. You're a delivery rider. There's a tapri by the Terminus. Ninety seconds. Save my career."],
 			]},
-			{"type": "run", "need": "any", "text": "Fetch the chai kettle from the Terminus", "pos": MissionDefs.at("the_terminus", 8.0, 6.0), "radius": 6.0, "time": _run_time(start, MissionDefs.at("the_terminus", 8.0, 6.0)) + 10.0},
-			{"type": "run", "need": "any", "text": "Get the chai back to the set while it's hot", "pos": MissionDefs.at("azad_maidan", -25.0, 8.0), "radius": 5.0, "time": _run_time(start, MissionDefs.at("the_terminus", 8.0, 6.0)) + 20.0,
+			{"type": "run", "late": "CUT! No chai, no shot. Again.", "need": "any", "text": "Fetch the chai kettle from the Terminus", "pos": MissionDefs.at("the_terminus", 8.0, 6.0), "radius": 6.0, "time": _run_time(start, MissionDefs.at("the_terminus", 8.0, 6.0)) + 10.0},
+			{"type": "run", "late": "CUT! The chai's cold and so is the director. Again.", "need": "any", "text": "Get the chai back to the set while it's hot", "pos": MissionDefs.at("azad_maidan", -25.0, 8.0), "radius": 5.0, "time": _run_time(start, MissionDefs.at("the_terminus", 8.0, 6.0)) + 20.0,
 				"load": {"name": "adrak chai", "meter": "SPILLED", "fragile": 0.9, "tip": 50, "lost": "Forty people watched the kettle roll away. Fill it again."}},
 			{"type": "cutscene", "shots": [
 				{"cam": MissionDefs.cam("azad_maidan", -34.0, 14.0, 2.2), "look": MissionDefs.at("azad_maidan", -25.0, 8.0) + Vector3(0, 1.5, 0), "lines": [
@@ -205,9 +205,9 @@ static func background_artist() -> Dictionary:
 				["Mehta-sir", "Say it with your EYES."],
 			]},
 			{"type": "goto", "need": "vehicle", "vehicle": "motorbike", "bring": "motorbike", "text": "Get on the hero's motorbike", "pos": MissionDefs.at("azad_maidan", 8.0, -4.0), "radius": 14.0},
-			{"type": "run", "need": "vehicle", "vehicle": "motorbike", "text": "ACTION! Take it flat out to the far corner", "pos": corner, "radius": 9.0, "time": _run_time(start, corner) - 9.0,
+			{"type": "run", "late": "CUT! That was a stroll, not a chase. Again.", "need": "vehicle", "vehicle": "motorbike", "text": "ACTION! Take it flat out to the far corner", "pos": corner, "radius": 9.0, "time": _run_time(start, corner) - 9.0,
 				"banter": [["Mehta-sir", "(megaphone) FASTER! Your wife is having TWINS!"], ["Adi", "I'm twenty-one!"]]},
-			{"type": "run", "need": "vehicle", "vehicle": "motorbike", "text": "Back past the camera to the gate. Don't look at it", "pos": MissionDefs.at("azad_maidan", -14.0, 6.0), "radius": 9.0, "time": _run_time(start, corner) - 9.0,
+			{"type": "run", "late": "CUT! The camera got bored. Again.", "need": "vehicle", "vehicle": "motorbike", "text": "Back past the camera to the gate. Don't look at it", "pos": MissionDefs.at("azad_maidan", -14.0, 6.0), "radius": 9.0, "time": _run_time(start, corner) - 9.0,
 				"banter": [["Mehta-sir", "(megaphone) CRY! The hero is CRYING!"], ["Adi", "It's rain, sir!"], ["Mehta-sir", "(megaphone) EVEN BETTER!"]]},
 			{"type": "talk", "speaker": "Juhi", "lines": [
 				["Mehta-sir", "Cut. Print. I am not crying. It is the generator smoke."],

@@ -226,7 +226,7 @@ func tick(delta: float, focus: Vector3, vehicle_kind: String) -> void:
 					time_left -= delta
 				timer_changed.emit(time_left)
 				if time_left <= 0.0:
-					_fail(s.get("late", "Too late. The customer cancelled."))
+					_fail(s.get("late", "Too late. Again!"))
 					return
 			if s.has("load"):
 				_tick_load(delta, s)

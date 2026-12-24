@@ -18,6 +18,8 @@ const NEAR := 420.0
 const DWELL := 9.0
 const LAYOVER := 28.0
 const DOOR := Vector3(-1.3, 0.0, -3.6)    ## local door point (left side, front); bus faces -Z
+const STUCK_UNSEEN := 8.0       ## seconds held up by vehicles before it goes on, out of view
+const STUCK_SEEN := 20.0        ## and in view: a pop is better than a depot locked solid
 
 class Bus:
 	var id := 0
@@ -33,6 +35,7 @@ class Bus:
 	var xf := Transform3D()
 	var hold := 0.0               ## extra dwell asked for (someone running for it)
 	var skip_stops := false       ## Adi asked to fast-forward
+	var stuck := 0.0              ## seconds held up by other vehicles
 
 var net: TransitNet
 var traffic: RoadTraffic
@@ -83,30 +86,13 @@ func _make_body(b: Bus) -> void:
 	var mi := MeshInstance3D.new()
 	mi.mesh = VehicleMeshes.get_mesh("bus", b.id)
 	body.add_child(mi)
-	# route number and destination, lit amber, front and nearside
-	b.board = Label3D.new()
-	b.board.font = _font
-	b.board.font_size = 22
-	b.board.pixel_size = 0.009
-	b.board.modulate = Color(1.0, 0.62, 0.14)
-	b.board.outline_size = 0
-	b.board.double_sided = false
-	b.board.visibility_range_end = 80.0
-	b.board.position = Vector3(0, size.y - 0.55, -size.z * 0.5 - 0.06)
-	b.board.rotation = Vector3(0, PI, 0)
-	body.add_child(b.board)
-	var side := Label3D.new()
-	side.name = "SideNumber"
-	side.font = _font
-	side.font_size = 40
-	side.pixel_size = 0.01
-	side.modulate = Color(0.98, 0.95, 0.85)
-	side.double_sided = false
-	side.visibility_range_end = 80.0
-	side.text = b.route.number
-	side.position = Vector3(-size.x * 0.5 - 0.03, size.y - 0.9, -2.0)
-	side.rotation = Vector3(0, -PI * 0.5, 0)
-	body.add_child(side)
+	# the painted boards are blank: the route writes its own on them
+	b.board = _board_label(body, Vector3(0, 2.45, -5.30), PI, 26)
+	_board_label(body, Vector3(0, 3.25, 5.30), 0.0, 38).text = b.route.number
+	for s: float in [-1.0, 1.0]:
+		var side := _board_label(body, Vector3(s * 1.266, 1.75, -2.0 * s), s * PI * 0.5, 30)
+		side.name = "SideNumber" if s < 0.0 else "SideNumberOff"
+		side.text = b.route.number
 	var eye := Node3D.new()
 	eye.name = "RideCam"            # the ride camera hangs back from here
 	eye.position = Vector3(0, 0.6, size.z * 0.5)
@@ -118,9 +104,27 @@ func _make_body(b: Bus) -> void:
 	_update_board(b)
 
 
+func _board_label(body: Node3D, at: Vector3, yaw: float, size: int) -> Label3D:
+	var l := Label3D.new()
+	l.font = _font
+	l.font_size = size
+	l.pixel_size = 0.006
+	l.modulate = Color(0.08, 0.06, 0.05)
+	l.outline_size = 0
+	l.double_sided = false
+	l.visibility_range_end = 80.0
+	l.position = at
+	l.rotation = Vector3(0, yaw, 0)
+	body.add_child(l)
+	return l
+
+
 func _update_board(b: Bus) -> void:
 	var to := b.route.heading_to(b.s)
 	b.board.text = "%s  %s" % [b.route.number, to.to_upper()]
+	# a long name is written smaller, to stay on the board
+	var wide := _font.get_string_size(b.board.text, HORIZONTAL_ALIGNMENT_LEFT, -1, b.board.font_size).x
+	b.board.pixel_size = minf(0.006, 1.6 / maxf(wide, 1.0))
 
 
 static func _next_stop_k(rt: TransitNet.Route, s: float) -> int:
@@ -220,8 +224,75 @@ func _drive(b: Bus, delta: float) -> void:
 		return
 	if b.near and step > 0.0 and not _may_advance(b, step):
 		b.speed = 0.0
+		_held_up(b, delta)
 		return
 	b.s = fposmod(b.s + step, rt.length)
+	if b.speed > 1.0:
+		b.stuck = 0.0
+	elif b.near and target < 0.1:
+		_held_up(b, delta)
+
+
+## Two buses turning across each other each wait for the other for ever, and
+## the whole depot queues behind them. One that has been held too long by
+## vehicles (never by Adi or his ride) goes on to the next clear bit of road.
+func _held_up(b: Bus, delta: float) -> void:
+	if _adi_in_way(b):
+		b.stuck = 0.0
+		return
+	b.stuck += delta
+	var seen := not traffic.unseen(b.xf.origin, 25.0)
+	if b.stuck > (STUCK_SEEN if seen else STUCK_UNSEEN):
+		_go_on(b)
+
+
+func _adi_in_way(b: Bus) -> bool:
+	var pos := b.xf.origin
+	var fwd := -b.xf.basis.z
+	for ob in traffic.obstacles:
+		if ob.get("transit", false):
+			continue
+		var rel: Vector3 = ob.pos - pos
+		if rel.dot(fwd) > 0.0 and rel.dot(fwd) < 12.0 and absf(rel.cross(fwd).y) < 1.5 + float(ob.radius):
+			return true
+	return false
+
+
+func _go_on(b: Bus) -> void:
+	var rt := b.route
+	var was := b.s
+	for k in range(3, 41):
+		b.s = fposmod(was + k * 5.0, rt.length)
+		var xf := transform_at(b)
+		if not _spot_clear(b, xf):
+			continue
+		b.xf = xf
+		b.body.global_transform = xf
+		b.body.reset_physics_interpolation()
+		b.next_k = _next_stop_k(rt, b.s)
+		b.stuck = 0.0
+		b.speed = 0.0
+		return
+	b.s = was
+	b.stuck = 0.0      # nowhere free yet: ask again in a while
+
+
+## Room for a whole bus at `xf`: no vehicle, bus or person of interest there.
+func _spot_clear(b: Bus, xf: Transform3D) -> bool:
+	var p := xf.origin
+	var f := Vector2(-xf.basis.z.x, -xf.basis.z.z).normalized()
+	var at := Vector2(p.x, p.z)
+	var size := VehicleMeshes.size_of("bus")
+	for o in traffic.cars:
+		if not o.parked and RoadTraffic.boxes_meet(at, f, size, o, 0.5):
+			return false
+	for o in buses:
+		if o != b and o.near and o.xf.origin.distance_to(p) < size.z + 1.0:
+			return false
+	for ob in traffic.obstacles:
+		if not ob.get("transit", false) and ob.pos.distance_to(p) < float(ob.radius) + size.z * 0.5 + 2.0:
+			return false
+	return true
 
 
 ## Whether `step` metres further on is clear of other vehicles.
@@ -239,6 +310,8 @@ func _gap_ahead(b: Bus) -> float:
 	var half := 5.25
 	var best := INF
 	for c in traffic.cars:
+		if c.parked:
+			continue       # hidden, waiting for a place
 		var rel := c.body.global_position - pos
 		var ahead_d := rel.dot(fwd)
 		if ahead_d <= 0.0 or ahead_d > 30.0 or absf(rel.cross(fwd).y) > 2.0:

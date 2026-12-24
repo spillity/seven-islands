@@ -837,7 +837,8 @@ func _drive(c: Car, delta: float) -> void:
 	c.no_reverse -= delta
 	c.jammed = 0.0 if c.speed > minf(1.0, c.max_speed * 0.6) else c.jammed + delta
 	# whatever else fails, no jam lasts: out of sight first, then well away
-	if (c.jammed > 20.0 and _unseen(c, 25.0)) or (c.jammed > 45.0 and c.at.distance_to(focus) > 35.0):
+	if (c.jammed > 20.0 and _unseen(c, 25.0)) or (c.jammed > 45.0 and c.at.distance_to(focus) > 35.0) \
+			or (c.jammed > 40.0 and _unseen(c, 8.0)):
 		_spawn(c, SPAWN_MIN)
 		return
 	if room < 0.3 and not c.turning and c.backing <= 0.0:
@@ -908,13 +909,18 @@ func _behind(c: Car) -> Car:
 	return null
 
 
-## Far away, or behind the camera and at least `near` metres off.
-func _unseen(c: Car, near: float) -> bool:
-	var to := c.at - focus
+## Whether a vehicle at `p` could vanish or appear without being seen to.
+func unseen(p: Vector3, near: float) -> bool:
+	var to := p - focus
 	to.y = 0.0
 	if to.length() > 120.0:
 		return true
 	return view_dir != Vector3.ZERO and to.length() > near and to.normalized().dot(view_dir) < -0.2
+
+
+## Far away, or behind the camera and at least `near` metres off.
+func _unseen(c: Car, near: float) -> bool:
+	return unseen(c.at, near)
 
 
 ## Whoever `c` has just moved into, or further into, coming from pose `was`.

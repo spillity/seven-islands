@@ -36,6 +36,8 @@ var _habit := "idle"               ## how they stand by themselves
 var _feel := 0                     ## ticks until the ground is felt for again
 var _feel_first := true            ## just put here: stand on it at once
 var _floor := MapData.KERB_H
+var settled := false               ## stands about somewhere instead of walking the streets
+var waiting := false               ## settled, but with no place yet: not on the street
 signal jostled(pos: Vector3)       ## Adi walked into them (audio hook)
 
 
@@ -90,6 +92,7 @@ func suit(area: String, hour: float) -> void:
 ## Place on a real-map footpath: edge e, side, distance s.
 func place_on_edge(e: int, side_value: float, s: float) -> void:
 	_drop()
+	waiting = false
 	use_map = true
 	edge = e
 	wside = side_value
@@ -113,6 +116,32 @@ func place_in_shop(e: int, side_value: float, door: Footways.Spot) -> void:
 	_goal = door
 	door.users += 1
 	_go_in(_rng.randf_range(0.5, 6.0))
+
+
+## Already standing at a stall, a shop front or with others, to stay.
+func place_standing(e: int, side_value: float, spot: Footways.Spot) -> void:
+	place_on_edge(e, side_value, spot.s)
+	_goal = spot
+	spot.users += 1
+	global_position = spot.pos
+	rotation.y = spot.yaw
+	_arrive()
+	body.set_stand(_stand_at(spot.kind))
+	reset_physics_interpolation()
+
+
+func _stand_at(kind: String) -> String:
+	if settled and kind != "wall":
+		return "idle_listen" if kind == "knot" and _habit == "idle" else _habit
+	return {"window": "do_browse", "stall": "do_browse", "wall": "do_wall"}.get(kind, _habit)
+
+
+## Nowhere to stand yet: off the street until NpcManager finds them a place.
+func wait() -> void:
+	_drop()
+	waiting = true
+	_go_in(INF)
+	global_position.y = -50.0
 
 
 ## Move their aim on by `step` metres and say where it is.
@@ -157,7 +186,7 @@ func _set_off(to: Vector3) -> void:
 
 
 func _look_for_errand() -> void:
-	var kinds: Array = [["door"], ["window", "stall"], ["wall", "sea"], ["door"]][_rng.randi() % 4]
+	var kinds: Array = Footways.DRAW.keys() if settled else [["door"], ["window", "stall"], ["wall", "sea"], ["door"]][_rng.randi() % 4]
 	var list := Footways.spots(edge, wside)
 	for k in mini(list.size(), 24):
 		var sp: Footways.Spot = list[_rng.randi() % list.size()]
@@ -177,6 +206,8 @@ func _arrive() -> void:
 			_timer = _rng.randf_range(8.0, 18.0)
 		_:
 			_timer = _rng.randf_range(20.0, 60.0)
+	if settled:
+		_timer = INF
 	state = State.BUSY
 
 
@@ -257,7 +288,7 @@ func tick(delta: float) -> void:
 			if use_map:
 				target = _advance_map(delta * walk_speed if _miffed <= 0.0 and _behind() < 1.2 else 0.0, delta)
 				if state == State.GO and _hop <= 0.0:
-					body.set_stand({"window": "do_browse", "stall": "do_browse", "wall": "do_wall"}.get(_goal.kind, _habit))
+					body.set_stand(_stand_at(_goal.kind))
 					if _flat(target - global_position) < 0.35 or _timer <= 0.0:
 						_arrive()
 			else:

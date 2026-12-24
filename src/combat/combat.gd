@@ -26,7 +26,7 @@ const BODY_FAR := 400.0
 const CIV_FAR := 90.0
 const SETTINGS := "user://combat.cfg"
 const SHOT_MASK := 1 | 2 | 4 | 8 | Victim.LAYER | Ragdoll.LAYER
-const PUNCH_R := 1.7
+const PUNCH_R := 2.0
 ## places where a gun stays in the bag
 const NO_FIRE := [["haji_ali", 140.0]]
 const NO_FIRE_MISSIONS := ["dhol_1", "a4_dhol", "a4_visarjan", "a4_aai", "home_1"]
@@ -66,6 +66,7 @@ var _los_t := 0.0
 var _cop_t := 0.0
 var _hip_t := 0.0                  ## firing from the hip raises the gun for a moment
 var _nofire_told := false
+var folk: StreetFolk               ## everyone who can be hit
 var _lobo: Humanoid
 var _lobo_marker: WorldMarker
 var _punch_cool := 0.0
@@ -84,6 +85,9 @@ func setup(w: Node) -> void:
 	fx = CombatFx.new()
 	fx.max_blood = 16 if phone else 64
 	add_child(fx)
+	folk = StreetFolk.new()
+	folk.setup(w)
+	add_child(folk)
 	_load_settings()
 	for i in pool_size:
 		var v := Victim.new()
@@ -331,7 +335,13 @@ func _pellet(from: Vector3, dir: Vector3, muzzle: Vector3, gun: String) -> void:
 		return
 	var cw: Dictionary = world.crowd.hit_test(start, dir, dist) if world.crowd else {}
 	if not cw.is_empty():
-		info = {"pos": cw.pos, "crowd": cw}
+		var j: String = Wardrobe.of(world.crowd.body_of(cw.i))[world.crowd._outfit[cw.i]].id
+		if not StreetFolk.is_kid(j):
+			info = {"pos": cw.pos, "crowd": cw}
+			dist = cw.t
+	var fk := folk.along(start, dir, dist)
+	if not fk.is_empty():
+		info = {"pos": fk.pos, "folk": fk.one}
 	if info.is_empty():
 		return
 	# walls between the muzzle and the point stop the bullet there
@@ -351,6 +361,8 @@ func _apply_hit(info: Dictionary, dir: Vector3, dist: float, gun: String) -> voi
 		var cw: Dictionary = info.crowd
 		v = _promote(cw.xf, world.crowd.outfit_of(cw.i))
 		world.crowd.remove_walker(cw.i)
+	elif info.has("folk"):
+		v = _knocked(info.folk)
 	else:
 		var col: Object = info.collider
 		if col is Victim:
@@ -365,6 +377,10 @@ func _apply_hit(info: Dictionary, dir: Vector3, dist: float, gun: String) -> voi
 			var npc: Npc = col
 			v = _promote(npc.global_transform, npc.body.outfit_worn)
 			world.npcs.retire_npc(npc)
+		elif world.crashes.shot(col, info.pos, dir, float(g.damage)):
+			hits += 1
+			hud.hit_marker(false)
+			return
 	if v == null:
 		fx.dust(info.pos)
 		_sfx("bullet_hit_wall", info.pos, -4.0)
@@ -391,7 +407,7 @@ func _apply_hit(info: Dictionary, dir: Vector3, dist: float, gun: String) -> voi
 func _crime_for_hit(v: Victim, res: String, was: int) -> void:
 	if res == "":
 		return
-	var cop := v.is_police()
+	var cop: bool = v.is_police() or v.get_meta("cop", false)
 	if res == "dead" and was != Victim.Life.DEAD:
 		kills += 1
 		if not v.is_hostile():
@@ -418,6 +434,15 @@ func _promote(xf: Transform3D, who: Dictionary) -> Victim:
 	var v := _free_victim(who)
 	# a walker's transform faces -Z down the footpath; keep only the yaw
 	v.spawn(xf)
+	v.set_meta("cop", false)
+	return v
+
+
+## A body in the place of whoever `one` is.
+func _knocked(one: StreetFolk.One) -> Victim:
+	var v := _promote(one.xf, folk.outfit(one))
+	v.set_meta("cop", one.cop)
+	folk.take(one, v)
 	return v
 
 
@@ -461,16 +486,20 @@ func punch() -> void:
 			if to.length() < best_d and to.normalized().dot(fwd) > 0.3:
 				best_d = to.length()
 				best = v
+	var who: StreetFolk.One = null
+	for one in folk.near(p, PUNCH_R + 0.5):
+		var to := one.xf.origin - p
+		if absf(to.y) > 1.0:
+			continue
+		to.y = 0.0
+		if to.length() < best_d and to.normalized().dot(fwd) > 0.3:
+			best_d = to.length()
+			who = one
+	if who != null:
+		best = _knocked(who)
 	if best == null:
-		for npc in world.npcs.npcs:
-			var to: Vector3 = npc.global_position - p
-			to.y = 0.0
-			if npc.visible and to.length() < best_d and to.normalized().dot(fwd) > 0.3:
-				best_d = to.length()
-				best = _promote(npc.global_transform, npc.body.outfit_worn)
-				world.npcs.retire_npc(npc)
-	if best == null:
-		_sfx("whoosh", p)
+		if not _punch_vehicle(p, fwd):
+			_sfx("whoosh", p)
 		return
 	_sfx("punch_1", best.global_position)
 	var was := best.life
@@ -483,9 +512,21 @@ func punch() -> void:
 	_crime_for_hit(best, res if res == "dead" else "", was)
 
 
+## Nobody in reach but a vehicle: he thumps that.
+func _punch_vehicle(p: Vector3, fwd: Vector3) -> bool:
+	for h: float in [0.9, 0.5, 1.3]:
+		var from := p + Vector3(0, h, 0)
+		var q := PhysicsRayQueryParameters3D.create(from, from + fwd * 1.5, 1 | 2 | 8, [world.player.get_rid()])
+		var hit := get_world_3d().direct_space_state.intersect_ray(q)
+		if not hit.is_empty() and world.crashes.thumped(hit.collider, hit.position, fwd):
+			return true
+	return false
+
+
 # ------------------------------------------------------------------ road accidents
 
 const HIT_SPEED := 2.2             ## m/s: slower than this they just step aside
+const NUDGE_SPEED := 0.5           ## and slower than this nobody minds
 const BODY_KG := 60.0
 var _ran_cool := 0.0
 
@@ -494,22 +535,17 @@ var _ran_cool := 0.0
 ## many. `mine`: Adi is driving, so it can be a crime.
 func run_over(v: Vehicle, mine: bool) -> int:
 	var sp := v.linear_velocity.length()
+	if sp < NUDGE_SPEED:
+		return 0
 	if sp < HIT_SPEED:
+		_nudge(v)
 		return 0
 	var hit_now: Array[Victim] = []
-	for npc: Npc in world.npcs.npcs:
-		if npc.visible and v.covers(npc.global_position):
-			var xf := npc.global_transform
-			var who: Dictionary = npc.body.outfit_worn
-			world.npcs.retire_npc(npc)
-			hit_now.append(_promote(xf, who))
-	for i: int in world.crowd.near(v.global_position, 7.0):
-		var xf: Transform3D = world.crowd.walker_xf(i)
-		if v.covers(xf.origin, 0.15):
-			hit_now.append(_promote(xf, world.crowd.outfit_of(i)))
-			world.crowd.remove_walker(i)
+	for one in folk.near(v.global_position, v.profile.box.z * 0.5 + 2.0):
+		if v.covers(one.xf.origin):
+			hit_now.append(_knocked(one))
 	for w in pool + hostiles:
-		if w.in_use and w.is_alive() and not (w in hit_now) and v.covers(w.global_position, 0.1):
+		if w.in_use and w.is_alive() and not (w in hit_now) and v.covers(w.global_position, 0.2):
 			hit_now.append(w)
 	var dir := v.linear_velocity / sp
 	for w in hit_now:
@@ -528,6 +564,17 @@ func run_over(v: Vehicle, mine: bool) -> int:
 	return hit_now.size()
 
 
+## A bumper creeping into somebody standing there: he gets out of its way.
+## (Walkers and smart NPCs step aside on their own.)
+func _nudge(v: Vehicle) -> void:
+	for one in folk.others(v.global_position, v.profile.box.z * 0.5 + 1.0):
+		if not v.covers(one.xf.origin, 0.1):
+			continue
+		var w := _knocked(one)
+		var away := one.xf.origin - v.global_position
+		w.hit(0.0, Vector3(away.x, 0, away.z).normalized() * 30.0, "Chest", v.global_position)
+
+
 ## A knock is an accident; killing someone, or hitting a cop, is not. During
 ## a mission a light knock never brings the police.
 func _road_crime(w: Victim, res: String, sp: float) -> void:
@@ -536,7 +583,7 @@ func _road_crime(w: Victim, res: String, sp: float) -> void:
 		if not w.is_hostile():
 			civ_kills += 1
 		_crime(2, Heat.STREET_MAX)
-	elif w.is_police():
+	elif w.is_police() or w.get_meta("cop", false):
 		_crime(2, Heat.STREET_MAX)
 	elif sp > 7.0 and _ran_cool <= 0.0 and not world.runner.is_running():
 		_crime(1, Heat.STREET_MAX)
@@ -594,6 +641,9 @@ func _tick_people(delta: float) -> void:
 				v.goal = world.police.believed()
 			if do_los and v.is_alive():
 				v.sees_target = _los(v.global_position + Vector3(0, 1.5, 0), pp + Vector3(0, 1.3, 0)) and (not v.is_police() or world.police.knows())
+		if v.is_stand_in() and (v.is_home() or world.cutscene.active or world.dialogue.is_open()):
+			_retire(v)
+			continue
 		v.tick(delta)
 		if v.is_hostile() and v.is_alive():
 			_hostile_attack(v, pp, delta)
@@ -621,6 +671,9 @@ func _tick_people(delta: float) -> void:
 		simulating.sort_custom(func(a, b): return a.ragdoll.limp_t > b.ragdoll.limp_t)
 		for i in simulating.size() - max_sim:
 			var v := simulating[i]
+			if v.is_stand_in():
+				_retire(v)
+				continue
 			if v.life == Victim.Life.DEAD:
 				_freeze(v)
 			else:

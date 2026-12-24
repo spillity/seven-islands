@@ -13,15 +13,18 @@ const BUCKET_M := 8.0
 const ROOM_STEP := 2.5
 const POSTS_PER_FRAME := 40
 const SPOT_REACH := 7.0        ## a shop further than this from the path is not on it
+const KNOT_M := 6.0            ## a place to stand and talk about this often
 const ROWS_PER_FRAME := 10     ## buildings looked at per call of prepare()
 
 ## One place to do something. `s` is where along the path one turns off to it.
 class Spot:
-	var kind := ""             ## door, window, wall, chai, stall, sea
+	var kind := ""             ## door, window, wall, chai, stall, sea, knot (people talking)
 	var pos := Vector3.ZERO    ## where to stand
 	var yaw := 0.0             ## which way to face there
 	var s := 0.0
 	var users := 0
+	var looked := 0            ## ticks since somebody first stood here (Crowd: is it really free?)
+	var near: Array[Spot] = [] ## the others at the same stall or in the same knot
 
 
 static var _span := {}         ## path key -> Vector2(from, to)
@@ -32,6 +35,7 @@ static var _near_blocks := {}  ## (path key, stretch of BUCKET_M) -> those that 
 static var _cells := {}        ## cells already read
 static var _posts: Array = []  ## the same for posts, which are quick
 static var _room := {}         ## key -> how far towards the houses there is room, every ROOM_STEP
+static var _fill: Array = []   ## [edge, side, Spot] beside someone who has just been put there
 static var _queue: Array = []  ## [entry, ...] still to be tied to a path
 
 
@@ -43,6 +47,7 @@ static func reset() -> void:
 	_near_blocks.clear()
 	_cells.clear()
 	_queue.clear()
+	_fill.clear()
 	_posts.clear()
 	_room.clear()
 	_bits.clear()
@@ -214,7 +219,7 @@ static func pick_near(p: Vector3, r: float, rng: RandomNumberGenerator, month :=
 
 ## Measure the paths Adi is getting near before anyone is put on them, a little
 ## each frame: a long street takes several milliseconds in one go.
-static func _survey(p: Vector3) -> void:
+static func _survey(p: Vector3, usec: int) -> void:
 	if _survey_at.distance_squared_to(p) > 400.0:
 		_survey_at = p
 		_jobs.clear()
@@ -223,8 +228,10 @@ static func _survey(p: Vector3) -> void:
 		for e: int in map.edges_in_rect(Rect2(p.x - r, p.z - r, r * 2.0, r * 2.0)):
 			for side: float in [1.0, -1.0]:
 				if not _ok.has(key(e, side)):
-					_jobs.append({"e": e, "side": side, "j": 0, "bad": 0, "wide": PackedFloat32Array()})
-	var until := Time.get_ticks_usec() + SURVEY_USEC
+					_jobs.append({"e": e, "side": side, "j": 0, "bad": 0, "wide": PackedFloat32Array(),
+						"far": map.edge_point(e, map.edge_length(e) * 0.5).distance_squared_to(p)})
+		_jobs.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.far > b.far)      # nearest last, done first
+	var until := Time.get_ticks_usec() + usec
 	while not _jobs.is_empty() and Time.get_ticks_usec() < until:
 		if not _measure(_jobs[-1], until):
 			return
@@ -351,7 +358,7 @@ static func beside(e: int, side: float, s: float, want: float, p: Vector3) -> Ve
 
 ## Does a cart or stall stand between this spot and the path?
 static func hidden(e: int, side: float, sp: Spot) -> bool:
-	if sp.kind == "stall" or sp.kind == "chai":
+	if sp.kind in ["stall", "chai", "knot"]:
 		return false
 	for b: Vector3 in _near_blocks.get(Vector2i(key(e, side), floori(sp.s / BUCKET_M)), PackedVector3Array()):
 		if b.z > POST and absf(sp.s - b.x) < b.z + 0.45:
@@ -359,14 +366,69 @@ static func hidden(e: int, side: float, sp: Spot) -> bool:
 	return false
 
 
+## Is there still something to read round Adi? The cells may not be loaded yet.
+static func reading(p: Vector3) -> bool:
+	if not _posts.is_empty() or (not _queue.is_empty() and _far(_queue[-1], p) < 3600.0) or (not _jobs.is_empty() and _jobs[-1].far < 6400.0):
+		return true
+	return not _cells.has(Vector2i(floori(p.x / MapData.CELL), floori(p.z / MapData.CELL)))
+
+
+## How far from `p` a queued entry is, squared.
+static func _far(it: Array, p: Vector3) -> float:
+	match it[0]:
+		"shop", "post":
+			return it[1].distance_squared_to(p)
+		"knot":
+			return MapData.get_map().edge_point(it[1], it[3]).distance_squared_to(p)
+	return 0.0
+
+
+## What people stand about at, and how much each draws them.
+const DRAW := {"stall": 4.0, "chai": 4.0, "window": 2.0, "wall": 1.6, "sea": 2.0, "knot": 1.0}
+
+
+## A free place to stand within `r` of `p`: [edge, side, Spot], or []. `fits`
+## says whether a position will do. Company first: whoever was put at a stall
+## or in a knot last gets joined.
+static func stand_near(p: Vector3, r: float, rng: RandomNumberGenerator, month: int, fits: Callable, tries := 6) -> Array:
+	while not _fill.is_empty():
+		var next: Array = _fill.pop_back()
+		var sp: Spot = next[2]
+		if sp.users == 0 and sp.pos.distance_squared_to(p) < r * r and fits.call(sp.pos):
+			return next
+	for attempt in tries:
+		var pick := pick_near(p, r, rng, month)
+		if pick.is_empty():
+			return []
+		var list := spots(pick[0], pick[1])
+		var best: Spot = null
+		var most := 0.0
+		var from := rng.randi() % maxi(1, list.size())
+		for k in mini(list.size(), 40):
+			var sp: Spot = list[(from + k) % list.size()]
+			if sp.users > 0 or absf(sp.s - pick[2]) > PIECE_M or not DRAW.has(sp.kind):
+				continue
+			var score: float = DRAW[sp.kind] * rng.randf()
+			if score > most and fits.call(sp.pos) and not hidden(pick[0], pick[1], sp):
+				most = score
+				best = sp
+		if best:
+			for other in best.near:
+				if other.users == 0 and _fill.size() < 8 and rng.randf() < 0.75:
+					_fill.append([pick[0], pick[1], other])
+			return [pick[0], pick[1], best]
+	return []
+
+
 static func _clear(b: Vector3) -> float:
 	return CLEAR_M * 0.76 if b.z <= POST else CLEAR_M
 
 
 ## Read the errands of the cells round `p`, a few at a time.
-static func prepare(p: Vector3, budget := ROWS_PER_FRAME) -> void:
-	_survey(p)
+static func prepare(p: Vector3, budget := ROWS_PER_FRAME, usec := PREPARE_USEC) -> void:
+	_survey(p, maxi(SURVEY_USEC, usec))
 	var c := Vector2i(floori(p.x / MapData.CELL), floori(p.z / MapData.CELL))
+	var known := _cells.size()
 	for dx in range(-1, 2):
 		for dz in range(-1, 2):
 			var q := c + Vector2i(dx, dz)
@@ -375,6 +437,7 @@ static func prepare(p: Vector3, budget := ROWS_PER_FRAME) -> void:
 			var list: Variant = _cell_errands(q)
 			if list != null:
 				_cells[q] = true
+				_queue.push_front(["knots", q])  # last: once it is known what stands there
 				for it: Array in list:
 					if it[0] == "block" or it[0] == "stall":
 						_tie(it)                # says where it is; the rest must be looked up
@@ -382,8 +445,10 @@ static func prepare(p: Vector3, budget := ROWS_PER_FRAME) -> void:
 						_posts.append(it)
 					else:
 						_queue.append(it)
-	var rush := budget > ROWS_PER_FRAME          # nobody is watching yet
-	var until := Time.get_ticks_usec() + (1 << 40 if rush else PREPARE_USEC)
+	var rush := budget > 2 * ROWS_PER_FRAME          # nobody is watching yet
+	if usec > PREPARE_USEC and _cells.size() > known:
+		_nearest_last(p)
+	var until := Time.get_ticks_usec() + (1 << 40 if rush else usec)
 	for n in mini(POSTS_PER_FRAME, _posts.size()):
 		_tie(_posts.pop_back())
 		if Time.get_ticks_usec() > until:
@@ -392,6 +457,18 @@ static func prepare(p: Vector3, budget := ROWS_PER_FRAME) -> void:
 		_tie(_queue.pop_back(), not rush)
 		if Time.get_ticks_usec() > until:
 			return
+
+
+## Adi has just been put here and the street is empty: what is round him goes
+## first.
+static func _nearest_last(p: Vector3) -> void:
+	for kind in ["knots", "row"]:
+		for it: Array in _queue.filter(func(x: Array) -> bool: return x[0] == kind):
+			_queue.erase(it)
+			_tie(it)
+	var order := _queue.map(func(it: Array) -> Array: return [-_far(it, p), it])
+	order.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	_queue.assign(order.map(func(x: Array) -> Array: return x[1]))
 
 
 ## A cell's own list once it is loaded; without the world running (tests, the
@@ -426,7 +503,8 @@ static func note(entry: Array) -> void:
 
 ## Entries: ["shop", middle of the opening, unit out, bay width],
 ## ["stall", kind, where a customer stands, unit to face, edge, side, s] ["block",
-## edge, side, s, lateral, half length] and ["post", where].
+## edge, side, s, lateral, half length], ["post", where], and ["knots", cell],
+## ["row", edge, cell] or ["knot", edge, side, s] for places to stand and talk.
 static func _tie(it: Array, patient := false) -> void:
 	match it[0]:
 		"block":
@@ -446,7 +524,39 @@ static func _tie(it: Array, patient := false) -> void:
 			for block: Array in post_blocks(it[1]):
 				_tie(block)
 		"stall":
-			_spot(it[1], it[2], atan2(-it[3].x, -it[3].z), it[4], it[5], it[6])
+			var turn := atan2(-it[3].x, -it[3].z)
+			var stand: Vector3 = it[2] - it[3] * 0.15      # not with their knees in the counter
+			var first := _spot(it[1], stand, turn, it[4], it[5], it[6])
+			if first:
+				# room for more round the counter, half turned to it and each other
+				var along := Vector3(it[3].z, 0, -it[3].x)
+				var group: Array[Spot] = [first]
+				# the middle may be taken by a customer built into the street
+				var out := signf(along.dot(stand - point(it[4], it[5], it[6], 0.0)[0]))
+				for off: float in [0.8 * out, -1.6 * out, 1.6 * out]:
+					var at: Vector3 = stand + along * off - it[3] * 0.12 * absf(off)
+					if _open(it[4], it[5], at):
+						var more := _spot(it[1], at, turn + 0.3 * off, it[4], it[5], it[6], 0.4)
+						if more:
+							group.append(more)
+				_together(group)
+		"knots":
+			var map := MapData.get_map()
+			var o := Vector2(it[1]) * MapData.CELL
+			var cell := Rect2(o, Vector2.ONE * MapData.CELL)
+			for e: int in map.edges_in_rect(cell):
+				_queue.push_front(["row", e, cell])
+		"row":
+			var map := MapData.get_map()
+			var e: int = it[1]
+			for j in int(map.edge_length(e) / KNOT_M):
+				var s := (j + 0.2 + 0.6 * fposmod(hash([e, j]) * 0.000618, 1.0)) * KNOT_M
+				var at := map.edge_point(e, s)
+				if it[2].has_point(Vector2(at.x, at.z)):
+					_queue.push_front(["knot", e, 1.0, s])
+					_queue.push_front(["knot", e, -1.0, s + KNOT_M * 0.4])
+		"knot":
+			_knot(it, patient)
 		"shop":
 			var map := MapData.get_map()
 			var at: Vector3 = it[1]
@@ -471,9 +581,13 @@ static func _tie(it: Array, patient := false) -> void:
 			var along := Vector3(out.z, 0, -out.x)
 			_spot("door", at + out * 0.32, atan2(out.x, out.z), e, side, r.s)
 			var off := float(it[3]) * 0.22
-			_spot("window", at + out * 0.95 + along * off, atan2(out.x, out.z), e, side, r.s)
+			var here := at + out * 0.95 + along * off
+			if not _at_post(e, side, r.s, here):
+				_spot("window", here, atan2(out.x, out.z), e, side, r.s)
 			# the pier between two shops is where people lean and sit
-			_spot("wall", at + out * 0.42 + along * float(it[3]) * 0.5, atan2(-out.x, -out.z), e, side, r.s)
+			here = at + out * 0.42 + along * float(it[3]) * 0.5
+			if not _at_post(e, side, r.s, here):
+				_spot("wall", here, atan2(-out.x, -out.z), e, side, r.s)
 
 
 ## A pole or trunk as "block" entries, one for every path it stands on. Cells
@@ -516,12 +630,90 @@ static func post_blocks(at: Vector3) -> Array:
 	return out
 
 
-static func _spot(kind: String, pos: Vector3, yaw: float, e: int, side: float, s: float) -> void:
+## Two or three people talking, in by the houses where there is room to pass.
+static func _knot(it: Array, patient: bool) -> void:
+	var e: int = it[1]
+	var side: float = it[2]
+	var k := key(e, side)
+	if patient and not _ok.has(k):
+		_later.get_or_add(k, []).append(it)
+		return
+	var sp := span(e, side)
+	if not ok(e, side):
+		return
+	for off: float in [0.0, 1.4, -1.4, 2.8]:
+		if _knot_at(e, side, float(it[3]) + off, sp):
+			return
+
+
+static func _knot_at(e: int, side: float, s: float, sp: Vector2) -> bool:
+	if s < sp.x + 1.0 or s > sp.y - 1.0 or lane(e, side, s, 0.9) < 0.75:
+		return false
+	for other: Spot in spots(e, side):
+		if other.kind == "door" and absf(other.s - s) < 1.1:
+			return false                   # not across somebody's step
+	var n := 2 + hash([s, e]) % 2
+	var at := point(e, side, s, 0.72)
+	var along: Vector3 = at[1]
+	var out := Vector3(along.z, 0, -along.x) * side
+	var group: Array[Spot] = []
+	for j in n:
+		var a := TAU * j / n + (0.0 if n == 2 else PI * 0.5)
+		var off := (along * cos(a) + out * sin(a) * 0.8) * (0.42 if n == 2 else 0.55)
+		var p: Vector3 = at[0] + off
+		if not _open(e, side, p) or MapData.get_map().in_building(p, 0.3):
+			return false
+		var one := _spot("knot", p, atan2(off.x, off.z), e, side, s, 0.4)
+		if one:
+			group.append(one)
+	_together(group)
+	_tie(["block", e, side, s, 0.72, 0.5])      # others go round them
+	return true
+
+
+static func _together(group: Array[Spot]) -> void:
+	for one in group:
+		for other in group:
+			if other != one:
+				one.near.append(other)
+
+
+## Is `p`, level with s or nearly, up against a pole or a trunk?
+static func _at_post(e: int, side: float, s: float, p: Vector3) -> bool:
+	var at := point(e, side, s, 0.0)
+	var along: Vector3 = at[1]
+	var d: Vector3 = p - at[0]
+	var here := s + d.x * along.x + d.z * along.z
+	var lat := (d.x * along.z - d.z * along.x) * side
+	for b: Vector3 in _near_blocks.get(Vector2i(key(e, side), floori(here / BUCKET_M)), PackedVector3Array()):
+		if b.z <= POST and absf(here - b.x) < 0.55 and absf(lat - b.y) < 0.55:
+			return true
+	return false
+
+
+## Nothing standing at `p` on this path.
+static func _open(e: int, side: float, p: Vector3) -> bool:
+	var map := MapData.get_map()
+	var r := map.nearest_road(p, 14.0)
+	if r.is_empty() or int(r.e) != e:
+		return false
+	var lat := Vector2(p.x - r.pos.x, p.z - r.pos.z).length() - map.e_w[e] * 0.5 - MapData.FOOT * 0.5
+	if lat < -1.1 or not map.off_road(p, 0.1):
+		return false
+	for b: Vector3 in _near_blocks.get(Vector2i(key(e, side), floori(r.s / BUCKET_M)), PackedVector3Array()):
+		if absf(r.s - b.x) < b.z + 0.25 and absf(lat - b.y) < (0.45 if b.z <= POST else 0.95):
+			return false
+	return not MapData.in_yard(map.yards_near(p), p, 0.3)
+
+
+## Adds a place unless somebody would stand in somebody (closer than `gap2`,
+## squared) there.
+static func _spot(kind: String, pos: Vector3, yaw: float, e: int, side: float, s: float, gap2 := 0.9) -> Spot:
 	var k := key(e, side)
 	if kind != "door":
 		for other: Spot in _spots.get(k, []):
-			if other.kind != "door" and other.pos.distance_squared_to(pos) < 0.9:
-				return                     # somebody would stand in somebody
+			if other.kind != "door" and other.pos.distance_squared_to(pos) < gap2:
+				return null
 	var sp := Spot.new()
 	sp.kind = kind
 	sp.pos = pos
@@ -530,3 +722,4 @@ static func _spot(kind: String, pos: Vector3, yaw: float, e: int, side: float, s
 	if not _spots.has(k):
 		_spots[k] = []
 	_spots[k].append(sp)
+	return sp

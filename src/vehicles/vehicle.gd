@@ -684,7 +684,9 @@ func _crash_check(delta: float) -> void:
 	var closing := maxf(0.0, -(_hit_v - their_v).dot(hit.normal))
 	var speed := change.length()
 	if o == null and stand_in.is_valid():
-		o = stand_in.call(self, other, closing)
+		# (something on rails can report a speed it does not have: what the blow
+		# did to this one says how hard it was)
+		o = stand_in.call(self, other, maxf(closing, speed * 0.7))
 		if o != null:
 			_exchange(o, o.rail_speed, 0.0, hit)
 			o.rail_speed = Vector3.ZERO

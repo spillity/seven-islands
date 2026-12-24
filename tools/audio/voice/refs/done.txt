@@ -1217,3 +1217,37 @@ c375c7ef4f70.ogg|street_m1|warm|ग्रुप का नाम अभी र�
 0ccde25d8e91.ogg|ZipZap|announcer|समाप्त... इस चैप्टर का। बॉम्बे अभी चालू है। डिलीवरी, सवारी, चाय और छोटे मोटे काम पूरे शहर में आपका इंतज़ार कर रहे हैं।
 d984c975d0d7.ogg|driver_m1|neutral|आगे चलो, आगे चलो! अंदर आओ!
 64f5cb68853d.ogg|auntie_f1|neutral|धक्का मत दो! जगह है, आ जाओ।
+b49f96fbed3a.ogg|Foreigner Aunty|joyful|Excuse me! Are you a guide? This building, how old is it?
+9aa609841ca8.ogg|Foreigner Aunty|joyful|Oh, wonderful! Harold, write that down!
+fd0b90b8c6dd.ogg|Foreigner Aunty|sad|Oh. It looked so historical.
+fd0c5f530d92.ogg|Foreigner Aunty|surprised|With an air conditioner?
+2e7e01cbc463.ogg|Foreigner Aunty|surprised|And why is everybody honking?
+fd212f6e2256.ogg|Foreigner Aunty|surprised|All of them? All day?
+d94d20777d1f.ogg|Foreigner Aunty|joyful|That's the loveliest thing I've ever heard. Honk honk honk, dear!
+bb88c6fc99ec.ogg|Foreigner Aunty|urgent|Pardon? I can't hear you!
+876dbd91e81b.ogg|Foreigner Aunty|warm|Best guide of the entire trip. Here, for you. Do you do weddings?
+dba0b4c7466e.ogg|Kit Man|firm|Eleven shirts. Eleven trousers. One lucky sock. I have counted them four times. I will count them again.
+5faddf863c1c.ogg|Kit Man|surprised|...ten, eleven. Correct. Wait. Why does this shirt have gold rope on the shoulder?
+f59c88792966.ogg|Kit Man|afraid|Why does this trouser have a STRIPE? Why is there a TRUMPET?
+817a8298015e.ogg|Captain|deadpan|Good evening, driver. Before you say anything, yes. We know how we look.
+ec2d105ad3af.ogg|Team Manager|angry|Our kit went to the laundry as cricket whites and came back as a WEDDING. I have a trumpet, driver. Nobody can tell me why I have a trumpet.
+0c001ba1b361.ogg|Captain|thoughtful|My grandmother was born in this city. All my life she told me about it. This is the first time I'm seeing it. Is the ground far?
+99dad305daf5.ogg|Team Manager|annoyed|Shouldn't we be there by now? It says eleven minutes on my phone.
+0d3b3892be09.ogg|Captain|joyful|My grandmother bought her wedding bangles here! Slow down, driver, slow down!
+ffc0071d5567.ogg|Team Manager|annoyed|People are taking photos of us. They think we're a band. Somebody asked our rate.
+4cc35147e92c.ogg|Captain|thoughtful|She used to sit there. On that wall. She said, 'When you go, sit there for me.'
+e0934ced16c6.ogg|Team Manager|urgent|So are WE, driver!
+29e4be31a604.ogg|Captain|surprised|Driver? Why have you stopped?
+c1030bd529dd.ogg|Captain|surprised|...You stole our kit? And our evening?
+9c98a4bb5dce.ogg|Captain|firm|How long do we have?
+9dc0e024e560.ogg|Captain|urgent|Boys! Seat belts! And somebody hold that trumpet!
+da40d8d361bb.ogg|Team Manager|afraid|What do you mean, not a road?
+4272fd391910.ogg|Captain|afraid|They're ramming us! Driver, they're RAMMING us!
+bc2c14ca7ea7.ogg|Team Manager|urgent|(blowing the trumpet) MOVE! MOVE! WEDDING COMING THROUGH!
+78fe9d4a06be.ogg|Captain|surprised|Madam... these are whiter than when they were new.
+1b3a6aaa7e92.ogg|Captain|joyful|Driver! Where's our driver? Lift him up, boys! This man stole my trousers and saved my match!
+a11c757341ad.ogg|Captain|warm|In my country they throw flowers at the players. Here they are throwing them at the driver.
+39f6a0b74569.ogg|Captain|proud|Madam, for the woman who washed our shirts, there's a throne.
+528e7f7db4e6.ogg|Foreigner Aunty|warm|Hello! The big old hotel by the water, please. The one on every postcard.
+8054cb5ec330.ogg|Foreigner Aunty|surprised|Is it always this... loud?
+c46fef5d1713.ogg|Foreigner Aunty|joyful|Lovely! Keep the change. What is 'change' in Hindi?

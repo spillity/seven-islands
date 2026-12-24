@@ -134,6 +134,49 @@ func test_lighter_levels_keep_the_outline() -> void:
 
 
 ## The 3 cm squares a body covers, seen from the front.
+## Teeth, moustaches and beards hang on the skull, so the skin round them must
+## too, or they slide over each other when the head turns.
+func test_the_whole_face_moves_as_one() -> void:
+	var looks := {}
+	for who: String in PeopleLooks.STORY:
+		looks[PeopleLooks.STORY[who]] = true
+	for body: String in Wardrobe.OUTFITS:
+		for o: Dictionary in Wardrobe.of(body):
+			looks["%s.%s" % [body, o.id]] = true
+	for look: String in looks:
+		for level: String in ["", "_mid"]:
+			var m: ArrayMesh = load("res://art/people/%s%s.res" % [look, level])
+			var head: Vector3 = m.get_meta("heads")[5]
+			var a := m.surface_get_arrays(0)
+			var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+			var loose := 0
+			var seen := 0
+			for i in v.size():
+				var p := v[i] - head
+				if absf(p.x) > 0.045 or p.z > -0.06 or p.y < -0.056 or p.y > 0.06:
+					continue
+				var slot := roundi(a[Mesh.ARRAY_CUSTOM0][i * 4] / 255.0 * 8.0)
+				if slot in [2, 3, 6]:           # a scarf under the chin may follow the neck
+					continue
+				seen += 1
+				if _share(a, i, 5) < 0.95:
+					loose += 1
+			assert_gt(seen, 30, look + level + " has a face")
+			assert_eq(loose, 0, look + level + ": face points that follow the neck")
+
+
+## How much of vertex `i` goes with `bone`; crowd bodies keep theirs in CUSTOM1 and 2.
+func _share(a: Array, i: int, bone: int) -> float:
+	var near := a[Mesh.ARRAY_BONES] != null
+	var b: Variant = a[Mesh.ARRAY_BONES] if near else a[Mesh.ARRAY_CUSTOM1]
+	var w: Variant = a[Mesh.ARRAY_WEIGHTS] if near else a[Mesh.ARRAY_CUSTOM2]
+	var out := 0.0
+	for k in 4:
+		if int(b[i * 4 + k]) == bone:
+			out += float(w[i * 4 + k]) / (1.0 if near else 255.0)
+	return out
+
+
 func _outline(v: PackedVector3Array, idx: PackedInt32Array) -> Dictionary:
 	var on := {}
 	for t in range(0, idx.size(), 3):

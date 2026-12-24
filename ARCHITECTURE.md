@@ -289,11 +289,26 @@ the line because the map is half scale:
 The other classes are judged from these and from general knowledge, not from
 tests of a particular model.
 
-- Two-wheelers turn by leaning: steering sets a lean, the lean sets the turn
-  (`Vehicle._lean_and_steer`). Riders and drivers sit in the leaning, rolling
-  shell (`seat_transform`).
-- Off the throttle every vehicle slows by itself (`coast`). Space is a
-  handbrake: cars slide, two and three wheelers just brake.
+- Cars and autos move by `TyreModel`: two axles whose tyres share one budget of
+  grip between turning, braking and pulling, solved six times a tick. Running
+  wide, a light tail under braking and slides come out of it; there is no
+  separate slide mode. Small modern cars pull with the front wheels
+  (`FRONT_DRIVE` in the profile tool), old taxis and trucks push with the back.
+- Two-wheelers turn by leaning: steering sets a lean the bike falls into, the
+  lean sets the turn (`Vehicle._ride`). Riders and drivers sit in the leaning,
+  rolling shell (`seat_transform`).
+- Space locks the back wheels. On its own it slows a car about a third as hard
+  as the pedal and runs straight; with steering the tail comes round, and
+  letting go catches it. On two wheels the back tyre skids and steps out.
+- Full lock is as much as the tyres can use at that speed. A key press goes
+  most of the way at once and eases in the rest (`ramp_steer`), so a tap nudges.
+- Off the throttle every vehicle slows by itself (`coast`).
+- The camera looks a little into bends and toward where a sliding car is really
+  going (`ShoulderCamera._look_into`).
+- `--key-bot --new-game --key-kind=taxi [--key-pad]` drives set moves on real
+  key events and logs them; `--drive-bot --drive-keys` drives the streets with
+  whole key presses a fifth of a second late. Judge handling with these: bots
+  that write `PlayerInput` directly miss anything wrong with the keyboard.
 - Vehicles do not collide with people. `Combat.run_over` knocks down whoever is
   in the way and takes that share of the vehicle's momentum.
 - Tests that play no story: `--crash-bot` (rams everything) and `--drive-bot`

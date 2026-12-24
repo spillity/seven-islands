@@ -18,8 +18,7 @@ extends Resource
 @export var drag := 0.45
 @export var max_steer := 32.0
 @export var min_steer := 7.0
-@export var steer_rate := 2.4          ## rad/s toward the wanted angle
-@export var grip_cap := 7.0            ## steering never asks for more sideways accel than this
+@export var grip_cap := 7.0            ## sideways grip of the tyres, m/s²
 @export var wheel_r := 0.32
 @export var rest := 0.45               ## suspension rest length
 @export var box := Vector3(1.6, 0.9, 4.1)
@@ -37,7 +36,11 @@ extends Resource
 @export var coast := 0.8               ## m/s² lost off the throttle (engine braking)
 @export var throttle_rate := 4.0       ## how fast the engine answers, per second
 @export var brake_rate := 5.0          ## how fast the brakes bite, per second
-@export var yaw_snap := 4.0            ## how eagerly the body follows the front wheels
+@export var nose_weight := 0.5         ## share of the weight on the front wheels
+@export var front_drive := 0.0         ## share of the engine at the front wheels: 1 pulls, 0 pushes
+@export var mass_height := 0.5         ## of the centre of mass: how much braking tips weight forward
+@export var swing := 1.0               ## reluctance to start and stop turning; more = lazier
+@export var sway := 9.0                ## how quickly the body rocks on its springs, rad/s
 @export var roll_per_g := 0.0          ## visual body roll, degrees per g of cornering
 @export var dive_per_g := 0.0          ## visual pitch under braking / launch, degrees per g
 ## Three-wheelers: an inner wheel lifts past tip_lift m/s² cornering above
@@ -45,9 +48,10 @@ extends Resource
 @export var tip_lift := 0.0
 @export var tip_over := 0.0
 @export var tip_speed := 7.0
+@export var tip_flat_out := 11.5       ## m/s: slower than this the steering alone cannot tip it
 @export var horn := "horn_small"
 @export var camera := "car"            ## "car", "auto", "bike", "tall" or "bus"
-@export var steer_ramp := 2.6          ## how fast a thumb or key press reaches full lock, per second
+@export var steer_ramp := 2.6          ## how quickly a key or thumb turns the wheel
 @export var lane_assist := false       ## near-centre steering eases toward the road's heading
 @export var siren := false
 @export var passengers := 0            ## seats besides the driver

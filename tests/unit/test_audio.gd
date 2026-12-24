@@ -104,3 +104,25 @@ func test_spoken_hindi_belongs_to_lines_the_story_has():
 	for k in d:
 		assert_eq(k, _audio().voice_key(d[k][0], d[k][1]), str(d[k][1]))
 		assert_true(ResourceLoader.exists("res://art/audio/voice/%s.ogg" % k), "voiced: " + str(d[k][1]))
+
+
+func test_people_get_angrier_the_more_they_are_provoked():
+	var a := _audio()
+	var keep: int = a.swear_level
+	var tones := []
+	a.swear_level = 1
+	a.rage = 0.0
+	for i in 4:
+		a._bark_cool.clear()
+		a._bark_global = 0.0
+		assert_ne(a.bark("road_rage", Vector3.ZERO, 0.0, 0.7), "")
+		tones.append(clampi(int(a.rage), 0, 2))
+	assert_eq(tones, [0, 1, 2, 2])
+	for cat in ["road_rage", "near_miss", "bump", "honked_at"]:
+		for e in a._barks[cat]:
+			assert_eq((e.files as Array).size(), 3, "three tones: " + e.text)
+			assert_true("furious" in e.files[2])
+	a._process(20.0)
+	assert_lt(a.rage, 1.3, "tempers cool down")
+	a.rage = 0.0
+	a.swear_level = keep

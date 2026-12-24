@@ -63,6 +63,11 @@ var _barks := {}
 var _human_barks := {}           ## "<category>_<line>" -> paths of real takes
 var _bark_cool := {}             ## category -> seconds left
 var _bark_global := 0.0
+## How fed up the street is with Adi: 0 calm, 1 angry, 2 furious. Each
+## provocation raises it, and it cools down by itself.
+var rage := 0.0
+const RAGE_MAX := 2.6
+const RAGE_COOLS := 0.07         ## per second
 var _zone_pos := []              ## [Vector3, bed, radius]
 var _zone_t := 0.0
 var _shot_t := 4.0
@@ -276,26 +281,34 @@ func _find_human_barks() -> void:
 
 ## A street reaction from data/audio/barks.json at pos, respecting the
 ## language filter and per-category cooldowns. Returns the line's text ("" if
-## nothing played) so callers can show it as a subtitle.
-func bark(category: String, pos: Vector3, cooldown := 3.0) -> String:
+## nothing played) so callers can show it as a subtitle. A line with tones is
+## said annoyed, angry or furious, by how far `provoke` has pushed `rage`.
+func bark(category: String, pos: Vector3, cooldown := 3.0, provoke := 0.0) -> String:
 	if not _barks.has(category) or _bark_global > 0.0 or _bark_cool.get(category, 0.0) > 0.0:
 		return ""
+	rage = minf(rage + provoke, RAGE_MAX)
 	var pool: Array = []
 	for e in _barks[category]:
 		if int(e.level) <= swear_level:
 			pool.append(e)
 	if pool.is_empty():
 		return ""
+	var tone := clampi(int(rage), 0, 2)
+	if _barks[category][0].has("tones") and _rng.randf() < 0.75:
+		# the angrier, the stronger the language, up to what the filter allows
+		var fits := pool.filter(func(x: Dictionary) -> bool: return int(x.level) == mini(tone, swear_level))
+		if not fits.is_empty():
+			pool = fits
 	var e: Dictionary = pool[_rng.randi() % pool.size()]
 	var files: Array = e.files
-	var fn: String = files[_rng.randi() % files.size()]
+	var fn: String = files[tone] if e.has("tones") else files[_rng.randi() % files.size()]
 	var path := "res://art/audio/barks/" + fn
 	var human: Array = _human_barks.get("%s_%02d" % [category, _barks[category].find(e)], [])
 	if not human.is_empty():
 		path = human[_rng.randi() % human.size()]
 	if not ResourceLoader.exists(path):
 		return ""
-	play_at(load(path), pos, 2.0, 0.03, "Dialogue")
+	play_at(load(path), pos, 2.0 + (tone * 1.5 if e.has("tones") else 0.0), 0.03, "Dialogue")
 	_bark_cool[category] = cooldown
 	_bark_global = 1.2
 	return e.text
@@ -390,15 +403,15 @@ func attach_game(w: Node) -> void:
 		w.heat.changed.connect(_on_heat)
 	var crowd = w.get("crowd")
 	if crowd and crowd.has_signal("startled"):
-		crowd.startled.connect(func(p: Vector3) -> void: bark("near_miss", p + Vector3(0, 1.6, 0), 2.5))
+		crowd.startled.connect(func(p: Vector3) -> void: bark("near_miss", p + Vector3(0, 1.6, 0), 2.5, 0.6))
 		crowd.bumped.connect(func(p: Vector3) -> void:
 			sfx("punch_%d" % (_rng.randi() % 3 + 1), p + Vector3(0, 1.0, 0), -4.0)
 			bark("hit", p + Vector3(0, 1.4, 0), 2.0))
-		crowd.jostled.connect(func(p: Vector3) -> void: bark("bump", p + Vector3(0, 1.6, 0), 2.0))
+		crowd.jostled.connect(func(p: Vector3) -> void: bark("bump", p + Vector3(0, 1.6, 0), 2.0, 0.6))
 		crowd.greeted.connect(func(p: Vector3) -> void: bark("greet", p + Vector3(0, 1.6, 0), 12.0))
 	var people = w.get("npcs")
 	if people and people.has_signal("jostled"):
-		people.jostled.connect(func(p: Vector3) -> void: bark("bump", p + Vector3(0, 1.6, 0), 2.0))
+		people.jostled.connect(func(p: Vector3) -> void: bark("bump", p + Vector3(0, 1.6, 0), 2.0, 0.6))
 	if w.get("state"):
 		_last_month = int(w.state.month())
 	w.tree_exiting.connect(detach_game)
@@ -510,6 +523,7 @@ func _listener_pos() -> Vector3:
 
 func _process(delta: float) -> void:
 	_bark_global = maxf(0.0, _bark_global - delta)
+	rage = maxf(0.0, rage - RAGE_COOLS * delta)
 	for k in _bark_cool:
 		_bark_cool[k] = maxf(0.0, _bark_cool[k] - delta)
 	if not enabled or world == null or not is_instance_valid(world):
@@ -670,11 +684,15 @@ func _scan_reactions(player: Node) -> void:
 		if sp > 5.0:
 			var near := _nearest_person(v.global_position + v.linear_velocity * 0.3, 3.5)
 			if near != Vector3.INF:
-				bark("near_miss", near + Vector3(0, 1.6, 0), 2.5)
+				bark("near_miss", near + Vector3(0, 1.6, 0), 2.5, 0.3)
 		if v.input.horn:
 			var n2 := _nearest_person(v.global_position - v.global_transform.basis.z * 6.0, 7.0)
 			if n2 != Vector3.INF:
-				bark("honked_at", n2 + Vector3(0, 1.6, 0), 5.0)
+				bark("honked_at", n2 + Vector3(0, 1.6, 0), 5.0, 0.4)
+			else:
+				var c = world.traffic.nearest_car(v.global_position, 12.0) if world.get("traffic") else null
+				if c != null:
+					bark("road_rage", c.at + Vector3(0, 1.4, 0), 5.0, 0.4)
 	if world.get("heat") and int(world.heat.level) >= 2 and _rng.randf() < 0.25:
 		var n3 := _nearest_person(focus, 20.0)
 		if n3 != Vector3.INF:

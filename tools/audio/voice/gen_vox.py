@@ -4,7 +4,8 @@ does not change; lines this script has not reached keep their Kokoro voice.
 
 Every character has one designed voice: DESIGN describes a person who does not
 exist, the model speaks a sample as them (tools/audio/voice/refs/), and every
-line is then spoken in that voice. No real person's voice is copied.
+line is then spoken in that voice, in the mood that spoken.json gives it.
+Street lines are said by strangers (STRANGERS). No real person's voice is copied.
 
   python3 tools/audio/voice/gen_vox.py --refs            make missing samples
   python3 tools/audio/voice/gen_vox.py --barks           street lines
@@ -14,7 +15,8 @@ Needs: pip install voxcpm soundfile, the openbmb/VoxCPM2 model folder in
 VOX_DIR (default ~/hf/vox), 8 GB of memory, ffmpeg. Stops and resumes: finished
 files are listed in refs/done.txt with the text they say.
 """
-import hashlib, json, os, sys, time
+import hashlib, json, os, subprocess, sys, time
+import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -69,6 +71,57 @@ SHARE = {"Uncle": "elder_m", "Watchman": "elder_m", "Uncle at the door": "driver
          "Ramesh": "street_m1", "Shetty's man": "street_m2", "Builder's man": "street_m1", "Dabbawala": "elder_m",
          "Cab driver": "driver_m2", "Crowd": "street_m1"}
 VOICES_PER_BARK = 2
+# how a line is said (4th column of spoken.json): (directions for the model, how hard
+# it follows them, pace against the voice's own, loudness in LUFS)
+CLEAR = "every word clearly enunciated"
+MOODS = {
+    "neutral": ("relaxed and conversational", 2.0, 1.0, -16),
+    "warm": ("warm, affectionate, smiling", 2.3, 0.97, -16),
+    "teasing": ("teasing, playful, amused", 2.5, 1.0, -16),
+    "joyful": ("overjoyed, excited, almost laughing", 3.0, 1.08, -15),
+    "urgent": ("urgent, hurried, insistent, raised voice", 2.8, 1.12, -15),
+    "afraid": ("nervous, scared, breathless", 2.8, 1.08, -16),
+    "sad": ("sad, quiet, close to tears, slow", 2.5, 0.9, -18),
+    "hushed": ("hushed, secretive, almost whispering", 2.5, 0.95, -19),
+    "deadpan": ("dry, deadpan, sarcastic", 2.3, 0.97, -16),
+    "annoyed": ("annoyed, irritated, sarcastic, not shouting", 2.5, 1.0, -17),
+    "angry": ("angry, shouting, hitting each word hard", 3.0, 1.05, -15),
+    "furious": ("in a rage, screaming at the top of the voice, voice cracking", 3.5, 1.1, -13),
+    "thoughtful": ("thoughtful, quiet, slow, with small pauses", 2.3, 0.92, -17),
+    "weary": ("tired, sighing, worn out", 2.5, 0.92, -17),
+    "firm": ("firm, serious, commanding", 2.5, 0.97, -15),
+    "surprised": ("surprised, disbelieving, voice rising", 2.8, 1.03, -15),
+    "menacing": ("cold, quiet threat, slow and deliberate", 2.8, 0.92, -16),
+    "pleading": ("pleading, apologetic, earnest", 2.5, 1.0, -16),
+    "proud": ("loud, proud, showing off, theatrical", 2.8, 1.0, -15),
+    "sly": ("sly, smooth, persuasive, smiling", 2.5, 0.97, -16),
+    "announcer": ("bright, polished announcement", 2.5, 1.0, -16),
+    "formal": ("very formal, polite, restrained, slow", 2.5, 0.92, -16),
+    "calling": ("calling out loudly across the street, stretching the words", 2.8, 0.95, -15),
+}
+# strangers on the street are a new person each time, made from words alone: anger comes
+# out far stronger that way than when a finished voice is asked to be angry
+STRANGERS = {
+    "street_m1": "A 30 year old Mumbai man, rough male voice", "street_m2": "A 45 year old Mumbai man, deep male voice",
+    "street_m3": "A 19 year old Mumbai boy, street-smart male voice", "street_f1": "A 30 year old Mumbai woman",
+    "street_f2": "A 22 year old Mumbai woman, college student", "driver_m1": "A 40 year old Mumbai auto driver, hoarse male voice",
+    "driver_m2": "A 58 year old Mumbai taxi driver, deep male voice", "cop_m1": "A 40 year old Mumbai policeman, stern male voice",
+    "hawker_m1": "A 40 year old Mumbai tea hawker, sing-song male voice",
+    "hawker_m2": "An old Mumbai vegetable hawker, nasal sing-song male voice",
+    "auntie_f1": "A 60 year old Mumbai housewife, chatty female voice",
+}
+STRANGER_MOODS = {
+    "annoyed": "irritated, muttering under the breath, low voice",
+    "angry": "angry, shouting loudly",
+    "furious": "extremely furious, screaming, roaring with rage",
+}
+TONES = ["annoyed", "angry", "furious"]     # the three tones of a street quarrel
+QUARRELS = {"near_miss", "bump", "road_rage", "honked_at"}
+BARK_MOODS = {"hit": "angry", "carjacked": "furious", "cop_warn": "firm", "cop_chase": "angry", "cop_bribe": "sly",
+              "hawker": "calling", "auntie": "annoyed", "greet": "warm", "panic": "afraid", "cheer": "joyful",
+              "passenger": "neutral"}
+PACE = 0.9               # playtest note: about 10% slower than the samples in refs/
+SLOWEST = 0.8            # the most a take is stretched
 
 
 def voice_of(who):
@@ -88,17 +141,26 @@ def model():
     return m
 
 
-def speak(m, text, ref=None, steps=STEPS):
-    """About 14 characters are spoken a second; a take far off that is a bad one, so try again."""
+def letters(text):
+    return sum(c.isalnum() or "\u0900" <= c <= "\u097F" for c in text)
+
+
+def rate(text, w, sr):
+    """Letters a second, not counting silence at the ends."""
+    loud = np.where(np.abs(w) > 0.02 * np.abs(w).max())[0]
+    return letters(text) / max(0.1, (loud[-1] - loud[0]) / sr)
+
+
+def speak(m, text, how="", ref=None, steps=STEPS, follow=2.0):
+    """About 14 letters are spoken a second; a take far off that is a bad one, so try again."""
     import torch
-    letters = max(4, sum(c.isalnum() or "\u0900" <= c <= "\u097F" for c in text.split(")")[-1]))
-    want = letters / 14.0
+    want = max(4, letters(text)) / 14.0
     best, off = None, 1e9
     for seed in (3, 17, 29):
         torch.manual_seed(seed)
-        w = m.generate(text=text, reference_wav_path=ref, cfg_value=2.0, inference_timesteps=steps,
-                       max_len=int(want * 6.25 * 2.2) + 12, retry_badcase=False)
-        r = len(w) / m.tts_model.sample_rate / (want + 0.4)
+        w = m.generate(text="(%s)%s" % (how, text) if how else text, reference_wav_path=ref, cfg_value=follow,
+                       inference_timesteps=steps, max_len=int(want * 6.25 * 2.4) + 12, retry_badcase=False)
+        r = len(w) / m.tts_model.sample_rate / (want * 1.1 + 0.4)
         miss = max(r, 1 / max(r, 0.01))
         if miss < off:
             best, off = w, miss
@@ -112,13 +174,17 @@ def refs(m):
     for name, (who, line) in DESIGN.items():
         path = os.path.join(REFS, name + ".flac")
         if not os.path.exists(path):
-            w, sr = speak(m, "(%s)%s" % (who, line), steps=10)
-            sf.write(path, w, sr)
+            w, sr = speak(m, line, who, steps=10)
+            sf.write(path + ".wav", w, sr)
+            # a quiet sample gives a mumbling voice
+            subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", path + ".wav", "-af", "silenceremove=start_periods=1:"
+                            "start_threshold=-45dB,loudnorm=I=-18:TP=-2:LRA=11,aresample=48000", path], check=True)
+            os.unlink(path + ".wav")
             print("ref", name, flush=True)
 
 
 def jobs(args):
-    """(file, voice, line, thought, effect) still to do."""
+    """(file, voice, line, thought, effect, mood) still to do."""
     done = set()
     if os.path.exists(DONE):
         with open(DONE, encoding="utf-8") as f:
@@ -128,12 +194,23 @@ def jobs(args):
         index = {}
         for cat, (group, items) in base.BARKS.items():
             index[cat] = []
+            pool = base.GROUPS[group]
             for i, (text, level) in enumerate(items):
-                pool = base.GROUPS[group]
-                voices = [pool[(i + j * 2) % len(pool)] for j in range(min(VOICES_PER_BARK, len(pool)))]
-                files = ["%s_%02d_%s.ogg" % (cat, i, v) for v in dict.fromkeys(voices)]
-                index[cat].append({"text": text, "level": level, "files": files})
-                out += [(os.path.join(base.BARK_DIR, f), v, text, False, "") for f, v in zip(files, dict.fromkeys(voices))]
+                e = {"text": text, "level": level, "files": []}
+                if cat in QUARRELS:
+                    # one file for each tone, by different people
+                    for t, mood in enumerate(TONES):
+                        v = pool[(i + t * 2) % len(pool)]
+                        f = "%s_%02d_%s_%s.ogg" % (cat, i, mood, v)
+                        e["files"].append(f)
+                        out.append((os.path.join(base.BARK_DIR, f), v, text, False, "", mood))
+                    e["tones"] = True
+                else:
+                    for v in dict.fromkeys(pool[(i + j * 2) % len(pool)] for j in range(VOICES_PER_BARK)):
+                        f = "%s_%02d_%s.ogg" % (cat, i, v)
+                        e["files"].append(f)
+                        out.append((os.path.join(base.BARK_DIR, f), v, text, False, "", BARK_MOODS[cat]))
+                index[cat].append(e)
         keep = {f for items in index.values() for e in items for f in e["files"]}
         for f in os.listdir(base.BARK_DIR):
             if f.endswith(".ogg") and f not in keep:
@@ -142,31 +219,47 @@ def jobs(args):
             json.dump(index, f, ensure_ascii=False, indent=1)
     if "--story" in args:
         only = {a for a in args if not a.startswith("--")}
-        spoken = base.spoken_lines()
+        with open(base.SPOKEN, encoding="utf-8") as f:
+            spoken = json.load(f)
         for k, (who, text) in base.scan_story().items():
-            say = spoken.get(k, text)
+            say, mood = spoken[k][2:4] if k in spoken and len(spoken[k]) > 3 else (text, "neutral")
             if who in ENGLISH or (only and who not in only) or not base.DEVA.search(say):
                 continue
             thought = text.startswith("(") and text.endswith(")")
-            out.append((os.path.join(base.VOICE_DIR, k + ".ogg"), voice_of(who), say, thought, base.cast_for(who)[3]))
+            out.append((os.path.join(base.VOICE_DIR, k + ".ogg"), voice_of(who), say, thought, base.cast_for(who)[3], mood))
     return [j for j in out if stamp(j) not in done or not os.path.exists(j[0])]
 
 
 def stamp(job):
-    return "%s|%s|%s" % (os.path.basename(job[0]), job[1], job[2])
+    return "%s|%s|%s|%s" % (os.path.basename(job[0]), job[1], job[5], job[2])
 
 
 def main():
+    import soundfile as sf
     os.makedirs(REFS, exist_ok=True)
     todo = jobs(sys.argv[1:])
     print(len(todo), "lines to voice", flush=True)
     m = model()
     refs(m)
+    own = {}                      # voice -> its pace in the sample
+    for name, (_, line) in DESIGN.items():
+        own[name] = min(14.5, max(9.5, rate(line, *sf.read(os.path.join(REFS, name + ".flac")))))
     t0 = time.time()
     for n, job in enumerate(todo):
-        path, voice, text, thought, fx = job
-        w, sr = speak(m, base.clean(text, True), os.path.join(REFS, voice + ".flac"))
-        base.finish(w, sr, (None, 0.0, 1.0, fx), path, thought)
+        path, voice, text, thought, fx, mood = job
+        how, follow, pace, loud = MOODS[mood]
+        say = base.clean(text, True)
+        if os.path.dirname(path) == base.BARK_DIR:
+            how, ref, usual = "%s. %s" % (STRANGERS[voice], STRANGER_MOODS.get(mood, how)), None, 13.0
+            follow = 2.5
+        else:
+            ref, usual = os.path.join(REFS, voice + ".flac"), own[voice]
+            how += "" if mood in ("angry", "furious") else ", " + CLEAR
+        if mood == "furious":
+            say = say.replace("!", "!!") if "!" in say else say + "!!"
+        w, sr = speak(m, say, how, ref, follow=follow)
+        tempo = min(1.0, max(SLOWEST, usual * PACE * pace / rate(say, w, sr)))
+        base.finish(w, sr, (None, 0.0, 1.0, fx), path, thought, tempo, loud)
         with open(DONE, "a", encoding="utf-8") as f:
             f.write(stamp(job) + "\n")
         if n % 10 == 9:

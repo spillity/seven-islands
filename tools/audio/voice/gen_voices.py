@@ -226,7 +226,7 @@ def many(samples, sr):
     return out / max(1e-6, float(np.abs(out).max())) * 0.8
 
 
-def finish(samples, sr, voice, out_path, thought=False):
+def finish(samples, sr, voice, out_path, thought=False, tempo=1.0, loud=-16):
     _, semis, _, fx = voice
     # trim leading/trailing silence
     a = np.abs(samples)
@@ -239,6 +239,8 @@ def finish(samples, sr, voice, out_path, thought=False):
     with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as tf:
         sf.write(tf.name, samples, sr)
     filt = []
+    if tempo < 0.99:
+        filt.append("rubberband=tempo=%.3f" % tempo)
     if abs(semis) > 0.01:
         filt.append("rubberband=pitch=%.4f:formant=preserved" % (2 ** (semis / 12.0)))
     if fx == "phone":
@@ -247,7 +249,7 @@ def finish(samples, sr, voice, out_path, thought=False):
         filt += ["highpass=f=200", "lowpass=f=5000", "acompressor=threshold=0.1:ratio=3"]
     if thought:
         filt += ["lowpass=f=6000", "aecho=0.8:0.6:45|90:0.25|0.15"]
-    filt += ["loudnorm=I=-16:TP=-2:LRA=7", "aresample=%d" % SR_OUT]
+    filt += ["loudnorm=I=%d:TP=-2:LRA=7" % loud, "aresample=%d" % SR_OUT]
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", tf.name, "-af", ",".join(filt), "-ac", "1",
                     "-c:a", "libvorbis", "-q:a", "1", out_path], check=True)
     os.unlink(tf.name)

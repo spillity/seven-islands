@@ -1,0 +1,283 @@
+near_miss_00_annoyed_street_m1.ogg|street_m1|annoyed|अरे! देख के चला ना!
+near_miss_00_angry_street_m3.ogg|street_m3|angry|अरे! देख के चला ना!
+near_miss_00_furious_street_f2.ogg|street_f2|furious|अरे! देख के चला ना!
+near_miss_01_annoyed_street_m2.ogg|street_m2|annoyed|अरे बाप रे!
+near_miss_01_angry_street_f1.ogg|street_f1|angry|अरे बाप रे!
+near_miss_01_furious_street_m1.ogg|street_m1|furious|अरे बाप रे!
+near_miss_02_annoyed_street_m3.ogg|street_m3|annoyed|भाई, साइड से!
+near_miss_02_angry_street_f2.ogg|street_f2|angry|भाई, साइड से!
+near_miss_02_furious_street_m2.ogg|street_m2|furious|भाई, साइड से!
+near_miss_03_annoyed_street_f1.ogg|street_f1|annoyed|आँखें हैं कि बटन?
+near_miss_03_angry_street_m1.ogg|street_m1|angry|आँखें हैं कि बटन?
+near_miss_03_furious_street_m3.ogg|street_m3|furious|आँखें हैं कि बटन?
+near_miss_04_annoyed_street_f2.ogg|street_f2|annoyed|अरे बाबा, हळू!
+near_miss_04_angry_street_m2.ogg|street_m2|angry|अरे बाबा, हळू!
+near_miss_04_furious_street_f1.ogg|street_f1|furious|अरे बाबा, हळू!
+near_miss_05_annoyed_street_m1.ogg|street_m1|annoyed|अबे ओ, अंधा है क्या?
+near_miss_05_angry_street_m3.ogg|street_m3|angry|अबे ओ, अंधा है क्या?
+near_miss_05_furious_street_f2.ogg|street_f2|furious|अबे ओ, अंधा है क्या?
+near_miss_06_annoyed_street_m2.ogg|street_m2|annoyed|साला, मारेगा क्या?
+near_miss_06_angry_street_f1.ogg|street_f1|angry|साला, मारेगा क्या?
+near_miss_06_furious_street_m1.ogg|street_m1|furious|साला, मारेगा क्या?
+near_miss_07_annoyed_street_m3.ogg|street_m3|annoyed|अबे, तेरे बाप का रस्ता है क्या?
+near_miss_07_angry_street_f2.ogg|street_f2|angry|अबे, तेरे बाप का रस्ता है क्या?
+near_miss_07_furious_street_m2.ogg|street_m2|furious|अबे, तेरे बाप का रस्ता है क्या?
+near_miss_08_annoyed_street_f1.ogg|street_f1|annoyed|आयला, डोकं फिरलंय का?
+near_miss_08_angry_street_m1.ogg|street_m1|angry|आयला, डोकं फिरलंय का?
+near_miss_08_furious_street_m3.ogg|street_m3|furious|आयला, डोकं फिरलंय का?
+near_miss_09_annoyed_street_f2.ogg|street_f2|annoyed|चूतिया है क्या बे?
+near_miss_09_angry_street_m2.ogg|street_m2|angry|चूतिया है क्या बे?
+near_miss_09_furious_street_f1.ogg|street_f1|furious|चूतिया है क्या बे?
+near_miss_10_annoyed_street_m1.ogg|street_m1|annoyed|भेनचोद, देख के चला!
+near_miss_10_angry_street_m3.ogg|street_m3|angry|भेनचोद, देख के चला!
+near_miss_10_furious_street_f2.ogg|street_f2|furious|भेनचोद, देख के चला!
+near_miss_11_annoyed_street_m2.ogg|street_m2|annoyed|भोसडीके, धीरे चला!
+near_miss_11_angry_street_f1.ogg|street_f1|angry|भोसडीके, धीरे चला!
+near_miss_11_furious_street_m1.ogg|street_m1|furious|भोसडीके, धीरे चला!
+near_miss_12_annoyed_street_m3.ogg|street_m3|annoyed|ए ढक्कन, सामने देख!
+near_miss_12_angry_street_f2.ogg|street_f2|angry|ए ढक्कन, सामने देख!
+near_miss_12_furious_street_m2.ogg|street_m2|furious|ए ढक्कन, सामने देख!
+near_miss_13_annoyed_street_f1.ogg|street_f1|annoyed|काय रे, गाडी आहे की विमान?
+near_miss_13_angry_street_m1.ogg|street_m1|angry|काय रे, गाडी आहे की विमान?
+near_miss_13_furious_street_m3.ogg|street_m3|furious|काय रे, गाडी आहे की विमान?
+near_miss_14_annoyed_street_f2.ogg|street_f2|annoyed|अपुन अभी मरते मरते बचा रे!
+near_miss_14_angry_street_m2.ogg|street_m2|angry|अपुन अभी मरते मरते बचा रे!
+near_miss_14_furious_street_f1.ogg|street_f1|furious|अपुन अभी मरते मरते बचा रे!
+near_miss_15_annoyed_street_m1.ogg|street_m1|annoyed|येड़ा है क्या?
+near_miss_15_angry_street_m3.ogg|street_m3|angry|येड़ा है क्या?
+near_miss_15_furious_street_f2.ogg|street_f2|furious|येड़ा है क्या?
+near_miss_16_annoyed_street_m2.ogg|street_m2|annoyed|हवा आने दे, चल!
+near_miss_16_angry_street_f1.ogg|street_f1|angry|हवा आने दे, चल!
+near_miss_16_furious_street_m1.ogg|street_m1|furious|हवा आने दे, चल!
+near_miss_17_annoyed_street_m3.ogg|street_m3|annoyed|गांडू, फुटपाथ पे चढ़ाएगा क्या?
+near_miss_17_angry_street_f2.ogg|street_f2|angry|गांडू, फुटपाथ पे चढ़ाएगा क्या?
+near_miss_17_furious_street_m2.ogg|street_m2|furious|गांडू, फुटपाथ पे चढ़ाएगा क्या?
+hit_00_street_m1.ogg|street_m1|angry|आह! मेरा पैर!
+hit_00_street_m3.ogg|street_m3|angry|आह! मेरा पैर!
+hit_01_street_m2.ogg|street_m2|angry|अरे मार डाला!
+hit_01_street_f1.ogg|street_f1|angry|अरे मार डाला!
+hit_02_street_m3.ogg|street_m3|angry|कोई पकड़ो इसको!
+hit_02_street_f2.ogg|street_f2|angry|कोई पकड़ो इसको!
+hit_03_street_f1.ogg|street_f1|angry|आई गं!
+hit_03_street_m1.ogg|street_m1|angry|आई गं!
+hit_04_street_f2.ogg|street_f2|angry|साला, गिरा दिया!
+hit_04_street_m2.ogg|street_m2|angry|साला, गिरा दिया!
+hit_05_street_m1.ogg|street_m1|angry|अबे रुक, भाग कहाँ रहा है?
+hit_05_street_m3.ogg|street_m3|angry|अबे रुक, भाग कहाँ रहा है?
+hit_06_street_m2.ogg|street_m2|angry|मादरचोद, रुक तू!
+hit_06_street_f1.ogg|street_f1|angry|मादरचोद, रुक तू!
+hit_07_street_m3.ogg|street_m3|angry|भेनचोद, पैसे दे अब!
+hit_07_street_f2.ogg|street_f2|angry|भेनचोद, पैसे दे अब!
+hit_08_street_f1.ogg|street_f1|angry|अरे देवा! पाय गेला माझा!
+hit_08_street_m1.ogg|street_m1|angry|अरे देवा! पाय गेला माझा!
+hit_09_street_f2.ogg|street_f2|angry|एम्बुलेंस बुलाओ रे कोई!
+hit_09_street_m2.ogg|street_m2|angry|एम्बुलेंस बुलाओ रे कोई!
+hit_10_street_m1.ogg|street_m1|angry|नंबर नोट कर इसका, नंबर!
+hit_10_street_m3.ogg|street_m3|angry|नंबर नोट कर इसका, नंबर!
+hit_11_street_m2.ogg|street_m2|angry|तेरी तो वाट लगाता है मैं, रुक!
+hit_11_street_f1.ogg|street_f1|angry|तेरी तो वाट लगाता है मैं, रुक!
+bump_00_annoyed_street_m1.ogg|street_m1|annoyed|सॉरी बोल ना कम से कम।
+bump_00_angry_street_m3.ogg|street_m3|angry|सॉरी बोल ना कम से कम।
+bump_00_furious_street_f2.ogg|street_f2|furious|सॉरी बोल ना कम से कम।
+bump_01_annoyed_street_m2.ogg|street_m2|annoyed|ओ भाई, धक्का मत दे।
+bump_01_angry_street_f1.ogg|street_f1|angry|ओ भाई, धक्का मत दे।
+bump_01_furious_street_m1.ogg|street_m1|furious|ओ भाई, धक्का मत दे।
+bump_02_annoyed_street_m3.ogg|street_m3|annoyed|Excuse me, hello?
+bump_02_angry_street_f2.ogg|street_f2|angry|Excuse me, hello?
+bump_02_furious_street_m2.ogg|street_m2|furious|Excuse me, hello?
+bump_03_annoyed_street_f1.ogg|street_f1|annoyed|अरे, जगह नहीं दिख रही?
+bump_03_angry_street_m1.ogg|street_m1|angry|अरे, जगह नहीं दिख रही?
+bump_03_furious_street_m3.ogg|street_m3|furious|अरे, जगह नहीं दिख रही?
+bump_04_annoyed_street_f2.ogg|street_f2|annoyed|क्या रे, चढ़ेगा क्या ऊपर?
+bump_04_angry_street_m2.ogg|street_m2|angry|क्या रे, चढ़ेगा क्या ऊपर?
+bump_04_furious_street_f1.ogg|street_f1|furious|क्या रे, चढ़ेगा क्या ऊपर?
+bump_05_annoyed_street_m1.ogg|street_m1|annoyed|अबे हट!
+bump_05_angry_street_m3.ogg|street_m3|angry|अबे हट!
+bump_05_furious_street_f2.ogg|street_f2|furious|अबे हट!
+bump_06_annoyed_street_m2.ogg|street_m2|annoyed|चल निकल, चूतिये।
+bump_06_angry_street_f1.ogg|street_f1|angry|चल निकल, चूतिये।
+bump_06_furious_street_m1.ogg|street_m1|furious|चल निकल, चूतिये।
+bump_07_annoyed_street_m3.ogg|street_m3|annoyed|काय को धक्का मारता है रे?
+bump_07_angry_street_f2.ogg|street_f2|angry|काय को धक्का मारता है रे?
+bump_07_furious_street_m2.ogg|street_m2|furious|काय को धक्का मारता है रे?
+bump_08_annoyed_street_f1.ogg|street_f1|annoyed|भीड़ू, शांति से।
+bump_08_angry_street_m1.ogg|street_m1|angry|भीड़ू, शांति से।
+bump_08_furious_street_m3.ogg|street_m3|furious|भीड़ू, शांति से।
+bump_09_annoyed_street_f2.ogg|street_f2|annoyed|लोकल ट्रेन है क्या ये?
+bump_09_angry_street_m2.ogg|street_m2|angry|लोकल ट्रेन है क्या ये?
+bump_09_furious_street_f1.ogg|street_f1|furious|लोकल ट्रेन है क्या ये?
+bump_10_annoyed_street_m1.ogg|street_m1|annoyed|ज़्यादा शाणा मत बन।
+bump_10_angry_street_m3.ogg|street_m3|angry|ज़्यादा शाणा मत बन।
+bump_10_furious_street_f2.ogg|street_f2|furious|ज़्यादा शाणा मत बन।
+road_rage_00_annoyed_driver_m1.ogg|driver_m1|annoyed|अरे भाई, इंडिकेटर नाम की चीज़ होती है!
+road_rage_00_angry_driver_m1.ogg|driver_m1|angry|अरे भाई, इंडिकेटर नाम की चीज़ होती है!
+road_rage_00_furious_driver_m1.ogg|driver_m1|furious|अरे भाई, इंडिकेटर नाम की चीज़ होती है!
+road_rage_01_annoyed_driver_m2.ogg|driver_m2|annoyed|लाइसेंस किसने दिया तेरे को?
+road_rage_01_angry_driver_m2.ogg|driver_m2|angry|लाइसेंस किसने दिया तेरे को?
+road_rage_01_furious_driver_m2.ogg|driver_m2|furious|लाइसेंस किसने दिया तेरे को?
+road_rage_02_annoyed_driver_m1.ogg|driver_m1|annoyed|गाड़ी है या खिलौना?
+road_rage_02_angry_driver_m1.ogg|driver_m1|angry|गाड़ी है या खिलौना?
+road_rage_02_furious_driver_m1.ogg|driver_m1|furious|गाड़ी है या खिलौना?
+road_rage_03_annoyed_driver_m2.ogg|driver_m2|annoyed|साला, नया नया चलाना सीखा है क्या?
+road_rage_03_angry_driver_m2.ogg|driver_m2|angry|साला, नया नया चलाना सीखा है क्या?
+road_rage_03_furious_driver_m2.ogg|driver_m2|furious|साला, नया नया चलाना सीखा है क्या?
+road_rage_04_annoyed_driver_m1.ogg|driver_m1|annoyed|अबे, गाड़ी साइड में ले!
+road_rage_04_angry_driver_m1.ogg|driver_m1|angry|अबे, गाड़ी साइड में ले!
+road_rage_04_furious_driver_m1.ogg|driver_m1|furious|अबे, गाड़ी साइड में ले!
+road_rage_05_annoyed_driver_m2.ogg|driver_m2|annoyed|बाप का रोड है क्या, साले?
+road_rage_05_angry_driver_m2.ogg|driver_m2|angry|बाप का रोड है क्या, साले?
+road_rage_05_furious_driver_m2.ogg|driver_m2|furious|बाप का रोड है क्या, साले?
+road_rage_06_annoyed_driver_m1.ogg|driver_m1|annoyed|भेनचोद, ठोक दिया ना!
+road_rage_06_angry_driver_m1.ogg|driver_m1|angry|भेनचोद, ठोक दिया ना!
+road_rage_06_furious_driver_m1.ogg|driver_m1|furious|भेनचोद, ठोक दिया ना!
+road_rage_07_annoyed_driver_m2.ogg|driver_m2|annoyed|भोसडीके, पैसे कौन देगा अब?
+road_rage_07_angry_driver_m2.ogg|driver_m2|angry|भोसडीके, पैसे कौन देगा अब?
+road_rage_07_furious_driver_m2.ogg|driver_m2|furious|भोसडीके, पैसे कौन देगा अब?
+road_rage_08_annoyed_driver_m1.ogg|driver_m1|annoyed|मादरचोद, रुक, बताता हूँ!
+road_rage_08_angry_driver_m1.ogg|driver_m1|angry|मादरचोद, रुक, बताता हूँ!
+road_rage_08_furious_driver_m1.ogg|driver_m1|furious|मादरचोद, रुक, बताता हूँ!
+road_rage_09_annoyed_driver_m2.ogg|driver_m2|annoyed|अरे टकल्या, सिग्नल लाल है!
+road_rage_09_angry_driver_m2.ogg|driver_m2|angry|अरे टकल्या, सिग्नल लाल है!
+road_rage_09_furious_driver_m2.ogg|driver_m2|furious|अरे टकल्या, सिग्नल लाल है!
+road_rage_10_annoyed_driver_m1.ogg|driver_m1|annoyed|खाली पीली टाइम खोटी मत कर!
+road_rage_10_angry_driver_m1.ogg|driver_m1|angry|खाली पीली टाइम खोटी मत कर!
+road_rage_10_furious_driver_m1.ogg|driver_m1|furious|खाली पीली टाइम खोटी मत कर!
+road_rage_11_annoyed_driver_m2.ogg|driver_m2|annoyed|आईच्या गावात! मेरा बंपर!
+road_rage_11_angry_driver_m2.ogg|driver_m2|angry|आईच्या गावात! मेरा बंपर!
+road_rage_11_furious_driver_m2.ogg|driver_m2|furious|आईच्या गावात! मेरा बंपर!
+road_rage_12_annoyed_driver_m1.ogg|driver_m1|annoyed|लेन में चल रे, लेन में!
+road_rage_12_angry_driver_m1.ogg|driver_m1|angry|लेन में चल रे, लेन में!
+road_rage_12_furious_driver_m1.ogg|driver_m1|furious|लेन में चल रे, लेन में!
+honked_at_00_annoyed_street_m1.ogg|street_m1|annoyed|हाँ हाँ, जा रहा हूँ!
+honked_at_00_angry_street_m3.ogg|street_m3|angry|हाँ हाँ, जा रहा हूँ!
+honked_at_00_furious_street_f2.ogg|street_f2|furious|हाँ हाँ, जा रहा हूँ!
+honked_at_01_annoyed_street_m2.ogg|street_m2|annoyed|हॉर्न मत बजा, सुनाई देता है!
+honked_at_01_angry_street_f1.ogg|street_f1|angry|हॉर्न मत बजा, सुनाई देता है!
+honked_at_01_furious_street_m1.ogg|street_m1|furious|हॉर्न मत बजा, सुनाई देता है!
+honked_at_02_annoyed_street_m3.ogg|street_m3|annoyed|इतनी जल्दी है तो उड़ के जा।
+honked_at_02_angry_street_f2.ogg|street_f2|angry|इतनी जल्दी है तो उड़ के जा।
+honked_at_02_furious_street_m2.ogg|street_m2|furious|इतनी जल्दी है तो उड़ के जा।
+honked_at_03_annoyed_street_f1.ogg|street_f1|annoyed|अबे, सब्र कर!
+honked_at_03_angry_street_m1.ogg|street_m1|angry|अबे, सब्र कर!
+honked_at_03_furious_street_m3.ogg|street_m3|furious|अबे, सब्र कर!
+honked_at_04_annoyed_street_f2.ogg|street_f2|annoyed|बजा ले, साला।
+honked_at_04_angry_street_m2.ogg|street_m2|angry|बजा ले, साला।
+honked_at_04_furious_street_f1.ogg|street_f1|furious|बजा ले, साला।
+honked_at_05_annoyed_street_m1.ogg|street_m1|annoyed|हॉर्न अपने गांड में डाल।
+honked_at_05_angry_street_m3.ogg|street_m3|angry|हॉर्न अपने गांड में डाल।
+honked_at_05_furious_street_f2.ogg|street_f2|furious|हॉर्न अपने गांड में डाल।
+honked_at_06_annoyed_street_m2.ogg|street_m2|annoyed|कान फाड़ेगा क्या रे?
+honked_at_06_angry_street_f1.ogg|street_f1|angry|कान फाड़ेगा क्या रे?
+honked_at_06_furious_street_m1.ogg|street_m1|furious|कान फाड़ेगा क्या रे?
+honked_at_07_annoyed_street_m3.ogg|street_m3|annoyed|ट्रैफिक है भिडू, उड़ेगा क्या?
+honked_at_07_angry_street_f2.ogg|street_f2|angry|ट्रैफिक है भिडू, उड़ेगा क्या?
+honked_at_07_furious_street_m2.ogg|street_m2|furious|ट्रैफिक है भिडू, उड़ेगा क्या?
+honked_at_08_annoyed_street_f1.ogg|street_f1|annoyed|बजा, बजा, पोंगा बजा!
+honked_at_08_angry_street_m1.ogg|street_m1|angry|बजा, बजा, पोंगा बजा!
+honked_at_08_furious_street_m3.ogg|street_m3|furious|बजा, बजा, पोंगा बजा!
+carjacked_00_driver_m1.ogg|driver_m1|furious|अरे! मेरी गाड़ी!
+carjacked_01_driver_m2.ogg|driver_m2|furious|चोर! चोर! पकड़ो!
+carjacked_02_driver_m1.ogg|driver_m1|furious|पुलिस! पुलिस!
+carjacked_03_driver_m2.ogg|driver_m2|furious|साला, गाड़ी लेके भागा!
+carjacked_04_driver_m1.ogg|driver_m1|furious|भेनचोद, मेरी EMI बाकी है!
+cop_warn_00_cop_m1.ogg|cop_m1|firm|ए, गाड़ी साइड में लगा।
+cop_warn_01_cop_m1.ogg|cop_m1|firm|लाइसेंस दिखा।
+cop_warn_02_cop_m1.ogg|cop_m1|firm|हेल्मेट कहाँ है तेरा?
+cop_warn_03_cop_m1.ogg|cop_m1|firm|ज़्यादा हीरो मत बन।
+cop_warn_04_cop_m1.ogg|cop_m1|firm|ए हीरो, इकडे ये। कागद दाखव।
+cop_warn_05_cop_m1.ogg|cop_m1|firm|नो पार्किंग दिसत नाही का?
+cop_chase_00_cop_m1.ogg|cop_m1|angry|रुक! रुक जा!
+cop_chase_01_cop_m1.ogg|cop_m1|angry|गाड़ी रोक, अभी के अभी!
+cop_chase_02_cop_m1.ogg|cop_m1|angry|कंट्रोल, एक लड़का भाग रहा है, स्कूटर पे!
+cop_chase_03_cop_m1.ogg|cop_m1|angry|साला, भागेगा कहाँ?
+cop_chase_04_cop_m1.ogg|cop_m1|angry|अबे रुक, वरना डंडा पड़ेगा!
+cop_chase_05_cop_m1.ogg|cop_m1|angry|रुक भोसडीके!
+cop_chase_06_cop_m1.ogg|cop_m1|angry|ए थांब! थांब रे!
+cop_chase_07_cop_m1.ogg|cop_m1|angry|पकड़ो उसको, गली से घुमाओ!
+cop_bribe_00_cop_m1.ogg|cop_m1|sly|चलो, चाय-पानी हो जाए।
+cop_bribe_01_cop_m1.ogg|cop_m1|sly|ठीक है, आज के लिए जा।
+cop_bribe_02_cop_m1.ogg|cop_m1|sly|अगली बार सीधा थाने।
+hawker_00_hawker_m1.ogg|hawker_m1|calling|चाय! गरम चाय!
+hawker_01_hawker_m2.ogg|hawker_m2|calling|वडा पाव! गरमा गरम वडा पाव!
+hawker_02_hawker_m1.ogg|hawker_m1|calling|भुट्टा! भुट्टा ले लो!
+hawker_03_hawker_m2.ogg|hawker_m2|calling|नींबू पानी, ठंडा ठंडा!
+hawker_04_hawker_m1.ogg|hawker_m1|calling|दस का दो, दस का दो!
+hawker_05_hawker_m2.ogg|hawker_m2|calling|कांदा भजी, ताज़ा ताज़ा!
+hawker_06_hawker_m1.ogg|hawker_m1|calling|पेपर! आज का पेपर!
+hawker_07_hawker_m2.ogg|hawker_m2|calling|छत्री, छत्री! बारिश आ रही है!
+hawker_08_hawker_m1.ogg|hawker_m1|calling|ए बर्फ़ गोला! काला खट्टा!
+hawker_09_hawker_m2.ogg|hawker_m2|calling|भाजी घ्या भाजी! ताजी भाजी!
+hawker_10_hawker_m1.ogg|hawker_m1|calling|पाव वाला, पाव!
+hawker_11_hawker_m2.ogg|hawker_m2|calling|चना जोर गरम!
+hawker_12_hawker_m1.ogg|hawker_m1|calling|सौ का तीन, सौ का तीन! खाली पीली मत देखो, ले लो!
+hawker_13_hawker_m2.ogg|hawker_m2|calling|मच्छी घे, ताजी मच्छी! बोंबील, सुरमई!
+auntie_00_auntie_f1.ogg|auntie_f1|annoyed|आजकल के लड़के, बाप रे।
+auntie_01_auntie_f1.ogg|auntie_f1|annoyed|हेल्मेट पहन, बेटा!
+auntie_02_auntie_f1.ogg|auntie_f1|annoyed|इतनी तेज़? घर पे माँ है ना?
+auntie_03_auntie_f1.ogg|auntie_f1|annoyed|अरे, ये मोरे का लड़का है ना?
+auntie_04_auntie_f1.ogg|auntie_f1|annoyed|काय गं बाई, कसा चालवतोय बघ!
+auntie_05_auntie_f1.ogg|auntie_f1|annoyed|जेवलास का रे बाळा?
+greet_00_street_m1.ogg|street_m1|warm|क्या रे, कैसा है?
+greet_00_street_m3.ogg|street_m3|warm|क्या रे, कैसा है?
+greet_01_street_m2.ogg|street_m2|warm|बोल भाई।
+greet_01_street_f1.ogg|street_f1|warm|बोल भाई।
+greet_02_street_m3.ogg|street_m3|warm|नमस्ते।
+greet_02_street_f2.ogg|street_f2|warm|नमस्ते।
+greet_03_street_f1.ogg|street_f1|warm|काय रे, कसा आहेस?
+greet_03_street_m1.ogg|street_m1|warm|काय रे, कसा आहेस?
+greet_04_street_f2.ogg|street_f2|warm|Hello hello!
+greet_04_street_m2.ogg|street_m2|warm|Hello hello!
+greet_05_street_m1.ogg|street_m1|warm|हाँ बोलो, क्या चाहिए?
+greet_05_street_m3.ogg|street_m3|warm|हाँ बोलो, क्या चाहिए?
+greet_06_street_m2.ogg|street_m2|warm|बोले तो, एकदम झकास!
+greet_06_street_f1.ogg|street_f1|warm|बोले तो, एकदम झकास!
+greet_07_street_m3.ogg|street_m3|warm|क्या बोलता है भिडू?
+greet_07_street_f2.ogg|street_f2|warm|क्या बोलता है भिडू?
+greet_08_street_f1.ogg|street_f1|warm|मस्त है रे, तू बोल।
+greet_08_street_m1.ogg|street_m1|warm|मस्त है रे, तू बोल।
+greet_09_street_f2.ogg|street_f2|warm|चाय मारेगा क्या?
+greet_09_street_m2.ogg|street_m2|warm|चाय मारेगा क्या?
+panic_00_street_m1.ogg|street_m1|afraid|भागो!
+panic_00_street_m3.ogg|street_m3|afraid|भागो!
+panic_01_street_m2.ogg|street_m2|afraid|अरे, बचाओ!
+panic_01_street_f1.ogg|street_f1|afraid|अरे, बचाओ!
+panic_02_street_m3.ogg|street_m3|afraid|पुलिस आई, पुलिस!
+panic_02_street_f2.ogg|street_f2|afraid|पुलिस आई, पुलिस!
+panic_03_street_f1.ogg|street_f1|afraid|आयला, बघ बघ!
+panic_03_street_m1.ogg|street_m1|afraid|आयला, बघ बघ!
+panic_04_street_f2.ogg|street_f2|afraid|पळा, पळा!
+panic_04_street_m2.ogg|street_m2|afraid|पळा, पळा!
+panic_05_street_m1.ogg|street_m1|afraid|लफड़ा हो गया रे, निकल!
+panic_05_street_m3.ogg|street_m3|afraid|लफड़ा हो गया रे, निकल!
+cheer_00_street_m1.ogg|street_m1|joyful|वाह!
+cheer_00_street_m3.ogg|street_m3|joyful|वाह!
+cheer_01_street_m2.ogg|street_m2|joyful|एक नंबर!
+cheer_01_street_f1.ogg|street_f1|joyful|एक नंबर!
+cheer_02_street_m3.ogg|street_m3|joyful|क्या बात है!
+cheer_02_street_f2.ogg|street_f2|joyful|क्या बात है!
+cheer_03_street_f1.ogg|street_f1|joyful|गणपती बाप्पा मोरया!
+cheer_03_street_m1.ogg|street_m1|joyful|गणपती बाप्पा मोरया!
+cheer_04_street_f2.ogg|street_f2|joyful|जोरात!
+cheer_04_street_m2.ogg|street_m2|joyful|जोरात!
+cheer_05_street_m1.ogg|street_m1|joyful|एक नंबर, भावा!
+cheer_05_street_m3.ogg|street_m3|joyful|एक नंबर, भावा!
+cheer_06_street_m2.ogg|street_m2|joyful|कडक!
+cheer_06_street_f1.ogg|street_f1|joyful|कडक!
+cheer_07_street_m3.ogg|street_m3|joyful|मोरया रे, बाप्पा मोरया रे!
+cheer_07_street_f2.ogg|street_f2|joyful|मोरया रे, बाप्पा मोरया रे!
+passenger_00_street_m1.ogg|street_m1|neutral|भैया, जल्दी चलो, लेट हो रहा है।
+passenger_00_street_m3.ogg|street_m3|neutral|भैया, जल्दी चलो, लेट हो रहा है।
+passenger_01_street_m2.ogg|street_m2|neutral|भैया, लेफ्ट से लेना।
+passenger_01_street_f1.ogg|street_f1|neutral|भैया, लेफ्ट से लेना।
+passenger_02_street_m3.ogg|street_m3|neutral|मीटर से ही चलना, हाँ?
+passenger_02_street_f2.ogg|street_f2|neutral|मीटर से ही चलना, हाँ?
+passenger_03_street_f1.ogg|street_f1|neutral|आराम से भाई, जान प्यारी है।
+passenger_03_street_m1.ogg|street_m1|neutral|आराम से भाई, जान प्यारी है।
+passenger_04_street_f2.ogg|street_f2|neutral|बढ़िया चलाया, ये रख लो।
+passenger_04_street_m2.ogg|street_m2|neutral|बढ़िया चलाया, ये रख लो।
+passenger_05_street_m1.ogg|street_m1|neutral|बांद्रा चलेगा क्या?
+passenger_05_street_m3.ogg|street_m3|neutral|बांद्रा चलेगा क्या?
+passenger_06_street_m2.ogg|street_m2|neutral|छुट्टा नहीं है भैया, जी पे चलेगा?
+passenger_06_street_f1.ogg|street_f1|neutral|छुट्टा नहीं है भैया, जी पे चलेगा?
+passenger_07_street_m3.ogg|street_m3|neutral|शॉर्टकट से लो ना, इधर बहुत खड्डे हैं।
+passenger_07_street_f2.ogg|street_f2|neutral|शॉर्टकट से लो ना, इधर बहुत खड्डे हैं।

@@ -26,7 +26,7 @@ No sample packs, soundfonts, film songs or religious recordings.
 ## After editing dialogue
 
 Subtitles are the English text in `src/`. What is said is the Bombay Hindi in
-`data/audio/spoken.json`: `key: [speaker, English, Hindi in Devanagari]`. Lines
+`data/audio/spoken.json`: `key: [speaker, English, Hindi in Devanagari, mood]`. Lines
 with no entry (the visitors' lines) are spoken in English.
 
 1. Add the new line's Hindi to `spoken.json`.
@@ -43,6 +43,11 @@ Kokoro setup: `pip install kokoro-onnx soundfile`, model files from the
 kokoro-onnx GitHub release `model-files-v1.0` into `~/tts` (or `KOKORO_DIR`);
 its cast is `CAST` in gen_voices.py. VoxCPM2 setup is at the top of gen_vox.py;
 its cast is `DESIGN` there, with one sample per voice in `voice/refs/`.
+
+Moods (`MOODS` in gen_vox.py) set how a line is acted, its pace and loudness.
+Street quarrels (`near_miss`, `bump`, `road_rage`, `honked_at`) have every line
+in three tones: annoyed, angry, furious. `Audio.rage` picks the tone: it rises
+each time Adi provokes someone and cools down in half a minute.
 
 ## Real voices
 

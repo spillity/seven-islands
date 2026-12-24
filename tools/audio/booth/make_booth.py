@@ -27,10 +27,10 @@ def lines():
         for i, e in enumerate(items):
             who = "Street: clean" if e["level"] == 0 else "Street: mild swearing" if e["level"] == 1 else "Street: full swearing"
             street.setdefault(who, []).append({"k": "bark_%s_%02d" % (cat, i), "hi": e["text"],
-                                               "en": "Scene: " + STREET.get(cat, cat), "lv": e["level"]})
+                                               "en": "Scene: " + STREET.get(cat, cat) + (". Try it annoyed, angry and furious" if e.get("tones") else ""), "lv": e["level"]})
     cast = collections.defaultdict(list)
-    for k, (who, english, hindi) in load("spoken.json").items():
-        cast[who].append({"k": k, "hi": hindi, "en": english, "lv": 0})
+    for k, (who, english, hindi, *mood) in load("spoken.json").items():
+        cast[who].append({"k": k, "hi": hindi, "en": english + "".join(" [%s]" % x for x in mood), "lv": 0})
     out = collections.OrderedDict(street)
     for who in sorted(cast, key=lambda w: -len(cast[w])):
         out[who] = cast[who]

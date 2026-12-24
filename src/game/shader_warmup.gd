@@ -91,14 +91,10 @@ func _ready() -> void:
 			g.layers = 1 | LAMP_LAYER
 		if kind in MANY:
 			var many := MultiMeshInstance3D.new()
-			many.multimesh = MultiMesh.new()
-			many.multimesh.transform_format = MultiMesh.TRANSFORM_3D
-			many.multimesh.use_colors = true
-			many.multimesh.use_custom_data = true
-			many.multimesh.mesh = speck
-			many.multimesh.instance_count = 1
-			many.multimesh.set_instance_transform(0, Transform3D.IDENTITY)
+			many.multimesh = _one_of(speck, true, true)
 			_hang(many, mat)
+			if kind in LIT:
+				many.layers = 1 | LAMP_LAYER
 	for props: Dictionary in PLAIN:
 		var m := StandardMaterial3D.new()
 		for k: String in props:
@@ -170,7 +166,9 @@ func _show_what_is_there() -> void:
 		var twin: GeometryInstance3D
 		if many:
 			twin = MultiMeshInstance3D.new()
-			(twin as MultiMeshInstance3D).multimesh = (n as MultiMeshInstance3D).multimesh
+			# its own list may still be empty this early
+			var mm := (n as MultiMeshInstance3D).multimesh
+			(twin as MultiMeshInstance3D).multimesh = _one_of(mesh, mm.use_colors, mm.use_custom_data)
 		else:
 			twin = MeshInstance3D.new()
 			(twin as MeshInstance3D).mesh = mesh
@@ -184,6 +182,17 @@ func _show_what_is_there() -> void:
 		twin.scale = Vector3.ONE * 0.00001
 		twin.custom_aabb = AABB(Vector3.ONE * -50000.0, Vector3.ONE * 100000.0)
 	_kinds = seen.size()
+
+
+static func _one_of(mesh: Mesh, colours: bool, custom: bool) -> MultiMesh:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = colours
+	mm.use_custom_data = custom
+	mm.mesh = mesh
+	mm.instance_count = 1
+	mm.set_instance_transform(0, Transform3D.IDENTITY)
+	return mm
 
 
 func _show(mat: Material, mesh: Mesh) -> GeometryInstance3D:

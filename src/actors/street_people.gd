@@ -310,6 +310,8 @@ static func add(mb: MeshBuilder, kind: String, xf: Transform3D, top: Color, bott
 			mb.uv2s.append(code)
 		for i in acc.indices:
 			mb.indices.append(ab + i)
+	if not KIDS.has(kind):
+		mb.folk.append([kind, xf, top, bottom, base, mb.verts.size() - base])
 
 
 ## Per-person UV2: x = top colour (4 bits a channel) + 4096 * skin tone
@@ -350,4 +352,6 @@ static func make_node(mb: MeshBuilder, name: String, range_end: float) -> MeshIn
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.visibility_range_end = range_end
 	mi.visibility_range_end_margin = 10.0
+	mi.set_meta("folk", mb.folk)          # StreetFolk finds them here when one is hit
+	mi.add_to_group("street_batches", true)
 	return mi

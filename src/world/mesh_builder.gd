@@ -13,6 +13,7 @@ var colors := PackedColorArray()
 var indices := PackedInt32Array()
 var uvs := PackedVector2Array()
 var uv2s := PackedVector2Array()
+var folk := []                      ## StreetPeople only: who is where in the batch
 
 var _tile := Vector2(64.0, 64.0)    ## encoded tile rect (see encode_tile); white by default
 var _tile_m := Vector2.ONE          ## metres per repeat in world mode

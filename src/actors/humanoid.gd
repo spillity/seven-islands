@@ -127,6 +127,7 @@ static func create(variant: int, colors_override: Variant = []) -> Humanoid:
 	var heads := rest_heads(body)
 	var h := Humanoid.new()
 	h.name = "Humanoid"
+	h.add_to_group("humanoids")
 	h.body_type = body
 	var sk := Skeleton3D.new()
 	sk.name = "Skeleton3D"

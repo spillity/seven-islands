@@ -325,7 +325,9 @@ func _set_stage(where: Vector3, b: Dictionary) -> void:
 		BlockStreamer.flush()          # the street must stand before the camera is placed
 	if world:
 		# the screen is black after a jump; otherwise play goes on behind this
-		await stage.look_round(where, [world, BlockStreamer] as Array[Node], 0.0 if was_far else 4.0)
+		# (a quarter of a frame at a time, so a slow computer does not wait long)
+		var slice := maxf(4.0, get_process_delta_time() * 250.0)
+		await stage.look_round(where, [world, BlockStreamer] as Array[Node], 0.0 if was_far else slice)
 	if world or was_far:
 		for k in 3 if was_far else 1:
 			await get_tree().physics_frame

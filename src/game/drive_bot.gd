@@ -4,7 +4,11 @@ extends Node
 ## one vehicle of each class along real streets with the ordinary controls,
 ## keeping to its lane and braking for corners, and reports how it went.
 ## No story missions are played. `--drive-secs=N` per vehicle (default 40),
-## `--drive-kinds=scooter,taxi` for only those.
+## `--drive-kinds=scooter,taxi` for only those. `--drive-keys` drives the way
+## a person at a keyboard does: keys fully down or up, a fifth of a second
+## late, through the game's own input.
+
+const REACTION := 5       ## ticks
 
 var kinds: Array = ["scooter", "motorbike", "naag", "auto", "taxi", "hatch", "raja", "tempo", "hathi"]
 
@@ -25,12 +29,19 @@ var _back := 0.0
 var _bad := 0
 var _shot := false
 var _rng := RandomNumberGenerator.new()
+var keys := false
+var _held := ""
+var _late: Array[String] = []
+var _presses := 0
+var _weave := 0.0
+var _ticks := 0
 
 
 func _init(g: Node, shots: String) -> void:
 	game = g
 	out_dir = shots
-	name = "DriveBot"
+	keys = OS.get_cmdline_user_args().has("--drive-keys")
+	name = "DriveBotKeys" if keys else "DriveBot"      # the game reads no keyboard beside a DriveBot
 	_rng.seed = 3
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--drive-secs="):
@@ -86,6 +97,9 @@ func _start(kind: String) -> void:
 	_hits = 0
 	_stuck = 0.0
 	_shot = false
+	_presses = 0
+	_weave = 0.0
+	_ticks = 0
 	_last = _v.global_position
 
 
@@ -208,9 +222,15 @@ func _steer(delta: float) -> void:
 		game.input.throttle = 0.0
 		game.input.brake = 1.0
 		game.input.steer = clampf(-game.input.steer, -0.4, 0.4)
+	if keys:
+		_type(sp, want)
 	var road := map.nearest_road(p, 40.0)
 	if _t > 2.0 and not road.is_empty():
-		_off = maxf(_off, _aim(0.0).distance_to(Vector3(p.x, _aim(0.0).y, p.z)))
+		var here := _aim(0.0)
+		var off := here.distance_to(Vector3(p.x, here.y, p.z))
+		_off = maxf(_off, off)
+		_weave += off * off
+		_ticks += 1
 	_stuck = _stuck + delta if absf(sp) < 0.4 else 0.0
 	if _stuck > 6.0:
 		print("DriveBot   %s stuck at %s behind %s, touching %s, wanted %.1f m/s" % [_v.kind, p.round(),
@@ -224,6 +244,29 @@ func _steer(delta: float) -> void:
 		_stuck = 0.0
 
 
+## The same wishes as whole key presses, REACTION ticks behind the eye.
+func _type(sp: float, want: float) -> void:
+	var inp: PlayerInput = game.input
+	var s := inp.steer
+	var now := ""
+	if inp.throttle > 0.0 and (sp < want - 0.8 or _held.contains("W")):
+		now += "W"
+	elif inp.brake > 0.0:
+		now += "S"
+	var on := 0.2 if _held.contains("A") or _held.contains("D") else 0.45
+	if absf(s) > on:
+		now += "D" if s > 0.0 else "A"
+	_late.append(now)
+	if _late.size() <= REACTION:
+		return
+	var press: String = _late.pop_front()
+	for c in ["A", "D"]:
+		if press.contains(c) and not _held.contains(c):
+			_presses += 1
+	KeyBot.hold_keys(_held, press)
+	_held = press
+
+
 func _save() -> void:
 	if out_dir == "" or DisplayServer.get_name() == "headless":
 		return
@@ -235,5 +278,7 @@ func _report() -> void:
 	var stuck := _hits / 100
 	print("DriveBot %-10s %4.0f m, %2.0f km/h average, furthest off its lane %.1f m, %d knocks, stuck %d times" % [
 		_v.kind, _dist, _dist / _t * 3.6, _off, _hits % 100, stuck])
+	if keys:
+		print("DriveKeys %-10s weave %.2f m, %.0f steering presses a minute" % [_v.kind, sqrt(_weave / maxi(_ticks, 1)), _presses / _t * 60.0])
 	if stuck > 1 or _dist < 60.0:
 		_bad += 1

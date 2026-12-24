@@ -375,6 +375,8 @@ func _ready() -> void:
 		add_child(StreetCam.new(self))
 	elif OS.get_cmdline_user_args().has("--cops-bot"):   # wanted-level test
 		add_child(CopsBot.new(self, shots_out))
+	elif OS.get_cmdline_user_args().has("--key-bot"):   # driving moves on real key presses
+		add_child(KeyBot.new(self, shots_out))
 	elif OS.get_cmdline_user_args().has("--drive-bot"):   # street driving test
 		add_child(DriveBot.new(self, shots_out))
 	elif DisplayServer.get_name() != "headless" and not cfg.is_touch():

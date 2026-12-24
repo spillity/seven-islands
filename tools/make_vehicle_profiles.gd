@@ -101,6 +101,17 @@ const DRIVE := {
 }
 
 
+## The sprint times below feel slow through a chase camera; every vehicle does
+## them in this share of the time, which keeps their order.
+const QUICKER := 0.8
+
+## Small modern cars pull with the front wheels, so they run wide when pushed;
+## the old taxis, vans, trucks and big cars push with the back ones.
+const FRONT_DRIVE := ["hatch", "chhotu", "dabba", "bulao_sedan", "bulao_xl", "shaan", "shaan_royale", "lamba",
+	"thanda_cab", "peeli_gilli", "chabi", "raja"]
+const ALL_DRIVE := ["pahadi", "patthar", "nawab", "police_jeep"]
+
+
 ## Fills in what DRIVE and the vehicle's size decide: thrust to match the
 ## sprint time, brakes, grip, roll, engine braking and how fast the controls
 ## and the body answer.
@@ -115,12 +126,16 @@ func _drive_feel(p: VehicleProfile) -> void:
 	p.coast = 0.35 if pedals else (0.9 if p.two_wheeler else (1.0 if heavy else 0.8))
 	p.throttle_rate = 7.0 if p.two_wheeler else (1.6 if heavy else 4.0)
 	p.brake_rate = 6.0 if p.two_wheeler else (2.2 if heavy else 5.0)
-	p.yaw_snap = 1.8 if heavy else (4.0 if p.mass < 1400.0 else 3.0)
+	p.front_drive = 1.0 if p.kind in FRONT_DRIVE else (0.4 if p.kind in ALL_DRIVE else 0.0)
+	p.nose_weight = 0.57 if p.kind in FRONT_DRIVE else (0.36 if p.is_three_wheeler() else (0.45 if heavy else 0.51))
+	p.mass_height = 1.0 if heavy else clampf(0.28 + p.box.y * 0.24, 0.45, 0.8)
+	p.swing = 1.5 if p.is_three_wheeler() else 1.35 if heavy else lerpf(0.85, 1.15, clampf((p.mass - 700.0) / 1500.0, 0.0, 1.0))
+	p.sway = 5.5 if heavy else lerpf(10.0, 7.0, clampf((p.mass - 700.0) / 1500.0, 0.0, 1.0))
 	if p.two_wheeler:
 		p.reverse = 1.2                 # paddled back with the feet
 		p.lean_max = rad_to_deg(atan(p.grip_cap / 9.8)) + 2.0
 		p.lean_rate = clampf(17000.0 / p.mass, 55.0, 110.0)
-	p.accel = _thrust_for(p, d[0])
+	p.accel = _thrust_for(p, float(d[0]) * QUICKER)
 
 
 ## The pull (m/s² at a full curve) that reaches 50 km/h in `seconds`, by
@@ -212,7 +227,7 @@ func _roster_profiles(legacy: Dictionary) -> Array:
 			"accel": float(f[1]), "brake": 9.0 if two else (5.5 if heavy else 7.8), "reverse": 2.0 if two else 4.5,
 			"drag": 0.08 if two else clampf(0.3 + float(dm.H) * 0.12, 0.35, 0.75),
 			"max_steer": 34.0 if two else (36.0 if float(dm.L) < 4.0 else (30.0 if not heavy else 28.0)),
-			"min_steer": 8.0 if two else 7.0, "steer_rate": 2.4 if not heavy else 1.7, "grip_cap": float(f[3]),
+			"min_steer": 8.0 if two else 7.0, "grip_cap": float(f[3]),
 			"wheel_r": r, "rest": clampf(r * 1.45, 0.3, 0.6),
 			"box": Vector3(float(dm.W) * 0.95, minf(float(dm.H) * 0.55, 1.6), float(dm.L) * 0.95),
 			"seat": Vector3(st[0], float(st[1]) - ride, st[2]), "two_wheeler": two, "axles": axles,
@@ -244,32 +259,32 @@ func _init() -> void:
 	var all := [
 		{"steer_ramp": 4.0, "kind": "scooter", "label": "Hawa scooter", "mesh": "scooter_body", "mass": 190.0, "top_speed": 16.7, "accel": 5.2, "brake": 9.0,
 			"max_steer": 34.0, "min_steer": 9.0, "wheel_r": 0.23, "rest": 0.32, "box": Vector3(0.7, 1.0, 1.8), "two_wheeler": true,
-			"seat": Vector3(0, 0.69, 0.15), "reverse": 2.5, "drag": 0.08, "grip_cap": 6.0, "steer_rate": 2.4,
+			"seat": Vector3(0, 0.69, 0.15), "reverse": 2.5, "drag": 0.08, "grip_cap": 6.0,
 			"axles": [Vector3(0.22, -0.62, 1), Vector3(0.22, 0.62, 0)], "torque": old, "lean_max": 28.65, "lean_rate": 8.0,
 			"horn": "horn_scooter", "camera": "bike", "passengers": 1},
 		{"steer_ramp": 3.5, "kind": "motorbike", "label": "Daudh 100", "mesh": "motorbike_body", "mass": 230.0, "top_speed": 25.0, "accel": 6.0, "brake": 9.5,
 			"max_steer": 30.0, "min_steer": 6.0, "wheel_r": 0.3, "rest": 0.34, "box": Vector3(0.7, 1.1, 2.0), "two_wheeler": true,
-			"seat": Vector3(0, 0.66, 0.2), "reverse": 2.5, "drag": 0.06, "grip_cap": 6.0, "steer_rate": 2.4,
+			"seat": Vector3(0, 0.66, 0.2), "reverse": 2.5, "drag": 0.06, "grip_cap": 6.0,
 			"axles": [Vector3(0.22, -0.7, 1), Vector3(0.22, 0.7, 0)], "torque": old, "gears": 4, "shift_dip": 0.15,
 			"lean_max": 28.65, "lean_rate": 8.0, "horn": "horn_bike", "camera": "bike", "passengers": 1},
 		{"steer_ramp": 2.2, "kind": "taxi", "label": "Pankhudi Deluxe taxi", "mesh": "taxi_body", "mass": 1050.0, "top_speed": 20.0, "accel": 3.0, "brake": 7.0,
 			"max_steer": 34.0, "min_steer": 7.0, "wheel_r": 0.32, "rest": 0.45, "box": Vector3(1.6, 0.9, 4.1),
-			"seat": Vector3(0.36, 0.36, 0.0), "reverse": 5.0, "drag": 0.45, "grip_cap": 6.5, "steer_rate": 1.9,
+			"seat": Vector3(0.36, 0.36, 0.0), "reverse": 5.0, "drag": 0.45, "grip_cap": 6.5,
 			"axles": [Vector3(0.72, -1.3, 1), Vector3(0.72, 1.3, 0)], "torque": _curve([Vector2(0, 0.9), Vector2(0.4, 1.0), Vector2(1, 0.35)]),
 			"gears": 4, "shift_dip": 0.2, "roll_per_g": 4.0, "dive_per_g": 3.0, "horn": "horn_taxi", "passengers": 3},
 		{"steer_ramp": 2.6, "kind": "hatch", "label": "Gilli GX", "mesh": "hatch_body", "mass": 950.0, "top_speed": 25.0, "accel": 5.0, "brake": 8.5,
 			"max_steer": 33.0, "min_steer": 7.0, "wheel_r": 0.3, "rest": 0.42, "box": Vector3(1.6, 0.9, 3.7),
-			"seat": Vector3(0.36, 0.34, -0.08), "reverse": 5.0, "drag": 0.4, "grip_cap": 7.0, "steer_rate": 2.4,
+			"seat": Vector3(0.36, 0.34, -0.08), "reverse": 5.0, "drag": 0.4, "grip_cap": 7.0,
 			"axles": [Vector3(0.68, -1.15, 1), Vector3(0.68, 1.15, 0)], "torque": old, "roll_per_g": 3.0, "dive_per_g": 2.0,
 			"horn": "horn_car", "passengers": 3},
 		{"steer_ramp": 1.8, "lane_assist": true, "kind": "tempo", "label": "Bail delivery tempo", "mesh": "tempo_body", "mass": 1700.0, "top_speed": 16.7, "accel": 3.0, "brake": 6.5,
 			"max_steer": 30.0, "min_steer": 9.0, "wheel_r": 0.36, "rest": 0.5, "box": Vector3(1.8, 1.35, 4.6),
-			"seat": Vector3(0.42, 0.68, -1.3), "reverse": 4.0, "drag": 0.6, "grip_cap": 7.0, "steer_rate": 2.4,
+			"seat": Vector3(0.42, 0.68, -1.3), "reverse": 4.0, "drag": 0.6, "grip_cap": 7.0,
 			"axles": [Vector3(0.8, -1.5, 1), Vector3(0.8, 1.5, 0)], "torque": old, "roll_per_g": 5.0, "dive_per_g": 2.5,
 			"horn": "horn_truck", "camera": "tall", "passengers": 1},
 		{"steer_ramp": 3.0, "camera": "auto", "kind": "auto", "label": "Rikku auto", "mesh": "auto", "mesh_has_wheels": true, "mass": 400.0, "top_speed": 13.9, "accel": 2.2, "brake": 6.0,
 			"max_steer": 45.0, "min_steer": 12.0, "wheel_r": 0.25, "rest": 0.3, "box": Vector3(1.3, 1.0, 2.6),
-			"seat": Vector3(0, 0.67, -0.22), "reverse": 2.5, "drag": 0.35, "grip_cap": 6.2, "steer_rate": 3.0,
+			"seat": Vector3(0, 0.67, -0.22), "reverse": 2.5, "drag": 0.35, "grip_cap": 6.2,
 			"axles": [Vector3(0.0, -1.2, 1), Vector3(0.62, 0.75, 0)], "torque": _curve([Vector2(0, 1.0), Vector2(0.5, 0.8), Vector2(1, 0.3)]),
 			"gears": 4, "shift_dip": 0.18, "roll_per_g": 6.0, "dive_per_g": 3.0,
 			"tip_lift": 4.5, "tip_over": 5.4, "tip_speed": 7.0, "horn": "horn_auto", "passengers": 3},
@@ -277,14 +292,14 @@ func _init() -> void:
 		{"steer_ramp": 2.6, "kind": "police_jeep", "label": "Police jeep", "mesh": "police_jeep", "mesh_has_wheels": true, "mesh_variant": 0,
 			"mass": 1500.0, "top_speed": 26.4, "accel": 4.8, "brake": 8.0, "max_steer": 32.0, "min_steer": 7.0,
 			"wheel_r": 0.33, "rest": 0.45, "box": Vector3(1.7, 1.0, 4.0), "seat": Vector3(0.38, 0.51, 0.02),
-			"reverse": 5.0, "drag": 0.42, "grip_cap": 7.0, "steer_rate": 2.4,
+			"reverse": 5.0, "drag": 0.42, "grip_cap": 7.0,
 			"axles": [Vector3(0.72, -1.3, 1), Vector3(0.72, 1.3, 0)], "torque": _curve([Vector2(0, 1.0), Vector2(0.5, 0.85), Vector2(1, 0.4)]),
 			"gears": 5, "shift_dip": 0.15, "roll_per_g": 3.5, "dive_per_g": 2.0, "horn": "horn_air", "siren": true, "passengers": 3},
 		# the visitors' team bus (story, "The Wrong Bus"): heavy, but quick for its size
 		{"steer_ramp": 2.0, "lane_assist": true, "kind": "team_bus", "label": "Team bus", "mesh": "team_bus", "mesh_has_wheels": true,
 			"mass": 5200.0, "top_speed": 19.0, "accel": 3.4, "brake": 6.0, "max_steer": 42.0, "min_steer": 8.0,
 			"wheel_r": 0.5, "rest": 0.62, "box": Vector3(2.4, 1.6, 7.8), "seat": Vector3(0.62, 0.75, -2.9),
-			"reverse": 4.5, "drag": 0.7, "grip_cap": 6.0, "steer_rate": 2.0,
+			"reverse": 4.5, "drag": 0.7, "grip_cap": 6.0,
 			"axles": [Vector3(1.0, -1.7, 1), Vector3(1.0, 1.3, 0)], "torque": _torque("flat"), "gears": 5, "shift_dip": 0.2,
 			"roll_per_g": 5.0, "dive_per_g": 2.0, "horn": "horn_air", "camera": "bus", "passengers": 1},
 	]

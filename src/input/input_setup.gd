@@ -45,10 +45,13 @@ func read_desktop(out: PlayerInput) -> void:
 	out.interact = Input.is_action_just_pressed("interact")
 	out.horn = Input.is_action_pressed("horn")
 	out.jump = Input.is_action_just_pressed("jump")
-	out.throttle = maxf(0.0, v.y)
-	out.brake = maxf(0.0, -v.y)
+	# at the wheel each hand and foot is its own: get_vector would take a third
+	# off the gas and the steering whenever both keys are down
+	var pedals := Input.get_axis("move_back", "move_forward")
+	out.throttle = maxf(0.0, pedals)
+	out.brake = maxf(0.0, -pedals)
 	out.handbrake = Input.is_action_pressed("handbrake")
-	out.steer = v.x
+	out.steer = Input.get_axis("move_left", "move_right")
 	out.look = _mouse_look
 	_mouse_look = Vector2.ZERO
 	# combat: right mouse aims, left mouse fires (or punches with no gun out)

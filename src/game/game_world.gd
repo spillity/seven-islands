@@ -327,6 +327,7 @@ func _ready() -> void:
 	runner.failed.connect(_on_mission_failed)
 	_spawn_givers()
 	_refresh_givers()
+	ShaderWarmup.start(cam.camera)
 	if has_node("/root/Audio"):
 		get_node("/root/Audio").attach_game(self)   # music, voices, ambience, barks
 
@@ -360,6 +361,8 @@ func _ready() -> void:
 		pass
 	elif OS.get_cmdline_user_args().has("--transit-bot"):   # transit: ride test
 		add_child(TransitBot.new(self, shots_out))
+	elif OS.get_cmdline_user_args().has("--perf-bot") or OS.get_cmdline_user_args().has("--perf-bot=stop"):   # what a frame costs here
+		add_child(PerfBot.new(self))
 	elif OS.get_cmdline_user_args().has("--crash-bot"):   # collision soak
 		add_child(CrashBot.new(self))
 	elif OS.get_cmdline_user_args().has("--hit-bot"):   # does everyone react when hit?

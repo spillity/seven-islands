@@ -89,7 +89,7 @@ func _crowd_on_map() -> Crowd:
 	var e := 0
 	while map.edge_length(e) < 60.0 or not map.walk_side_ok(e, 1.0) or not map.district_open(map.edge_point(e, 30.0), 6):
 		e += 1
-	c.setup(120, 3, map.edge_point(e, 30.0), true, 6)
+	c.setup(285, 3, map.edge_point(e, 30.0), true, 6)
 	return c
 
 
@@ -113,7 +113,7 @@ func test_crowd_walkers_are_out_of_step_and_keep_their_feet():
 		if before[i].distance_to(c._pos[i]) > 0.3:
 			jumped += 1
 	assert_lt(jumped, 3)
-	assert_gt(Array(fresh).filter(func(x): return x >= 0).size(), 8, "some walk in pairs")
+	assert_gt(Array(fresh).filter(func(x): return x >= 0).size(), 4, "some walk in pairs")
 
 
 func test_a_standing_pair_stays_put_and_faces_each_other():

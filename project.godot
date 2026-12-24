@@ -23,6 +23,7 @@ window/size/viewport_height=720
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 window/handheld/orientation=4
+window/dpi/allow_hidpi.macos=false
 window/vsync/vsync_mode=1
 
 [input_devices]

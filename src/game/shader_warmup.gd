@@ -45,7 +45,12 @@ const LABELS := [
 	{"billboard": 1, "no_depth_test": true},
 ]
 
+## What was made ready stays ready only while something uses it, so the
+## materials are held on to for good.
+static var _keep: Array[Material] = []
+
 var _frames := 0
+var _labels: Array[Label3D] = []
 var _lamp: OmniLight3D
 var _t0 := 0
 var _kinds := 0
@@ -72,6 +77,7 @@ static func shaders() -> PackedStringArray:
 
 func _ready() -> void:
 	_t0 = Time.get_ticks_msec()
+	_keep.clear()
 	var speck := _speck()
 	for path in shaders():
 		var sh := load(path) as Shader
@@ -98,8 +104,7 @@ func _ready() -> void:
 		for k: String in props:
 			m.set(k, props[k])
 		var g := _show(m, speck)
-		if m.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED and m.shading_mode != BaseMaterial3D.SHADING_MODE_UNSHADED:
-			g.layers = 1 | LAMP_LAYER
+		g.layers = 1 | LAMP_LAYER
 	for props: Dictionary in LABELS:
 		var l := Label3D.new()
 		l.text = "A"
@@ -107,6 +112,8 @@ func _ready() -> void:
 		for k: String in props:
 			l.set(k, props[k])
 		_hang(l, null)
+		l.layers = 1 | LAMP_LAYER
+		_labels.append(l)
 	# the painted lane is only built when Adi gets near it: a hidden one is
 	# here for these few frames, to be copied like the rest
 	var lane := ReelLane.new()
@@ -180,6 +187,7 @@ func _show_what_is_there() -> void:
 
 
 func _show(mat: Material, mesh: Mesh) -> GeometryInstance3D:
+	_keep.append(mat)
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
 	_hang(mi, mat)
@@ -200,7 +208,12 @@ func _process(_delta: float) -> void:
 	elif _frames == 6:
 		if OS.get_cmdline_user_args().has("--fps-log") or OS.get_cmdline_user_args().has("--perf-bot"):
 			print("SHADERS ready in %d ms, %d kinds of surface" % [Time.get_ticks_msec() - _t0, _kinds])
-		queue_free()
+		for c in get_children():
+			if not c is Label3D:
+				c.queue_free()
+		for l in _labels:                    # they keep their own materials alive
+			l.visible = false
+		set_process(false)
 
 
 ## One triangle, a twentieth of a millimetre across.

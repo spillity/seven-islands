@@ -250,8 +250,16 @@ def finish(samples, sr, voice, out_path, thought=False, tempo=1.0, loud=-16):
     if thought:
         filt += ["lowpass=f=6000", "aecho=0.8:0.6:45|90:0.25|0.15"]
     filt += ["loudnorm=I=%d:TP=-2:LRA=7" % loud, "aresample=%d" % SR_OUT]
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", tf.name, "-af", ",".join(filt), "-ac", "1",
-                    "-c:a", "libvorbis", "-q:a", "1", out_path], check=True)
+    # ffmpeg 6.1 hangs for good on a few takes when loudnorm feeds the resampler
+    # directly; a stop at 48 kHz in between gets those through
+    for chain in (filt, filt[:-1] + ["aresample=48000", filt[-1]]):
+        try:
+            subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", tf.name, "-af", ",".join(chain),
+                            "-ac", "1", "-c:a", "libvorbis", "-q:a", "1", out_path], check=True, timeout=60)
+            break
+        except subprocess.TimeoutExpired:
+            if chain != filt:
+                raise
     os.unlink(tf.name)
 
 

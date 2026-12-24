@@ -4,9 +4,10 @@ extends Node
 ## stands at a few busy spots, turns one thing off at a time and prints how
 ## much faster the picture gets. Needs a window; takes about two minutes.
 
-const SPOTS := [Vector3(1092, 0, 3718), Vector3(1723, 0, 4390), Vector3(1506, 0, 4682)]
-const SETTLE := 0.8
-const MEASURE := 1.5
+const SPOTS := [Vector3(1723, 0, 4390), Vector3(1506, 0, 4682)]
+const PARTS := ["Player", "Traffic", "Transit", "Police", "Crowd", "Npcs", "Crashes", "CameraRig", "UI", "Landmarks", "ReelSite", "Weather"]
+const SETTLE := 0.4
+const MEASURE := 1.0
 
 var game: Node
 var _spot := -1
@@ -14,14 +15,19 @@ var _case := 0
 var _t := 0.0
 var _ms := PackedFloat32Array()
 var _last := 0
-var _full := 0.0                ## ms a frame takes with everything on, here
+var _full := 0.0                ## ms a frame took with everything on just before
+var _plain := true              ## timing everything on, before the next case
 var _hidden: Array[Node3D] = []
 var _env: Environment
+var _stopped := []
+var stops := false
+var _list := []
 
 
 func _init(g: Node) -> void:
 	game = g
 	name = "PerfBot"
+	stops = OS.get_cmdline_user_args().has("--perf-bot=stop")
 	process_mode = Node.PROCESS_MODE_ALWAYS
 
 
@@ -38,6 +44,8 @@ func _ready() -> void:
 func _next_spot() -> void:
 	_spot += 1
 	_case = 0
+	_plain = true
+	_list = _cases()
 	_t = -8.0 if _spot == 0 else -4.0                    # streets need a moment to load
 	if _spot >= SPOTS.size():
 		print("PERF DONE")
@@ -52,11 +60,28 @@ func _next_spot() -> void:
 	game.cam.snap()
 
 
-## [name, what to change]
+## [name, what to change]. `--perf-bot=stop` stops or hides one moving part of
+## the world at a time instead, to see what the moving costs.
 func _cases() -> Array:
 	var vp := get_viewport()
+	if stops:
+		var out := []
+		for n in game.get_children():
+			if n.name in PARTS:
+				out.append(["%s stopped" % n.name, func() -> void: _stop(n)])
+		out.append_array([
+			["no Adi", func() -> void: _hide(game.player)],
+			["no crowd", func() -> void: _hide(game.crowd)],
+			["no close-up people", func() -> void: _hide(game.npcs)],
+			["no drivers", func() -> void: _hide_people(game.traffic)],
+			["nobody with bones", func() -> void: _hide_people(game)],
+			["no traffic", func() -> void: _hide(game.traffic)],
+			["no shadows", func() -> void: game.sun.shadow_enabled = false],
+			["no evening out of ticks", func() -> void: get_tree().physics_interpolation = false],
+			["world stopped", func() -> void: get_tree().paused = true],
+		])
+		return out
 	return [
-		["everything on", func() -> void: pass],
 		["2x smoothing", func() -> void: vp.msaa_3d = Viewport.MSAA_2X],
 		["no smoothing", func() -> void: vp.msaa_3d = Viewport.MSAA_DISABLED],
 		["half the pixels", func() -> void: vp.scaling_3d_scale *= 0.707],
@@ -64,18 +89,17 @@ func _cases() -> Array:
 		["small shadow map", func() -> void: RenderingServer.directional_shadow_atlas_set_size(2048, true)],
 		["no shadows", func() -> void: game.sun.shadow_enabled = false],
 		["no glow", func() -> void: _env.glow_enabled = false],
-		["no crowd", func() -> void: _hide(game.crowd)],
-		["no people at all", func() -> void:
-			_hide(game.crowd)
-			_hide(game.npcs)],
-		["no traffic", func() -> void: _hide(game.traffic)],
 		["no city", func() -> void: _hide(game.get_node("Blocks"))],
 		["no landmarks", func() -> void: _hide(game.landmarks)],
 		["flat windows", func() -> void: WorldMaterials.world().set_shader_parameter("window_depth", 0.0)],
 		["no text on screen", func() -> void: game.hud.visible = false],
 		["world stopped", func() -> void: get_tree().paused = true],
-		["everything on, again", func() -> void: pass],
 	]
+
+
+func _hide_people(under: Node) -> void:
+	for n in under.find_children("*", "Skeleton3D", true, false):
+		_hide(n)
 
 
 func _hide(n: Node) -> void:
@@ -84,9 +108,18 @@ func _hide(n: Node) -> void:
 		_hidden.append(n)
 
 
+func _stop(n: Node) -> void:
+	_stopped = [n, n.process_mode]
+	n.process_mode = Node.PROCESS_MODE_DISABLED
+
+
 func _put_back() -> void:
+	if not _stopped.is_empty():
+		_stopped[0].process_mode = _stopped[1]
+		_stopped = []
 	get_tree().paused = false
-	for n in _hidden:
+	get_tree().physics_interpolation = true
+	for n in _hidden.filter(is_instance_valid):
 		n.visible = true
 	_hidden.clear()
 	_env.glow_enabled = true
@@ -94,7 +127,7 @@ func _put_back() -> void:
 	WorldMaterials.world().set_shader_parameter("window_depth", null)
 	game.sun.shadow_enabled = true
 	game.cfg.apply_graphics(get_viewport())
-	Engine.max_fps = 0
+	Engine.max_fps = 10000       # 0 is held to 145 without a window
 
 
 func _process(delta: float) -> void:
@@ -118,8 +151,12 @@ func _process(delta: float) -> void:
 	if _t < SETTLE + MEASURE:
 		return
 	_report()
+	_plain = not _plain
+	if not _plain:
+		_begin()
+		return
 	_case += 1
-	if _case >= _cases().size():
+	if _case >= _list.size():
 		_put_back()
 		_next_spot()
 	else:
@@ -128,19 +165,23 @@ func _process(delta: float) -> void:
 
 func _begin() -> void:
 	_put_back()
-	_cases()[_case][1].call()
+	if not _plain:
+		_list[_case][1].call()
 	_t = 0.0
 	_ms.clear()
 
 
+## Everything is timed once more before each case, because the street changes.
 func _report() -> void:
-	var sorted := _ms.duplicate()
-	sorted.sort()
-	var mid := sorted[sorted.size() / 2]
+	var ms := 0.0
+	for m in _ms:
+		ms += m / _ms.size()
+	if _plain:
+		_full = ms
+		return
 	if _case == 0:
-		_full = mid
 		var p: Vector3 = game.player.global_position
 		print("PERF at %s" % MapData.get_map().area_id(p.x, p.z))
-	print("PERF   %-24s %6.1f ms %4.0f fps  %+5.1f ms  %d draws, %dk triangles" % [_cases()[_case][0], mid, 1000.0 / mid, mid - _full,
+	print("PERF   %-24s %6.1f ms, %6.1f with everything on, %+5.1f ms  %d draws, %dk triangles" % [_list[_case][0], ms, _full, ms - _full,
 		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
 		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000])

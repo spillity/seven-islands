@@ -110,7 +110,7 @@ func test_crowd_walkers_are_out_of_step_and_keep_their_feet():
 	c.update_crowd(1.0 / 30.0, c.focus)
 	var jumped := 0
 	for i in c.count:
-		if before[i].distance_to(c._pos[i]) > 0.3:
+		if before[i] != Vector3.ZERO and before[i].distance_to(c._pos[i]) > 0.3:   # zero: only now given a place
 			jumped += 1
 	assert_lt(jumped, 3)
 	assert_gt(Array(fresh).filter(func(x): return x >= 0).size(), 4, "some walk in pairs")

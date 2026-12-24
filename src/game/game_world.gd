@@ -328,6 +328,7 @@ func _ready() -> void:
 	_spawn_givers()
 	_refresh_givers()
 	ShaderWarmup.start(cam.camera)
+	add_child(PeopleRate.new())
 	if has_node("/root/Audio"):
 		get_node("/root/Audio").attach_game(self)   # music, voices, ambience, barks
 

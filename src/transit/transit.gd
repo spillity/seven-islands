@@ -334,6 +334,12 @@ func _at_platform(pl: Dictionary) -> void:
 
 # ------------------------------------------------------------------ riding
 
+## A level crossing is down within reach of p.
+func gate_shut_near(p: Vector3, reach := 30.0) -> bool:
+	return world.gates.any(func(g: Dictionary) -> bool:
+		return g.get("closed", false) and Vector2(g.pos.x - p.x, g.pos.z - p.z).length() < reach)
+
+
 func riding() -> bool:
 	return not ride.is_empty()
 

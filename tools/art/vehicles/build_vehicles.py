@@ -1159,7 +1159,7 @@ def motorbike(with_wheels):
     tube("brake_pedal", [(0.13, 0.32, 0.0), (0.16, 0.31, -0.16)], 0.01, "metal", 4)
     tube("sidestand", [(-0.1, 0.28, 0.05), (-0.13, 0.25, 0.32)], 0.01, "dark", 4)
     rbox("tail", (0, 0.72, 0.68), (0.1, 0.05, 0.04), "tail", 0.015)
-    car_plate("plate_r", 0.71, 0.6, "back", "SI 05|K 6020", 0.18, 0.1, True)
+    car_plate("plate_r", 0.845, 0.6, "back", "SI 05|K 6020", 0.18, 0.1, True)
     rbox("refl", (0, 0.52, 0.7), (0.06, 0.02, 0.008), "reflector", 0.0)
     blob("guard_r", (0, 0.58, 0.68), (0.06, 0.04, 0.16), "paint", 1)
     if with_wheels:

@@ -21,6 +21,7 @@ var mission: Dictionary = {}
 var step_index := -1
 var state := State.IDLE
 var time_left := 0.0
+var gate_shut := false             ## a level crossing is down in front of Adi (set by the world)
 var chase_pos := Vector3.ZERO      ## where the chased NPC is now (set by the world)
 var chase_at_end := false          ## the world sets this when the runner reaches its path end
 var rattle := 0.0                  ## car chase: seconds spent on his tail
@@ -221,7 +222,8 @@ func tick(delta: float, focus: Vector3, vehicle_kind: String) -> void:
 	match s.type:
 		"goto", "run":
 			if s.type == "run":
-				time_left -= delta
+				if not (gate_shut and s.get("gate_holds_clock", false)):
+					time_left -= delta
 				timer_changed.emit(time_left)
 				if time_left <= 0.0:
 					_fail(s.get("late", "Too late. The customer cancelled."))

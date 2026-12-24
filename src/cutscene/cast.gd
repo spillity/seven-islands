@@ -97,6 +97,8 @@ static func _dress(who: String) -> Dictionary:
 			return _o(S3, Color(0.86, 0.88, 0.88), Color(0.36, 0.33, 0.30))
 		"Rider":
 			return _o(S2, Color(0.95, 0.46, 0.12), Color(0.16, 0.16, 0.2), BLACK, BLACK, Color(0.95, 0.46, 0.12))
+		"Green Rider":      # the rival app's rider: the same kit in their green
+			return _o(S2, Color(0.12, 0.58, 0.28), Color(0.16, 0.16, 0.2), BLACK, BLACK, Color(0.12, 0.58, 0.28))
 		"Tourist girl":
 			return _o(S3, Color(0.96, 0.78, 0.30), Color(0.30, 0.42, 0.62))
 		"Red File Man":     # Pinto's clerk: nervous, buttoned up, a red file under his arm

@@ -43,6 +43,10 @@ var _ws := PackedFloat32Array()      ## footpath side +-1
 ## Vehicles walkers should get out of the way of: [{pos: Vector3, vel: Vector3}],
 ## filled by the world each frame (Adi's vehicle, police, nearby traffic).
 var threats: Array = []
+## Vehicles nobody may stand in: [{pos, side, ahead (unit vectors), half:
+## Vector2(width, length) / 2}], also filled by the world each frame.
+var solids: Array = []
+const BODY_R := 0.3                  ## how close a person's middle comes to a vehicle
 var _dodge := PackedVector3Array()   ## world-space sidestep offset per walker
 var _panic := PackedFloat32Array()   ## seconds left of hurrying away
 var _startle_t := 0.0
@@ -600,6 +604,25 @@ func _place_standing(i: int, anywhere: bool) -> void:
 	_carry(i, _to[i])
 
 
+## `p` moved out of any vehicle it is inside, by the nearest way out.
+static func out_of(p: Vector3, solids: Array, r := BODY_R) -> Vector3:
+	for s: Dictionary in solids:
+		var rel: Vector3 = p - s.pos
+		if absf(rel.y) > 2.0:
+			continue
+		var x := rel.dot(s.side)
+		var z := rel.dot(s.ahead)
+		var hx: float = s.half.x + r
+		var hz: float = s.half.y + r
+		if absf(x) >= hx or absf(z) >= hz:
+			continue
+		if hx - absf(x) <= hz - absf(z):
+			p += s.side * ((hx if x >= 0.0 else -hx) - x)
+		else:
+			p += s.ahead * ((hz if z >= 0.0 else -hz) - z)
+	return p
+
+
 ## Sidestep and hurry when a moving vehicle is coming at this walker.
 func _react(i: int, p: Vector3, delta: float) -> Vector3:
 	var off := _dodge[i]
@@ -766,6 +789,8 @@ func _settled(i: int) -> bool:
 		return false
 	if _goal[i].looked < LOOK_TICKS or _pos[i].distance_squared_to(focus) < 9.0:
 		return false                  # the ground may still be loading, or Adi is close
+	if out_of(_pos[i], solids) != _pos[i]:
+		return false                  # a vehicle has been put down on them
 	for t: Dictionary in threats:
 		var reach := 3.0 + (t.vel as Vector3).length() * 0.9
 		if _pos[i].distance_squared_to(t.pos) < reach * reach:
@@ -1185,6 +1210,13 @@ func _step(i: int, p: Vector3, fwd: Vector3, going: float, dt: float) -> void:
 	if use_map and _job[i] == Job.WALK:
 		var clear := Footways.beside(_e[i], _ws[i], _s[i], _side[i], here)
 		here = here.move_toward(clear, 2.5 * dt)
+	var clear_of := out_of(here, solids)
+	if clear_of != here:
+		var n := (clear_of - here).normalized()
+		v -= n * minf(0.0, v.dot(n))       # stop walking into it
+		_vel[i] = v
+		sp = v.length()
+		here = clear_of
 	here.y = lerpf(here.y, p.y, minf(1.0, dt * 14.0))
 	_pos[i] = here
 	var yaw := _yaw[i]

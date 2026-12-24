@@ -460,7 +460,7 @@ Kalbadevi or Colaba while driving. The aim is the feel, not a copy.
   the contact point. Two loose vehicles are left to Jolt; a parked (frozen)
   one, or a car on rails, goes through `CrashMath.exchange`.
 - `Crashes` (`src/game/crashes.gd`) takes a traffic car or police jeep off
-  its rails the moment it is hit (over 3.5 m/s) and puts a real `Vehicle`
+  its rails the moment it is hit (over 2.5 m/s) and puts a real `Vehicle`
   with the same body, colour and driver there. It also owns wrecks, drivers
   going back into traffic (`RoadTraffic.rejoin`, when present), thrown riders
   and Adi's tumble. Every new `Vehicle` in the world needs `crashes.watch(v)`.
@@ -468,9 +468,20 @@ Kalbadevi or Colaba while driving. The aim is the feel, not a copy.
   dents, broken glass and lamps, soot and smoke in the vehicle shaders
   compiled again with `DAMAGED` (`dents.gdshaderinc`). Undamaged vehicles
   draw exactly as before.
+- What stays on its rails still reacts (`Crashes._jolt`): a bus halts and
+  rocks, the getaway car loses speed. Carts tumble (`LooseCart`). Bullets go
+  through `Crashes.shot`, fists through `Crashes.thumped`.
+- `StreetFolk` (`src/combat/street_folk.gd`) is the one list of people who can
+  be hit: walkers, smart NPCs, commuters, stall people baked into the cells,
+  the painted lane, and any loose `Humanoid`. `Combat.run_over`, `punch` and
+  `_pellet` all use it. Baked people carry a `folk` record on their mesh node
+  (from `StreetPeople.add`), so **cells need a rebake** when that changes. Story
+  people fall, get up and return (`Victim.stand_in_for`). Children cannot be hit.
 - A body with `sync_to_physics` sweeps when teleported and hits what is in
   between: drop its collision layer for a few ticks.
-- Checks: `-- --new-game --crash-bot [--crash-hits=N --crash-from=N]`,
+- Checks: `-- --new-game --hit-bot [--hit-at=0..10 --hit-each=N]` (hits one of
+  every kind of person and vehicle by car, fist and gun),
+  `-- --new-game --crash-bot [--crash-hits=N --crash-from=N]`,
   `-- --new-game --crash-film=DIR [--crash-take=N]`,
   `tools/crash/damage_sheet.gd`, `tests/unit/test_crashes.gd`.
 

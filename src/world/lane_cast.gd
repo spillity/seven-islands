@@ -41,6 +41,8 @@ func _ready() -> void:
 		add_child(p)
 		p.position = Vector3((d[0] - 590.0) / 2000.0 * d[1], d[2], -d[1])
 		p.rotation.y = d[3] * DEG
+		p.set_meta("who", who)
+		p.add_to_group("painted_people")
 		call("_" + who, p)
 		var sk := p.skeleton
 		var h := sk.find_bone("Head")
@@ -135,6 +137,7 @@ func _walker(who: String, f: Array) -> void:
 	add_child(p)
 	p.position = Vector3((f[1] - 590.0) / 2000.0 * f[2] * 0.8, 0.0, -f[2] * 0.8)
 	p.rotation.y = f[3] * DEG
+	p.add_to_group("painted_people")
 	_stride(p, 20.0 * sin(f[4] * TAU) + 6.0, 1.0 if f[4] > 0.4 else -1.0)
 
 

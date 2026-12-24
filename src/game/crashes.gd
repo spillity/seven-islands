@@ -9,7 +9,7 @@ extends Node3D
 ## Also here: Adi and other riders thrown from their bikes, what a crash does
 ## to Adi's health, and glass, sparks and scrape sounds.
 
-const LOOSE_AT := 3.5            ## m/s closing speed that knocks a car off its rails
+const LOOSE_AT := 2.5            ## m/s closing speed that knocks a car off its rails
 const THROWN_AT := 7.0           ## m/s of sudden change that unseats a rider
 const HURT_AT := 9.0             ## m/s before it costs Adi health
 const FLOOR_HP := 15.0           ## a crash alone never puts him in hospital
@@ -31,7 +31,9 @@ class Wreck:
 var world: Node
 var fx: CrashFx
 var wrecks: Array[Wreck] = []
-var max_wrecks := 7
+var max_wrecks := 9
+var carts: Array[LooseCart] = []
+var max_carts := 4
 var adi_down := 0.0              ## seconds until Adi is back on his feet, 0 = up
 var _adi: Ragdoll
 var _adi_up := false
@@ -46,6 +48,7 @@ func setup(w: Node) -> void:
 	name = "Crashes"
 	if OS.has_feature("mobile") or w.cfg.smart_npcs <= 10:
 		max_wrecks = 3
+		max_carts = 1
 	fx = CrashFx.new()
 	add_child(fx)
 	_eye = Node3D.new()
@@ -90,6 +93,11 @@ func _loosen(me: Vehicle, other: Node, closing: float) -> Vehicle:
 		var own: bool = kind == VehicleRoster.LEGACY.get(c.kind, c.kind)
 		if own and closing >= LOOSE_AT and _drivable(kind) and _room():
 			return _take_car(c, kind)
+		if c.walker and closing >= LOOSE_AT:
+			_take_cart(c, me._hit_v)
+			# a hundred kilos of planks do not stop a car
+			me.linear_velocity = me._hit_v * me.mass / (me.mass + LooseCart.KG)
+			return null
 		world.traffic.on_hit(other, me._hit_v, closing)
 	elif _goon(other) != null:
 		# one of Pinto's cars: knocked clear, or a car stopped across his nose
@@ -107,6 +115,8 @@ func _loosen(me: Vehicle, other: Node, closing: float) -> Vehicle:
 				if closing * share > 4.0 and _room():
 					return _take_jeep(u)
 				u.speed = 0.0
+	else:
+		_jolt(other, closing, me.mass)
 	_dent(other, me, closing)
 	return null
 
@@ -151,6 +161,188 @@ func _take_car(c: RoadTraffic.Car, kind: String) -> Vehicle:
 	_ghosts.append([c.body, 3])
 	world.traffic.take(c)
 	return v
+
+
+## A cart comes apart from its traffic slot: it tumbles, and the man pushing
+## it goes down.
+func _take_cart(c: RoadTraffic.Car, push: Vector3) -> LooseCart:
+	var cart := LooseCart.from(c)
+	world.add_child(cart)
+	cart.global_transform = c.body.global_transform.translated(Vector3(0, 0.05, 0))
+	cart.linear_velocity = push * 0.75 + Vector3.UP * minf(push.length() * 0.2, 2.5)
+	var side := push.cross(Vector3.UP).normalized()
+	cart.angular_velocity = -side * minf(push.length() * 0.25, 3.0) + Vector3.UP * randf_range(-1.0, 1.0)
+	cart.reset_physics_interpolation()
+	carts.append(cart)
+	if carts.size() > max_carts:
+		var old: LooseCart = carts.pop_front()
+		old.queue_free()
+	if c.driver != null:
+		var at := c.driver.global_transform
+		var look := c.driver.outfit_worn
+		c.driver.queue_free()
+		c.driver = null
+		var who: Victim = world.combat._promote(at, look)
+		if push.length() > 1.0:
+			who.knock_down(clampf((push.length() - 3.0) * 4.0, 4.0, 60.0), push * 12.0 + Vector3.UP * 20.0, at.origin - push)
+		else:
+			who.flee_from(at.origin - push, 10.0)
+	c.mesh.mesh = null
+	c.body.collision_layer = 0
+	_ghosts.append([c.body, 3])
+	world.traffic.take(c)
+	_sfx("crash_light", at_of(cart))
+	return cart
+
+
+static func at_of(n: Node3D) -> Vector3:
+	return n.global_position + Vector3(0, 0.6, 0)
+
+
+## What a bus, a hailed ride or the builder's son does when something hits
+## him: too heavy or too dear to the story to come off its rails, but it
+## stops or slows, rocks on its springs and lets the street know.
+func _jolt(other: Node, blow: float, kg: float) -> bool:
+	if blow < 1.0:
+		return false
+	var home := other.get_parent()
+	if home is BusService:
+		for b: BusService.Bus in home.buses:
+			if b.body == other:
+				b.speed = 0.0
+				b.dwell = maxf(b.dwell, clampf(blow * 0.5, 1.5, 5.0))
+				_sfx("brake_air_hiss", at_of(b.body))
+	elif home is CarChase:
+		home.speed *= clampf(1.0 - blow * kg / 6000.0, 0.35, 0.95)
+	elif home is HailedRide:
+		home._speed = 0.0
+	else:
+		return false
+	_rock(other as Node3D, clampf(blow * kg / 12000.0, 0.02, 0.09))
+	return true
+
+
+## The body leans away on its springs and settles.
+func _rock(body: Node3D, by: float) -> void:
+	var mi := VehicleDamage.body_of(body)
+	if mi == null or mi.has_meta("rocking"):
+		return
+	mi.set_meta("rocking", true)
+	var was := mi.rotation.z
+	var t := mi.create_tween()
+	t.tween_property(mi, "rotation:z", was + by, 0.09)
+	t.tween_property(mi, "rotation:z", was - by * 0.6, 0.2).set_trans(Tween.TRANS_SINE)
+	t.tween_property(mi, "rotation:z", was + by * 0.25, 0.22).set_trans(Tween.TRANS_SINE)
+	t.tween_property(mi, "rotation:z", was, 0.25).set_trans(Tween.TRANS_SINE)
+	t.tween_callback(mi.remove_meta.bind("rocking"))
+
+
+# ------------------------------------------------------------------ bullets and fists
+
+## A bullet met `body` at `at`. Returns false if it is not a vehicle. Riders
+## come off, drivers stop and, at the second shot, get out and run.
+func shot(body: Object, at: Vector3, dir: Vector3, dmg: float) -> bool:
+	var n := body as Node3D
+	if body is LooseCart:
+		(body as LooseCart).apply_impulse(dir * 60.0, at - n.global_position)
+		_sfx("bullet_hit_wall", at)
+		return true
+	if n == null or not _is_vehicle(n):
+		return false
+	var mine := body as Vehicle
+	_hole(n, at, dir, dmg)
+	if mine != null:
+		var w := wreck_of(mine)
+		if w != null and w.driver != null:
+			_put_out(w, mine.is_two_wheeler(), dir * 3.0, dmg)
+		return true
+	var c: RoadTraffic.Car = world.traffic._by_body.get(n)
+	if c != null:
+		_shot_at_driver(c, at, dir, dmg)
+	elif _goon(n) != null:
+		_goon(n).speed *= 0.7
+	elif world.police.is_police(n):
+		for u: PoliceChase.Unit in world.police.units:
+			if u.body == n:
+				u.speed *= 0.8
+	else:
+		_jolt(n, 3.0, 400.0)
+	return true
+
+
+func _shot_at_driver(c: RoadTraffic.Car, at: Vector3, dir: Vector3, dmg: float) -> void:
+	var kind := VehicleRoster.drive_kind(c.kind)
+	var own: bool = kind == VehicleRoster.LEGACY.get(c.kind, c.kind)
+	if c.walker:
+		_take_cart(c, dir * 2.0)
+		return
+	var bike := VehicleRoster.role(c.kind) in ["scooter", "bike", "cycle"]
+	var again: bool = Time.get_ticks_msec() - int(c.body.get_meta("shot_at", -99999)) < 12000
+	c.body.set_meta("shot_at", Time.get_ticks_msec())
+	if own and c.driver != null and (bike or again) and _drivable(kind) and _room():
+		var v := _take_car(c, kind)
+		v.linear_velocity = v.rail_speed
+		var w := wreck_of(v)
+		_put_out(w, bike, v.rail_speed * 0.7 + dir * 2.0, dmg)
+		if bike:
+			v.topple(v.global_transform.basis.x)
+		return
+	world.traffic.on_hit(c.body, dir, 4.0)
+	_shout("panic", at)
+
+
+func _hole(n: Node3D, at: Vector3, dir: Vector3, dmg: float) -> void:
+	var mi := VehicleDamage.body_of(n)
+	if mi != null:
+		VehicleDamage.of(mi).hit(at, dir, 3.0 + dmg * 0.03)
+	fx.scrape(at, -dir)
+	var up := (n.global_transform.affine_inverse() * at).y
+	if mi != null and up > 0.55 * mi.mesh.get_aabb().end.y and mi.mesh.get_aabb().size.x > 1.2:
+		fx.crash(at, -dir, 5.5, n.global_position.y)
+		_sfx("glass_break", at)
+	else:
+		_sfx("bullet_hit_wall", at)
+
+
+## Adi's fist (or boot) on a vehicle. False if there is none there.
+func thumped(body: Object, at: Vector3, dir: Vector3) -> bool:
+	var n := body as Node3D
+	if body is LooseCart:
+		(body as LooseCart).apply_impulse(dir * 160.0, at - n.global_position)
+		_sfx("crash_light", at)
+		return true
+	if n == null or not _is_vehicle(n):
+		return false
+	var mi := VehicleDamage.body_of(n)
+	if mi != null:
+		VehicleDamage.of(mi).hit(at, dir, 3.1)
+	_sfx("crash_light", at, -4.0)
+	var v := body as Vehicle
+	if v != null:
+		if v.is_two_wheeler() and not v.occupied:
+			v.freeze = false
+			v.topple(dir)
+		else:
+			_rock(v, 0.025)
+		return true
+	var c: RoadTraffic.Car = world.traffic._by_body.get(n)
+	if c != null:
+		world.traffic.on_hit(n, dir, 1.0)
+		_rock(n, 0.025)
+		_shout("bump", at)
+	else:
+		_rock(n, 0.015)
+	return true
+
+
+func _is_vehicle(n: Node) -> bool:
+	return n is Vehicle or world.traffic._by_body.has(n) or _goon(n) != null or world.police.is_police(n) \
+		or n.get_parent() is BusService or n.get_parent() is CarChase or n.get_parent() is HailedRide
+
+
+func _shout(what: String, at: Vector3) -> void:
+	if has_node("/root/Audio"):
+		get_node("/root/Audio").bark(what, at + Vector3(0, 0.6, 0), 1.5)
 
 
 func _take_jeep(u: PoliceChase.Unit) -> Vehicle:
@@ -256,6 +448,12 @@ func _physics_process(delta: float) -> void:
 			_ghosts.erase(g)
 			if is_instance_valid(g[0]):
 				g[0].collision_layer = 2
+	for k: LooseCart in carts.duplicate():
+		k.age += delta
+		var off := k.global_position.distance_to(world.player.global_position)
+		if off > 150.0 or k.global_position.y < -3.0 or (k.age > STAY and not _seen(k.global_position)):
+			carts.erase(k)
+			k.queue_free()
 	if _police_t > 0.0:
 		_police_t -= delta
 		if _police_t <= 0.0:

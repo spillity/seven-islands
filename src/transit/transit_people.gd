@@ -64,6 +64,13 @@ func _free(p: Person) -> void:
 	p.sitting = false
 
 
+## Somebody knocked this one down: he waits here no more.
+func leave_for_good(h: Humanoid) -> void:
+	for p in people:
+		if p.h == h:
+			_free(p)
+
+
 func _count(site: String) -> int:
 	var n := 0
 	for p in people:

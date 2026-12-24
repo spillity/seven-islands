@@ -26,7 +26,6 @@ REFS = os.path.join(HERE, "refs")
 DONE = os.path.join(REFS, "done.txt")
 VOX = os.environ.get("VOX_DIR", os.path.expanduser("~/hf/vox"))
 STEPS = 7
-ENGLISH = {"Captain", "Team Manager", "Kit Man", "Foreigner Aunty"}   # visitors keep Kokoro's English
 
 # name: (who they are, a line for the voice sample)
 DESIGN = {
@@ -59,6 +58,11 @@ DESIGN = {
     "hawker_m2": ("An older man, Mumbai vegetable hawker calling out loudly, nasal sing-song male voice", "भाजी घ्या भाजी! ताजी ताजी भाजी!"),
     "auntie_f1": ("A woman of 60, Mumbai housewife, chatty, scolding, warm", "हेल्मेट पहन, बेटा! घर पे माँ है ना?"),
     "elder_m": ("An old man of 72 from a Mumbai chawl, thin, friendly male voice", "उस रात पानी घुटने तक आ गया था। बायको को मत बताना।"),
+    # the visitors speak English
+    "Captain": ("A British man of 30, cricket captain, calm, friendly, natural conversational English", "Right, lads, shoes off the seats, and somebody tell me where we actually are."),
+    "Team Manager": ("A British man of 52, flustered team manager, natural conversational English", "I have rung them four times, and four times they have told me it is on its way."),
+    "Kit Man": ("A British man of 63, fussy old kit man, gravelly, natural conversational English", "I fold them, I count them, I put them in the bag, and then I count them again."),
+    "Foreigner Aunty": ("An American woman of 64, cheerful chatty tourist, natural conversational English", "Well, we have been on our feet since breakfast, and I would not change a thing!"),
 }
 # speakers who share a designed voice
 SHARE = {"Uncle": "elder_m", "Watchman": "elder_m", "Uncle at the door": "driver_m1", "Red File Man": "street_m2",
@@ -223,7 +227,7 @@ def jobs(args):
             spoken = json.load(f)
         for k, (who, text) in base.scan_story().items():
             say, mood = spoken[k][2:4] if k in spoken and len(spoken[k]) > 3 else (text, "neutral")
-            if who in ENGLISH or (only and who not in only) or not base.DEVA.search(say):
+            if (only and who not in only) or not (k in spoken or base.DEVA.search(say)):
                 continue
             thought = text.startswith("(") and text.endswith(")")
             out.append((os.path.join(base.VOICE_DIR, k + ".ogg"), voice_of(who), say, thought, base.cast_for(who)[3], mood))

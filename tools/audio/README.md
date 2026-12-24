@@ -27,7 +27,7 @@ No sample packs, soundfonts, film songs or religious recordings.
 
 Subtitles are the English text in `src/`. What is said is the Bombay Hindi in
 `data/audio/spoken.json`: `key: [speaker, English, Hindi in Devanagari, mood]`. Lines
-with no entry (the visitors' lines) are spoken in English.
+with no entry are spoken as written; the visitors' entries are in English.
 
 1. Add the new line's Hindi to `spoken.json`.
 2. `python3 tools/audio/voice/gen_voices.py` gives new lines a quick Kokoro

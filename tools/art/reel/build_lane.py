@@ -502,6 +502,41 @@ def street(site=False):
 
 # ----------------------------------------------------------------- bridge
 
+def viaduct(paint, T, rot, f0, f1, ty):
+    """The brick viaduct the train stands on: piers, round arches open right
+    through, a stone course along the top. `T(s, o, y)`: along, toward the
+    lane, up. The lane sees it behind the station bridge; the streets around
+    see it from every side, where a flat wall read as a slab."""
+    brick, shade, stone = (.34, .27, .27), (.24, .19, .20), (.55, .46, .40)
+    back, front = -1.3, .2
+    bays = 9
+    step = (f1 - f0) / bays
+    pier = 1.0
+    top = ty - .35                                       # under the top course
+    r = (step - pier) / 2
+    spring = top - .45 - r
+    for i in range(bays + 1):
+        s = f0 + i * step
+        paint.box(T(s, (back + front) / 2, spring / 2), (front - back, spring, pier), brick, rot, sub=1.5)
+        paint.box(T(s, (back + front) / 2, spring), (front - back + .2, .18, pier + .2), stone, rot)
+        paint.box(T(s, (back + front) / 2, (spring + top) / 2), (front - back, top - spring, pier), brick, rot, sub=1.0)
+    for i in range(bays):
+        mid = f0 + (i + .5) * step
+        arc = [(mid - r * math.cos(a), spring + r * math.sin(a)) for a in np.linspace(0, math.pi, 13)]
+        for (s0, y0), (s1, y1) in zip(arc, arc[1:]):
+            for o, turn, c in ((front, False, brick), (back, True, shade)):
+                face = [T(s0, o, y0), T(s1, o, y1), T(s1, o, top), T(s0, o, top)]
+                if turn:
+                    face = [face[1], face[0], face[3], face[2]]
+                paint.quad(face, ((s0 / 3, 1), (s1 / 3, 1), (s1 / 3, 0), (s0 / 3, 0)), c, (1, 2))
+            # the underside of the arch, and its ring of stones
+            paint.quad([T(s0, back, y0), T(s1, back, y1), T(s1, front, y1), T(s0, front, y0)],
+                       ((0, 1), (1, 1), (1, 0), (0, 0)), shade, (2, 1))
+            e0, e1 = T(s0, front + .03, y0), T(s1, front + .03, y1)
+            paint.box((e0 + e1) / 2, (.08, .2, np.linalg.norm(e1 - e0)), stone, basis(e1 - e0))
+    paint.box(T((f0 + f1) / 2, (back + front) / 2, ty - .175), (front - back + .25, .35, f1 - f0 + pier + .3), (.36, .28, .28), rot, sub=2.0)
+
+
 def bridge():
     S = Set("bridge")
     paint, roof = S["paint"], S["roofsheet"]
@@ -564,7 +599,15 @@ def bridge():
     for s in np.arange(f0 + .7, f1, 1.35):
         paint.box(T(s, .02, ty + 2.0), (1.0, .98, .05), (.55, .44, .36), basis(n))
         paint.box(T(s, .05, ty + 2.0), (.80, .80, .06), (.13, .11, .14), basis(n), bevel=.02)
-    paint.quad([T(f0, .2, 0), T(f1, .2, 0), T(f1, .2, ty), T(f0, .2, ty)], ((0, 1), (30, 1), (30, 0), (0, 0)), (.34, .27, .27), (10, 2))
+    viaduct(paint, T, basis(u), f0, f1, ty)
+    # the train is a body from the streets around, not a card: ends and back
+    for f, turn in ((f0, False), (f1, True)):
+        end = [T(f, -1.4, ty), T(f, 0, ty), T(f, 0, ty + th), T(f, -1.4, ty + th)]
+        if turn:
+            end = [end[1], end[0], end[3], end[2]]
+        paint.quad(end, ((0, 1), (1, 1), (1, 0), (0, 0)), (.62, .50, .42), (2, 3))
+    paint.quad([T(f1, -1.4, ty), T(f0, -1.4, ty), T(f0, -1.4, ty + th + .45), T(f1, -1.4, ty + th + .45)],
+               ((0, 1), (30, 1), (30, 0), (0, 0)), (.55, .44, .38), (10, 1))
     S.save(rays=20, dist=2.5, floor=.5)
     crowd = []
     rng = np.random.default_rng(8)

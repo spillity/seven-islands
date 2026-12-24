@@ -275,7 +275,7 @@ func shops(open_share := 0.6, z := 0.0, from_bay := 0, to_bay := -1) -> void:
 	for i in range(from_bay, last):
 		var cx := bay_x(i)
 		var open := rng.randf() < open_share
-		var trade := ""
+		var trade := trade_at(cx)
 		if open:
 			trade = shop_front(cx, 0.0, bay_w - 0.4, 2.6, z + 0.03)
 		else:
@@ -283,11 +283,12 @@ func shops(open_share := 0.6, z := 0.0, from_bay := 0, to_bay := -1) -> void:
 		detail.tile("plaster", Vector2(1, 2))
 		detail.box(Vector3(cx - bay_w * 0.5 + 0.1, 1.3, z + 0.08), Vector3(0.2, 2.6, 0.16), wood)
 		detail.tile()
-		spots.append({"k": "shop", "x": cx, "w": bay_w, "open": open, "z": z, "t": trade})
+		var spot := {"k": "shop", "x": cx, "w": bay_w, "open": open, "z": z, "t": trade}
+		spots.append(spot)
 		if chance("sign"):
-			sign_board(cx, 2.65, bay_w - 0.06, z + 0.12)
+			spot.sign = sign_board(trade, cx, 2.65, bay_w - 0.06, z + 0.12)
 			if ar.get("sign_stack", 0) and rng.randf() < 0.6:
-				sign_board(cx + rng.randf_range(-0.2, 0.2), 3.65, bay_w * 0.75, z + 0.2)
+				sign_board(trade, cx + rng.randf_range(-0.2, 0.2), 3.65, bay_w * 0.75, z + 0.2)
 		if open and chance("awning"):
 			awning(cx, 2.6, bay_w - 0.15, rng.randf_range(1.3, 1.9), z)
 
@@ -309,12 +310,23 @@ func shutter(x: float, y: float, width: float, height: float, z := 0.03) -> void
 	detail.tile()
 
 
-## One of the 64 painted shop boards, at its own 4:1 shape, bottom at y.
-func sign_board(x: float, y: float, width: float, z := 0.12) -> void:
+## The trade behind a pulled-down shutter, without using up `rng`.
+func trade_at(x: float) -> String:
+	var list: Array = ar.trades
+	return list[absi(hash(bd.seed_v * 13 + roundi(x * 7.0))) % list.size()]
+
+
+## A painted board for a shop of this trade, at its own 4:1 shape, bottom at y.
+## Returns the board's number in SignTiles.
+func sign_board(trade: String, x: float, y: float, width: float, z := 0.12) -> int:
 	var sh := clampf(width / 3.3, 0.55, 1.05)
-	boards.tile_rect(SignTiles.RECTS[rng.randi() % SignTiles.COUNT], Vector2.ONE, Vector2.ZERO, true, true)
+	var own: Array = SignTiles.BY_TRADE[trade]
+	# neighbours of one trade take different boards
+	var idx: int = own[absi(hash(bd.seed_v) + floori((x + w * 0.5) / bay_w) + roundi(y)) % own.size()]
+	boards.tile_rect(SignTiles.RECTS[idx], Vector2.ONE, Vector2.ZERO, true, true)
 	var worn: Color = SIGN_WEAR[absi(hash(bd.seed_v + roundi(x * 7.0) + roundi(y * 3.0))) % SIGN_WEAR.size()]
 	boards.box(Vector3(x, y + sh * 0.5, z), Vector3(width, sh, 0.12), worn)
+	return idx
 
 
 ## Cloth or tarp awning sloping out over the footpath.

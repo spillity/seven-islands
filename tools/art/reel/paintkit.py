@@ -16,6 +16,7 @@ import json
 import math
 
 import numpy as np
+from scipy.spatial import cKDTree
 from PIL import Image, ImageDraw, ImageFilter
 
 V = lambda *a: np.array(a, float)
@@ -218,8 +219,9 @@ def smooth_normals(v, t):
 
 # --------------------------------------------------------------------- AO
 
-def bake_ao(meshes, rays=28, dist=1.6, floor=0.42, seed=1, extra=()):
-    """Multiplies vertex colours by hemisphere occlusion over all meshes."""
+def bake_ao(meshes, rays=28, dist=1.6, floor=0.42, seed=1, extra=(), blur=0):
+    """Multiplies vertex colours by hemisphere occlusion over all meshes.
+    blur: neighbours to average over, which hides the noise of few rays."""
     import bpy  # noqa: F401  (makes mathutils importable)
     from mathutils.bvhtree import BVHTree
     pts, tris, base = [], [], 0
@@ -252,6 +254,9 @@ def bake_ao(meshes, rays=28, dist=1.6, floor=0.42, seed=1, extra=()):
                 if h[0] is not None:
                     hit += w * (1 - 0.6 * h[3] / dist)
             occ[q] = hit / max(tot, 1e-6) if np.isfinite(tot) else 0.0
+        if blur:
+            q = np.hstack([v[idx], n[idx] * .02])
+            occ = occ[cKDTree(q).query(q, k=min(blur, len(q)))[1].reshape(len(q), -1)].mean(1)
         ao = (1 - (1 - floor) * np.clip(occ * 1.25, 0, 1)) ** .62       # colours are sRGB
         c = a[3] * ao[inv.reshape(-1)][:, None]
         m.c, m.v, m.n, m.uv, m.t = [c], [v], [n], [a[2]], [a[4]]

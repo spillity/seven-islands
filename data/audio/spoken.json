@@ -5207,12 +5207,6 @@
   "दाँत, चश्मा, एक टॉफी। सब है। टॉफी तेरे लिए। नहीं, मुँह नहीं चलाने का। मेरे सामने खा।",
   "warm"
  ],
- "76a5a6ceef15": [
-  "Rider",
-  "ZipZap, ha? I'm with the green app. We say you people are slow. My bike's there. Beat my time and I'll delete my own app.",
-  "ज़िपज़ैप, हाँ? मैं हरे ऐप वाला। अपन बोलते हैं तुम लोग स्लो हो। वो मेरी बाइक। मेरा टाइम तोड़, मैं अपना ऐप डिलीट करता हूँ।",
-  "proud"
- ],
  "75d2c3825915": [
   "Tourist girl",
   "Oh my god. It's you. It's HIM. Say the filter line!",
@@ -5530,5 +5524,11 @@
   "Poetry! Keep the do-nali. Visarjan is coming. Everybody should have a hobby.",
   "शायरी! दो नाली रख ले। विसर्जन आ रहा है। हर किसी का कोई शौक होना चाहिए।",
   "joyful"
+ ],
+ "ac1d032b4bca": [
+  "Green Rider",
+  "ZipZap, ha? I'm with the green app. We say you people are slow. My bike's there. Beat my time and I'll delete my own app.",
+  "ज़िपज़ैप, हाँ? मैं हरे ऐप वाला। अपन बोलते हैं तुम लोग स्लो हो। वो मेरी बाइक। मेरा टाइम तोड़, मैं अपना ऐप डिलीट करता हूँ।",
+  "proud"
  ]
 }

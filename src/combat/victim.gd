@@ -11,7 +11,7 @@ extends CharacterBody3D
 ## pool, caps and timing; this script only moves the one body.
 
 enum Life { ALIVE, DOWNED, GETUP, DEAD }
-enum Mind { WALK, FLEE, COWER, HOSTILE }
+enum Mind { WALK, FLEE, COWER, HOSTILE, RETURN }
 
 const LAYER := 128
 const RUN := 4.6
@@ -26,7 +26,7 @@ var ragdoll: Ragdoll
 var life := Life.ALIVE
 var mind := Mind.WALK
 var hp := 100.0
-var kind := "civilian"             ## civilian, goon_melee, goon_gun, cop, encounter
+var kind := "civilian"             ## civilian, goon_melee, goon_gun, constable, cop, encounter
 var armed := ""                    ## gun id a hostile carries ("" = lathi or nothing)
 var variant := 0
 var in_use := false
@@ -37,6 +37,11 @@ var goal := Vector3.ZERO           ## hostile: Adi's position
 var gun_cool := 0.0
 var strike_cool := 0.0
 var sees_target := false
+var pace := 0.0                    ## constable: how fast he runs now (PoliceChase)
+var wind := 0.0                    ## constable: seconds of sprint left; below 0 he gets it back
+var goal_until := 0.0              ## constable: looks somewhere else after this age
+var _stands_for: Humanoid          ## someone of the story, unseen until this body is back in his place
+var _paused: Node                  ## his walk, waiting for him
 var _downed_t := 0.0
 var _writhe_t := 0.0
 var _getup_t := 0.0
@@ -71,6 +76,10 @@ func setup(v: int, outfit := {}) -> void:
 
 func is_hostile() -> bool:
 	return kind != "civilian"
+
+
+func is_police() -> bool:
+	return kind in ["constable", "cop", "encounter"]
 
 
 func is_alive() -> bool:
@@ -109,8 +118,48 @@ func spawn(xf: Transform3D, as_kind := "civilian", gun := "") -> void:
 	reset_physics_interpolation()
 
 
+## Takes the fall for someone the story needs. No blow does lasting harm:
+## this body gets up, walks back to him, and he carries on.
+func stand_in_for(h: Humanoid) -> void:
+	_stands_for = h
+	h.skeleton.visible = false
+	var p := h.get_parent()
+	if p is ChaseRunner or p is TailTarget:
+		_paused = p
+		p.set_physics_process(false)
+
+
+func is_stand_in() -> bool:
+	return _stands_for != null
+
+
+## He is back where he was: Combat retires this body.
+func is_home() -> bool:
+	if not is_instance_valid(_stands_for):
+		return true
+	if not _stands_for.is_visible_in_tree():
+		return true
+	return age > 1.5 and life == Life.ALIVE and _flat_to_home().length() < 0.35 or age > 25.0
+
+
+func _flat_to_home() -> Vector3:
+	var to := _stands_for.global_position - global_position
+	to.y = 0.0
+	return to
+
+
+func _hand_back() -> void:
+	if is_instance_valid(_stands_for):
+		_stands_for.skeleton.visible = true
+	if is_instance_valid(_paused):
+		_paused.set_physics_process(true)
+	_stands_for = null
+	_paused = null
+
+
 ## Back to the pool: hidden, no processing, no physics.
 func retire() -> void:
+	_hand_back()
 	in_use = false
 	visible = false
 	if ragdoll.mode != Ragdoll.Mode.OFF:
@@ -122,7 +171,7 @@ func retire() -> void:
 
 
 func flee_from(p: Vector3, seconds := 8.0) -> void:
-	if not is_alive() or is_hostile():
+	if not is_alive() or is_hostile() or is_stand_in():
 		return
 	threat = p
 	_flee_t = seconds
@@ -135,6 +184,11 @@ func hit(dmg: float, impulse: Vector3, bone := "Chest", from := Vector3.ZERO) ->
 	if life == Life.DEAD and ragdoll.mode == Ragdoll.Mode.FROZEN:
 		return ""
 	hp -= dmg
+	if is_stand_in():
+		mind = Mind.RETURN
+		if hp <= DOWNED_HP + 5.0:
+			knock_down(0.0, impulse, from)
+			return "downed"
 	threat = from
 	if life == Life.DEAD:
 		if ragdoll.bone(bone):
@@ -166,6 +220,8 @@ func knock_down(dmg: float, impulse: Vector3, from: Vector3) -> String:
 		return ""
 	threat = from
 	hp -= dmg
+	if is_stand_in():
+		hp = maxf(hp, DOWNED_HP + 6.0)
 	if hp <= 0.0:
 		_die(impulse, "Hips" if ragdoll.bone("Hips") else "Chest")
 		return "dead"
@@ -238,7 +294,9 @@ func tick(delta: float) -> void:
 			if _getup_t <= 0.0:
 				life = Life.ALIVE
 				body.set_state("loco")
-				limping = true
+				limping = not is_stand_in()
+				if is_stand_in():
+					mind = Mind.RETURN
 				flee_from(threat, 20.0)
 			return
 	var want := Vector3.ZERO
@@ -261,6 +319,9 @@ func tick(delta: float) -> void:
 				body.set_state("loco")
 				mind = Mind.FLEE
 				_flee_t = 6.0
+		Mind.RETURN:
+			var to := _flat_to_home() if is_instance_valid(_stands_for) else Vector3.ZERO
+			want = to.limit_length(1.0) * (RUN if to.length() > 4.0 else 1.7)
 		Mind.HOSTILE:
 			want = _hostile_move()
 			# no pathfinding: blocked by a parked car or a corner, go round it
@@ -298,6 +359,9 @@ func _hostile_move() -> Vector3:
 	var d := to.length()
 	if d < 0.1:
 		return Vector3.ZERO
+	if kind == "constable":
+		body.set_state("loco")
+		return to / d * (pace if not limping else LIMP) if d > 1.0 else Vector3.ZERO
 	if d > 60.0 and kind.begins_with("goon"):
 		return Vector3.ZERO        # they hold the place, not hunt across the city
 	var dir := to / d

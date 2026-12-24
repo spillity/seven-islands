@@ -2,18 +2,17 @@ extends GutTest
 ## Clothes and who wears them where (src/actors/wardrobe.gd).
 
 
-func test_outfits_fit_the_shader_and_the_walks():
-	for b: Array in Crowd.BODIES:
-		var body: String = b[0]
+func test_outfits_have_a_look_and_walks_of_their_body():
+	for body: String in Crowd.BODIES:
 		var ids := {}
-		assert_between(Wardrobe.of(body).size(), 1, Wardrobe.MAX, body)
+		assert_gt(Wardrobe.of(body).size(), 0, body)
 		for o: Dictionary in Wardrobe.of(body):
 			assert_false(ids.has(o.id), "%s %s twice" % [body, o.id])
 			ids[o.id] = true
 			for w: String in o.walks:
 				assert_has(Gait.WALKS_FOR[body], w, "%s %s" % [body, o.id])
-			for g: String in o.wear:
-				assert_true(Wardrobe.SKIRTS.has(g) or Wardrobe.DRAPES.has(g) or Wardrobe.SOLIDS.has(g), g)
+			for level in ["", "_mid", "_far"]:
+				assert_true(ResourceLoader.exists("%s%s.%s%s.res" % [PeopleLooks.DIR, body, o.id, level]), "%s %s%s" % [body, o.id, level])
 
 
 func test_areas_have_their_own_people():
@@ -41,26 +40,24 @@ func test_every_area_of_the_map_is_known():
 
 
 func test_everybody_can_be_dressed_everywhere():
-	for b: Array in Crowd.BODIES:
+	for b: String in Crowd.BODIES:
 		for id: String in Areas.ids():
 			for hour in 24:
 				var total := 0.0
-				for o: Dictionary in Wardrobe.of(b[0]):
+				for o: Dictionary in Wardrobe.of(b):
 					total += Wardrobe.weight(o, id, hour)
-				assert_gt(total, 0.0, "%s %s %d" % [b[0], id, hour])
+				assert_gt(total, 0.0, "%s %s %d" % [b, id, hour])
 
 
-func test_clothes_are_on_the_mesh_and_marked():
-	for b: Array in Crowd.BODIES:
-		var a := Crowd.build_mesh(b[0], b[1], true).surface_get_arrays(0)
-		var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
-		var seen := 0
-		for v in uv:
-			seen |= int(v.y)
-		for i in Wardrobe.of(b[0]).size():
-			var plain: bool = Wardrobe.of(b[0])[i].wear.is_empty() or Wardrobe.of(b[0])[i].wear == ["braid"] or Wardrobe.of(b[0])[i].wear == ["lanyard"]
-			if not plain:
-				assert_true(seen & (1 << i) > 0, "%s %d" % [b[0], i])
+func test_the_crowd_can_carry_everything_its_walks_need():
+	for b: String in Crowd.BODIES:
+		var a := Crowd.build_mesh(b, Wardrobe.of(b)[0].id, true).surface_get_arrays(0)
+		var seen := {}
+		for v: Vector2 in a[Mesh.ARRAY_TEX_UV2]:
+			seen[Gait.PROPS[roundi(v.x)]] = true
+		for o: Dictionary in Wardrobe.of(b):
+			for w: String in o.walks:
+				assert_true(seen.has(Gait.style(w).prop), "%s %s" % [b, w])
 
 
 func test_people_near_adi_wear_the_same_things():
@@ -68,7 +65,7 @@ func test_people_near_adi_wear_the_same_things():
 	assert_eq(Wardrobe.CAST.size(), Humanoid.VARIANTS)
 	for v in Wardrobe.CAST.size():
 		var o := Humanoid.street_outfit(v, rng)
-		assert_eq(o.body, Wardrobe.CAST[v][0])
+		assert_eq(Humanoid.body_of(o), Wardrobe.CAST[v][0])
 		assert_eq(o.job, Wardrobe.CAST[v][1])
 		assert_eq(Wardrobe.cast_of(o.body, o.job), v)
 	var office := 0

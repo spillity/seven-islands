@@ -101,6 +101,7 @@ func test_gun_crimes_reach_five_and_cant_be_bribed():
 	var h := Heat.new()
 	for i in 6:
 		h.crime(1)
+		h.tick(Heat.GRACE, true)
 	assert_eq(h.level, 3, "street crimes stop at 3")
 	h.crime(4, Heat.MAX)
 	assert_eq(h.level, 4, "a killing")
@@ -110,8 +111,11 @@ func test_gun_crimes_reach_five_and_cant_be_bribed():
 	assert_eq(h.level, 4, "a street crime doesn't lower it")
 	h.crime(5, Heat.MAX)
 	assert_eq(h.level, 5, "Encounter Squad")
-	h.tick(121.0, false)
-	assert_eq(h.level, 4, "level 5 cools in 120 s unseen")
+	h.tick(1.0, true)
+	h.tick(Heat.COOL[5] - 1.0, false, Vector3(900, 0, 0))
+	assert_eq(h.level, 5, "the squad looks longest")
+	h.tick(2.0, false, Vector3(900, 0, 0))
+	assert_eq(h.level, 0)
 
 
 func test_ragdoll_falls_keeps_momentum_settles_and_freezes():

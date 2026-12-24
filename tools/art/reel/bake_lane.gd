@@ -15,6 +15,7 @@ const SHADOW_ERROR := 0.10
 const FAR_CELL := 0.11
 const SHADOW_CELL := 0.035
 const MID_CELL := 0.02           ## the main cast from PaintedPerson.FAR_M on
+const CROWD_CELL := 0.03        ## crowd bodies between PaintedPerson.CROWD_MID_M and CROWD_FAR_M
 const NO_SHADOW := ["leaf", "eye", "glow_tube", "glow_fire", "oil"]
 
 
@@ -41,6 +42,7 @@ func _bake(sub: String, n: String) -> void:
 	var crowd := n.begins_with("crowd")
 	var parts := []
 	var full := []
+	var mids := []
 	var shade := []
 	for i in im.get_surface_count():
 		var mat := im.get_surface_name(i)
@@ -68,6 +70,7 @@ func _bake(sub: String, n: String) -> void:
 			parts.append(_cluster(a, FAR_CELL if crowd else MID_CELL))      # by material, so colours stay apart
 		if crowd:
 			full.append(a)
+			mids.append(_cluster(a, CROWD_CELL))
 		else:
 			out.add_surface(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, null, mat)
 	if crowd:
@@ -86,6 +89,11 @@ func _bake(sub: String, n: String) -> void:
 		fm.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _join(parts))
 		fm.surface_set_name(0, "paint")
 		ResourceSaver.save(fm, PaintedMesh.DIR + sub + n + "_far.res", ResourceSaver.FLAG_COMPRESS)
+	if crowd:
+		var mm := ArrayMesh.new()
+		mm.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _join(mids))
+		mm.surface_set_name(0, "paint")
+		ResourceSaver.save(mm, PaintedMesh.DIR + sub + n + "_mid.res", ResourceSaver.FLAG_COMPRESS)
 	var path := PaintedMesh.DIR + sub + n + ".res"
 	ResourceSaver.save(mesh, path, ResourceSaver.FLAG_COMPRESS)
 	if not shade.is_empty() and not crowd:

@@ -1,4 +1,4 @@
-"""Repaints the eyebrows (G) of art/people/skin_masks.png per texel.
+"""Repaints the eyebrows (G) of tools/art/people/skin_masks.png per texel.
 
 face_masks.py works per vertex, and the forehead has too few vertices for a
 clean arch, so brows came out as a zig-zag that shows in close-ups. This
@@ -20,7 +20,7 @@ def smooth(x, a, b):
 
 
 def main(root):
-    png = os.path.join(root, "art/people/skin_masks.png")
+    png = os.path.join(root, "tools/art/people/skin_masks.png")
     im = np.array(Image.open(png))
     S = im.shape[0]
     d = json.load(open(os.path.join(root, "art/people/male_hd.json")))["parts"]

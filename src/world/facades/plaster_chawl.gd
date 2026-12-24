@@ -20,7 +20,6 @@ const IRON := Color(0.11, 0.10, 0.10)
 const CONC := Color(0.56, 0.50, 0.42)
 const GRIME := Color(0.27, 0.22, 0.17)
 const DARK := Color(0.10, 0.10, 0.11)
-const SIGN_PICK := [0, 3, 10, 25, 29, 14, 40, 13, 30, 44, 3, 10]   ## reds, mustard, plum
 
 enum { BALCONY, WINDOWS, SHADED, SHUTTERED }
 
@@ -423,23 +422,25 @@ static func _ground(f: Facade, s: Dictionary) -> void:
 	var det := f.detail
 	var list: Array = f.ar.trades
 	_ring(f.shell, s, s.lo, s.hi, SHOP_H, fh + 0.1, 0.12, Color(0.16, 0.135, 0.12), true)
-	var pick := f.rng.randi() % SIGN_PICK.size()
+	var pick := f.rng.randi() % SignTiles.COUNT
 	for i in int(s.n):
 		var cx: float = s.x0 + (i + 0.5) * s.bw
 		var open := f.rng.randf() < 0.6
+		var t := f.trade_at(cx)
 		if open:
-			var t: String = list[hash(f.bd.lane) % list.size()] if f.rng.randf() < 0.45 else list[f.rng.randi() % list.size()]
+			t = list[hash(f.bd.lane) % list.size()] if f.rng.randf() < 0.45 else list[f.rng.randi() % list.size()]
 			f.fronts.tile_rect(ShopTiles.RECTS[t], Vector2.ONE, Vector2.ZERO, true, true)
 			f.fronts.box(Vector3(cx, SHOP_H * 0.5, 0.03), Vector3(s.bw - 0.3, SHOP_H, 0.08), Color(0.82, 0.78, 0.74))
 		else:
 			det.tile("shutter", Vector2.ONE, Vector2.ZERO, true, true, "black")
 			det.box(Vector3(cx, SHOP_H * 0.5, 0.03), Vector3(s.bw - 0.3, SHOP_H, 0.08), Color(0.46, 0.40, 0.37))
 			det.tile()
-		f.spots.append({"k": "shop", "x": cx, "w": s.bw, "open": open})
+		var own: Array = SignTiles.BY_TRADE[t]
+		var idx: int = own[(pick + i) % own.size()]
+		f.spots.append({"k": "shop", "x": cx, "w": s.bw, "open": open, "t": t, "sign": idx})
 		# worn board on the fascia, at its own 4:1 shape
 		var width: float = s.bw - 0.2
 		var sh := clampf(width / 4.0, 0.5, 0.64)
-		var idx: int = SIGN_PICK[(pick + i) % SIGN_PICK.size()]
 		f.boards.tile_rect(SignTiles.RECTS[idx], Vector2.ONE, Vector2.ZERO, true, true)
 		f.boards.box(Vector3(cx, SHOP_H + 0.05 + sh * 0.5, 0.15), Vector3(width, sh, 0.08), Color(0.78, 0.70, 0.66))
 		f.boards.tile()

@@ -6,6 +6,7 @@ extends Node3D
 
 const RADIUS := 60.0
 const RESPAWN_MIN := 25.0
+const WALKING := 5               ## one in this many is on their way somewhere, the rest stand about
 
 var count := 20
 var npcs: Array[Npc] = []
@@ -14,6 +15,7 @@ var use_map := false
 var month := 12
 var hour := 18.5
 var view := Vector3.ZERO         ## where the camera looks, flat
+var _arriving := 10.0            ## seconds left to fill a street Adi has just been put in
 var _was := Vector3.ZERO         ## focus last tick
 signal jostled(pos: Vector3)
 
@@ -30,6 +32,7 @@ func setup(n: int, seed_value: int, focus: Vector3, on_map := false, open_month 
 		add_child(npc)
 		npcs.append(npc)
 		npc.month = open_month
+		npc.settled = on_map and i % WALKING != 0
 		npc.jostled.connect(jostled.emit)
 		_respawn(npc, focus, 4.0, true)
 
@@ -39,6 +42,18 @@ func setup(n: int, seed_value: int, focus: Vector3, on_map := false, open_month 
 func _respawn(npc: Npc, focus: Vector3, min_r: float, anywhere := false) -> void:
 	if use_map:
 		var map := MapData.get_map()
+		if npc.settled:
+			var fits := func(p: Vector3) -> bool:
+				var d := p - focus
+				d.y = 0.0
+				return d.length() >= min_r and (anywhere or (view != Vector3.ZERO and d.dot(view) < 0.3 * d.length()))
+			var got := Footways.stand_near(focus, RADIUS - 5.0, _rng, month, fits)
+			if not got.is_empty():
+				npc.place_standing(got[0], got[1], got[2])
+				_suit(npc, map)
+			else:
+				npc.wait()
+			return
 		var last := []
 		for attempt in 8:
 			var pick := Footways.pick_near(focus, RADIUS - 5.0, _rng, month)
@@ -88,6 +103,9 @@ func retire_npc(npc: Npc) -> void:
 		_respawn(npc, was, RESPAWN_MIN, true)       # nowhere hidden: anywhere but here
 
 
+var solids: Array = []               ## vehicles nobody may stand in, see Crowd.solids
+
+
 func update_npcs(delta: float, focus: Vector3, threats: Array) -> void:
 	var moved := focus - _was
 	_was = focus
@@ -98,7 +116,13 @@ func update_npcs(delta: float, focus: Vector3, threats: Array) -> void:
 		view = -cam.global_transform.basis.z
 		view.y = 0.0
 		view = view.normalized()
+	_arriving = 10.0 if jumped else _arriving - delta
 	for npc in npcs:
+		if npc.waiting:
+			if (Engine.get_physics_frames() + npc.get_index()) % 12 == 0:
+				var fill := _arriving > 0.0 and not Footways.reading(focus)
+				_respawn(npc, focus, 4.0 if fill else RESPAWN_MIN, fill)
+			continue
 		var d := npc.global_position.distance_to(focus)
 		if d > RADIUS + 10.0:
 			_respawn(npc, focus, 6.0 if jumped else RESPAWN_MIN, jumped)
@@ -113,5 +137,7 @@ func update_npcs(delta: float, focus: Vector3, threats: Array) -> void:
 				if ahead:
 					npc.threaten(tp, tv)
 		npc.tick(delta)
+		if not solids.is_empty():
+			npc.global_position = Crowd.out_of(npc.global_position, solids)
 		if npc.get_index() % 2 == 0 or npc.global_position.distance_squared_to(focus) < 1.0:   # half the street is curious
 			npc.notice(focus, adi_v)

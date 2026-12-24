@@ -7,16 +7,21 @@ extends MultiMeshInstance3D
 ## at a phone or talk. Steps advance by the distance actually covered, so feet
 ## stay planted. On the real map they are out for something: shop windows,
 ## stalls, chai, a wall to lean on, a door to go in at (src/world/footways.gd),
-## and they mind each other, carts, traffic and Adi.
+## and they mind each other, carts, traffic and Adi. Most just stand somewhere
+## (STANDING) for as long as Adi is about; only a few are on their way.
 
 const HURRY := 3.0                   ## m/s when getting away from something
-const STANDING := 0.13               ## share who mostly stay at one spot
-const PAIRS := 0.3                   ## share who walk with the person before them
+const STANDING := 0.92               ## share who just stand: at a stall, a shop, talking
+const STANDING_GRID := 0.13          ## the same on the bench's grid, which has nowhere to stand
+const BEHIND_M := 80.0               ## standing people Adi has left this far behind move on ahead
+const PAIRS := 0.5                   ## share who walk with the person before them
 const FAR_M := 65.0                  ## beyond this, move every other frame
 const RADIUS := 150.0
 const MAP_R := 125.0                 ## the same on the real map, where the street near Adi matters most
 const UNSEEN_M := 85.0              ## people may appear this far off in plain view
 const ELBOW := 0.85                  ## how close two strangers pass
+
+const LOOK_TICKS := 60               ## how long a place to stand is looked at before it is trusted
 
 enum Job { WALK, GO, DO, IN }        ## on the path, turning off it, busy, indoors
 
@@ -38,6 +43,10 @@ var _ws := PackedFloat32Array()      ## footpath side +-1
 ## Vehicles walkers should get out of the way of: [{pos: Vector3, vel: Vector3}],
 ## filled by the world each frame (Adi's vehicle, police, nearby traffic).
 var threats: Array = []
+## Vehicles nobody may stand in: [{pos, side, ahead (unit vectors), half:
+## Vector2(width, length) / 2}], also filled by the world each frame.
+var solids: Array = []
+const BODY_R := 0.3                  ## how close a person's middle comes to a vehicle
 var _dodge := PackedVector3Array()   ## world-space sidestep offset per walker
 var _panic := PackedFloat32Array()   ## seconds left of hurrying away
 var _startle_t := 0.0
@@ -60,7 +69,7 @@ var _tick := 0
 var _skipped := 0.0
 # what each walker is up to
 var _job := PackedByteArray()
-var _still := PackedByteArray()      ## 1 = keeps to one spot most of the time
+var _still := PackedByteArray()      ## 1 = stands at one spot until driven off it
 var _goal: Array = []                ## Footways.Spot they are heading for or at
 var _t := PackedFloat32Array()       ## seconds left of what they are doing
 var _next := PackedFloat32Array()    ## seconds until they want something again
@@ -79,6 +88,8 @@ var _space: PhysicsDirectSpaceState3D = null
 var _acts: Array = []                ## per body: habit name -> pose row
 var _view := Vector3.ZERO            ## where the camera looks, flat; ZERO unknown
 var _adi_v := Vector3.ZERO
+var _arriving := 10.0                ## seconds left to fill a street Adi has just been put in
+var _moved_on := 0                   ## how many were fetched from behind him this frame
 var _jumped := true                  ## focus has just moved a long way: fill in at once
 ## False while Adi rides: nobody bumps into someone in a car.
 var adi_on_foot := true
@@ -88,192 +99,122 @@ signal startled(pos: Vector3)        ## someone jumped out of a vehicle's way (a
 signal bumped(pos: Vector3)          ## a vehicle clipped someone (audio hook)
 
 
-## Body types in the background crowd, one MultiMesh each (instance i goes
-## to body i % size): a street needs heavy, thin, old and young people.
-const BODIES := [
-	["male", {}], ["female", {}], ["male_thin", {}], ["male_heavy", {"face": "face_mo"}],
-	["female_heavy", {}], ["male_old", {"face": "face_mo"}], ["female_old", {}],
-]
+## Body types in the background crowd (walker i has body i % size): a street
+## needs heavy, thin, old and young people.
+const BODIES := ["male", "female", "male_thin", "male_heavy", "female_heavy", "male_old", "female_old"]
 
 ## Walkers this close to the focus get the fuller body on PC, everyone else
-## the ~600 triangle one. 150 full bodies alone would cost 780k triangles.
-const NEAR_M := 18.0
+## the lightest one. 150 full bodies alone would cost 600k triangles.
+const NEAR_M := 16.0
 const NEAR_HYST := 3.0
 
-var _mms: Array[MultiMesh] = []      ## near bodies, one per BODIES entry
+var _mms: Array[MultiMesh] = []      ## near bodies, one per look (body and outfit)
 var _far: Array[MultiMesh] = []      ## light bodies (empty when _mms is already light)
+var _first := PackedInt32Array()     ## per body: the number of its first look
 var _xfs: Array[Transform3D] = []    ## where each walker is
 var _near := PackedByteArray()
 var _tone := PackedColorArray()
 var _custom := PackedColorArray()
 var _styles: Array = []               ## per body: [style names, metres or seconds per loop, run row, bone heads, hurry m/s]
 static var _pose_tex := {}           ## body -> [ImageTexture, rows]
+static var _prop_parts := {}         ## body -> arrays of everything it may carry
 var _owner := {}                     ## MultiMesh -> which walker each slot shows
+var _nodes := {}                     ## MultiMesh -> the node that draws it
 
 
-## A crowd body: the modelled people at crowd detail (~600 triangles) when
-## present, else the lofted body, plus every garment its outfits may wear. The
-## vertex shader poses it from a texture (CUSTOM1 bones, CUSTOM2 weights),
-## colours the clothes and hides what this walker does not wear or carry.
-static func build_mesh(body := "male", opts := {}, light := false) -> ArrayMesh:
-	var skin := Color(0.56, 0.42, 0.34)
-	var o := Humanoid.outfit(skin, Color(1, 0, 1), Color(0, 1, 1), opts)
-	o["body"] = body
-	o["detail"] = "crowd"
-	o["sleeves"] = "zones"
-	# stand-ins for the parts each outfit colours: slot -> tint
-	var marks := {1: Wardrobe.Tint.TOP, 2: Wardrobe.Tint.BOTTOM, 11: Wardrobe.Tint.FOREARM, 12: Wardrobe.Tint.SLEEVE, 13: Wardrobe.Tint.SHIN}
-	while o["cols"].size() < 11:
-		o["cols"].append(skin)
-	o["cols"].append_array([Color(1, 1, 0), Color(1, 0.5, 0), Color(0, 1, 0.5)])
-	if body.ends_with("_old"):
-		o["cols"][3] = Color(0.62, 0.61, 0.58)
-	# PC tier: walkers get the realistic skin and scalp hair too
-	o["crowd_masks"] = PeopleMesh.tier() == "pc" and not light
-	var modelled := PeopleMesh.available()
-	var src: Array
-	var heads: Array[Vector3] = Humanoid.rest_heads(body)
-	if modelled:
-		src = PeopleMesh.build(body, o).surface_get_arrays(0)
-	else:
-		var st := SurfaceTool.new()
-		st.set_skin_weight_count(SurfaceTool.SKIN_4_WEIGHTS)
-		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		Humanoid._build_body(BodyBuilder.new(st, o["cols"]), o)
-		st.index()
-		src = st.commit_to_arrays()
-	var verts: PackedVector3Array = src[Mesh.ARRAY_VERTEX]
-	var bones: PackedInt32Array = src[Mesh.ARRAY_BONES]
-	var weights: PackedFloat32Array = src[Mesh.ARRAY_WEIGHTS]
-	var colors: PackedColorArray = src[Mesh.ARRAY_COLOR]
-	var uvs := PackedVector2Array()      ## x = carried thing, y = outfits that wear it (0 = all)
-	var uv2s := PackedVector2Array()     ## x = Wardrobe.Tint
-	uvs.resize(verts.size())
-	uv2s.resize(verts.size())
-	for i in verts.size():
-		var c := colors[i]
-		var tint := 0
-		for slot: int in marks:
-			var m: Color = o["cols"][slot]
-			if absf(c.r - m.r) + absf(c.g - m.g) + absf(c.b - m.b) < 0.05:
-				tint = marks[slot]
-		uv2s[i] = Vector2(tint, 0.0)
-		c.a = 1.0
-		colors[i] = c if tint == 0 else Color.WHITE
-	var arr := []
-	arr.resize(Mesh.ARRAY_MAX)
-	arr[Mesh.ARRAY_VERTEX] = verts
-	arr[Mesh.ARRAY_NORMAL] = src[Mesh.ARRAY_NORMAL]
-	arr[Mesh.ARRAY_COLOR] = colors
-	arr[Mesh.ARRAY_TEX_UV] = uvs
-	arr[Mesh.ARRAY_TEX_UV2] = uv2s
-	arr[Mesh.ARRAY_INDEX] = src[Mesh.ARRAY_INDEX]
-	arr[Mesh.ARRAY_CUSTOM1] = PackedByteArray()
-	arr[Mesh.ARRAY_CUSTOM2] = PackedByteArray()
-	for i in verts.size():
-		_bind(arr, bones.slice(i * 4, i * 4 + 4), weights.slice(i * 4, i * 4 + 4))
-	var flags := (Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT) | (Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM2_SHIFT)
-	if src.size() > Mesh.ARRAY_CUSTOM0 and src[Mesh.ARRAY_CUSTOM0] != null:
-		arr[Mesh.ARRAY_CUSTOM0] = src[Mesh.ARRAY_CUSTOM0]
-		flags |= Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
-	if modelled:
-		_append_clothes(arr, body, o, light)
-	_append_props(arr, body, o, heads)
+## The crowd's copy of a look (PeopleLooks "_mid" or "_far") with the things
+## this body may carry. The vertex shader poses it from a texture (CUSTOM1
+## bones, CUSTOM2 weights), dyes it and hides what this walker does not carry.
+static func build_mesh(body: String, id: String, light := false) -> ArrayMesh:
+	var arr := PeopleLooks.mesh("%s.%s" % [body, id], "_far" if light else "_mid").surface_get_arrays(0)
+	var n: int = arr[Mesh.ARRAY_VERTEX].size()
+	arr[Mesh.ARRAY_TANGENT] = null
+	var ids := PackedVector2Array()       ## x = carried thing
+	ids.resize(n)
+	arr[Mesh.ARRAY_TEX_UV2] = ids
+	var held := _props_of(body)
+	for k in held.size():
+		if held[k] == null or k == Mesh.ARRAY_INDEX:
+			continue
+		arr[k].append_array(held[k])
+	for i: int in held[Mesh.ARRAY_INDEX]:
+		arr[Mesh.ARRAY_INDEX].append(n + i)
+	var flags := 0
+	for shift in [Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT, Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT, Mesh.ARRAY_FORMAT_CUSTOM2_SHIFT]:
+		flags |= Mesh.ARRAY_CUSTOM_RGBA8_UNORM << shift
 	var m := ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, flags)
+	m.surface_set_material(0, _material(body, id))
+	return m
+
+
+static func _material(body: String, id: String) -> ShaderMaterial:
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://src/actors/crowd.gdshader")
-	mat.set_shader_parameter("tops", Wardrobe.shades(body, "top"))
-	mat.set_shader_parameter("bottoms", Wardrobe.shades(body, "bottom"))
-	mat.set_shader_parameter("accents", Wardrobe.shades(body, "accent"))
-	mat.set_shader_parameter("arms", Wardrobe.modes(body, "arms"))
-	mat.set_shader_parameter("bare_legs", Wardrobe.modes(body, "bare_legs"))
-	mat.set_shader_parameter("skin", Vector3(skin.r, skin.g, skin.b))
-	mat.set_shader_parameter("skin_masks", load("res://art/people/skin_masks.png"))
+	WorldMaterials.paint(mat)
+	var o := Wardrobe.find(body, id)
+	for slot: String in ["skin", "top", "bottom", "hair", "shoes", "accent"]:
+		var cols := Wardrobe.colours(body, o, slot)
+		var out := PackedVector3Array()
+		for k in Wardrobe.SHADES:
+			var c: Color = cols[k % cols.size()]
+			out.append(Vector3(c.r, c.g, c.b))
+		mat.set_shader_parameter(slot + "_dyes", out)
 	var pt := _pose_texture(body)
 	mat.set_shader_parameter("poses", pt[0])
 	mat.set_shader_parameter("pose_rows", float(pt[1]))
 	mat.set_shader_parameter("pose_keys", float(Gait.KEYS))
-	m.surface_set_material(0, mat)
-	return m
+	return mat
 
 
-## One vertex's bones and weights as bytes; rounded weights still add up to one.
-static func _bind(arr: Array, bones: PackedInt32Array, weights: PackedFloat32Array) -> void:
-	var b := PackedByteArray([0, 0, 0, 0])
-	var w := PackedByteArray([0, 0, 0, 0])
-	var left := 255
-	for k in range(3, -1, -1):
-		if k < bones.size():
-			b[k] = bones[k]
-			w[k] = left if k == 0 else mini(roundi(weights[k] * 255.0), left)
-			left -= w[k]
-	arr[Mesh.ARRAY_CUSTOM1].append_array(b)
-	arr[Mesh.ARRAY_CUSTOM2].append_array(w)
-
-
-## Skirts, drapes, caps and bags, each marked with the outfits that wear it.
-static func _append_clothes(arr: Array, body: String, o: Dictionary, light: bool) -> void:
-	var level := PeopleMesh.level_for("crowd", o)
+## The things this body's walkers may carry, as arrays to add to a look; the
+## shader hides the ones a walker does not have.
+static func _props_of(body: String) -> Array:
+	if _prop_parts.has(body):
+		return _prop_parts[body]
 	var heads := Humanoid.rest_heads(body)
-	for g: String in Wardrobe.SKIRTS:
-		if Wardrobe.mask(body, g) > 0:
-			var st := _surface()
-			var oo := o.duplicate()
-			oo["skirt_slot"] = 0
-			PeopleMesh._emit_skirt(st, PeopleMesh.data(body, level).parts.skirt, {"o": oo, "cols": [Color.WHITE]}, Wardrobe.SKIRTS[g][0])
-			_append(arr, st, Vector2(0, Wardrobe.mask(body, g)), Wardrobe.SKIRTS[g][1])
-	for g: String in Wardrobe.DRAPES:
-		if Wardrobe.mask(body, g) > 0:
-			var at := Vector2(0, Wardrobe.mask(body, g))
-			if light and g in ["lanyard", "tie"]:
-				continue
-			for v: Array in Wardrobe.drape(body, level, g, Wardrobe.splits(g, level)):
-				_vertex(arr, v[0], v[1], Color.WHITE, at, Wardrobe.DRAPES[g][0])
-				_bind(arr, PackedInt32Array(v[2].keys()), PackedFloat32Array(v[2].values()))
-				arr[Mesh.ARRAY_INDEX].append(arr[Mesh.ARRAY_VERTEX].size() - 1)
-	for g: String in Wardrobe.SOLIDS:
-		if Wardrobe.mask(body, g) > 0 and not (light and g == "braid"):
-			var st := _surface()
-			var mark := Color(1, 0, 1)
-			Wardrobe.solid(BodyBuilder.new(st, [mark, Color(0.9, 0.9, 0.86), mark, o["cols"][3], mark, mark]), g, heads)
-			_append(arr, st, Vector2(0, Wardrobe.mask(body, g)), Wardrobe.Tint.ACCENT, mark)
-
-
-static func _surface() -> SurfaceTool:
-	var st := SurfaceTool.new()
-	st.set_skin_weight_count(SurfaceTool.SKIN_4_WEIGHTS)
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	st.set_custom_format(0, SurfaceTool.CUSTOM_RGBA_FLOAT)
-	st.set_custom(0, Color(0, 0, 0, 0))
-	return st
-
-
-static func _vertex(arr: Array, p: Vector3, n: Vector3, c: Color, uv: Vector2, tint: int) -> void:
-	arr[Mesh.ARRAY_VERTEX].append(p)
-	arr[Mesh.ARRAY_NORMAL].append(n)
-	arr[Mesh.ARRAY_COLOR].append(c)
-	arr[Mesh.ARRAY_TEX_UV].append(uv)
-	arr[Mesh.ARRAY_TEX_UV2].append(Vector2(tint, 0))
-	if arr[Mesh.ARRAY_CUSTOM0] != null:
-		arr[Mesh.ARRAY_CUSTOM0].append_array(PackedFloat32Array([0, 0, 0, 0]))
-
-
-## Adds a built surface; where it has colour `mark` (or everywhere, when that
-## is white) the outfit's `tint` shows instead.
-static func _append(arr: Array, st: SurfaceTool, uv: Vector2, tint: int, mark := Color.WHITE) -> void:
-	st.index()
-	var pa := st.commit_to_arrays()
-	var base: int = arr[Mesh.ARRAY_VERTEX].size()
-	for i: int in pa[Mesh.ARRAY_VERTEX].size():
-		var c: Color = pa[Mesh.ARRAY_COLOR][i]
-		c.a = 1.0
-		var shade := maxf(c.r, c.b)          # solids come with a little baked shading
-		var tinted := shade > 0.2 and absf(c.r - mark.r * shade) + absf(c.g - mark.g * shade) + absf(c.b - mark.b * shade) < 0.05
-		_vertex(arr, pa[Mesh.ARRAY_VERTEX][i], pa[Mesh.ARRAY_NORMAL][i], Color(shade, shade, shade) if tinted else c, uv, tint if tinted else 0)
-		_bind(arr, pa[Mesh.ARRAY_BONES].slice(i * 4, i * 4 + 4), pa[Mesh.ARRAY_WEIGHTS].slice(i * 4, i * 4 + 4))
-	for idx: int in pa[Mesh.ARRAY_INDEX]:
-		arr[Mesh.ARRAY_INDEX].append(base + idx)
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = PackedVector3Array()
+	arr[Mesh.ARRAY_NORMAL] = PackedVector3Array()
+	arr[Mesh.ARRAY_COLOR] = PackedColorArray()
+	arr[Mesh.ARRAY_TEX_UV] = PackedVector2Array()
+	arr[Mesh.ARRAY_TEX_UV2] = PackedVector2Array()
+	arr[Mesh.ARRAY_INDEX] = PackedInt32Array()
+	for k in [Mesh.ARRAY_CUSTOM0, Mesh.ARRAY_CUSTOM1, Mesh.ARRAY_CUSTOM2]:
+		arr[k] = PackedByteArray()
+	var done := []
+	for w in styles_of(body):
+		var prop: String = Gait.idle(w).prop if Gait.IDLES.has(w) else Gait.style(w).prop
+		if prop == "" or done.has(prop):
+			continue
+		done.append(prop)
+		var st := SurfaceTool.new()
+		st.set_skin_weight_count(SurfaceTool.SKIN_4_WEIGHTS)
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var mark := Color(1, 0, 1)            # shopping bags come in every colour
+		Gait.add_prop(BodyBuilder.new(st, Humanoid.prop_colours(prop, mark)), prop, heads)
+		st.index()
+		var pa := st.commit_to_arrays()
+		var base: int = arr[Mesh.ARRAY_VERTEX].size()
+		arr[Mesh.ARRAY_VERTEX].append_array(pa[Mesh.ARRAY_VERTEX])
+		arr[Mesh.ARRAY_NORMAL].append_array(pa[Mesh.ARRAY_NORMAL])
+		for i: int in pa[Mesh.ARRAY_VERTEX].size():
+			var c: Color = pa[Mesh.ARRAY_COLOR][i]
+			var dyed := c.r > 0.2 and c.g < 0.05
+			var p: Vector3 = pa[Mesh.ARRAY_VERTEX][i]
+			c = Color(c.r, c.r, c.r) if dyed else c
+			arr[Mesh.ARRAY_COLOR].append(Color(c.r * 0.7, c.g * 0.7, c.b * 0.7))      # stored at the painters' GAIN
+			arr[Mesh.ARRAY_TEX_UV].append(Vector2(p.x + p.z, p.y))
+			arr[Mesh.ARRAY_TEX_UV2].append(Vector2(Gait.PROPS.find(prop), 0))
+			arr[Mesh.ARRAY_CUSTOM0].append_array([roundi(255.0 * 6.0 / 8.0) if dyed else 0, roundi(255.0 * 5.0 / 16.0), 0, 0])
+			for k in 4:
+				arr[Mesh.ARRAY_CUSTOM1].append(pa[Mesh.ARRAY_BONES][i * 4 + k])
+				arr[Mesh.ARRAY_CUSTOM2].append(roundi(pa[Mesh.ARRAY_WEIGHTS][i * 4 + k] * 255.0))
+		for idx: int in pa[Mesh.ARRAY_INDEX]:
+			arr[Mesh.ARRAY_INDEX].append(base + idx)
+	_prop_parts[body] = arr
+	return arr
 
 
 ## Everything a body may do in the crowd, in pose-texture order: its walks,
@@ -317,26 +258,6 @@ static func _pose_texture(body: String) -> Array:
 	return _pose_tex[body]
 
 
-## The things this body's walkers may carry, all in the one mesh; the shader
-## hides the ones a walker does not have.
-static func _append_props(arr: Array, body: String, o: Dictionary, heads: Array[Vector3]) -> void:
-	var done := []
-	for w in styles_of(body):
-		var prop: String = Gait.idle(w).prop if Gait.IDLES.has(w) else Gait.style(w).prop
-		if prop == "" or done.has(prop):
-			continue
-		done.append(prop)
-		var cols: Array = (o["cols"] as Array).slice(0, 6)
-		cols[1] = Color(0.66, 0.58, 0.42)    # the load in the basket, straw, sacking
-		cols[4] = Color(0.72, 0.73, 0.74)    # steel
-		cols[5] = Color(0.50, 0.38, 0.26)    # basket and crate
-		var st := _surface()
-		if prop == "bag":
-			cols[5] = Color(1, 0, 1)         # shopping bags come in every colour
-		Gait.add_prop(BodyBuilder.new(st, cols), prop, heads)
-		_append(arr, st, Vector2(Gait.PROPS.find(prop), 0), Wardrobe.Tint.ACCENT, Color(1, 0, 1))
-
-
 func _exit_tree() -> void:
 	for i in _goal.size():
 		_leave(i)
@@ -358,19 +279,26 @@ func _xf(i: int, xf: Transform3D) -> void:
 	_xfs[i] = xf
 
 
-## Hand every walker to the near or the far MultiMesh of its body. Slots are
+## The number of walker i's look among the MultiMeshes.
+func _look(i: int) -> int:
+	return _first[i % BODIES.size()] + _outfit[i]
+
+
+## Hand every walker to the near or the far MultiMesh of their look. Slots are
 ## packed, so walkers in the other set cost nothing.
 func _flush() -> void:
-	var kinds := _mms.size()
+	var looks := _mms.size()
 	var used := PackedInt32Array()
-	used.resize(kinds * 2)
+	used.resize(looks * 2)
 	for i in count:
-		var k := i % kinds
+		var k := _look(i)
 		var set_i := 0
 		if not _far.is_empty():
 			var lim := NEAR_M + (NEAR_HYST if _near[i] == 1 else 0.0)
 			_near[i] = 1 if _xfs[i].origin.distance_squared_to(focus) < lim * lim else 0
 			set_i = 1 - _near[i]
+		if _xfs[i].origin.y < -20.0:
+			continue                          # nobody there just now
 		var mm := _far[k] if set_i == 1 else _mms[k]
 		var slot := used[k * 2 + set_i]
 		used[k * 2 + set_i] = slot + 1
@@ -386,21 +314,31 @@ func _flush() -> void:
 		_custom[i].g = _from[i] + 32 * _to[i]
 		_custom[i].a = _blend[i]
 		mm.set_instance_custom_data(slot, _custom[i])
-	for k in kinds:
-		_mms[k].visible_instance_count = used[k * 2]
+	for k in looks:
+		_show(_mms[k], used[k * 2])
 		if not _far.is_empty():
-			_far[k].visible_instance_count = used[k * 2 + 1]
+			_show(_far[k], used[k * 2 + 1])
 
 
-func _new_mm(k: int, n: int, light: bool) -> MultiMesh:
+## An empty MultiMesh is hidden, or it would still cost a draw call.
+func _show(mm: MultiMesh, n: int) -> void:
+	if mm.visible_instance_count != n:
+		mm.visible_instance_count = n
+	var mi: GeometryInstance3D = _nodes[mm]
+	if mi != self and mi.visible != (n > 0):
+		mi.visible = n > 0
+
+
+func _new_mm(body: String, id: String, n: int, light: bool) -> MultiMesh:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true
 	# the instance colour multiplies the vertex colour; left unset it is
 	# black on the Compatibility renderer (the "black walkers" bug)
 	mm.use_colors = true
-	mm.mesh = build_mesh(BODIES[k][0], BODIES[k][1], light)
+	mm.mesh = build_mesh(body, id, light)
 	mm.instance_count = n
+	mm.visible_instance_count = 0
 	var own := PackedInt32Array()
 	own.resize(n)
 	own.fill(-1)
@@ -416,6 +354,7 @@ func _add_child_mm(mm: MultiMesh, label: String) -> void:
 	mi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	mi.custom_aabb = AABB(Vector3(-100, -60, -100), Vector3(8000, 120, 10000))
 	add_child(mi)
+	_nodes[mm] = mi
 
 
 func setup(n: int, seed_value: int, start_focus: Vector3, on_map := false, open_month := 12) -> void:
@@ -437,20 +376,25 @@ func setup(n: int, seed_value: int, start_focus: Vector3, on_map := false, open_
 	_near.fill(0)
 	_tone.resize(n)
 	_custom.resize(n)
-	var kinds := BODIES.size() if PeopleMesh.available() else 1
-	var two_levels := PeopleMesh.available() and PeopleMesh.tier() == "pc"
+	_nodes.clear()
+	_first.clear()
+	var kinds := BODIES.size()
+	var two_levels := PeopleLooks.tier() == "pc"
 	for k in kinds:
 		var size := (n - k + kinds - 1) / kinds
-		var mm := _new_mm(k, size, false)
-		_mms.append(mm)
-		if k == 0:
-			multimesh = mm
-		else:
-			_add_child_mm(mm, "Crowd_%s" % BODIES[k][0])
-		if two_levels:
-			var fm := _new_mm(k, size, true)
-			_far.append(fm)
-			_add_child_mm(fm, "Crowd_%s_far" % BODIES[k][0])
+		_first.append(_mms.size())
+		for o: Dictionary in Wardrobe.of(BODIES[k]):
+			var mm := _new_mm(BODIES[k], o.id, size, not two_levels)
+			_mms.append(mm)
+			if multimesh == null or _nodes.is_empty():
+				multimesh = mm
+				_nodes[mm] = self
+			else:
+				_add_child_mm(mm, "Crowd_%s_%s" % [BODIES[k], o.id])
+			if two_levels:
+				var fm := _new_mm(BODIES[k], o.id, size, true)
+				_far.append(fm)
+				_add_child_mm(fm, "Crowd_%s_%s_far" % [BODIES[k], o.id])
 	_lot.resize(n)
 	_e.resize(n)
 	_s.resize(n)
@@ -471,8 +415,8 @@ func setup(n: int, seed_value: int, start_focus: Vector3, on_map := false, open_
 	_styles.clear()
 	_acts.clear()
 	for k in kinds:
-		var names := styles_of(BODIES[k][0])
-		var heads := Humanoid.rest_heads(BODIES[k][0])
+		var names := styles_of(BODIES[k])
+		var heads := Humanoid.rest_heads(BODIES[k])
 		var per := PackedFloat32Array()
 		var props := PackedInt32Array()
 		var rows := {}
@@ -480,21 +424,22 @@ func setup(n: int, seed_value: int, start_focus: Vector3, on_map := false, open_
 			rows[nm] = per.size()
 			props.append(Gait.PROPS.find(Gait.idle(nm).prop if Gait.IDLES.has(nm) else Gait.style(nm).prop))
 			per.append(Gait.idle(nm).period if Gait.IDLES.has(nm) else Gait.stride(nm, heads))
-		_styles.append([names, per, Gait.WALKS_FOR[BODIES[k][0]].size(), heads,
-			minf(HURRY, Gait.pace(Gait.run_for(BODIES[k][0]), heads)), props])
+		_styles.append([names, per, Gait.WALKS_FOR[BODIES[k]].size(), heads,
+			minf(HURRY, Gait.pace(Gait.run_for(BODIES[k]), heads)), props])
 		_acts.append(rows)
 	for i in n:
+		var along := i > 0 and _lead[i - 1] < 0 and _still[i - 1] == 0 and _rng.randf() < PAIRS
+		_still[i] = int(not along and _rng.randf() < (STANDING if use_map else STANDING_GRID))
 		_cast(i)
 		_place(i, true)
 		var tone := _rng.randf_range(0.82, 1.08)   # a little light and shade per person
 		_tone[i] = Color(tone, tone * 0.98, tone * 0.96, 1.0)
 		_carry(i, _walk[i])
-		if _rng.randf() < STANDING:
-			_still[i] = 1
+		if _still[i] == 1:
 			_next[i] = 0.0
 			if not use_map:
 				_speed[i] = 0.0
-		elif i > 0 and _lead[i - 1] < 0 and _still[i - 1] == 0 and _rng.randf() < PAIRS:
+		elif along:
 			_lead[i] = i - 1
 			_mate[i - 1] = i
 			_fresh[i] = 1
@@ -520,7 +465,7 @@ func _dress(i: int, walk: int) -> void:
 ## Somebody new for this street: clothes, walk and load that belong in the
 ## area at this hour.
 func _recast(i: int, area: String) -> void:
-	var body: String = BODIES[i % _styles.size()][0]
+	var body: String = BODIES[i % _styles.size()]
 	var list := Wardrobe.of(body)
 	var k := Wardrobe.pick(body, area, hour, _rng)
 	for attempt in 3:                 # nobody jogs on the spot, or beside a friend with shopping
@@ -530,7 +475,7 @@ func _recast(i: int, area: String) -> void:
 	var o: Dictionary = list[k]
 	_outfit[i] = k
 	_size[i] = _rng.randf_range(0.93, 1.07) * float(o.get("size", 1.0))
-	_custom[i].b = k + 8 * _rng.randi_range(0, 7) + 64 * _rng.randi_range(0, 7)
+	_custom[i].b = _rng.randi_range(0, 7) + 8 * _rng.randi_range(0, 7) + 64 * _rng.randi_range(0, 7)
 	_dirty[i] = 1
 	var walk: int = _styles[i % _styles.size()][0].find(Wardrobe.pick_walk(o, _rng))
 	if _still[i] == 1 and _styles[i % _styles.size()][0][walk] == "jog":
@@ -588,6 +533,9 @@ func _place_map(i: int, anywhere: bool) -> void:
 	if fposmod(i * 0.618034, 1.0) > Wardrobe.busy(map.area_id(focus.x, focus.z), hour):
 		_t[i] = _rng.randf_range(2.0, 6.0)
 		return
+	if _still[i] == 1:
+		_place_standing(i, anywhere)
+		return
 	for attempt in 1 if anywhere else 8:
 		var pick := Footways.pick_near(focus, MAP_R, _rng, month)
 		if pick.is_empty():
@@ -619,6 +567,60 @@ func _place_map(i: int, anywhere: bool) -> void:
 			_t[i] = _rng.randf_range(0.0, 5.0)
 		return
 	_t[i] = _rng.randf_range(0.3, 1.2)       # all in plain view: try again shortly
+
+
+## Put someone who just stands about at a free stall, shop front, wall or knot
+## of people, already there; out of Adi's sight as in _place_map.
+func _place_standing(i: int, anywhere: bool) -> void:
+	var fits := func(p: Vector3) -> bool:
+		var d := p - focus
+		var m := Vector2(d.x, d.z).length()
+		if anywhere:
+			return m > 1.5
+		return m > UNSEEN_M or (m > 35.0 and _view != Vector3.ZERO and d.dot(_view) < 0.3 * m)
+	var got := Footways.stand_near(focus, MAP_R, _rng, month, fits, 3 if anywhere else 6)
+	if got.is_empty():
+		_t[i] = 0.1 if anywhere else _rng.randf_range(0.8, 2.5)
+		return
+	var sp: Footways.Spot = got[2]
+	_e[i] = got[0]
+	_ws[i] = got[1]
+	_s[i] = sp.s
+	_recast(i, MapData.get_map().area_id(sp.pos.x, sp.pos.z))
+	_speed[i] = _new_speed(i)
+	_side[i] = _rng.randf_range(0.1, 0.9)
+	_keep_left(i)
+	_goal[i] = sp
+	sp.users += 1
+	_dodge[i] = Vector3.ZERO
+	_shove[i] = Vector3.ZERO
+	_panic[i] = 0.0
+	_gy[i] = -10.0
+	_arrive(i)
+	# standing already, not walking on the spot for a moment
+	_from[i] = _act[i] if _act[i] >= 0 else _stand[i]
+	_to[i] = _from[i]
+	_blend[i] = 1.0
+	_carry(i, _to[i])
+
+
+## `p` moved out of any vehicle it is inside, by the nearest way out.
+static func out_of(p: Vector3, solids: Array, r := BODY_R) -> Vector3:
+	for s: Dictionary in solids:
+		var rel: Vector3 = p - s.pos
+		if absf(rel.y) > 2.0:
+			continue
+		var x := rel.dot(s.side)
+		var z := rel.dot(s.ahead)
+		var hx: float = s.half.x + r
+		var hz: float = s.half.y + r
+		if absf(x) >= hx or absf(z) >= hz:
+			continue
+		if hx - absf(x) <= hz - absf(z):
+			p += s.side * ((hx if x >= 0.0 else -hx) - x)
+		else:
+			p += s.ahead * ((hz if z >= 0.0 else -hz) - z)
+	return p
 
 
 ## Sidestep and hurry when a moving vehicle is coming at this walker.
@@ -671,7 +673,15 @@ func _react(i: int, p: Vector3, delta: float) -> Vector3:
 
 func _update_map(delta: float) -> void:
 	_startle_t = maxf(0.0, _startle_t - delta)
-	Footways.prepare(focus, 80 if _jumped else Footways.ROWS_PER_FRAME)
+	# just put somewhere new: people fill the street as it loads
+	if _jumped:
+		_arriving = 10.0
+	var fill := _arriving > 0.0
+	Footways.prepare(focus, 80 if _jumped else 20 if fill else Footways.ROWS_PER_FRAME, 2500 if fill else Footways.PREPARE_USEC)
+	_arriving = _arriving - delta if Footways.reading(focus) else minf(_arriving - delta, 0.5)
+	_moved_on = 0
+	# but nobody chooses where to stand before they have seen the street
+	var settle := fill and (_arriving <= 0.5 or _arriving < 6.0)
 	_space = get_world_3d().direct_space_state if is_inside_tree() else null
 	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
 	if cam:
@@ -685,8 +695,11 @@ func _update_map(delta: float) -> void:
 			continue
 		if _e[i] < 0:
 			_t[i] -= delta
+			if fill and _still[i] == 1 and not settle:
+				_hide(i)
+				continue
 			if _t[i] <= 0.0 or _jumped:
-				_place_map(i, _jumped)
+				_place_map(i, settle if _still[i] == 1 else _jumped)
 			if _e[i] < 0:
 				_hide(i)
 				continue
@@ -696,6 +709,20 @@ func _update_map(delta: float) -> void:
 		_calm[i] = maxf(0.0, _calm[i] - dt)
 		_react_t[i] = maxf(0.0, _react_t[i] - dt)
 		var spot: Footways.Spot = _goal[i]
+		if _settled(i):
+			if _left_behind(i):
+				_place_map(i, _jumped)
+			else:
+				_stand_on(i, dt)
+			continue
+		if _still[i] == 1 and _job[i] == Job.DO and spot.looked < LOOK_TICKS:
+			spot.looked += 1
+			if spot.looked % 15 == 5 and _in_the_way(spot.pos):
+				_leave(i)
+				spot.kind = ""               # nobody else is sent here
+				_place_map(i, spot.looked < 30 and fill)
+				_hide(i)
+				continue
 		if _job[i] >= Job.DO:
 			_t[i] -= dt
 			if _t[i] <= 0.0 or (_panic[i] > 0.0 and _job[i] == Job.DO):
@@ -713,10 +740,8 @@ func _update_map(delta: float) -> void:
 		if _job[i] == Job.DO:
 			p = spot.pos
 			fwd = Vector3(-sin(spot.yaw), 0, -cos(spot.yaw))
-			if _act[i] >= 0 and _act[i] == _acts[i % _acts.size()]["do_sweep"]:
-				p -= fwd * 1.1               # out on the footpath, back to the shop
-				p += Vector3(-fwd.z, 0, fwd.x) * 0.5 * sin(_t[i] * 0.25)
-				fwd = -fwd
+			if _still[i] == 1 and spot.kind == "window" and i % 3 > 0:
+				fwd = -fwd                   # back to the shop, watching the street
 		else:
 			go = _going(i, dt)
 			if _hop[i] > 0.0:
@@ -755,6 +780,57 @@ func _update_map(delta: float) -> void:
 		_step(i, p, fwd, go, dt)
 		if _mate[i] >= 0:
 			_follow(_mate[i], dt)
+
+
+## Standing at their place with nothing going on: most of the street.
+func _settled(i: int) -> bool:
+	if _job[i] != Job.DO or _still[i] == 0 or _fresh[i] == 1 or _panic[i] > 0.0 or _react_t[i] > 0.0 or _blend[i] < 1.0 \
+			or _vel[i] != Vector3.ZERO or _dodge[i] != Vector3.ZERO or (i + _tick) % 32 == 0:
+		return false
+	if _goal[i].looked < LOOK_TICKS or _pos[i].distance_squared_to(focus) < 9.0:
+		return false                  # the ground may still be loading, or Adi is close
+	if out_of(_pos[i], solids) != _pos[i]:
+		return false                  # a vehicle has been put down on them
+	for t: Dictionary in threats:
+		var reach := 3.0 + (t.vel as Vector3).length() * 0.9
+		if _pos[i].distance_squared_to(t.pos) < reach * reach:
+			return false
+	return true
+
+
+## Is there a counter, a pole or a wall where they would stand?
+func _in_the_way(p: Vector3) -> bool:
+	if _space == null:
+		return false
+	var q := PhysicsShapeQueryParameters3D.new()
+	var ball := SphereShape3D.new()
+	ball.radius = 0.2
+	q.shape = ball
+	q.transform.origin = p + Vector3(0, 0.8, 0)
+	q.collision_mask = 1
+	return not _space.intersect_shape(q, 1).is_empty()
+
+
+## Out of reach, or out of sight at Adi's back while he moves away from them.
+func _left_behind(i: int) -> bool:
+	var d := _pos[i] - focus
+	var m2 := d.length_squared()
+	if m2 > MAP_R * MAP_R * 1.2:
+		return true
+	if m2 < BEHIND_M * BEHIND_M or _moved_on >= 2 or _view == Vector3.ZERO:
+		return false
+	var m := sqrt(m2)
+	if d.dot(_view) > 0.0 or _adi_v.dot(d) > -0.7 * m:
+		return false
+	_moved_on += 1
+	return true
+
+
+## Only their habit moves on; body and ground are where they were.
+func _stand_on(i: int, dt: float) -> void:
+	_calm[i] = maxf(0.0, _calm[i] - dt)
+	_phase[i] = fposmod(_phase[i] + dt / float(_styles[i % _styles.size()][1][_to[i]]), 1.0)
+	_xf(i, Transform3D(Basis(Vector3.UP, _yaw[i]), _pos[i]))
 
 
 ## Height of the real ground under someone near enough to look at, felt for a
@@ -857,7 +933,7 @@ func _set_off(i: int, to: Vector3) -> void:
 ## Kinds of place this person might turn off for.
 func _wants(i: int) -> Array:
 	if _still[i] == 1:
-		return ["wall", "chai", "door", "sea"]
+		return Footways.DRAW.keys()
 	var roll := _rng.randf()
 	if roll < 0.42:
 		return ["door"]
@@ -892,14 +968,15 @@ func _arrive(i: int) -> void:
 	var secs := Vector2(8, 20)
 	match sp.kind:
 		"door":
-			if _still[i] == 1:
-				_act[i] = rows["do_sweep"]           # their own shop front
-				secs = Vector2(25, 60)
-			else:
-				_job[i] = Job.IN
-				secs = Vector2(8, 40)
+			_job[i] = Job.IN
+			secs = Vector2(8, 40)
 		"window", "stall":
-			_act[i] = rows["do_browse"]
+			if _still[i] == 0 or (sp.kind == "stall" and i % 3 == 0):
+				_act[i] = rows["do_browse"]
+		"knot":
+			var talks := sp.near.all(func(o: Footways.Spot) -> bool: return sp.pos.x + sp.pos.z >= o.pos.x + o.pos.z)
+			if _styles[i % _styles.size()][5][_stand[i]] <= 0:       # hands free
+				_act[i] = rows["idle_talk" if talks else "idle_listen"]
 		"chai":
 			_act[i] = rows["do_sip"]
 			secs = Vector2(18, 45)
@@ -910,7 +987,7 @@ func _arrive(i: int) -> void:
 			secs = Vector2(20, 70)
 		"sea":
 			secs = Vector2(20, 70)
-	_t[i] = _rng.randf_range(secs.x, secs.y) * (3.0 if _still[i] == 1 else 1.0)
+	_t[i] = _rng.randf_range(secs.x, secs.y) * (1.0 if _still[i] == 0 else 1e6)       # to stay
 
 
 ## Finished (or frightened off): back to the path, perhaps with shopping.
@@ -1096,7 +1173,7 @@ func _step(i: int, p: Vector3, fwd: Vector3, going: float, dt: float) -> void:
 		_pos[i] = p
 		_vel[i] = fwd * going
 		_yaw[i] = atan2(-fwd.x, -fwd.z)
-		if going < 0.1:
+		if going < 0.1 and _job[i] != Job.DO:
 			_yaw[i] += _rng.randf_range(-1.6, 1.6)
 	var here := _pos[i]
 	var to := p - here
@@ -1133,6 +1210,13 @@ func _step(i: int, p: Vector3, fwd: Vector3, going: float, dt: float) -> void:
 	if use_map and _job[i] == Job.WALK:
 		var clear := Footways.beside(_e[i], _ws[i], _s[i], _side[i], here)
 		here = here.move_toward(clear, 2.5 * dt)
+	var clear_of := out_of(here, solids)
+	if clear_of != here:
+		var n := (clear_of - here).normalized()
+		v -= n * minf(0.0, v.dot(n))       # stop walking into it
+		_vel[i] = v
+		sp = v.length()
+		here = clear_of
 	here.y = lerpf(here.y, p.y, minf(1.0, dt * 14.0))
 	_pos[i] = here
 	var yaw := _yaw[i]
@@ -1301,7 +1385,7 @@ func hit_test(from: Vector3, dir: Vector3, max_d: float) -> Dictionary:
 		if y < p.y or y > p.y + HIT_H or t > best_t:
 			continue
 		best_t = t
-		best = {"i": i, "t": t, "pos": from + dir * t, "xf": xf, "body": BODIES[i % _mms.size()][0] if _mms.size() > 0 else "male"}
+		best = {"i": i, "t": t, "pos": from + dir * t, "xf": xf, "body": body_of(i)}
 	return best
 
 
@@ -1359,14 +1443,23 @@ func near(pos: Vector3, radius: float) -> PackedInt32Array:
 	return out
 
 
-## The ready-made person (Humanoid variant) who looks most like walker i.
-func variant_of(i: int) -> int:
+## Walker i as a Humanoid outfit: same look, same colours, same load.
+func outfit_of(i: int) -> Dictionary:
 	var body := body_of(i)
-	return Wardrobe.cast_of(body, Wardrobe.of(body)[_outfit[i]].id)
+	var w: Dictionary = Wardrobe.of(body)[_outfit[i]]
+	var o := Wardrobe.dressed(body, w.id, _rng)
+	var code := int(_custom[i].b)
+	var shade := [code % 8, (code >> 3) % 8, (code >> 6) % 8, code % 8, (code >> 6) % 8, (code >> 3) % 8]
+	var slots := ["skin", "top", "bottom", "hair", "shoes", "accent"]
+	for k in 6:
+		var cols := Wardrobe.colours(body, w, slots[k])
+		o["cols"][k] = cols[shade[k] % cols.size()]
+	o["prop"] = Gait.PROPS[roundi((1.0 - _tone[i].a) * 16.0)]
+	return o
 
 
 func body_of(i: int) -> String:
-	return BODIES[i % _mms.size()][0]
+	return BODIES[i % BODIES.size()]
 
 
 ## Walkers within `radius` of `pos` (witnesses).

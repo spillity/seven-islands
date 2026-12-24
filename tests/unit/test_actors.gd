@@ -32,7 +32,7 @@ func test_npc_manager_keeps_npcs_near_player():
 		assert_lt(n.global_position.distance_to(Vector3(680, 0, 500)), NpcManager.RADIUS + 15.0)
 
 
-func test_crowd_is_one_multimesh():
+func test_the_whole_crowd_is_drawn_once():
 	var c := Crowd.new()
 	add_child_autofree(c)
 	c.setup(150, 1, Vector3(500, 0, 500))
@@ -51,3 +51,16 @@ func test_crowd_is_one_multimesh():
 		shown += mm.visible_instance_count
 	assert_eq(shown, 150)
 	assert_lt(tris, 300000, "crowd triangle budget")
+
+
+func test_people_seen_from_afar_wear_the_light_body():
+	var h := Humanoid.create(3)
+	h.lighten_far()
+	var near: MeshInstance3D = h.skeleton.get_node("Body")
+	var far: MeshInstance3D = h.skeleton.get_node("BodyFar")
+	assert_eq(near.visibility_range_end, far.visibility_range_begin, "one takes over from the other")
+	assert_eq(far.skin, near.skin)
+	assert_lt(far.mesh.surface_get_array_index_len(0), near.mesh.surface_get_array_index_len(0) / 10)
+	var w: PackedFloat32Array = far.mesh.surface_get_arrays(0)[Mesh.ARRAY_WEIGHTS]
+	assert_almost_eq(w[0] + w[1] + w[2] + w[3], 1.0, 0.01, "weights add up")
+	h.free()

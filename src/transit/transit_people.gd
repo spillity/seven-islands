@@ -48,6 +48,7 @@ func _person() -> Person:
 		return null
 	var p := Person.new()
 	p.h = Humanoid.create(_rng.randi() % Humanoid.VARIANTS)
+	p.h.lighten_far()
 	p.h.name = "Commuter_%d" % people.size()
 	add_child(p.h)
 	p.h.visible = false
@@ -61,6 +62,13 @@ func _free(p: Person) -> void:
 	p.h.visible = false
 	p.h.set_state("loco")
 	p.sitting = false
+
+
+## Somebody knocked this one down: he waits here no more.
+func leave_for_good(h: Humanoid) -> void:
+	for p in people:
+		if p.h == h:
+			_free(p)
 
 
 func _count(site: String) -> int:

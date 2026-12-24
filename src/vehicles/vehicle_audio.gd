@@ -182,12 +182,12 @@ func _physics_process(delta: float) -> void:
 	_drive.pitch_scale = clampf(_rpm / float(_eng[2]), 0.45, 2.0)
 	_idle.volume_db = linear_to_db(maxf(0.02, 1.0 - eng_load * 0.9))
 	_drive.volume_db = linear_to_db(maxf(0.02, 0.25 + eng_load * 0.75)) + (0.0 if _vehicle.occupied else -6.0)
-	# skid: sideways slide while grounded
-	var slide := absf(_vehicle.linear_velocity.dot(_vehicle.global_transform.basis.x))
-	var skid := slide > 3.0 and _vehicle.is_grounded()
+	# skid: tyres past their grip, or a locked back wheel
+	var loud := _vehicle.tyres.skid
+	var skid := loud > (0.12 if _skid.playing else 0.3)
 	if skid and not _skid.playing:
 		_skid.play()
 	elif not skid and _skid.playing:
 		_skid.stop()
 	if skid:
-		_skid.volume_db = linear_to_db(clampf((slide - 3.0) / 4.0, 0.1, 1.0))
+		_skid.volume_db = linear_to_db(clampf(loud, 0.1, 1.0))

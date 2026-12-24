@@ -70,7 +70,7 @@ CAST = {
 FEMALE = {"Auntie", "Old Lady", "Banker", "Fruitwala"}
 ALIAS = {"Havaldar": "cop_m1", "Constable": "cop_m1", "Rikshawala": "driver_m1",
          "Taxiwala": "driver_m2", "Driver": "driver_m1", "Biker": "street_m3",
-         "Rider": "street_m1", "Uncle": "elder_m", "Old Lady": "auntie_f1",
+         "Rider": "street_m1", "Green Rider": "street_m1", "Uncle": "elder_m", "Old Lady": "auntie_f1",
          "Auntie": "auntie_f1", "Foreigner Aunty": "foreign_f", "Watchman": "elder_m",
          "Fruitwala": "street_f2", "Banker": "street_f1"}
 SKIP_SPEAKERS = {"Hips", "June", "DHA", "DHA!"}

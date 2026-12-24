@@ -26,8 +26,10 @@ const DOGS := [Color(0.72, 0.55, 0.36), Color(0.55, 0.38, 0.24), Color(0.22, 0.2
 const FRUIT := [Color(0.95, 0.62, 0.12), Color(0.90, 0.80, 0.20), Color(0.32, 0.62, 0.22), Color(0.78, 0.16, 0.14), Color(0.95, 0.85, 0.35)]
 
 ## What stands out in front of an open shop, by trade (tiles in the atlas).
-const GOODS := {"vegetables": "goods_fruit", "flowers": "goods_fruit", "cafe": "goods_tins", "general": "goods_tins", "sweets": "goods_sacks",
-	"snacks": "goods_sacks", "cloth": "goods_cloth", "tailor": "goods_cloth", "bags": "goods_cloth", "utensils": "goods_steel", "hardware": "goods_steel"}
+## What each trade lays out on the footpath. A trade not listed here (and not
+## "garage" or "vegetables") puts nothing out.
+const GOODS := {"vegetables": "goods_fruit", "juice": "goods_fruit", "flowers": "goods_flowers", "general": "goods_sacks",
+	"sweets": "goods_sweets", "cloth": "goods_cloth", "bags": "goods_bags", "utensils": "goods_steel", "hardware": "goods_steel"}
 const BALCONY_KINDS := ["lean_m", "lean_f", "lean_old", "chai_vest", "chai_heavy", "water_aunty", "water_old",
 	"laundry_f", "phone_m", "phone_f", "kid_wave", "kid_wave_f", "cross_f", "lean_f"]
 const GALLERY_KINDS := ["lean_m", "lean_f", "lean_old", "talk_m", "talk_f", "cross_old", "back_old", "kid_wave",
@@ -315,16 +317,11 @@ static func dress_building(bd: BlockGenerator.Building, spots: Array, seed_v: in
 				var x: float = sp.x
 				# shop fronts open on to the raised footpath, or the road near junctions
 				var gy := _street_y(map, bd.xf * Vector3(x, 0, 0.5) + o)
-				if sp.open and String(sp.get("t", "")) in GOODS:
-					_display(lm, Vector3(x, gy, float(sp.get("z", 0.0)) + 0.12), sp.w, GOODS[sp.t], rng)
-				elif sp.open and rng.randf() < 0.35:
-					var stock := rng.randi() % 3
-					for k in rng.randi_range(1, 3):
-						var px := x + rng.randf_range(-0.9, 0.9)
-						match stock:
-							0: _sack(lm, Vector3(px, gy, 0.35), rng)
-							1: _crate(lm, Vector3(px, gy, 0.35), rng, true)
-							_: lm.box(Vector3(px, gy + 0.25, 0.3), Vector3(0.5, 0.5, 0.4), Color(0.75, 0.62, 0.45))
+				var trade := String(sp.get("t", ""))
+				if sp.open and trade in GOODS:
+					_display(lm, Vector3(x, gy, float(sp.get("z", 0.0)) + 0.12), sp.w, GOODS[trade], rng)
+				elif sp.open and trade == "garage":
+					_tyres(lm, Vector3(x + rng.randf_range(-0.7, 0.7), gy, float(sp.get("z", 0.0)) + 0.45), rng)
 				if sp.open and people < budget and rng.randf() < 0.18:
 					var kind: String = ["sit_m", "sit_old", "sit_phone"][rng.randi() % 3]
 					var sx := x + rng.randf_range(-0.6, 0.6)
@@ -448,6 +445,15 @@ static func _display(m: MeshBuilder, p: Vector3, bay: float, goods: String, rng:
 	m.face(down.call(b), down.call(c), c, b, dark)
 	m.face(down.call(d), down.call(a), a, d, dark)
 	m.tile()
+
+
+## A stack of old tyres outside a garage, and one leaning beside it.
+static func _tyres(m: MeshBuilder, p: Vector3, rng: RandomNumberGenerator) -> void:
+	var black := Color(0.09, 0.09, 0.10)
+	var n := rng.randi_range(2, 4)
+	for k in n:
+		_cyl(m, p + Vector3(0, k * 0.19, 0), 0.31, 0.16, black, 8)
+	_cyl(m, p + Vector3(0, n * 0.19, 0), 0.15, 0.01, Color(0.34, 0.33, 0.32), 8)
 
 
 static func _stool(m: MeshBuilder, p: Vector3) -> void:
@@ -1034,31 +1040,76 @@ static func _bin(m: MeshBuilder, p: Vector3, rng: RandomNumberGenerator) -> void
 
 
 ## Indie street dog: lying curled up most of the time, sometimes standing.
+## Rounded all over (lofted eight-sided shapes): it is seen close up.
 static func _dog(m: MeshBuilder, xf: Transform3D, rng: RandomNumberGenerator) -> void:
 	var l := MeshBuilder.new()
 	var c: Color = DOGS[rng.randi() % DOGS.size()] * rng.randf_range(0.9, 1.08)
-	var belly := c.lerp(Color(0.95, 0.9, 0.82), 0.4)
+	c.a = 1.0
+	var pale := c.lerp(Color(0.95, 0.9, 0.82), 0.45)
+	var dark := c * 0.7
+	dark.a = 1.0
 	if rng.randf() < 0.65:
-		l.box(Vector3(0, 0.13, 0), Vector3(0.32, 0.24, 0.72), c)
-		l.box(Vector3(0.02, 0.09, 0.0), Vector3(0.34, 0.12, 0.6), belly)
-		l.box(Vector3(0.06, 0.12, -0.44), Vector3(0.2, 0.18, 0.24), c)
-		l.box(Vector3(0.06, 0.1, -0.6), Vector3(0.12, 0.1, 0.12), belly)
-		l.box(Vector3(0.0, 0.23, -0.4), Vector3(0.05, 0.1, 0.06), c * 0.8)
-		l.box(Vector3(0.13, 0.23, -0.4), Vector3(0.05, 0.1, 0.06), c * 0.8)
-		l.box(Vector3(-0.05, 0.04, -0.5), Vector3(0.08, 0.07, 0.3), c)
-		l.box(Vector3(0.12, 0.04, -0.5), Vector3(0.08, 0.07, 0.3), c)
-		l.beam(Vector3(-0.1, 0.05, 0.35), Vector3(-0.25, 0.04, 0.0), 0.06, c)
+		# flat on its side of the road: haunches, chest, chin on its paws
+		_loft(l, [[Vector3(0, 0.11, 0.36), 0.07, 0.08], [Vector3(0, 0.15, 0.24), 0.17, 0.14], [Vector3(0, 0.13, 0.02), 0.15, 0.12],
+			[Vector3(0, 0.15, -0.2), 0.16, 0.14], [Vector3(0, 0.14, -0.33), 0.09, 0.1]], c)
+		_loft(l, [[Vector3(0.02, 0.19, -0.28), 0.08, 0.08], [Vector3(0.06, 0.14, -0.42), 0.075, 0.07]], c)
+		_loft(l, [[Vector3(0.06, 0.15, -0.38), 0.07, 0.07], [Vector3(0.06, 0.14, -0.47), 0.1, 0.09], [Vector3(0.06, 0.11, -0.55), 0.055, 0.05],
+			[Vector3(0.06, 0.09, -0.65), 0.038, 0.035]], c)
+		_loft(l, [[Vector3(0.06, 0.09, -0.64), 0.03, 0.028], [Vector3(0.06, 0.09, -0.68), 0.016, 0.016]], dark)
+		for x: float in [-0.04, 0.13]:
+			_loft(l, [[Vector3(x, 0.045, -0.24), 0.045, 0.045], [Vector3(x, 0.04, -0.46), 0.032, 0.032], [Vector3(x, 0.032, -0.57), 0.04, 0.028]], pale)
+		for x: float in [-0.01, 0.13]:          # ears
+			_loft(l, [[Vector3(x, 0.19, -0.44), 0.035, 0.018], [Vector3(x + (x - 0.06) * 0.35, 0.29, -0.43), 0.006, 0.006]], dark)
+		# hind leg folded along the flank, tail round to it
+		_loft(l, [[Vector3(-0.1, 0.13, 0.26), 0.08, 0.09], [Vector3(-0.17, 0.055, 0.08), 0.05, 0.045], [Vector3(-0.19, 0.03, -0.07), 0.035, 0.028]], c)
+		_loft(l, [[Vector3(0.02, 0.09, 0.36), 0.04, 0.04], [Vector3(-0.17, 0.04, 0.34), 0.03, 0.03], [Vector3(-0.26, 0.03, 0.14), 0.012, 0.012]], c)
 	else:
-		l.box(Vector3(0, 0.45, 0), Vector3(0.24, 0.24, 0.62), c)
-		for x: float in [-0.08, 0.08]:
-			for z: float in [-0.24, 0.24]:
-				l.box(Vector3(x, 0.17, z), Vector3(0.07, 0.36, 0.07), c * 0.95)
-		l.box(Vector3(0, 0.64, -0.38), Vector3(0.18, 0.18, 0.22), c)
-		l.box(Vector3(0, 0.6, -0.52), Vector3(0.1, 0.09, 0.1), belly)
-		l.box(Vector3(-0.06, 0.77, -0.36), Vector3(0.05, 0.1, 0.05), c * 0.8)
-		l.box(Vector3(0.06, 0.77, -0.36), Vector3(0.05, 0.1, 0.05), c * 0.8)
-		l.beam(Vector3(0, 0.52, 0.3), Vector3(0, 0.72, 0.52), 0.05, c)
+		# standing: deep chest, tucked waist
+		_loft(l, [[Vector3(0, 0.47, 0.33), 0.06, 0.07], [Vector3(0, 0.47, 0.24), 0.11, 0.13], [Vector3(0, 0.47, 0.05), 0.09, 0.1],
+			[Vector3(0, 0.45, -0.16), 0.13, 0.15], [Vector3(0, 0.46, -0.28), 0.08, 0.11]], c)
+		_loft(l, [[Vector3(0, 0.47, -0.22), 0.08, 0.09], [Vector3(0, 0.63, -0.35), 0.06, 0.065]], c)
+		_loft(l, [[Vector3(0, 0.66, -0.31), 0.055, 0.055], [Vector3(0, 0.66, -0.39), 0.088, 0.085], [Vector3(0, 0.63, -0.47), 0.05, 0.048],
+			[Vector3(0, 0.615, -0.56), 0.033, 0.032]], c)
+		_loft(l, [[Vector3(0, 0.615, -0.55), 0.027, 0.026], [Vector3(0, 0.615, -0.59), 0.015, 0.015]], dark)
+		for x: float in [-0.055, 0.055]:        # ears
+			_loft(l, [[Vector3(x, 0.72, -0.37), 0.035, 0.018], [Vector3(x * 1.55, 0.83, -0.36), 0.006, 0.006]], dark)
+		for x: float in [-0.075, 0.075]:
+			# front legs straight, back legs with the hock behind
+			_loft(l, [[Vector3(x, 0.43, -0.19), 0.045, 0.055], [Vector3(x, 0.2, -0.2), 0.027, 0.03], [Vector3(x, 0.035, -0.21), 0.024, 0.026]], c)
+			_loft(l, [[Vector3(x, 0.46, 0.22), 0.055, 0.085], [Vector3(x, 0.29, 0.19), 0.03, 0.045], [Vector3(x, 0.17, 0.29), 0.024, 0.028],
+				[Vector3(x, 0.035, 0.26), 0.023, 0.025]], c)
+			for z: float in [-0.23, 0.24]:
+				_loft(l, [[Vector3(x, 0.04, z + 0.035), 0.022, 0.022], [Vector3(x, 0.025, z), 0.036, 0.025], [Vector3(x, 0.02, z - 0.04), 0.022, 0.018]], pale)
+		_loft(l, [[Vector3(0, 0.5, 0.3), 0.035, 0.035], [Vector3(0, 0.66, 0.43), 0.027, 0.027], [Vector3(0, 0.77, 0.38), 0.01, 0.01]], c)
 	m.append_transformed(l, xf)
+
+
+## A rounded shape through cross-sections [centre, half width, half height],
+## closed at both ends.
+static func _loft(m: MeshBuilder, rows: Array, col: Color, sides := 8) -> void:
+	var rings: Array[PackedVector3Array] = []
+	for i in rows.size():
+		var along: Vector3 = (rows[mini(i + 1, rows.size() - 1)][0] - rows[maxi(i - 1, 0)][0]).normalized()
+		var side := along.cross(Vector3.UP if absf(along.y) < 0.95 else Vector3.BACK).normalized()
+		var up := side.cross(along).normalized()
+		var ring := PackedVector3Array()
+		for k in sides:
+			var a := TAU * k / sides
+			ring.append(rows[i][0] + side * cos(a) * float(rows[i][1]) + up * sin(a) * float(rows[i][2]))
+		rings.append(ring)
+	for i in rows.size() - 1:
+		for k in sides:
+			var j := (k + 1) % sides
+			m.face(rings[i][k], rings[i + 1][k], rings[i + 1][j], rings[i][j], col)
+	for end: int in [0, rows.size() - 1]:
+		var other := 1 if end == 0 else end - 1
+		var tip: Vector3 = rows[end][0] + (rows[end][0] - rows[other][0]).normalized() * minf(rows[end][1], rows[end][2]) * 0.6
+		for k in sides:
+			var j := (k + 1) % sides
+			if end == 0:
+				m.face(tip, tip, rings[end][k], rings[end][j], col)
+			else:
+				m.face(tip, tip, rings[end][j], rings[end][k], col)
 
 
 ## Flocks of pigeons on the promenade and the parapet of the sea wall.

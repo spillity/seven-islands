@@ -55,3 +55,15 @@ func test_pause_menu_pauses_and_resumes():
 	pm.close()
 	assert_false(get_tree().paused)
 	pm.cfg.free()
+
+
+func test_the_gas_and_the_wheel_do_not_weaken_each_other():
+	KeyBot.hold_keys("", "WD")
+	Input.flush_buffered_events()
+	var inp := PlayerInput.new()
+	InputSetup.read_desktop(inp)
+	assert_eq(inp.throttle, 1.0)
+	assert_eq(inp.steer, 1.0)
+	assert_lt(inp.move.length(), 1.01, "walking diagonally is no faster")
+	KeyBot.hold_keys("WD", "")
+	Input.flush_buffered_events()

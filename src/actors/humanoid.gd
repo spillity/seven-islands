@@ -1,9 +1,8 @@
 class_name Humanoid
 extends Node3D
-## Humanoid with a 20-bone skeleton, one smooth-skinned low-poly body built
-## in code (BodyBuilder: lofted limbs, painted face and hair, about 700
-## triangles) and an AnimationTree blending idle, walk and run. Hero models
-## from Blender (Rigify) can replace the body later with the same bone names.
+## A person with a 20-bone skeleton, one painted body (PeopleLooks: a mesh per
+## kind of person, coloured per instance) and an AnimationTree blending idle,
+## walk and run.
 ##
 ## The model faces -Z (Godot forward). 1.7m tall.
 
@@ -31,20 +30,8 @@ const BONES := [
 	["R_Foot", 18, Vector3(-0.1, 0.08, 0)],
 ]
 
-## Bag parts as boxes: bone index, centre, size, slot, atlas tile ("" = plain).
-## Slots: 0 skin, 1 top, 2 bottom, 3 hair, 4 shoes, 5 bag.
-## The model faces -Z, so "back" parts sit at +Z.
-const BACKPACK := [
-	[3, Vector3(0, 1.28, 0.17), Vector3(0.3, 0.38, 0.14), 5, "cloth"],
-	[3, Vector3(0, 1.18, 0.25), Vector3(0.24, 0.14, 0.04), 5, "cloth"],
-	[3, Vector3(0.12, 1.36, -0.1), Vector3(0.04, 0.2, 0.03), 5, ""],
-	[3, Vector3(-0.12, 1.36, -0.1), Vector3(0.04, 0.2, 0.03), 5, ""],
-]
-const TOTE := [
-	[3, Vector3(-0.27, 1.05, 0.02), Vector3(0.07, 0.34, 0.3), 5, "cloth"],
-]
-
-const SKINS := [Color(0.71, 0.55, 0.46), Color(0.62, 0.47, 0.39), Color(0.78, 0.62, 0.52), Color(0.54, 0.41, 0.34)]
+const SKINS := [Color(0.71, 0.55, 0.46), Color(0.62, 0.47, 0.39), Color(0.78, 0.62, 0.52), Color(0.54, 0.41, 0.34),
+	Color(0.66, 0.50, 0.42), Color(0.58, 0.43, 0.35)]
 ## muted city clothes so the hero's colour always stands out (art bible)
 ## Clothes of the painted Girgaon lane: worn whites and creams, then mustard,
 ## brick, plum, faded blue, bottle green and slate. Trousers mostly near black.
@@ -53,17 +40,10 @@ const TOPS := [Color(0.90, 0.85, 0.75), Color(0.80, 0.56, 0.22), Color(0.66, 0.2
 const BOTTOMS := [Color(0.17, 0.16, 0.18), Color(0.34, 0.36, 0.42), Color(0.80, 0.72, 0.60), Color(0.15, 0.14, 0.16), Color(0.36, 0.31, 0.28)]
 const VARIANTS := 30        ## Wardrobe.CAST
 
-## Outfit: skin, top, bottom, hair, shoes, bag colours plus style flags.
-## `top_tile` "plaid" or "cloth", `bottom_tile` "denim" or "cloth", `face` an
-## atlas face tile.
+## Outfit: skin, top, bottom, hair, shoes and accent colours plus `look`, the
+## mesh to wear (PeopleLooks). Without one the body type picks a plain look.
 static func outfit(skin: Color, top: Color, bottom: Color, opts := {}) -> Dictionary:
-	var o := {
-		"cols": [skin, top, bottom, Color(0.1, 0.08, 0.08), Color(0.25, 0.18, 0.12), Color(0.12, 0.12, 0.14)],
-		"top_tile": "cloth", "bottom_tile": "cloth", "face": "face_m",
-		"backpack": false, "kurta": false, "braid": false, "tote": false,
-		"hem": 0.6, "sash": false, "scarf": false, "cap": false, "bun": false,
-		"detail": "lite",   # "full" for Adi, his friend and mission givers
-	}
+	var o := {"cols": [skin, top, bottom, Color(0.1, 0.08, 0.08), Color(0.25, 0.18, 0.12), Color(0.12, 0.12, 0.14)]}
 	o.merge(opts, true)
 	return o
 
@@ -71,67 +51,19 @@ static func outfit(skin: Color, top: Color, bottom: Color, opts := {}) -> Dictio
 ## Adi: teal checked shirt, rolled denim, white sneakers, black backpack.
 static func adi_outfit() -> Dictionary:
 	var o := outfit(Color(0.62, 0.47, 0.39), Color(0.30, 0.62, 0.62), Color(0.42, 0.50, 0.70),
-		{"top_tile": "plaid", "bottom_tile": "denim", "backpack": true, "detail": "full",
-		"hair_volume": 0.022, "watch": true, "idle": "idle_shift", "walk": "adi",
-		"movers": ["adi", "adi_brisk", "adi_jog", "adi_run"]})
+		{"look": "adi", "idle": "idle_shift", "walk": "adi", "movers": ["adi", "adi_brisk", "adi_jog", "adi_run"]})
 	o["cols"][4] = Color(0.95, 0.95, 0.93)
 	return o
 
 
 ## Adi's best friend: orange kurta, white pants, braid, tote bag.
 static func friend_outfit() -> Dictionary:
-	var o := outfit(Color(0.60, 0.45, 0.37), Color(0.84, 0.40, 0.26), Color(0.93, 0.91, 0.85),
-		{"face": "face_f", "kurta": true, "braid": true, "tote": true, "detail": "full"})
-	o["cols"][4] = Color(0.40, 0.26, 0.16)
-	o["cols"][5] = Color(0.24, 0.30, 0.52)  # indigo cotton tote
-	return o
+	return SceneCast.outfit("Juhi")
 
 
-## Mission givers. Colours: skin, top, bottom, hair, shoes, accent (slot 5).
+## Mission givers are dressed in SceneCast.
 static func giver_outfit(giver: String) -> Dictionary:
-	if giver == "ZipZap":
-		var o := _giver_outfit(giver)
-		o["detail"] = "full"
-		return o
 	return SceneCast.outfit(giver)
-
-
-## The first givers' clothes; everyone else is dressed in SceneCast.
-static func giver_outfit_base(giver: String) -> Dictionary:
-	return _giver_outfit(giver)
-
-
-static func _giver_outfit(giver: String) -> Dictionary:
-	match giver:
-		"Aai":       # Adi's mum: maroon saree with the pallu over the shoulder, hair in a bun
-			var o := outfit(Color(0.62, 0.46, 0.37), Color(0.60, 0.16, 0.26), Color(0.60, 0.16, 0.26),
-				{"face": "face_f", "kurta": true, "hem": 0.1, "sash": true, "bun": true})
-			o["cols"][3] = Color(0.12, 0.10, 0.10)
-			o["cols"][4] = Color(0.35, 0.22, 0.14)
-			return o
-		"Pandu-kaka": # tapri owner: white vest-kurta, grey hair and moustache, checked lungi
-			var o := outfit(Color(0.55, 0.40, 0.31), Color(0.90, 0.88, 0.82), Color(0.36, 0.46, 0.62),
-				{"face": "face_mo", "bottom_tile": "plaid", "kurta": true, "hem": 0.12})
-			o["cols"][3] = Color(0.62, 0.62, 0.60)
-			o["cols"][4] = Color(0.30, 0.22, 0.15)
-			return o
-		"Tanvi":     # creator friend: mustard top, jeans, ponytail, white sneakers
-			var o := outfit(Color(0.68, 0.52, 0.43), Color(0.86, 0.70, 0.24), Color(0.30, 0.36, 0.58),
-				{"face": "face_f", "bottom_tile": "denim", "braid": true, "tote": true})
-			o["cols"][4] = Color(0.95, 0.95, 0.93)
-			o["cols"][5] = Color(0.20, 0.20, 0.24)
-			return o
-		"Bhau":      # dhol pathak lead: white kurta-pyjama, saffron scarf
-			var o := outfit(Color(0.52, 0.38, 0.30), Color(0.95, 0.92, 0.84), Color(0.95, 0.92, 0.84),
-				{"face": "face_mo", "kurta": true, "hem": 0.5, "scarf": true})
-			o["cols"][5] = Color(0.95, 0.52, 0.12)
-			return o
-		"ZipZap":    # delivery rider: orange tee, dark trousers, orange cap, delivery bag
-			var o := outfit(Color(0.60, 0.45, 0.36), Color(0.95, 0.46, 0.12), Color(0.16, 0.16, 0.2),
-				{"cap": true, "backpack": true})
-			o["cols"][5] = Color(0.95, 0.46, 0.12)
-			return o
-	return {}
 
 
 ## Height of the hips above the feet at rest: put the origin this far below a seat.
@@ -145,13 +77,13 @@ static func create_adi() -> Humanoid:
 
 static var _skins := {}             ## body -> Skin
 static var _libraries := {}         ## body -> AnimationLibrary
-static var _meshes: Array[ArrayMesh] = []
-static var _mesh_body: Array[String] = []
-static var _mesh_walk: Array[String] = []
+static var _street: Array[Dictionary] = []      ## the outfits of Wardrobe.CAST
+static var _props := {}             ## body and thing -> mesh
 
 var skeleton: Skeleton3D
 var anim_tree: AnimationTree
 var body_type := "male"
+var outfit_worn := {}               ## what create() or wear() dressed them in
 var walk_style := "easy"            ## a Gait style: how this person walks
 var idle_style := "idle"            ## a Gait habit: how they stand
 var _points: Array = []             ## [[speed, metres per loop], ...] of the loco blend
@@ -166,41 +98,36 @@ var _acting: Acting
 const STATES := ["loco", "ride", "sit", "drive", "wave", "talk", "ride_bike", "cower", "crouch", "strike"]
 ## Upper-body aim layers (combat): blended over whatever the legs do.
 const AIMS := ["aim", "aim_two"]
+const LIGHT_M := 22.0      ## where lighten_far() changes bodies; the crowd changes at 22 m
 const AIM_BONES := ["Spine", "Chest", "Neck", "Head", "L_Shoulder", "L_UpperArm", "L_LowerArm", "L_Hand",
 	"R_Shoulder", "R_UpperArm", "R_LowerArm", "R_Hand"]
 
 
-## Body type for an outfit: its "body" key (male, male_thin, male_heavy,
-## male_strong, male_old, female, female_heavy, female_old), else male or
-## female by the face tile.
+## Body type for an outfit: that of its look.
 static func body_of(o: Dictionary) -> String:
-	if o.get("body", "") != "":
-		return o["body"]
-	return "female" if o.get("face", "") == "face_f" else "male"
+	return PeopleLooks.body_of(PeopleLooks.look_of(o))
 
 
-## Bone head positions for a body: the modelled body's, or the code body's.
+## Bone head positions for a body.
 static func rest_heads(body: String) -> Array[Vector3]:
-	if PeopleMesh.available():
-		return PeopleMesh.heads(body)
-	var out: Array[Vector3] = []
-	for b in BONES:
-		out.append(b[2])
-	return out
+	return PeopleLooks.heads(body)
 
 
+## A ready-made street person, or anybody at all when given an outfit (or an
+## array of skin, top, bottom, hair and shoe colours).
 static func create(variant: int, colors_override: Variant = []) -> Humanoid:
 	_ensure_shared()
 	var custom: bool = (colors_override is Dictionary) or (colors_override is Array and not colors_override.is_empty())
-	var spec: Dictionary = _spec(colors_override) if custom else {}
-	var body: String = body_of(spec) if custom else _mesh_body[variant % VARIANTS]
-	var walk: String = spec.get("walk", "") if custom else _mesh_walk[variant % VARIANTS]
+	var spec: Dictionary = _spec(colors_override) if custom else _street[variant % VARIANTS]
+	var body := body_of(spec)
+	var walk: String = spec.get("walk", "")
 	if walk == "":
 		walk = "w_easy" if body.begins_with("female") else ("old_walk" if body == "male_old" else "easy")
 	_ensure_body(body)
 	var heads := rest_heads(body)
 	var h := Humanoid.new()
 	h.name = "Humanoid"
+	h.add_to_group("humanoids")
 	h.body_type = body
 	var sk := Skeleton3D.new()
 	sk.name = "Skeleton3D"
@@ -216,13 +143,13 @@ static func create(variant: int, colors_override: Variant = []) -> Humanoid:
 	h.skeleton = sk
 	var mi := MeshInstance3D.new()
 	mi.name = "Body"
-	mi.mesh = _made.get(var_to_str(spec).hash(), null) if custom else _meshes[variant % VARIANTS]
-	if mi.mesh == null:
-		mi.mesh = _build_mesh(spec)
 	mi.skin = _skins[body]
 	mi.skeleton = NodePath("..")
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if PeopleLooks.tier() == "mobile":
+		mi.lod_bias = 0.2               # phones start from the lighter levels
 	sk.add_child(mi)
+	h.wear(spec)
 	var ap := AnimationPlayer.new()
 	ap.name = "AnimationPlayer"
 	ap.add_animation_library("", _libraries[body])
@@ -447,22 +374,29 @@ static func _ensure_body(body: String) -> void:
 
 
 static func _ensure_shared() -> void:
-	if not _meshes.is_empty():
+	if not _street.is_empty():
 		return
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 4242
 	for v in VARIANTS:
 		var o := street_outfit(v, rng)
 		_ensure_body(body_of(o))
-		_meshes.append(_build_mesh(o))
-		_mesh_body.append(body_of(o))
-		_mesh_walk.append(o["walk"])
+		mesh_for(o)
+		_street.append(o)
 
 
 ## One street person: body type, clothes, hair and carried things picked
 ## together so they fit (Wardrobe).
 static func street_outfit(v: int, rng: RandomNumberGenerator) -> Dictionary:
 	return Wardrobe.spec(v, rng)
+
+
+## Ready-made person `v` with the same walk but colours of their own.
+static func recoloured(v: int, rng: RandomNumberGenerator) -> Dictionary:
+	_ensure_shared()
+	var o := _street[v % VARIANTS].duplicate()
+	o["cols"] = Wardrobe.spec(v, rng)["cols"]
+	return o
 
 
 static func _spec(spec: Variant) -> Dictionary:
@@ -473,201 +407,73 @@ static func _spec(spec: Variant) -> Dictionary:
 	return o
 
 
-static var _made := {}              ## outfit hash -> mesh, see mesh_for
-
-
-## The body for an outfit, built once and kept: for people who turn up in the
-## middle of play again and again. Building one takes about 50 ms.
+## The body mesh of an outfit. Call it ahead for people who turn up in the
+## middle of play: the first load of a look takes a few milliseconds.
 static func mesh_for(spec: Variant) -> ArrayMesh:
-	var o := _spec(spec)
-	var key := var_to_str(o).hash()
-	if not _made.has(key):
-		_made[key] = _build_mesh(o)
-	return _made[key]
+	return PeopleLooks.mesh(PeopleLooks.look_of(_spec(spec)))
 
 
-static func _build_mesh(spec: Variant) -> ArrayMesh:
-	var o := _spec(spec)
-	if PeopleMesh.available():
-		return PeopleMesh.build(body_of(o), o)
-	var st := SurfaceTool.new()
-	st.set_skin_weight_count(SurfaceTool.SKIN_4_WEIGHTS)
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_build_body(BodyBuilder.new(st, o["cols"]), o)
-	st.index()
-	var mesh := st.commit()
-	mesh.surface_set_material(0, WorldMaterials.actor())
-	return mesh
+## Change into an outfit on the spot. The bones stay as they are, so a look of
+## another body moves a little less exactly.
+func wear(o: Dictionary) -> void:
+	outfit_worn = o
+	var mi: MeshInstance3D = skeleton.get_node("Body")
+	mi.mesh = mesh_for(o)
+	PeopleLooks.dye(mi, o)
+	if skeleton.has_node("BodyFar"):
+		lighten_far()
+	var held: MeshInstance3D = skeleton.get_node_or_null("Prop")
+	if held:
+		skeleton.remove_child(held)
+		held.free()
+	var prop: String = o.get("prop", "")
+	if prop != "":
+		held = MeshInstance3D.new()
+		held.name = "Prop"
+		held.mesh = _prop_mesh(prop, body_type, o["cols"][5])
+		held.skin = _skins[body_type]
+		held.skeleton = NodePath("..")
+		held.cast_shadow = mi.cast_shadow
+		skeleton.add_child(held)
 
 
-## One continuous smooth-skinned body (see BodyBuilder). Bones:
-## 1 Hips 2 Spine 3 Chest 4 Neck 5 Head, 7-9 left arm, 11-13 right arm,
-## 14-16 left leg, 17-19 right leg.
-static func _build_body(bb: BodyBuilder, o: Dictionary) -> void:
-	var R := BodyBuilder
-	var top_t: Array = [o["top_tile"], 0.22]
-	var bot_t: Array = [o["bottom_tile"], 0.3]
-	var skin_t: Array = ["skin", 0.2]
-	var kurta: bool = o["kurta"]
-	var fem: bool = o["face"] == "face_f"
-	var sh := 0.92 if fem else 1.0       # shoulder width
-	var hp := 1.04 if fem else 1.0       # hip width
-	# legs: ankle to hip, knee weights split so the bend stays smooth
-	for s: float in [1.0, -1.0]:
-		var up := 14 if s > 0 else 17
-		var lo := up + 1
-		var ft := up + 2
-		var x := 0.1 * s
-		bb.loft([
-			R.ring(Vector3(x, 0.1, 0), 0.046, 0.05, {ft: 0.5, lo: 0.5}),
-			R.ring(Vector3(x, 0.3, 0.005), 0.058, 0.064, {lo: 1.0}),
-			R.ring(Vector3(x, 0.5, -0.005), 0.06, 0.062, {lo: 0.5, up: 0.5}),
-			R.ring(Vector3(x * 0.98, 0.72, 0), 0.078, 0.08, {up: 1.0}),
-			R.ring(Vector3(x * 0.9, 0.92, 0), 0.094 * hp, 0.092, {up: 0.6, 1: 0.4}),
-		], [2, 2, 2, 2], [bot_t, bot_t, bot_t, bot_t])
-		# shoe: toe box plus heel, flat sole
-		bb.box(ft, Vector3(x, 0.05, -0.035), Vector3(0.105, 0.1, 0.25), 4, "shoe", 1.0, true)
-	# torso: crotch to neck, belt line at the waist
-	var torso_slots := [2, 2, 1, 1, 1, 1, 0, 0]
-	if kurta:
-		torso_slots = [1, 1, 1, 1, 1, 1, 0, 0]
-	bb.loft([
-		R.ring(Vector3(0, 0.86, 0), 0.15 * hp, 0.1, {1: 1.0}),
-		R.ring(Vector3(0, 0.96, 0), 0.172 * hp, 0.112, {1: 1.0}),
-		R.ring(Vector3(0, 1.05, 0), 0.158, 0.104, {1: 0.4, 2: 0.6}),
-		R.ring(Vector3(0, 1.15, -0.004), 0.162 * sh, 0.11, {2: 0.5, 3: 0.5}),
-		R.ring(Vector3(0, 1.3, -0.008), 0.188 * sh, 0.122, {3: 1.0}),
-		R.ring(Vector3(0, 1.41, 0), 0.198 * sh, 0.112, {3: 1.0}),
-		R.ring(Vector3(0, 1.47, 0.005), 0.12 * sh, 0.085, {3: 0.7, 4: 0.3}),
-		R.ring(Vector3(0, 1.51, 0.008), 0.048, 0.048, {4: 1.0}),
-		R.ring(Vector3(0, 1.58, 0.01), 0.045, 0.045, {4: 0.4, 5: 0.6}),
-	], torso_slots, [bot_t, bot_t, top_t, top_t, top_t, top_t, skin_t, skin_t], true, false)
-	if kurta:
-		# kurta skirt flaring to the hem (knee for a kurta, ankle for a
-		# saree or lungi), on the hips so it swings with them
-		var hem: float = o["hem"]
-		var long := hem < 0.4
-		var rings := [R.ring(Vector3(0, hem, 0), 0.2 if long else 0.215, 0.15 if long else 0.15, {1: 0.6, 14: 0.2, 17: 0.2})]
-		if long:
-			rings.append(R.ring(Vector3(0, 0.45, 0), 0.19, 0.14, {1: 0.7, 14: 0.15, 17: 0.15}))
-		rings.append(R.ring(Vector3(0, 0.8, 0), 0.21 * hp, 0.135, {1: 1.0}))
-		rings.append(R.ring(Vector3(0, 0.98, 0), 0.196 * hp, 0.124, {1: 1.0}))
-		var slot := 2 if long else 1
-		var t: Array = bot_t if long else top_t
-		var sl: Array = []
-		var tl: Array = []
-		for i in rings.size() - 1:
-			sl.append(slot)
-			tl.append(t)
-		bb.loft(rings, sl, tl, true, false)
-	if o["sash"]:
-		# saree pallu: a band from the right hip over the left shoulder
-		bb.box(3, Vector3(0.0, 1.22, -0.005), Vector3(0.1, 0.62, 0.27), 1, top_t[0], 0.22, false, Basis(Vector3.FORWARD, 0.62))
-	if o["scarf"]:
-		bb.loft([
-			R.ring(Vector3(0, 1.45, 0.005), 0.1, 0.085, {3: 1.0}),
-			R.ring(Vector3(0, 1.52, 0.008), 0.065, 0.065, {4: 1.0}),
-		], [5, 5], [["cloth", 0.2], ["cloth", 0.2]])
-		for s: float in [1.0, -1.0]:
-			bb.box(3, Vector3(0.07 * s, 1.3, -0.12), Vector3(0.07, 0.3, 0.02), 5, "cloth", 0.2)
-	# arms: shoulder ball to wrist, short sleeve to mid upper arm
-	for s: float in [1.0, -1.0]:
-		var ua := 7 if s > 0 else 11
-		var la := ua + 1
-		var hd := ua + 2
-		bb.loft([
-			R.ring(Vector3(0.17 * s * sh, 1.44, 0), 0.05, 0.055, {3: 0.5, ua: 0.5}),
-			R.ring(Vector3(0.205 * s * sh, 1.4, 0), 0.06, 0.06, {ua: 1.0}),
-			R.ring(Vector3(0.218 * s * sh, 1.29, 0), 0.056, 0.058, {ua: 1.0}),
-			R.ring(Vector3(0.222 * s * sh, 1.28, 0), 0.043, 0.045, {ua: 1.0}),
-			R.ring(Vector3(0.224 * s * sh, 1.17, 0), 0.038, 0.04, {ua: 0.5, la: 0.5}),
-			R.ring(Vector3(0.224 * s * sh, 1.04, -0.004), 0.036, 0.038, {la: 1.0}),
-			R.ring(Vector3(0.224 * s * sh, 0.94, -0.006), 0.027, 0.03, {la: 0.5, hd: 0.5}),
-		], [1, 1, 1, 0, 0, 0], [top_t, top_t, top_t, skin_t, skin_t, skin_t])
-		bb.box(hd, Vector3(0.224 * s * sh, 0.875, -0.006), Vector3(0.05, 0.11, 0.075), 0, "skin", 0.2)
-	# head, painted face and hair
-	bb.head(Vector3(0, 1.672, -0.008), 0.094, 0.12, 0.104, o["face"])
-	# hair volume: a low cap over the crown so the silhouette is not a ball
-	bb.loft([
-		R.ring(Vector3(0, 1.735, 0.008), 0.099, 0.108, {5: 1.0}),
-		R.ring(Vector3(0, 1.785, 0.01), 0.088, 0.098, {5: 1.0}),
-		R.ring(Vector3(0, 1.81, 0.012), 0.052, 0.062, {5: 1.0}),
-	], [3, 3], [["hair", 0.1], ["hair", 0.1]], false, true)
-	if o["cap"]:
-		bb.loft([
-			R.ring(Vector3(0, 1.73, 0.0), 0.104, 0.114, {5: 1.0}),
-			R.ring(Vector3(0, 1.79, 0.005), 0.09, 0.1, {5: 1.0}),
-			R.ring(Vector3(0, 1.815, 0.008), 0.05, 0.06, {5: 1.0}),
-		], [5, 5], [["cloth", 0.2], ["cloth", 0.2]], false, true)
-		bb.box(5, Vector3(0, 1.735, -0.14), Vector3(0.17, 0.02, 0.09), 5, "cloth", 0.2)   # peak
-	if o["bun"]:
-		bb.loft([
-			R.ring(Vector3(0, 1.66, 0.09), 0.05, 0.035, {5: 1.0}),
-			R.ring(Vector3(0, 1.66, 0.14), 0.045, 0.035, {5: 1.0}),
-		], [3], [["hair", 0.1]], true, true)
-	if o["braid"]:
-		bb.loft([
-			R.ring(Vector3(0, 1.66, 0.1), 0.04, 0.035, {5: 1.0}),
-			R.ring(Vector3(0, 1.48, 0.115), 0.032, 0.028, {4: 0.5, 3: 0.5}),
-			R.ring(Vector3(0, 1.28, 0.125), 0.024, 0.022, {3: 1.0}),
-			R.ring(Vector3(0, 1.22, 0.125), 0.012, 0.012, {3: 1.0}),
-		], [3, 3, 3], [["hair", 0.1], ["hair", 0.1], ["hair", 0.1]], false, true)
-	if o["backpack"]:
-		for part in BACKPACK:
-			bb.box(part[0], part[1], part[2], part[3], part[4], 0.2)
-	if o["tote"]:
-		for part in TOTE:
-			bb.box(part[0], part[1], part[2], part[3], part[4], 0.2)
-		bb.box(3, Vector3(-0.17, 1.3, -0.02), Vector3(0.03, 0.34, 0.03), 5, "", 0.2, false, Basis(Vector3.FORWARD, 0.5))
+## Past LIGHT_M draw the light body the far crowd wears: 600 triangles for
+## 14,000. For drivers and riders, who are seen up to 250 m away.
+func lighten_far() -> void:
+	var near: MeshInstance3D = skeleton.get_node("Body")
+	var far: MeshInstance3D = skeleton.get_node_or_null("BodyFar")
+	if far == null:
+		far = MeshInstance3D.new()
+		far.name = "BodyFar"
+		far.skin = near.skin
+		far.skeleton = NodePath("..")
+		far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		far.visibility_range_begin = LIGHT_M
+		near.visibility_range_end = LIGHT_M
+		skeleton.add_child(far)
+	far.mesh = PeopleLooks.boned_far(PeopleLooks.look_of(outfit_worn))
+	PeopleLooks.dye(far, outfit_worn)
 
 
-## Accessories for the modelled bodies, placed from that body's bone heads
-## `hd`: bun, braid, cap peak, scarf, backpack, tote.
-static func _build_extras(bb: BodyBuilder, o: Dictionary, hd: Array[Vector3]) -> void:
-	var R := BodyBuilder
-	var head := hd[5]
-	var neck := hd[4]
-	var chest := hd[3]
-	if o["cap"]:
-		# the crown sits over the hair, band to button, with a rounded peak in front
-		var c := head + Vector3(0, 0.105, 0.012)
-		bb.loft([
-			R.ring(c, 0.099, 0.122, {5: 1.0}),
-			R.ring(c + Vector3(0, 0.05, 0.0), 0.096, 0.118, {5: 1.0}),
-			R.ring(c + Vector3(0, 0.09, 0.0), 0.076, 0.094, {5: 1.0}),
-			R.ring(c + Vector3(0, 0.112, 0.0), 0.034, 0.042, {5: 1.0}),
-		], [5, 5, 5], [["cloth", 0.2], ["cloth", 0.2], ["cloth", 0.2]], false, true)
-		bb.pillow(5, c + Vector3(0, 0.006, -0.135), Vector3(0.165, 0.016, 0.13), 5, "cloth", 0.2, 0.55, Basis(Vector3.RIGHT, -0.16))
-	if o["bun"]:
-		bb.loft([
-			R.ring(head + Vector3(0, 0.07, 0.08), 0.05, 0.035, {5: 1.0}),
-			R.ring(head + Vector3(0, 0.07, 0.13), 0.045, 0.035, {5: 1.0}),
-		], [3], [["hair", 0.1]], true, true)
-	if o["braid"]:
-		bb.loft([
-			R.ring(head + Vector3(0, 0.05, 0.085), 0.035, 0.03, {5: 1.0}),
-			R.ring(neck + Vector3(0, -0.04, 0.1), 0.03, 0.026, {4: 0.5, 3: 0.5}),
-			R.ring(chest + Vector3(0, 0.02, 0.12), 0.024, 0.022, {3: 1.0}),
-			R.ring(chest + Vector3(0, -0.04, 0.12), 0.012, 0.012, {3: 1.0}),
-		], [3, 3, 3], [["hair", 0.1], ["hair", 0.1], ["hair", 0.1]], false, true)
-	var lift := chest - Vector3(BONES[3][2])
-	if o["backpack"]:
-		# soft rucksack: a rounded body, front pocket and two straps
-		bb.pillow(3, BACKPACK[0][1] + lift + Vector3(0, 0, -0.035), Vector3(0.3, 0.4, 0.17), 5, "cloth", 0.2, 0.4)
-		bb.pillow(3, BACKPACK[1][1] + lift + Vector3(0, 0, -0.035), Vector3(0.22, 0.15, 0.07), 5, "cloth", 0.2, 0.5)
-		for part in BACKPACK.slice(2):
-			var c: Vector3 = part[1]
-			bb.box(part[0], c + lift + Vector3(0, 0, -0.015), part[2], part[3], part[4], 0.2)
-	if o.get("watch", false):
-		# black strap watch on the left wrist
-		var wr: Vector3 = hd[9]
-		bb.pillow(8, wr + Vector3(0, 0.045, 0), Vector3(0.062, 0.03, 0.062), 3, "", 0.2, 0.6)
-	if o.get("prop", "") != "":
-		Gait.add_prop(bb, o["prop"], hd)
-	if o["tote"]:
-		# cloth bag on the hip; PeopleMesh paints the strap over the shoulder
-		var hip := hd[1]
-		bb.pillow(1, hip + Vector3(-0.215, -0.04, 0.02), Vector3(0.06, 0.32, 0.27), 5, "cloth", 0.2, 0.35)
+## The colours Gait.add_prop paints with: 1 loads and straw, 3 dark things,
+## 4 steel, 5 bags, baskets and handles.
+static func prop_colours(prop: String, bag: Color) -> Array:
+	return [Color(0.56, 0.42, 0.34), Color(0.66, 0.58, 0.42), Color(0.5, 0.5, 0.5), Color(0.1, 0.08, 0.08), Color(0.72, 0.73, 0.74),
+		bag if prop == "bag" else Color(0.50, 0.38, 0.26)]
+
+
+static func _prop_mesh(prop: String, body: String, bag: Color) -> ArrayMesh:
+	var key := "%s %s %s" % [prop, body, bag.to_html() if prop == "bag" else ""]
+	if not _props.has(key):
+		var st := SurfaceTool.new()
+		st.set_skin_weight_count(SurfaceTool.SKIN_4_WEIGHTS)
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		Gait.add_prop(BodyBuilder.new(st, prop_colours(prop, bag)), prop, rest_heads(body))
+		st.index()
+		var m := st.commit()
+		m.surface_set_material(0, WorldMaterials.actor())
+		_props[key] = m
+	return _props[key]
 
 
 ## Adds a Gait walk, run or standing habit to a body's library the first time

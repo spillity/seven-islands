@@ -194,28 +194,47 @@ marked one-line hooks in `game_world.gd` (search for "transit").
 ## Graphics tiers and the realism pass (Dec 2026)
 
 `Config.tier` is `"pc"` on desktop and `"mobile"` on phones (`--tier=mobile`
-previews the phone tier on PC). It picks people detail in `PeopleMesh`:
+previews the phone tier on PC).
 
-| Who | PC | Phone |
+### People (rebuilt Dec 23 2026)
+
+Everybody is a painted **look**: one mesh per kind of person, body and clothes
+together. `tools/art/people/looks.py` lists them all: 45 street looks named
+`<body>.<outfit>` after `Wardrobe.OUTFITS`, and 36 story people.
+
+| Mesh in `art/people/` | Triangles | Who gets it |
 | --- | --- | --- |
-| Adi, friend, mission givers (`full`) | `_hd`, MakeHuman's full 26.7k-triangle body, 3 hair shells | `""`, 5.2k body |
-| Street NPCs (`lite`) | `""` | `_lite` |
-| Moving crowd | `""` with skin masks | `_crowd` |
-| Baked balcony and stall people | `_crowd` | `_crowd` |
+| `<look>.res` | 18k street, 20k story, with 3 lighter levels (9k, 4.2k, 620) | `Humanoid` (phones start lower, `lod_bias`) |
+| `<look>_mid.res` | 4.2k | crowd within `Crowd.NEAR_M` on PC |
+| `<look>_far.res` | 620 | the rest of the crowd, phones, `StreetPeople` baked in cells |
 
-Android exports leave the `_hd` files out (`export_presets.cfg`).
+- **Colours** are not in the mesh. Every vertex has a slot (skin, top, bottom,
+  hair, shoes, accent) that the shader dyes: instance uniforms `dye_*` for a
+  `Humanoid` (`PeopleLooks.dye`), eight shades per slot for the crowd. One mesh
+  serves every colour and nothing is built during play.
+- `src/art/people.gdshaderinc` is the paint for both: weaves, brush strokes,
+  soft light on skin, sheen on hair. It draws the eyes itself from the UV.
+- An outfit names its look in `"look"`; `SceneCast` sets the story ones from
+  `PeopleLooks.STORY`. Without it the body type picks a plain look.
+- All looks of a body must have the same joints, because walks, seats and the
+  crowd's pose textures are made per body (tested in `test_realism.gd`).
+- **Tools:** `dress.py` (accessories, skin, face), `tailor.py` (shirts, kurtas
+  and trousers cut as one solid with the arms held out, so shoulders are
+  continuous cloth), `barber.py` (hair, beards, caps grown off the skull),
+  `levels.py` (light copies: hidden triangles go first, then simplification).
+  Look at people with `looks_show.gd`: posed (`--states=ride,sit,w:easy`),
+  talking (`--jaws=0,1`), from behind (`--views=2.8`) and, always, some metres
+  off through the game's kind of camera (`--dist=5`).
+- The lighter levels come from `levels.py`, not from the engine's
+  `generate_lods`, which tears loose clothes open below about 15k triangles.
+- Rebuild (needs a MakeHuman checkout, numpy, scipy, scikit-image, bpy and
+  fast-simplification, all free): `looks.py`, then `bake_looks.gd`, then the
+  cells (`tools/bake_blocks.gd -- --cells`), which hold balcony people.
+- Never store the near mesh with `ARRAY_FLAG_COMPRESS_ATTRIBUTES`: a skeleton
+  can't move compressed vertices on Compatibility.
 
-- **Skin:** every body carries MakeHuman UVs into one shared mask texture,
-  `art/people/skin_masks.png` (lips, brows, stubble, cavities, palms), made by
-  `tools/art/people/face_masks.py`. `src/art/people.gdshader` does wrap-lit
-  skin with a warm terminator (cheap subsurface fake on every renderer), wet
-  eyes, hair sheen and cloth weave. CUSTOM0 = MH UV + kind, CUSTOM1 = hair
-  colour + beard.
-- **Faces:** each body type gets its own CC0 detail targets (`FACES` in
-  `mh_shape.py`), so the eight bodies are eight faces.
-- **Clothes** drape over a smoothed copy of the body (`smooth` per vertex).
-- **Hair** grows from the scalp triangles of the body itself (`_emit_scalp`);
-  long cuts add the MakeHuman hair helper below.
+### Vehicles and streets
+
 - **Vehicles:** `vehicle.gdshader` adds a clear coat with a sharp reflection of
   the sky and a city skyline (`env_reflect.gdshaderinc`, analytic, works on
   Compatibility), chrome, and model-space wear (grime, dust, streaks, chips,
@@ -270,11 +289,26 @@ the line because the map is half scale:
 The other classes are judged from these and from general knowledge, not from
 tests of a particular model.
 
-- Two-wheelers turn by leaning: steering sets a lean, the lean sets the turn
-  (`Vehicle._lean_and_steer`). Riders and drivers sit in the leaning, rolling
-  shell (`seat_transform`).
-- Off the throttle every vehicle slows by itself (`coast`). Space is a
-  handbrake: cars slide, two and three wheelers just brake.
+- Cars and autos move by `TyreModel`: two axles whose tyres share one budget of
+  grip between turning, braking and pulling, solved six times a tick. Running
+  wide, a light tail under braking and slides come out of it; there is no
+  separate slide mode. Small modern cars pull with the front wheels
+  (`FRONT_DRIVE` in the profile tool), old taxis and trucks push with the back.
+- Two-wheelers turn by leaning: steering sets a lean the bike falls into, the
+  lean sets the turn (`Vehicle._ride`). Riders and drivers sit in the leaning,
+  rolling shell (`seat_transform`).
+- Space locks the back wheels. On its own it slows a car about a third as hard
+  as the pedal and runs straight; with steering the tail comes round, and
+  letting go catches it. On two wheels the back tyre skids and steps out.
+- Full lock is as much as the tyres can use at that speed. A key press goes
+  most of the way at once and eases in the rest (`ramp_steer`), so a tap nudges.
+- Off the throttle every vehicle slows by itself (`coast`).
+- The camera looks a little into bends and toward where a sliding car is really
+  going (`ShoulderCamera._look_into`).
+- `--key-bot --new-game --key-kind=taxi [--key-pad]` drives set moves on real
+  key events and logs them; `--drive-bot --drive-keys` drives the streets with
+  whole key presses a fifth of a second late. Judge handling with these: bots
+  that write `PlayerInput` directly miss anything wrong with the keyboard.
 - Vehicles do not collide with people. `Combat.run_over` knocks down whoever is
   in the way and takes that share of the vehicle's momentum.
 - Tests that play no story: `--crash-bot` (rams everything) and `--drive-bot`
@@ -294,6 +328,12 @@ tests of a particular model.
   jog and run, two crowd runs, the idles and the `do_*` habits are computed. To add a style, add
   a line there and list it in `WALKS_FOR`. `export_presets.cfg` must include
   `data/anim/*`.
+- Nine in ten of the crowd (`Crowd.STANDING`) and four in five smart NPCs just
+  stand: at a stall, a shop front, a wall, or in a knot of two or three talking.
+  `Footways.stand_near` finds the place, `DRAW` weighs the kinds, knots are laid
+  out from the map in `_knot`. They are put there out of Adi's sight and stay
+  until something scares them off; `_settled` people cost next to nothing. For a
+  moment after a teleport they may appear in view, while the street fills.
 - `Footways` holds the shared footpaths: side of the road, corners, crossings,
   lanes round carts and poles, and errand spots. Cells report shops, stalls and
   obstacles in their root meta `errands`, so rebake after changing them. Poles
@@ -441,7 +481,7 @@ Kalbadevi or Colaba while driving. The aim is the feel, not a copy.
   the contact point. Two loose vehicles are left to Jolt; a parked (frozen)
   one, or a car on rails, goes through `CrashMath.exchange`.
 - `Crashes` (`src/game/crashes.gd`) takes a traffic car or police jeep off
-  its rails the moment it is hit (over 3.5 m/s) and puts a real `Vehicle`
+  its rails the moment it is hit (over 2.5 m/s) and puts a real `Vehicle`
   with the same body, colour and driver there. It also owns wrecks, drivers
   going back into traffic (`RoadTraffic.rejoin`, when present), thrown riders
   and Adi's tumble. Every new `Vehicle` in the world needs `crashes.watch(v)`.
@@ -449,9 +489,20 @@ Kalbadevi or Colaba while driving. The aim is the feel, not a copy.
   dents, broken glass and lamps, soot and smoke in the vehicle shaders
   compiled again with `DAMAGED` (`dents.gdshaderinc`). Undamaged vehicles
   draw exactly as before.
+- What stays on its rails still reacts (`Crashes._jolt`): a bus halts and
+  rocks, the getaway car loses speed. Carts tumble (`LooseCart`). Bullets go
+  through `Crashes.shot`, fists through `Crashes.thumped`.
+- `StreetFolk` (`src/combat/street_folk.gd`) is the one list of people who can
+  be hit: walkers, smart NPCs, commuters, stall people baked into the cells,
+  the painted lane, and any loose `Humanoid`. `Combat.run_over`, `punch` and
+  `_pellet` all use it. Baked people carry a `folk` record on their mesh node
+  (from `StreetPeople.add`), so **cells need a rebake** when that changes. Story
+  people fall, get up and return (`Victim.stand_in_for`). Children cannot be hit.
 - A body with `sync_to_physics` sweeps when teleported and hits what is in
   between: drop its collision layer for a few ticks.
-- Checks: `-- --new-game --crash-bot [--crash-hits=N --crash-from=N]`,
+- Checks: `-- --new-game --hit-bot [--hit-at=0..10 --hit-each=N]` (hits one of
+  every kind of person and vehicle by car, fist and gun),
+  `-- --new-game --crash-bot [--crash-hits=N --crash-from=N]`,
   `-- --new-game --crash-film=DIR [--crash-take=N]`,
   `tools/crash/damage_sheet.gd`, `tests/unit/test_crashes.gd`.
 
@@ -461,8 +512,11 @@ Kalbadevi or Colaba while driving. The aim is the feel, not a copy.
   and a curve across each node. `Car.at` / `Car.fwd` are its true pose.
 - Speed follows the car in its path (Intelligent Driver Model). At junctions
   a car is let on only when no crossing car is, longest wait first.
-- A car never moves into another. If some end up each waiting on the next,
-  one respawns unseen, or noses past them when in view (the only overlap left).
+- A car never moves into another vehicle. If some end up each waiting on the
+  next, one respawns unseen, or reverses when in view.
+- Other vehicles (buses, the getaway car, hailed rides, physics vehicles) call
+  `RoadTraffic.join_rail(body, size)` to be solid to traffic; kinematic ones ask
+  `RoadTraffic.may_move(body, xf)` before each step.
 - Spawns are always clear of everything; with no free spot a slot waits
   hidden (`Car.parked`). Teleports are untouchable for three ticks.
 
@@ -473,3 +527,28 @@ up. Rain is one mesh that wraps round the camera in its shader, the puddles
 and the flood are one sheet of water. Missions ask for it with `weather`;
 outside them July and August have showers. The rain sound and wet footsteps
 read `weather.rain`.
+
+## The police (Dec 23 2026)
+
+- `Heat` (`src/game/heat.gd`, no nodes) holds the level and what the police
+  know: CHASE while a cop sees Adi, SEARCH (a circle round where he was last
+  seen, and the ride he was on) once they lose him. Its clock clears every
+  level at once. All tuning tables are at the top of the file.
+- Report a crime with `GameWorld.commit_crime(level)`, not `heat.crime()`:
+  it decides whether a cop saw it, a passer-by phones it in, or nobody did.
+  Missions that want the police at once still call `heat.crime()`.
+- `GameWorld.tick_wanted()` runs every frame however Adi travels, and tells
+  `PoliceChase` where he is, whether he is in a crowd (`hidden`) or carried
+  (`blind`).
+- `PoliceChase` (`src/traffic/police.gd`) must only use `believed()`, never
+  `target`, unless `knows()`. The jeeps tire the longer they are on his tail
+  (`tiredness()`). The havaldar who gets out is a `Victim` of kind
+  "constable". With `ram` and no `heat` the same class drives Pinto's cars.
+- Jeeps and Pinto's cars drive along the streets (`_plan_streets`), slow for
+  bends, and never pass through a vehicle (`RoadTraffic.may_move`): they scrape
+  past, back up, or, when stuck out of sight, come round another way.
+- `PoliceBooths`: roadside chowkis that take half the usual chai-paani.
+- Checks: `-- --new-game --cops-bot [--cops-levels=3 --cops-ways=taxi,foot
+  --cops-runs=N --cops-trace]` drives away with no tricks and reports how
+  often it gets away; `--cops-bot --cops-tricks [--cops-only=booth,crowd]
+  [--shots-out=DIR]` tries every way out once.

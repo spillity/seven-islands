@@ -69,7 +69,7 @@ SHARE = {"Uncle": "elder_m", "Watchman": "elder_m", "Uncle at the door": "driver
          "Inspector": "cop_m1", "Constable": "cop_m1", "Havaldar": "cop_m1", "Casting guy": "street_m2",
          "Official": "Doorman", "Rider": "street_m1", "Biker": "street_m3", "Spot boy": "street_m3", "Peon": "elder_m",
          "Ramesh": "street_m1", "Shetty's man": "street_m2", "Builder's man": "street_m1", "Dabbawala": "elder_m",
-         "Cab driver": "driver_m2", "Crowd": "street_m1"}
+         "Cab driver": "driver_m2", "Crowd": "street_m1", "Green Rider": "street_m1"}
 VOICES_PER_BARK = 2
 # how a line is said (4th column of spoken.json): (directions for the model, how hard
 # it follows them, pace against the voice's own, loudness in LUFS)

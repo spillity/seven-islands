@@ -31,6 +31,7 @@ var waypoint_pos := Vector3.ZERO
 var route := PackedVector2Array()           ## to the objective, world x z
 var waypoint_route := PackedVector2Array()  ## to the player's waypoint
 var _press := Vector2.INF
+var hud: GameHud                ## for what the police know
 var zoom := 0.3                 ## screen pixels per metre (at 720 p)
 var center := Vector2.ZERO      ## world x, z at the screen centre
 var _tex: Texture2D
@@ -185,6 +186,13 @@ func _draw() -> void:
 	_draw_landmarks(u)
 	_draw_route(route, TEAL, 7.0 * u)
 	_draw_route(waypoint_route, GameHud.WAYPOINT, 5.0 * u)
+	if hud != null and hud.heat > 0:
+		if hud.heat_mode == Heat.Mode.SEARCH:
+			var sc := _to_screen(Vector2(hud.search_at.x, hud.search_at.z))
+			draw_circle(sc, hud.search_r * zoom * u, Color(0.9, 0.2, 0.1, 0.22))
+			draw_arc(sc, hud.search_r * zoom * u, 0, TAU, 48, Color(1.0, 0.35, 0.2), 2.5 * u)
+		for bp: Vector3 in hud.booths:
+			GameHud.draw_booth(self, _to_screen(Vector2(bp.x, bp.z)), 10 * u, _font)
 	for g in givers:
 		var gp := _to_screen(Vector2(g.pos.x, g.pos.z))
 		draw_circle(gp, 8 * u, GOLD)

@@ -13,6 +13,7 @@ var colors := PackedColorArray()
 var indices := PackedInt32Array()
 var uvs := PackedVector2Array()
 var uv2s := PackedVector2Array()
+var folk := []                      ## StreetPeople only: who is where in the batch
 
 var _tile := Vector2(64.0, 64.0)    ## encoded tile rect (see encode_tile); white by default
 var _tile_m := Vector2.ONE          ## metres per repeat in world mode
@@ -60,6 +61,103 @@ const _FACES := [
 ]
 
 
+## Drops the faces nobody can see: flat four-sided faces that look straight into
+## a wall of `walls` less than `gap` metres away and lie wholly within it, such
+## as the back of a window frame. Both builders in one frame, walls square to it.
+func drop_hidden(walls: MeshBuilder, gap := 0.1) -> void:
+	# walls by the way they face: +X, -X, +Z, -Z, as [plane, across min, max, low, high]
+	var sides: Array = [[], [], [], []]
+	for i in range(0, walls.indices.size() - 5, 6):
+		var b := walls.indices[i]
+		var k := _facing(walls.normals[b])
+		if k >= 0 and walls._is_quad(i):
+			sides[k].append(walls._extent(b, k))
+	var out := PackedInt32Array()
+	var i := 0
+	while i < indices.size():
+		if _is_quad(i):
+			var k := _facing(normals[indices[i]])
+			if k >= 0 and _covered(_extent(indices[i], k), sides[k ^ 1], gap * (1.0 if k % 2 == 1 else -1.0)):
+				i += 6
+				continue
+			for j in 6:
+				out.append(indices[i + j])
+			i += 6
+		else:
+			for j in 3:
+				out.append(indices[i + j])
+			i += 3
+	if out.size() == indices.size():
+		return
+	# and the corners they leave behind
+	var to := PackedInt32Array()
+	to.resize(verts.size())
+	to.fill(-1)
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	var c := PackedColorArray()
+	var a := PackedVector2Array()
+	var t := PackedVector2Array()
+	for j in out.size():
+		var o := out[j]
+		if to[o] < 0:
+			to[o] = v.size()
+			v.append(verts[o])
+			n.append(normals[o])
+			c.append(colors[o])
+			a.append(uvs[o])
+			t.append(uv2s[o])
+		out[j] = to[o]
+	verts = v
+	normals = n
+	colors = c
+	uvs = a
+	uv2s = t
+	indices = out
+
+
+static func _facing(n: Vector3) -> int:
+	if absf(n.x) > 0.999:
+		return 0 if n.x > 0.0 else 1
+	if absf(n.z) > 0.999:
+		return 2 if n.z > 0.0 else 3
+	return -1
+
+
+## True for the six indices box() and face() write for one upright rectangle.
+func _is_quad(i: int) -> bool:
+	if i + 5 >= indices.size():
+		return false
+	var b := indices[i]
+	for j in 6:
+		if indices[i + j] < b or indices[i + j] > b + 3:
+			return false
+	if indices[i + 3] != b or b + 3 >= verts.size():
+		return false
+	# a rectangle: opposite sides equal, and each side level or upright
+	var u := verts[b + 1] - verts[b]
+	var w := verts[b + 3] - verts[b]
+	return (verts[b + 2] - verts[b + 1]).is_equal_approx(w) and (absf(u.y) < 0.001 or absf(w.y) < 0.001) \
+		and (absf(u.y) < 0.001 or absf(u.x) + absf(u.z) < 0.001) and (absf(w.y) < 0.001 or absf(w.x) + absf(w.z) < 0.001)
+
+
+func _extent(b: int, k: int) -> Array:
+	var p := verts[b]
+	var q := verts[b + 2]
+	if k < 2:
+		return [p.x, minf(p.z, q.z), maxf(p.z, q.z), minf(p.y, q.y), maxf(p.y, q.y)]
+	return [p.z, minf(p.x, q.x), maxf(p.x, q.x), minf(p.y, q.y), maxf(p.y, q.y)]
+
+
+## `gap` is signed: how far the face may stand out from the wall, along the wall's own normal.
+static func _covered(e: Array, walls: Array, gap: float) -> bool:
+	for w: Array in walls:
+		var off: float = (e[0] - w[0]) * signf(gap)
+		if off > -0.02 and off < absf(gap) and e[1] > w[1] - 0.001 and e[2] < w[2] + 0.001 and e[3] > w[3] - 0.001 and e[4] < w[4] + 0.001:
+			return true
+	return false
+
+
 func is_empty() -> bool:
 	return verts.is_empty()
 
@@ -74,10 +172,12 @@ func triangle_count() -> int:
 
 ## Axis-aligned box (optionally rotated by `basis`) centred at `center`.
 ## `shade_ground` darkens the bottom of walls like rain grime.
-func box(center: Vector3, size: Vector3, color: Color, basis := Basis.IDENTITY, shade_ground := false, skip_bottom := true) -> void:
+func box(center: Vector3, size: Vector3, color: Color, basis := Basis.IDENTITY, shade_ground := false, skip_bottom := true, skip_ends := false) -> void:
 	var h := size * 0.5
 	for f in _FACES:
 		var n: Vector3 = f[0]
+		if skip_ends and absf(n.z) > 0.5:
+			continue
 		if skip_bottom and n.y < -0.5:
 			continue
 		var u: Vector3 = f[1]
@@ -130,7 +230,8 @@ func beam(a: Vector3, b: Vector3, thickness: float, color: Color) -> void:
 	var up := Vector3.UP if absf(z.y) < 0.95 else Vector3.RIGHT
 	var x := up.cross(z).normalized()
 	var y := z.cross(x)
-	box((a + b) * 0.5, Vector3(thickness, thickness, len), color, Basis(x, y, z), false, false)
+	# the ends of a rod under 8 cm are too small to see
+	box((a + b) * 0.5, Vector3(thickness, thickness, len), color, Basis(x, y, z), false, false, thickness < 0.08)
 
 
 ## Any flat four-sided face, corners in order around it, seen from the side

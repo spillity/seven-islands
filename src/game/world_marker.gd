@@ -78,3 +78,14 @@ func _process(delta: float) -> void:
 	_t += delta
 	_diamond.rotation.y = _t * 2.0
 	_diamond.position.y = 2.4 + sin(_t * 2.5) * 0.15
+	var view := get_viewport().get_camera_3d()
+	if view != null:
+		var size := diamond_size(view.global_position.distance_to(_diamond.global_position))
+		_diamond.visible = size > 0.0
+		_diamond.scale = Vector3.ONE * maxf(size, 0.001)
+
+
+## The diamond shrinks away as the camera closes on it. Standing in a marker
+## puts it right in front of the lens, where it filled the top of the screen.
+static func diamond_size(camera_m: float) -> float:
+	return smoothstep(3.5, 9.0, camera_m)

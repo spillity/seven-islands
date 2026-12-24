@@ -334,6 +334,12 @@ func _at_platform(pl: Dictionary) -> void:
 
 # ------------------------------------------------------------------ riding
 
+## A level crossing is down within reach of p.
+func gate_shut_near(p: Vector3, reach := 30.0) -> bool:
+	return world.gates.any(func(g: Dictionary) -> bool:
+		return g.get("closed", false) and Vector2(g.pos.x - p.x, g.pos.z - p.z).length() < reach)
+
+
 func riding() -> bool:
 	return not ride.is_empty()
 
@@ -454,7 +460,7 @@ func ride_tick(delta: float, interact: bool) -> void:
 	BlockStreamer.update_focus(rp)
 	game.crowd.update_crowd(delta, rp)
 	game.traffic.focus = rp
-	game.police.target = rp
+	game.tick_wanted(delta, rp, true)
 	if game.runner.is_running():
 		game.runner.tick(delta, rp, "")
 	game.hud.player_pos = rp

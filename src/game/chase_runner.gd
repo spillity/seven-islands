@@ -27,8 +27,7 @@ func setup(points: Array, base_speed: float, chaser: Node3D, who := "") -> void:
 
 func _ready() -> void:
 	name = "ChaseRunner"
-	# shiny-shirt builder's boy
-	body = Humanoid.create(3, [Color(0.5, 0.35, 0.25), Color(0.75, 0.7, 0.9), Color(0.1, 0.1, 0.12), Color(0.05, 0.05, 0.05), Color(0.15, 0.1, 0.08)])
+	body = Humanoid.create(0, SceneCast.outfit("Builder's son"))
 	body.set_shadows(true)
 	add_child(body)
 

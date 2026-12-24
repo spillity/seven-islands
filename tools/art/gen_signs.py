@@ -20,72 +20,73 @@ N = 16                  # grid units per side
 UNIT = 64
 rng = np.random.default_rng(1993)
 
-# (english, devanagari, kind) - kind picks the palette family
+# (english, devanagari, kind, trade) - kind picks the palette family, trade
+# is the open shop front (ShopTiles) this board may hang over
 SHOPS = [
-    ("SHREE GANESH STORES", "श्री गणेश स्टोर्स", "kirana"),
-    ("LAXMI VASTRA BHANDAR", "लक्ष्मी वस्त्र भांडार", "cloth"),
-    ("NEW BOMBAY MEDICAL", "न्यू बॉम्बे मेडिकल", "medical"),
-    ("SAI KRUPA HARDWARE", "साई कृपा हार्डवेअर", "hardware"),
-    ("JAI BHAVANI VADA PAV", "जय भवानी वडा पाव", "food"),
-    ("HOTEL ANNAPURNA (VEG)", "हॉटेल अन्नपूर्णा", "food"),
-    ("CAFE DARIUSH & BAKERY", "", "irani"),
-    ("MEHTA OPTICIANS", "मेहता ऑप्टिशियन्स", "medical"),
-    ("PATIL ELECTRICALS", "पाटील इलेक्ट्रिकल्स", "hardware"),
-    ("GUPTA SWEETS & FARSAN", "गुप्ता स्वीट्स", "food"),
-    ("SHAH & SONS TEXTILES", "शाह अँड सन्स", "cloth"),
-    ("DELUXE HAIR SALOON", "डीलक्स हेअर सलून", "salon"),
-    ("BOMBAY MOBILE POINT", "बॉम्बे मोबाईल पॉईंट", "mobile"),
-    ("SAGAR PAN SHOP", "सागर पान शॉप", "pan"),
-    ("KOLHAPURI CHAPPAL GHAR", "कोल्हापुरी चप्पल घर", "cloth"),
-    ("FRESH JUICE CENTRE", "फ्रेश ज्यूस सेंटर", "food"),
-    ("OM SAI TOURS & TRAVELS", "ओम साई टूर्स", "travel"),
-    ("ROYAL TAILORS", "रॉयल टेलर्स", "cloth"),
-    ("POOJA FLOWER MART", "पूजा फूल भांडार", "flower"),
-    ("SWAMI SAMARTH KIRANA", "स्वामी समर्थ किराणा", "kirana"),
-    ("GANESH BHEL HOUSE", "गणेश भेळ हाऊस", "food"),
-    ("DR. JOSHI CLINIC", "डॉ. जोशी क्लिनिक", "medical"),
-    ("DESAI CHEMIST", "देसाई केमिस्ट", "medical"),
-    ("PRAKASH BOOK DEPOT", "प्रकाश बुक डेपो", "books"),
-    ("BHARAT STEEL UTENSILS", "भारत स्टील भांडी", "hardware"),
-    ("NOOR BIRYANI HOUSE", "नूर बिर्याणी हाऊस", "food"),
-    ("AL-MADINA CHICKEN CENTRE", "", "meat"),
-    ("ANAND BHUVAN LODGING", "आनंद भुवन", "lodge"),
-    ("KONKAN FISH MART", "कोकण मासळी बाजार", "fish"),
-    ("VITHAL DAIRY FARM", "विठ्ठल डेअरी", "kirana"),
-    ("MAHALAXMI JEWELLERS", "महालक्ष्मी ज्वेलर्स", "jewel"),
-    ("NAVRANG PHOTO STUDIO", "नवरंग फोटो स्टुडिओ", "mobile"),
-    ("STAR XEROX & PRINTS", "स्टार झेरॉक्स", "books"),
-    ("JAI MAHARASHTRA BOOT HOUSE", "जय महाराष्ट्र बूट हाऊस", "cloth"),
-    ("CITY CYCLE MART", "सिटी सायकल मार्ट", "hardware"),
-    ("HOTEL SAGAR DARSHAN", "हॉटेल सागर दर्शन", "food"),
-    ("SURYA PAINTS & COLOURS", "सूर्या पेंट्स", "hardware"),
-    ("BOMBAY TIFFIN SERVICE", "बॉम्बे टिफिन सेवा", "food"),
-    ("KISMAT LOTTERY CENTRE", "किस्मत लॉटरी सेंटर", "pan"),
-    ("RAJ RADIO & TV REPAIR", "राज रेडिओ रिपेअर", "mobile"),
-    ("GIRGAON GENERAL STORES", "गिरगाव जनरल स्टोर्स", "kirana"),
-    ("SHIVAM FOOTWEAR", "शिवम फुटवेअर", "cloth"),
-    ("NEW INDIA LAUNDRY", "न्यू इंडिया लॉन्ड्री", "salon"),
-    ("KHANDELWAL SAREE CENTRE", "खंडेलवाल साडी सेंटर", "cloth"),
-    ("MORE KIRANA & PROVISIONS", "मोरे किराणा", "kirana"),
-    ("SADGURU XEROX", "सद्गुरु झेरॉक्स", "books"),
-    ("CHOWPATTY KULFI HOUSE", "चौपाटी कुल्फी हाऊस", "food"),
-    ("SHREE DATTA PHARMACY", "श्री दत्त फार्मसी", "medical"),
-    ("MARINE GYM & FITNESS", "मरीन जिम", "salon"),
-    ("UNIQUE GIFT CORNER", "युनिक गिफ्ट कॉर्नर", "mobile"),
-    ("BHAGYODAYA RESTAURANT", "भाग्योदय रेस्टॉरंट", "food"),
-    ("ASHOK WATCH CO.", "अशोक वॉच कं.", "jewel"),
-    ("GOMANTAK BHOJANALAYA", "गोमंतक भोजनालय", "fish"),
-    ("JANTA SAREE EMPORIUM", "जनता साडी एम्पोरियम", "cloth"),
-    ("MODERN DRY CLEANERS", "मॉडर्न ड्राय क्लीनर्स", "salon"),
-    ("NAKODA ELECTRONICS", "नाकोडा इलेक्ट्रॉनिक्स", "mobile"),
-    ("ISLAND RAIL BOOKING OFFICE", "आयलंड रेल बुकिंग", "travel"),
-    ("SIDDHIVINAYAK FLOWERS", "सिद्धिविनायक फुले", "flower"),
-    ("KAKA CHAI", "काका चहा", "pan"),
-    ("TARA TRUNK HOUSE", "तारा ट्रंक हाऊस", "hardware"),
-    ("PARSI DAIRY & SWEETS", "", "irani"),
-    ("ZIPZAP DARK STORE", "झिपझॅप", "mobile"),
-    ("SHANTI NIWAS", "शांती निवास", "lodge"),
-    ("LUCKY ENGLISH SCHOOL", "लकी इंग्लिश स्कूल", "books"),
+    ("SHREE GANESH STORES", "श्री गणेश स्टोर्स", "kirana", "general"),
+    ("LAXMI VASTRA BHANDAR", "लक्ष्मी वस्त्र भांडार", "cloth", "cloth"),
+    ("NEW BOMBAY MEDICAL", "न्यू बॉम्बे मेडिकल", "medical", "chemist"),
+    ("SAI KRUPA HARDWARE", "साई कृपा हार्डवेअर", "hardware", "hardware"),
+    ("JAI BHAVANI VADA PAV", "जय भवानी वडा पाव", "food", "snacks"),
+    ("HOTEL ANNAPURNA (VEG)", "हॉटेल अन्नपूर्णा", "food", "cafe"),
+    ("CAFE DARIUSH & BAKERY", "", "irani", "cafe"),
+    ("MEHTA OPTICIANS", "मेहता ऑप्टिशियन्स", "medical", "optician"),
+    ("PATIL TV & MOBILE", "पाटील टीव्ही मोबाईल", "hardware", "electronics"),
+    ("GUPTA SWEETS & FARSAN", "गुप्ता स्वीट्स", "food", "sweets"),
+    ("SHAH & SONS TEXTILES", "शाह अँड सन्स कापड", "cloth", "cloth"),
+    ("DELUXE HAIR SALOON", "डीलक्स हेअर सलून", "salon", "salon"),
+    ("BOMBAY MOBILE POINT", "बॉम्बे मोबाईल पॉईंट", "mobile", "electronics"),
+    ("SAGAR PAN SHOP", "सागर पान शॉप", "pan", "paan"),
+    ("KOLHAPURI CHAPPAL GHAR", "कोल्हापुरी चप्पल घर", "cloth", "bags"),
+    ("FRESH JUICE CENTRE", "फ्रेश ज्यूस सेंटर", "food", "juice"),
+    ("OM SAI TOURS & TRAVELS", "ओम साई टूर्स", "travel", "travel"),
+    ("ROYAL TAILORS", "रॉयल टेलर्स", "cloth", "tailor"),
+    ("POOJA FLOWER MART", "पूजा फूल भांडार", "flower", "flowers"),
+    ("SWAMI SAMARTH KIRANA", "स्वामी समर्थ किराणा", "kirana", "general"),
+    ("GANESH FARSAN CORNER", "गणेश फरसाण कॉर्नर", "food", "snacks"),
+    ("JOSHI MEDICAL STORES", "जोशी मेडिकल", "medical", "chemist"),
+    ("DESAI CHEMIST", "देसाई केमिस्ट", "medical", "chemist"),
+    ("PRAKASH BOOK DEPOT", "प्रकाश बुक डेपो", "books", "stationer"),
+    ("BHARAT STEEL UTENSILS", "भारत स्टील भांडी", "hardware", "utensils"),
+    ("NOOR BIRYANI HOUSE", "नूर बिर्याणी हाऊस", "food", "cafe"),
+    ("AL-MADINA STEEL HOUSE", "अल-मदिना भांडी", "meat", "utensils"),
+    ("ANAND MOTOR GARAGE", "आनंद मोटर गॅरेज", "lodge", "garage"),
+    ("KONKAN MASALA & KIRANA", "कोकण मसाला किराणा", "fish", "general"),
+    ("VITHAL DAIRY & SWEETS", "विठ्ठल डेअरी स्वीट्स", "kirana", "sweets"),
+    ("MAHALAXMI JEWELLERS", "महालक्ष्मी ज्वेलर्स", "jewel", "jewellery"),
+    ("NAVRATNA JEWELLERS", "नवरत्न ज्वेलर्स", "jewel", "jewellery"),
+    ("STAR XEROX & STATIONERY", "स्टार झेरॉक्स", "books", "stationer"),
+    ("JAI MAHARASHTRA BOOT HOUSE", "जय महाराष्ट्र बूट हाऊस", "cloth", "bags"),
+    ("CITY TYRE & PUNCTURE", "सिटी टायर पंक्चर", "hardware", "garage"),
+    ("HOTEL SAGAR DARSHAN", "हॉटेल सागर दर्शन", "food", "cafe"),
+    ("SURYA PAINTS & HARDWARE", "सूर्या पेंट्स", "hardware", "hardware"),
+    ("BOMBAY PAV BHAJI CENTRE", "बॉम्बे पाव भाजी", "food", "snacks"),
+    ("KISMAT PAN HOUSE", "किस्मत पान हाऊस", "pan", "paan"),
+    ("RAJ RADIO & TV REPAIR", "राज रेडिओ रिपेअर", "mobile", "electronics"),
+    ("GIRGAON GENERAL STORES", "गिरगाव जनरल स्टोर्स", "kirana", "general"),
+    ("SHIVAM FOOTWEAR", "शिवम फुटवेअर", "cloth", "bags"),
+    ("NEW INDIA LAUNDRY", "न्यू इंडिया लॉन्ड्री", "salon", "laundry"),
+    ("KHANDELWAL SAREE CENTRE", "खंडेलवाल साडी सेंटर", "cloth", "cloth"),
+    ("MORE KIRANA & PROVISIONS", "मोरे किराणा", "kirana", "general"),
+    ("SADGURU XEROX", "सद्गुरु झेरॉक्स", "books", "stationer"),
+    ("CHOWPATTY JUICE & KULFI", "चौपाटी ज्यूस कुल्फी", "food", "juice"),
+    ("SHREE DATTA PHARMACY", "श्री दत्त फार्मसी", "medical", "chemist"),
+    ("MARINE HAIR & BEAUTY", "मरीन हेअर अँड ब्युटी", "salon", "salon"),
+    ("UNIQUE BAG CORNER", "युनिक बॅग कॉर्नर", "mobile", "bags"),
+    ("BHAGYODAYA RESTAURANT", "भाग्योदय रेस्टॉरंट", "food", "cafe"),
+    ("ASHOK WATCH & OPTICAL", "अशोक वॉच ऑप्टिकल", "jewel", "optician"),
+    ("GOMANTAK BHOJANALAYA", "गोमंतक भोजनालय", "fish", "cafe"),
+    ("JANTA SAREE EMPORIUM", "जनता साडी एम्पोरियम", "cloth", "cloth"),
+    ("MODERN DRY CLEANERS", "मॉडर्न ड्राय क्लीनर्स", "salon", "laundry"),
+    ("NAKODA ELECTRONICS", "नाकोडा इलेक्ट्रॉनिक्स", "mobile", "electronics"),
+    ("ISLAND RAIL BOOKING OFFICE", "आयलंड रेल बुकिंग", "travel", "travel"),
+    ("SIDDHIVINAYAK FLOWERS", "सिद्धिविनायक फुले", "flower", "flowers"),
+    ("KAKA CHAI", "काका चहा", "pan", "cafe"),
+    ("TARA LADIES TAILOR", "तारा लेडीज टेलर", "cloth", "tailor"),
+    ("PARSI DAIRY & SWEETS", "", "irani", "sweets"),
+    ("ZIPZAP DARK STORE", "झिपझॅप", "mobile", "general"),
+    ("SHANTI VEGETABLE MART", "शांती भाजी भांडार", "lodge", "vegetables"),
+    ("LUCKY FRUIT & VEG", "लकी फळ भाजी", "books", "vegetables"),
 ]
 assert len(SHOPS) == 64, len(SHOPS)
 
@@ -215,7 +216,7 @@ def main():
         "const NAMES := [",
     ]
     rects = []
-    for i, (en, dv, kind) in enumerate(SHOPS):
+    for i, (en, dv, kind, trade) in enumerate(SHOPS):
         img = paint(i, en, dv, kind)
         col, row = (i % 4) * 4, i // 4
         atlas.paste(img, (col * UNIT, row * UNIT))
@@ -226,6 +227,14 @@ def main():
     for r in rects:
         lines.append("\tVector4i(%d, %d, %d, %d)," % r)
     lines.append("]")
+    lines.append("## The trade of each board, and the boards of each trade.")
+    lines.append("const TRADES := [")
+    lines += ['\t"%s",' % t for _, _, _, t in SHOPS]
+    lines.append("]")
+    lines.append("const BY_TRADE := {")
+    for t in sorted({row[3] for row in SHOPS}):
+        lines.append('\t"%s": [%s],' % (t, ", ".join(str(i) for i, row in enumerate(SHOPS) if row[3] == t)))
+    lines.append("}")
     os.makedirs(os.path.join(ROOT, "art"), exist_ok=True)
     atlas.save(os.path.join(ROOT, "art", "sign_atlas.png"))
     with open(os.path.join(ROOT, "src", "art", "sign_tiles.gd"), "w") as f:

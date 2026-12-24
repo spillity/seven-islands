@@ -69,7 +69,7 @@ func setup(road_traffic: RoadTraffic, seed_value := 31) -> void:
 func _make_body(b: Bus) -> void:
 	var body := AnimatableBody3D.new()
 	body.name = "SBT_%s_%d" % [b.route.number, b.id]
-	body.sync_to_physics = true
+	body.sync_to_physics = false
 	body.collision_layer = 2
 	body.collision_mask = 0
 	var size := VehicleMeshes.size_of("bus")
@@ -79,6 +79,7 @@ func _make_body(b: Bus) -> void:
 	cs.shape = box
 	cs.position.y = size.y * 0.5
 	body.add_child(cs)
+	RoadTraffic.join_rail(body, size)
 	var mi := MeshInstance3D.new()
 	mi.mesh = VehicleMeshes.get_mesh("bus", b.id)
 	body.add_child(mi)
@@ -217,7 +218,19 @@ func _drive(b: Bus, delta: float) -> void:
 		if b.near:
 			arrived.emit(b, stop_i)
 		return
+	if b.near and step > 0.0 and not _may_advance(b, step):
+		b.speed = 0.0
+		return
 	b.s = fposmod(b.s + step, rt.length)
+
+
+## Whether `step` metres further on is clear of other vehicles.
+func _may_advance(b: Bus, step: float) -> bool:
+	var s := b.s
+	b.s = fposmod(s + step, b.route.length)
+	var to := transform_at(b)
+	b.s = s
+	return RoadTraffic.may_move(b.body, to)
 
 
 func _gap_ahead(b: Bus) -> float:

@@ -127,6 +127,69 @@ func test_handbrake_throws_the_tail_out():
 	assert_lt(slide.linear_velocity.length(), 1.0, "and holds it at a standstill, no reversing")
 
 
+func test_the_handbrake_alone_is_weaker_than_the_brakes_and_runs_straight():
+	var foot := _on("hatch")
+	var cable := _on("hatch", 80.0)
+	await wait_physics_frames(30)
+	_launch(foot, 13.0)
+	_launch(cable, 13.0)
+	foot.input.brake = 1.0
+	cable.input.handbrake = true
+	await wait_physics_frames(36)
+	assert_lt(foot.speed(), 5.0, "the pedal stops it")
+	assert_between(cable.speed(), 7.5, 11.0, "locked back wheels only drag")
+	assert_lt(absf(cable.global_position.x - 80.0), 0.3, "no swerve without steering")
+
+
+func test_a_handbrake_tap_swings_the_tail_and_the_car_catches_it():
+	for kind in ["hatch", "taxi", "shehzada"]:
+		var v := _on(kind)
+		await wait_physics_frames(30)
+		_launch(v, 13.0)
+		v.input.steer = 1.0
+		v.input.handbrake = true
+		await wait_physics_frames(15)
+		var slide := absf(v.linear_velocity.dot(v.global_basis.x))
+		v.input.steer = 0.0
+		v.input.handbrake = false
+		v.input.throttle = 1.0
+		await wait_physics_frames(60)
+		var turned := absf(rad_to_deg(v.global_rotation.y))
+		assert_gt(slide, 1.0, "%s slides" % kind)
+		assert_between(turned, 15.0, 100.0, "%s comes round without spinning" % kind)
+		assert_lt(absf(v.linear_velocity.dot(v.global_basis.x)), 0.5, "%s has straightened out" % kind)
+		assert_gt(v.speed(), 6.0, "%s drives on" % kind)
+		v.free()
+
+
+func test_a_car_turns_about_its_back_wheels_when_parking():
+	var v := _on("taxi")
+	await wait_physics_frames(30)
+	v.input.throttle = 0.25
+	v.input.steer = 1.0
+	await wait_physics_frames(75)
+	var rear := v.global_basis * Vector3(0, 0, 1.3 - v.center_of_mass.z)
+	var at := v.linear_velocity + v.angular_velocity.cross(rear)
+	assert_gt(v.speed(), 0.8)
+	assert_lt(absf(at.dot(v.global_basis.x)), v.speed() * 0.12, "the back axle follows, it does not swing out")
+
+
+func test_a_quick_tap_of_the_key_nudges_the_car():
+	for kind in ["taxi", "hatch", "scooter"]:
+		var v := _on(kind)
+		await wait_physics_frames(30)
+		_launch(v, 11.0)
+		v.input.throttle = 0.5
+		var hands := 0.0
+		for i in 45:
+			hands = v.ramp_steer(hands, 1.0 if i < 4 else 0.0, 1.0 / 30.0)
+			v.input.steer = hands
+			await get_tree().physics_frame      # GUT's own wait can take two
+		assert_between(absf(rad_to_deg(v.global_rotation.y)), 1.5, 9.0, "%s changes its line" % kind)
+		assert_lt(absf(v.angular_velocity.y), 0.05, "%s then runs straight" % kind)
+		v.free()
+
+
 func test_a_parked_scooter_is_knocked_along_not_a_wall():
 	var car := _on("hatch")
 	var parked := _on("scooter")

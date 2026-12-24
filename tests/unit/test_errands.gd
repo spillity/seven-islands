@@ -88,7 +88,7 @@ func test_the_street_goes_shopping():
 				seen += 1
 				if c._hop[who] <= 0.0 and not map.off_road(p, 0.0):
 					road += 1
-	assert_gt(out_again, 15, "people came back out of shops")
+	assert_gt(out_again, 1, "the few who are out walking came back out of shops")
 	assert_true(busy.has("window") and busy.has("wall"), str(busy))
 	assert_lt(road / float(seen), 0.01, "on the carriageway without crossing it")
 	# nobody holds a place they have left
@@ -111,6 +111,8 @@ func test_nobody_appears_in_front_of_adi():
 	var c := _crowd(at)
 	var was: Array = []
 	var popped := 0
+	for t in 60:                   # the street fills up when he has just been put there
+		c.update_crowd(DT, at)
 	for t in 1500:
 		# walking pace down the road, so people keep being replaced
 		at += Vector3(0, 0, -0.05)
@@ -125,6 +127,46 @@ func test_nobody_appears_in_front_of_adi():
 					popped += 1
 		was = range(c.count).map(func(i: int) -> Vector3: return c.walker_xf(i).origin)
 	assert_eq(popped, 0)
+
+
+func test_most_people_just_stand_and_a_few_walk():
+	var at := _street()
+	var c := _crowd(at)
+	for t in 60:
+		c.update_crowd(DT, at)
+	var stood := {}
+	for i in c.count:
+		if c._still[i] == 1 and c.walker_xf(i).origin.y > -10.0:
+			stood[i] = c.walker_xf(i).origin
+	var kinds := {}
+	for i: int in stood:
+		kinds[c._goal[i].kind] = true
+	assert_gt(stood.size(), 60)
+	assert_true(kinds.has("window") and kinds.has("knot"), str(kinds))
+	for t in 600:
+		c.update_crowd(DT, at)
+	var moved := 0
+	var walking := 0
+	for i in c.count:
+		walking += int(c._vel[i].length() > 0.3 and c.walker_xf(i).origin.y > -10.0)
+	for i: int in stood:
+		moved += int(c.walker_xf(i).origin.distance_to(stood[i]) > 0.3)
+	assert_eq(moved, 0, "they stay where they are")
+	assert_between(walking, 2, 30, "a few on their way")
+	# nobody stands in somebody else
+	var close := 0
+	for i: int in stood:
+		for j: int in stood:
+			close += int(i < j and stood[i].distance_to(stood[j]) < 0.45)
+	assert_eq(close, 0, "room between them")
+	# frightened off, they run
+	assert_gt(c.panic_from(at, 60.0), 5)
+	for t in 60:
+		c.update_crowd(DT, at)
+	moved = 0
+	for i: int in stood:
+		moved += int(c.walker_xf(i).origin.distance_to(stood[i]) > 1.0)
+	assert_gt(moved, 5, "but not when there is shooting")
 
 
 func test_walked_into_people_mind():
@@ -199,6 +241,6 @@ func test_cells_say_where_the_shops_and_carts_are():
 
 
 func test_crowd_styles_fit_the_shader():
-	for b: Array in Crowd.BODIES:
-		assert_lt(Crowd.styles_of(b[0]).size(), 32, "the shader packs two rows as a + 32 b")
+	for b: String in Crowd.BODIES:
+		assert_lt(Crowd.styles_of(b).size(), 32, "the shader packs two rows as a + 32 b")
 	assert_lt(Gait.PROPS.size(), 16)

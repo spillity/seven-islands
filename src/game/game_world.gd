@@ -105,6 +105,9 @@ var _zipzap_seed := 1
 var _quitting := false
 var heat := Heat.new()
 var police: PoliceChase
+var booths: PoliceBooths           ## roadside chowkis that take chai-paani
+var _crowd_t := 0.0
+var _in_crowd := false
 var _dialog_cb := Callable()       ## non-mission dialogue (borrow, caught) answers here
 var meter: MeterDown
 var cutscene: CutscenePlayer
@@ -213,7 +216,11 @@ func _ready() -> void:
 	police = PoliceChase.new()
 	police.month = state.month()
 	police.target = state.player_pos
+	police.heat = heat
+	police.world = self
 	add_child(police)
+	booths = PoliceBooths.new()
+	add_child(booths)
 	police.caught.connect(_on_caught)
 	meter = MeterDown.new()
 	meter.month = state.month()
@@ -320,6 +327,8 @@ func _ready() -> void:
 	runner.failed.connect(_on_mission_failed)
 	_spawn_givers()
 	_refresh_givers()
+	ShaderWarmup.start(cam.camera)
+	add_child(PeopleRate.new())
 	if has_node("/root/Audio"):
 		get_node("/root/Audio").attach_game(self)   # music, voices, ambience, barks
 
@@ -353,14 +362,22 @@ func _ready() -> void:
 		pass
 	elif OS.get_cmdline_user_args().has("--transit-bot"):   # transit: ride test
 		add_child(TransitBot.new(self, shots_out))
+	elif OS.get_cmdline_user_args().has("--perf-bot") or OS.get_cmdline_user_args().has("--perf-bot=stop"):   # what a frame costs here
+		add_child(PerfBot.new(self))
 	elif OS.get_cmdline_user_args().has("--crash-bot"):   # collision soak
 		add_child(CrashBot.new(self))
+	elif OS.get_cmdline_user_args().has("--hit-bot"):   # does everyone react when hit?
+		add_child(HitBot.new(self))
 	elif Array(OS.get_cmdline_user_args()).any(func(a: String) -> bool: return a.begins_with("--crash-film=")):
 		add_child(CrashFilm.new(self))
 	elif OS.get_cmdline_user_args().has("--glitch-bot"):  # looks for visible glitches
 		add_child(GlitchBot.new(self))
 	elif Array(OS.get_cmdline_user_args()).any(func(a: String) -> bool: return a.begins_with("--street-film=")):
 		add_child(StreetCam.new(self))
+	elif OS.get_cmdline_user_args().has("--cops-bot"):   # wanted-level test
+		add_child(CopsBot.new(self, shots_out))
+	elif OS.get_cmdline_user_args().has("--key-bot"):   # driving moves on real key presses
+		add_child(KeyBot.new(self, shots_out))
 	elif OS.get_cmdline_user_args().has("--drive-bot"):   # street driving test
 		add_child(DriveBot.new(self, shots_out))
 	elif DisplayServer.get_name() != "headless" and not cfg.is_touch():
@@ -1036,7 +1053,9 @@ func _on_mission_failed(m: Dictionary, reason: String) -> void:
 	_owed = 0
 	if m.has("moment"):               # no second tries: the street has moved on
 		_drop_mission(reason)
-		hud.toast(reason, 4.0)
+		hud.big_title = str(m.get("lost_title", "MISSION FAILED"))
+		hud.big_sub = reason
+		hud.big_t = 4.0
 		return
 	hud.toast("Mission failed: " + reason, 4.0)
 	hud.timer = -1.0
@@ -1062,8 +1081,8 @@ func _on_vehicle_crashed(strength: float, other: Node, v: Vehicle) -> void:
 		return
 	cam.bump(strength)
 	runner.jolt(strength)
-	if police.is_police(other):
-		heat.crime(2)
+	if police.is_police(other) and _rammed_them(v, other):
+		commit_crime(2)
 		hud.toast("तेरी तो! You rammed the police.", 2.5)
 	if v.is_two_wheeler() and strength > Crashes.THROWN_AT:
 		if autoplay:
@@ -1218,6 +1237,8 @@ func _process(delta: float) -> void:
 			start_mission(gid)
 		elif not driving and combat.near_lobo(player.global_position):
 			combat.open_lobo()
+		elif booth_ready(_focus()) and _booth_blocked() == "":
+			pass                       # E is for the havaldar, see tick_wanted
 		elif player.in_vehicle or nearest_vehicle(player.global_position) or not transit.try_interact():   # transit: stops and platforms
 			_toggle_vehicle()
 		driving = player.in_vehicle != null
@@ -1254,10 +1275,9 @@ func _process(delta: float) -> void:
 		_rescue_from_sea(focus)
 		focus = _focus()
 	_recover_vehicles()
-	police.target = focus
-	police.target_speed = absf(player.in_vehicle.speed()) if driving else Vector3(player.velocity.x, 0, player.velocity.z).length()
-	police.view_dir = traffic.view_dir
-	heat.tick(delta, police.seen)
+	tick_wanted(delta, focus)
+	if booth_ready(focus) and input.interact and not busy:
+		pay_booth()
 	meter.update(delta, player.in_vehicle, not runner.is_running() and heat.level == 0)
 	if runner.is_running():
 		deliveries.put_away()
@@ -1278,6 +1298,7 @@ func _process(delta: float) -> void:
 			if chase is CarChase and driving:
 				(chase as CarChase).player_ready = true
 		runner.heat_level = heat.level
+		runner.gate_shut = transit.gate_shut_near(focus)
 		extras.feed(focus)
 		runner.tick(delta, focus, player.in_vehicle.kind if driving else "")
 	elif _meter_obj:
@@ -1385,7 +1406,7 @@ func _gather_input(_delta: float) -> void:
 	if bot:
 		bot.step(input)
 		return
-	if has_node("DriveBot") or has_node("CrashFilm") or has_node("TryBot"):
+	if has_node("DriveBot") or has_node("CopsBot") or has_node("CrashFilm") or has_node("TryBot"):
 		return                  # it sets the controls itself
 	var keep_interact := input.interact
 	InputSetup.read_desktop(input)
@@ -1417,6 +1438,7 @@ func _update_map_screen(delta: float) -> void:
 			map_screen.objective_text = hud.objective_text
 			map_screen.givers = hud.givers
 			map_screen.month = state.month()
+			map_screen.hud = hud
 			map_screen.has_waypoint = hud.has_waypoint
 			map_screen.waypoint_pos = hud.waypoint_pos
 			map_screen.open()
@@ -1497,7 +1519,7 @@ func _toggle_vehicle() -> void:
 	var v := nearest_vehicle(player.global_position)
 	if v:
 		if crashes.claim(v):
-			heat.crime(1)
+			commit_crime(1)
 			_shout_thief()
 		player.enter(v)
 		return
@@ -1552,8 +1574,9 @@ func _talk_to_driver(c: RoadTraffic.Car) -> void:
 				else:
 					_start_ride(c, hail_to)
 			"take":
+				commit_crime(1)
 				_swap_into(c, true)
-				heat.crime(1)
+				heat.stolen(player.in_vehicle.get_instance_id(), player.in_vehicle.label().to_lower())
 				_shout_thief()
 			_:
 				traffic.release(c)
@@ -1682,7 +1705,7 @@ func _ride_tick() -> void:
 	_crowd_threats(rp)
 	crowd.update_crowd(delta, rp)
 	traffic.focus = rp
-	police.target = rp
+	tick_wanted(delta, rp, true)
 	if runner.is_running():
 		runner.tick(delta, rp, "")
 	hud.meter_text = "METER  ₹%d  ·  %.1f km" % [ride.fare(), Fares.real_km(ride.meter_m)]
@@ -1746,8 +1769,191 @@ func _meter_hud() -> void:
 
 func _on_heat_changed(level: int) -> void:
 	police.set_level(level)
-	if level == 0:
-		hud.toast("Lost them. Chill.", 2.5)
+	if level == 0 and heat.gave_up:
+		hud.toast(_getaway_line(), 2.5)
+
+
+## Adi did something. If a cop saw it they come at once; if only people on
+## the street did, one of them phones it in some seconds later; if nobody
+## did, nothing happens. `heard` is how far off it was noticed, m.
+func commit_crime(level: int, cap := Heat.STREET_MAX, heard := 22.0) -> void:
+	var at := _focus()
+	_note_ride()
+	if police.seen or heat.tip > 0.0 or booths.watching(at) or police.units.any(func(u: PoliceChase.Unit) -> bool:
+			return not u.leaving and u.body.global_position.distance_to(at) < 25.0):
+		heat.crime(level, cap)
+		return
+	var people := crowd.count_near(at, heard)
+	for n in npcs.npcs:
+		if n.visible and n.global_position.distance_to(at) < heard:
+			people += 1
+	if people == 0:
+		return
+	if heat.call_t <= 0.0:
+		hud.toast("Somebody saw that. They're calling the police.", 2.5)
+	heat.report(level, at, 3.0 if level >= 4 else clampf(8.0 - people * 0.2, 4.0, 8.0))
+
+
+## Only a cop he drove into, not one who drove into him or stood in his way.
+func _rammed_them(v: Vehicle, other: Node) -> bool:
+	var to: Vector3 = (other as Node3D).global_position - v.global_position
+	to.y = 0.0
+	to = to.normalized()
+	var theirs := Vector3.ZERO
+	if other is Vehicle:
+		theirs = (other as Vehicle)._hit_v
+	for u: PoliceChase.Unit in police.units:
+		if u.body == other:
+			theirs = u.heading * u.speed
+	var mine := v._hit_v.dot(to)
+	return mine > 5.0 and mine > -theirs.dot(to) + 1.0
+
+
+func _note_ride() -> void:
+	var v := player.in_vehicle
+	if transit.riding() or ride != null:
+		heat.ride = -1
+		heat.ride_name = "in a ride"
+	else:
+		heat.ride = v.get_instance_id() if v else 0
+		heat.ride_name = v.label().to_lower() if v else "on foot"
+
+
+## Every frame, whatever he is riding: what the police can see and know.
+## `carried`: he sits in the back of something, out of sight.
+func tick_wanted(delta: float, at: Vector3, carried := false) -> void:
+	var v := player.in_vehicle
+	police.target = at
+	police.target_speed = absf(v.speed()) if v else Vector3(player.velocity.x, 0, player.velocity.z).length()
+	police.target_len = v.profile.box.z if v else 1.0
+	police.target_top = v.profile.top_speed if v else 0.0
+	police.on_foot = v == null and not carried
+	police.blind = carried
+	police.view_dir = traffic.view_dir
+	booths.update(delta, at)
+	_note_ride()
+	_crowd_t -= delta
+	if heat.level == 0:
+		_in_crowd = false
+	elif _crowd_t <= 0.0:
+		_crowd_t = 0.25
+		_in_crowd = police.on_foot and not police.seen and police.target_speed < 2.8 and _company(at) >= CROWD_HIDES
+	police.hidden = _in_crowd
+	var knew := heat.known
+	heat.tick(delta, police.seen, at, _in_crowd or carried)
+	if knew and not heat.known and heat.level > 0 and heat.wanted_name != "":
+		hud.toast("They're looking for " + _description() + ". Not you.", 2.5)
+
+
+const CROWD_HIDES := 3             ## people close by that make him one of many
+
+
+func _company(at: Vector3) -> int:
+	var n := crowd.count_near(at, 5.0)
+	for p in npcs.npcs:
+		if p.visible and p.global_position.distance_to(at) < 5.0:
+			n += 1
+	return n
+
+
+## "a scooter", "someone on foot": what the police were told.
+func _description() -> String:
+	if heat.wanted_ride == 0:
+		return "someone on foot"
+	return ("an " if heat.wanted_name.substr(0, 1) in "aeiou" else "a ") + heat.wanted_name
+
+
+func _getaway_line() -> String:
+	if _in_crowd:
+		return "They walked right past you. Chill."
+	if police.blind:
+		return "Next station: freedom. Lost them."
+	if not heat.known:
+		return "They're still looking for " + _description() + ". Chill."
+	return "Lost them. Chill."
+
+
+## At a chowki with the police after him, but not on his heels.
+func booth_ready(at: Vector3) -> bool:
+	return heat.level > 0 and not dialogue.is_open() and booths.in_reach(at) and police.target_speed < 3.0
+
+
+func _booth_blocked() -> String:
+	if police.seen:
+		return "The chowki: not while they can see you"
+	if heat.no_bribe() and not (state.flags.has("met_lobo") or runner.has_flag("met_lobo")):
+		return "The chowki: no chai-paani for a shooting"
+	if state.money < heat.booth_price():
+		return "The chowki: chai-paani is ₹%d" % heat.booth_price()
+	return ""
+
+
+func _booth_prompt() -> String:
+	var no := _booth_blocked()
+	if no != "":
+		return no
+	return "E  ·  %s ₹%d, and they forget you" % ["Ring Pinto from the chowki:" if heat.no_bribe() else "Chai-paani", heat.booth_price()]
+
+
+func pay_booth() -> void:
+	if _booth_blocked() != "":
+		return
+	var fee := heat.booth_price()
+	state.money -= fee
+	if heat.no_bribe():
+		state.flags["salvi_ledger"] = true
+	booths.cop.set_state("wave")
+	get_tree().create_timer(2.0).timeout.connect(func() -> void: booths.cop.set_state("loco"))
+	if has_node("/root/Audio"):
+		get_node("/root/Audio").bark("cop_bribe", booths.cop.global_position + Vector3(0, 1.5, 0), 0.5)
+	heat.clear()
+	hud.toast("Chai-paani paid (−₹%d). Nobody saw anything." % fee, 3.0)
+
+
+func _wanted_hud(focus: Vector3) -> void:
+	hud.heat_mode = heat.mode
+	hud.hold = 0.0 if dialogue.is_open() else police.hold
+	hud.call_left = heat.call_t
+	hud.heat_note = ""
+	hud.cops.clear()
+	hud.booths = []
+	if heat.level == 0:
+		return
+	hud.search_at = heat.center
+	hud.search_r = heat.radius()
+	for s: Transform3D in PoliceBooths.spots():
+		hud.booths.append(s.origin)
+	for w: Array in police._watchers():
+		hud.cops.append({"pos": w[0], "fwd": w[1], "reach": w[2]})
+	if heat.mode == Heat.Mode.CHASE:
+		hud.heat_note = "THEY SEE YOU" if police.seen else "THEY'RE COMING"
+		return
+	var left := ceili(heat.seconds_left(focus, police.hidden or police.blind))
+	var how := "LOST SIGHT"
+	if police.hidden:
+		how = "LOST IN THE CROWD"
+	elif police.blind:
+		how = "OUT OF SIGHT"
+	elif not heat.known:
+		how = "WRONG " + ("GUY" if heat.wanted_ride == 0 else "RIDE")
+	elif heat.in_circle(focus):
+		how = "LEAVE THE CIRCLE"
+	hud.heat_note = "%s  ·  %d s" % [how, left]
+
+
+## Everything a jeep has to steer round.
+func _movers(focus: Vector3) -> Array:
+	var out := []
+	for c in traffic.cars:
+		if c.body.visible and not c.parked and c.at.distance_to(focus) < 200.0:
+			out.append({"pos": c.at, "fwd": c.fwd, "speed": c.speed, "hw": c.shape.size.x * 0.5, "hl": c.shape.size.z * 0.5})
+	for b: BusService.Bus in transit.buses.buses:
+		if b.near:
+			out.append({"pos": b.xf.origin, "fwd": -b.xf.basis.z, "speed": b.speed, "hw": 1.3, "hl": 5.6})
+	for v in vehicles:
+		if v != player.in_vehicle and v.global_position.distance_to(focus) < 200.0:
+			out.append({"pos": v.global_position, "fwd": -v.global_basis.z, "speed": v.speed(), "hw": v.profile.box.x * 0.5, "hl": v.profile.box.z * 0.5})
+	return out
 
 
 ## A jeep pulled up while Adi was stopped: pay chai-paani or spend the night
@@ -1766,6 +1972,8 @@ func _on_caught() -> void:
 		choices.append({"text": "Pay ₹%d chai-paani" % fine})
 	ids.append("thana")
 	choices.append({"text": "Night in the thana"})
+	ids.append("run")
+	choices.append({"text": "भाग! Run for it"})
 	var lines := [["Havaldar", "बस! बहुत भाग लिया। गाड़ी साइड में लगा।"],
 		["Havaldar", "₹%d दे, या थाने में रात गुज़ार। बोल?" % fine]]
 	dialogue.open({"lines": lines, "choices": choices})
@@ -1775,6 +1983,10 @@ func _on_caught() -> void:
 			state.money -= fine
 			heat.clear()
 			hud.toast("Chai-paani paid (−₹%d). Havaldar waves you on." % fine, 3.0)
+		elif pick == "run":
+			police.stun(3.5)
+			heat.crime(mini(heat.level + 1, Heat.STREET_MAX))
+			hud.toast("अबे! पकड़ो उसे! You have a head start. Go.", 2.5)
 		else:
 			_night_in_thana()
 
@@ -1888,6 +2100,7 @@ func _update_hud(driving: bool, focus: Vector3) -> void:
 	hud.money = state.money
 	hud.heat = heat.level
 	hud.heat_cool = heat.cooling()
+	_wanted_hud(focus)
 	hud.day = state.day
 	hud.month = state.month()
 	hud.player_pos = focus
@@ -1905,6 +2118,10 @@ func _update_hud(driving: bool, focus: Vector3) -> void:
 			prompt = "E  ·  Start: " + title
 			can = true
 			label = "START"
+		elif booth_ready(focus) and (_booth_blocked() == "" or not driving and nearest_vehicle(player.global_position) == null):
+			prompt = _booth_prompt()
+			can = true
+			label = "PAY"
 		elif driving:
 			prompt = "E  ·  Get off" if absf(player.in_vehicle.speed()) < 3.0 else ""
 		else:
@@ -1973,6 +2190,21 @@ func quit_game(code := 0) -> void:
 	get_tree().quit(code)
 
 
+## The ground taken by the drivable vehicles near Adi, parked or moving.
+static func vehicle_solids(list: Array, focus: Vector3) -> Array:
+	var out: Array = []
+	for v: Vehicle in list:
+		if not is_instance_valid(v) or v.global_position.distance_to(focus) > 80.0:
+			continue
+		var side := v.global_transform.basis.x
+		var ahead := v.global_transform.basis.z
+		side.y = 0.0
+		ahead.y = 0.0
+		out.append({"pos": v.global_position, "side": side.normalized(), "ahead": ahead.normalized(),
+			"half": Vector2(v.profile.box.x, v.profile.box.z) * 0.5})
+	return out
+
+
 ## Moving vehicles near Adi that pedestrians should step away from.
 func _crowd_threats(focus: Vector3) -> void:
 	var t: Array = []
@@ -1980,6 +2212,9 @@ func _crowd_threats(focus: Vector3) -> void:
 		if is_instance_valid(v) and v.linear_velocity.length() > 2.0 and v.global_position.distance_to(focus) < 80.0:
 			t.append({"pos": v.global_position, "vel": v.linear_velocity})
 	if police:
+		var chased := police.units.size() + extras.goons.units.size() > 0 or heat.level > 0
+		police.movers = _movers(focus) if chased else []
+		extras.goons.movers = police.movers
 		for u: PoliceChase.Unit in police.units + extras.goons.units:
 			if is_instance_valid(u.body) and u.speed > 2.0:
 				t.append({"pos": u.body.global_position, "vel": u.heading * u.speed})
@@ -1990,6 +2225,8 @@ func _crowd_threats(focus: Vector3) -> void:
 				if cp.distance_to(focus) < 45.0:
 					t.append({"pos": cp, "vel": traffic._fwd(c) * c.speed, "in_lane": true})
 	crowd.threats = t
+	crowd.solids = vehicle_solids(vehicles, focus)
+	npcs.solids = crowd.solids
 	crowd.adi_on_foot = player.in_vehicle == null and transit.ride.is_empty()
 
 

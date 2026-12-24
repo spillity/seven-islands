@@ -21,6 +21,9 @@ const LOOK := 28.0                 ## how far down its path a driver watches, m
 const PLAN := 40.0                 ## path kept planned ahead of each car, m
 const PERSONAL := 0.25             ## spare room kept at each side, m
 const COLOURS := 6                 ## paint jobs per kind, so meshes get reused
+const RAIL := "rail_vehicle"       ## group of the other kinematic vehicles (see join_rail)
+
+static var current: RoadTraffic    ## the street's traffic, for those vehicles
 
 ## One piece of a car's path: a stretch of lane, or the curve across a node.
 class Seg:
@@ -85,8 +88,12 @@ class Car:
 	var parked := false           ## no free spot yet: hidden until one opens
 	var stuck := 0.0
 	var blocker: Car              ## the car it is queued behind
-	var squeeze := 0.0            ## seconds left nosing out of a tangle
-	var tangle: Array[Car] = []   ## the cars it noses past meanwhile
+	var bumped: Car               ## the last one it nearly drove into
+	var bumped_t := 0.0           ## seconds that still counts
+	var backing := 0.0            ## seconds left reversing out of a tangle
+	var yielding := 0.0           ## then seconds left waiting for the other to go
+	var no_reverse := 0.0         ## seconds left not trying that again: it didn't fit
+	var jammed := 0.0             ## seconds since it last really moved
 	var hit_t := 0.0              ## seconds left stopped after a knock
 	var shove := Vector3.ZERO     ## how far off its lane a knock has pushed it
 	var knock := Vector3.ZERO     ## speed of that push, m/s, dying away
@@ -108,7 +115,9 @@ var month := 12
 var allow_autos := true           ## old fixed mix only: the roster mix has its own rule
 var hour := 18.5                  ## time of day for the roster mix (golden hour by default)
 var drivers := true               ## people at the wheel, on the saddle, behind the carts
-var squeezes := 0                 ## tangles nosed out of in view
+var backoffs := 0                 ## tangles reversed out of in view
+var _rails: Array[Car] = []       ## stand-ins for the buses, jeeps and the rest
+var _rail_of := {}                ## body -> its stand-in
 var honked := 0                   ## horn events, for the HUD / audio
 var sirens: Array = []            ## [{pos, fwd}] police with the siren on; traffic ahead pulls over
 var _rng := RandomNumberGenerator.new()
@@ -128,6 +137,7 @@ var _dead := {}                   ## Vector2i(edge, dir): one-way roads that lea
 ## With use_roster off the old fixed car / taxi / bike / auto mix is used.
 func setup(n_cars: int, n_buses: int, n_small: int, seed_value: int, start_focus: Vector3, use_roster := true) -> void:
 	name = "Traffic"
+	current = self
 	_map = MapData.get_map()
 	_rng.seed = seed_value
 	focus = start_focus
@@ -248,6 +258,7 @@ func _seat_driver(c: Car) -> void:
 	if cls == "thela":
 		pass        # pushed from behind, facing the way it goes
 	h.set_state("loco" if c.walker else driver_pose(c.kind))
+	h.lighten_far()
 	c.body.add_child(h)
 	c.driver = h
 
@@ -392,8 +403,12 @@ func _place(c: Car, e: int, dir: int, lane: int, d: float) -> void:
 	c.turning = false
 	c.stuck = 0.0
 	c.blocker = null
-	c.squeeze = 0.0
-	c.tangle = []
+	c.bumped = null
+	c.bumped_t = 0.0
+	c.backing = 0.0
+	c.yielding = 0.0
+	c.no_reverse = 0.0
+	c.jammed = 0.0
 	c.wait = 0.0
 	c.asking = null
 	c.hit_t = 0.0
@@ -422,6 +437,10 @@ func _fwd(c: Car) -> Vector3:
 func _clear_at(p: Vector3, self_car: Car, length: float) -> bool:
 	for o in cars:
 		if o != self_car and not o.parked and o.at.distance_to(p) < (o.length + length) * 0.5 + 5.0:
+			return false
+	for o in _rails:
+		# (one standing exactly there is the wreck that is rejoining)
+		if o.at.distance_to(p) > 0.5 and o.at.distance_to(p) < (o.length + length) * 0.5 + 5.0:
 			return false
 	for ob in obstacles:
 		if ob.pos.distance_to(p) < ob.radius + length * 0.5 + 3.0:
@@ -605,6 +624,7 @@ func _siren_behind(c: Car, pos: Vector3, fwd: Vector3) -> bool:
 func _physics_process(delta: float) -> void:
 	if _map == null:
 		return
+	_read_rails(delta)
 	var recycled := false      # one a frame: a new kind's mesh takes milliseconds
 	for c in cars:
 		if c.ghost > 0:
@@ -711,12 +731,18 @@ func _drive(c: Car, delta: float) -> void:
 			var was := c.shove
 			c.shove = (c.shove + c.knock * delta).limit_length(1.6)
 			c.knock = c.knock.move_toward(Vector3.ZERO, 7.0 * delta)
+			var from := c.at
 			c.at += c.shove - was
+			if _blocking(c, Transform2D(_flat(c.fwd), Vector2(-c.fwd.z, c.fwd.x), Vector2(from.x, from.z))):
+				c.at = from
+				c.shove = was
+				c.knock = Vector3.ZERO
 			c.body.global_position = c.at
 		return
 	c.shove = c.shove.move_toward(Vector3.ZERO, c.speed * 0.15 * delta)   # eases back into its lane
 	_extend(c)
 	var yielding := not sirens.is_empty() and _siren_behind(c, c.at, c.fwd)
+	var was_pull := c.pull
 	c.pull = move_toward(c.pull, 1.0 if yielding else 0.0, delta * 0.8)
 	var target := c.max_speed
 	if yielding:
@@ -747,10 +773,9 @@ func _drive(c: Car, delta: float) -> void:
 	var ahead := _gap_ahead(c, c.side_want)
 	if c.holding == null or not c.turning:
 		ahead = _steer_round(c, ahead, delta)
-	c.blocker = ahead.car
-	c.squeeze -= delta
-	if c.squeeze > 0.0:
-		target = minf(target, 1.5)
+	c.bumped_t -= delta
+	# the path ahead can miss a car the bodywork still swings into
+	c.blocker = ahead.car if ahead.car != null or c.bumped_t <= 0.0 else c.bumped
 	var gap: float = ahead.gap
 	var lead: float = ahead.speed
 	if stop < gap:
@@ -772,6 +797,14 @@ func _drive(c: Car, delta: float) -> void:
 	var last: Seg = c.path[c.path.size() - 1]
 	var room := last.u0 + last.length - c.u
 	step = minf(step, maxf(0.0, room))
+	if c.backing > 0.0:
+		c.backing -= delta
+		c.speed = 0.0
+		step = -1.5 * delta
+	elif c.yielding > 0.0:
+		c.yielding -= delta
+		c.speed = 0.0
+		step = 0.0
 	var side := move_toward(c.side, c.side_want, minf(1.6, c.speed * 0.3) * delta)
 	var was_u := c.u
 	var was_side := c.side
@@ -780,21 +813,34 @@ func _drive(c: Car, delta: float) -> void:
 	c.side = side
 	_apply(c)
 	# the last word: never drive into a car it wasn't already touching
-	var hit := _runs_into(c, was)
+	var hit := _blocking(c, was)
 	if hit:
 		c.u = was_u
 		c.side = was_side
+		c.pull = was_pull
+		if c.backing > 0.0:
+			c.backing = 0.0       # its tail swings into something: let another try
+			c.yielding = 0.0
+			c.no_reverse = 8.0
 		c.speed = 0.0
 		c.blocker = hit
+		c.bumped = hit
+		c.bumped_t = 1.5
 		_apply(c)
 	_follow(c)
 	if c.speed < 0.2:
 		c.stuck += delta
-	else:
+	elif c.speed > minf(1.0, c.max_speed * 0.6):     # not just nudging and stopping
 		c.stuck = 0.0
 		if c.holding == null:
 			c.wait = 0.0
-	if room < 0.3 and not c.turning:
+	c.no_reverse -= delta
+	c.jammed = 0.0 if c.speed > minf(1.0, c.max_speed * 0.6) else c.jammed + delta
+	# whatever else fails, no jam lasts: out of sight first, then well away
+	if (c.jammed > 20.0 and _unseen(c, 25.0)) or (c.jammed > 45.0 and c.at.distance_to(focus) > 35.0):
+		_spawn(c, SPAWN_MIN)
+		return
+	if room < 0.3 and not c.turning and c.backing <= 0.0:
 		# the end of the road: go round, or out of sight start somewhere else
 		if c.at.distance_to(focus) > 120.0:
 			_spawn(c, SPAWN_MIN)
@@ -811,24 +857,55 @@ func _drive(c: Car, delta: float) -> void:
 
 
 ## Cars each waiting on the next, round in a ring (crossed paths at a bend or a
-## dead end), would sit for ever. One of them goes back into the flow if it can
-## do so unseen; otherwise it noses its way out, as drivers here do.
+## dead end), or up against a bus or jeep that can't move for them, would sit
+## for ever. One goes back into the flow if it can unseen; else it reverses.
 func _untie(c: Car) -> void:
-	var ring: Array[Car] = [c]
 	var b := c.blocker
-	while b != null and b != c and ring.size() < 6:
-		if b.parked or b.speed > 0.2 or cars.find(b) < cars.find(c):
-			return       # it will move, or another of the ring takes the turn
-		ring.append(b)
-		b = b.blocker
-	if b != c:
+	if b == null:
 		return
+	if not _rails.has(b):
+		var ring: Array[Car] = [c]
+		while b != null and b != c and ring.size() < 6:
+			if b.parked or b.speed > 0.2:
+				return       # it will move
+			ring.append(b)
+			b = b.blocker
+		if b != c:
+			return
+		for o in ring:
+			if o.backing > 0.0 or o.yielding > 0.0:
+				return       # another of the ring is seeing to it
 	if _unseen(c, 40.0):
 		_spawn(c, SPAWN_MIN)
-	else:
-		squeezes += 1
-		c.squeeze = 3.0
-		c.tangle = ring
+		return
+	# reverse; if somebody is on our bumper, the tail of that queue goes first
+	var o := c
+	for n in 8:
+		if o.no_reverse > 0.0:
+			return
+		var behind := _behind(o)
+		if behind == null:
+			backoffs += 1
+			o.backing = 2.5
+			o.yielding = 3.5
+			o.stuck = 0.0
+			_leave_junction(o)
+			return
+		if _rails.has(behind) or behind == c:
+			return
+		o = behind
+
+
+## Who stops `c` reversing a couple of metres, or null.
+func _behind(c: Car) -> Car:
+	var p := c.at - c.fwd * 2.0
+	var f := _flat(c.fwd)
+	var was := Transform2D(f, Vector2.ZERO, Vector2(c.at.x, c.at.z))
+	for list: Array[Car] in [cars, _rails]:
+		for o in list:
+			if o != c and not o.parked and _meets_more(Vector2(p.x, p.z), f, was, c.shape.size, o):
+				return o
+	return null
 
 
 ## Far away, or behind the camera and at least `near` metres off.
@@ -840,18 +917,29 @@ func _unseen(c: Car, near: float) -> bool:
 	return view_dir != Vector3.ZERO and to.length() > near and to.normalized().dot(view_dir) < -0.2
 
 
-## The car `c` has just moved into (it was clear of it at pose `was`), or null.
-func _runs_into(c: Car, was: Transform2D) -> Car:
+## Whoever `c` has just moved into, or further into, coming from pose `was`.
+func _blocking(c: Car, was: Transform2D) -> Car:
 	var at := Vector2(c.at.x, c.at.z)
-	var f := Vector2(c.fwd.x, c.fwd.z)
-	for o in cars:
-		if o == c or o.parked or o.at.distance_squared_to(c.at) > pow((o.length + c.length) * 0.5 + 1.0, 2.0):
-			continue
-		if c.squeeze > 0.0 and c.tangle.has(o):
-			continue
-		if boxes_meet(at, f, c.shape.size, o, 0.0) and not boxes_meet(was.origin, was.x, c.shape.size, o, 0.0):
-			return o
+	var f := _flat(c.fwd)
+	for list: Array[Car] in [cars, _rails]:
+		for o in list:
+			if o != c and not o.parked and _meets_more(at, f, was, c.shape.size, o):
+				return o
 	return null
+
+
+static func _flat(v: Vector3) -> Vector2:
+	return Vector2(v.x, v.z).normalized()
+
+
+## Into o's box, and either newly or deeper: a pair already touching may part.
+static func _meets_more(at: Vector2, f: Vector2, was: Transform2D, size: Vector3, o: Car) -> bool:
+	var there := Vector2(o.at.x, o.at.z)
+	if at.distance_squared_to(there) > pow((o.length + size.z) * 0.5 + 1.5, 2.0):
+		return false
+	if not boxes_meet(at, f, size, o, 0.0):
+		return false
+	return not boxes_meet(was.origin, was.x, size, o, 0.0) or at.distance_to(there) < was.origin.distance_to(there) - 0.001
 
 
 ## Whether a box of `size` at `at` facing `f` (on the ground) cuts into o's.
@@ -960,9 +1048,10 @@ func _cross(a: Car, sa: Seg, b: Car, sb: Seg) -> bool:
 func _gap_ahead(c: Car, side: float) -> Dictionary:
 	var out := {"gap": INF, "speed": 0.0, "car": null}
 	var near: Array[Car] = []
-	for o in cars:
-		if o != c and not o.parked and o.at.distance_squared_to(c.at) < pow(LOOK + o.length, 2.0):
-			near.append(o)
+	for list: Array[Car] in [cars, _rails]:
+		for o in list:
+			if o != c and not o.parked and o.at.distance_squared_to(c.at) < pow(LOOK + o.length, 2.0):
+				near.append(o)
 	var mine := c.shape.size.x * 0.5
 	var half := c.length * 0.5
 	var near_obs: Array = []
@@ -987,7 +1076,7 @@ func _gap_ahead(c: Car, side: float) -> Dictionary:
 			var spare := -0.1 if o.fwd.dot(f) < -0.7 else PERSONAL
 			# anything already level with our nose or behind is not ahead
 			if absf(along) < o.length * 0.5 + 0.2 and across < o.shape.size.x * 0.5 + mine + spare \
-					and (o.at - c.at).dot(c.fwd) > 0.0 and not (c.squeeze > 0.0 and c.tangle.has(o)):
+					and (o.at - c.at).dot(c.fwd) > 0.0:
 				out.gap = d - 0.2
 				out.speed = maxf(0.0, o.speed * o.fwd.dot(f))
 				out.car = o
@@ -1018,10 +1107,11 @@ func _steer_round(c: Car, ahead: Dictionary, _delta: float) -> Dictionary:
 	var slow: bool = ahead.speed < c.max_speed * (0.75 if nimble else 0.45)
 	if ahead.gap > (12.0 if nimble else 9.0) or not slow or c.turning or c.kind == "bus":
 		return ahead
+	var round_it: bool = ahead.car != null and _rails.has(ahead.car) and c.stuck > 3.0   # it may never move
 	# only go round a queue at a junction if we are small enough to filter
 	var seg: Seg = c.path[0]
 	var to_node := seg.u0 + seg.length - c.u
-	if not nimble and (to_node < 25.0 or (ahead.car == null and ahead.speed > 0.5)):
+	if not nimble and not round_it and (to_node < 25.0 or (ahead.car == null and ahead.speed > 0.5)):
 		return ahead
 	var o: Car = ahead.car
 	var need := (c.shape.size.x + (o.shape.size.x if o else 1.2)) * 0.5 + PERSONAL + 0.35
@@ -1062,7 +1152,7 @@ func _on_road(c: Car, side: float) -> bool:
 func _beside_clear(c: Car, side: float) -> bool:
 	var right := Vector3(-c.fwd.z, 0, c.fwd.x)
 	var p := c.at + right * (side - c.side)
-	for o in cars:
+	for o in cars + _rails:
 		if o == c or o.parked:
 			continue
 		var rel := o.at - p
@@ -1141,3 +1231,65 @@ func rejoin(kind: String, variant: int, xf: Transform3D) -> Car:
 	slot.shove = p - slot.at
 	_apply(slot)
 	return slot
+
+
+# ---- the other vehicles on rails: buses, police and goon jeeps, the getaway car
+# and the hailed ride. Traffic treats them as solid and they it.
+
+## `body` (a box `size`, origin on the road) is solid to the street from now on.
+static func join_rail(body: Node3D, size: Vector3) -> void:
+	body.add_to_group(RAIL)
+	body.set_meta("rail_size", size)
+
+
+## Whether `body` may move to `to` without driving into another vehicle.
+static func may_move(body: Node3D, to: Transform3D) -> bool:
+	if current == null or not is_instance_valid(current) or not current.is_inside_tree() or not body.is_inside_tree():
+		return true
+	return current._may_move(body, to)
+
+
+func _may_move(body: Node3D, to: Transform3D) -> bool:
+	var size: Vector3 = body.get_meta("rail_size")
+	var from := body.global_transform
+	var f := _flat(-to.basis.z)
+	var was := Transform2D(_flat(-from.basis.z), Vector2.ZERO, Vector2(from.origin.x, from.origin.z))
+	var at := Vector2(to.origin.x, to.origin.z)
+	for o in cars:
+		if not o.parked and _meets_more(at, f, was, size, o):
+			return false
+	for other: Node3D in get_tree().get_nodes_in_group(RAIL):
+		if other == body or not other.is_visible_in_tree():
+			continue
+		if _meets_more(at, f, was, size, _stand_in(other)):
+			return false
+	return true
+
+
+func _stand_in(body: Node3D) -> Car:
+	var o: Car = _rail_of.get(body)
+	if o == null:
+		o = Car.new()
+		o.kind = "rail"
+		o.shape = BoxShape3D.new()
+		o.shape.size = body.get_meta("rail_size")
+		o.length = o.shape.size.z
+		o.at = body.global_position
+		_rail_of[body] = o
+	var was := o.at
+	var xf := body.global_transform
+	o.at = Vector3(xf.origin.x, 0.0, xf.origin.z)
+	o.fwd = Vector3(-xf.basis.z.x, 0.0, -xf.basis.z.z).normalized()
+	o.speed = minf(was.distance_to(o.at) * Engine.physics_ticks_per_second, 30.0)
+	return o
+
+
+func _read_rails(_delta: float) -> void:
+	_rails.clear()
+	for body: Node3D in get_tree().get_nodes_in_group(RAIL):
+		if body.is_visible_in_tree():
+			_rails.append(_stand_in(body))
+	if _rail_of.size() > _rails.size() + 8:
+		for body in _rail_of.keys():
+			if not is_instance_valid(body):
+				_rail_of.erase(body)

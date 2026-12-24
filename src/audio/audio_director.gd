@@ -401,6 +401,7 @@ func attach_game(w: Node) -> void:
 		w.runner.pay_requested.connect(func(_a: int) -> void: ui("cash_register"))
 	if w.get("heat"):
 		w.heat.changed.connect(_on_heat)
+		w.heat.mode_changed.connect(_on_heat_mode)
 	var crowd = w.get("crowd")
 	if crowd and crowd.has_signal("startled"):
 		crowd.startled.connect(func(p: Vector3) -> void: bark("near_miss", p + Vector3(0, 1.6, 0), 2.5, 0.6))
@@ -482,6 +483,17 @@ func _on_heat(level: int) -> void:
 		sting("sting_cleared")
 		music("", 3.0)
 	_last_heat = level
+
+
+## They have lost him (hold your breath) or found him again.
+func _on_heat_mode(mode: Heat.Mode) -> void:
+	if world == null or int(world.heat.level) == 0 or _last_heat == 0:
+		return
+	if mode == Heat.Mode.SEARCH:
+		music("loop_tension", 1.2)
+	elif mode == Heat.Mode.CHASE and _music_name == "loop_tension":
+		sfx("whistle_police", _listener_pos() + Vector3(8, 0, 8))
+		music("loop_chase", 0.4)
 
 
 func radio_button() -> void:

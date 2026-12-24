@@ -28,7 +28,7 @@ func setup(traffic_kind: String, variant: int, xf: Transform3D, to: Vector3, mon
 	dest = to
 	_top = 10.0 if VehicleRoster.role(kind) == "auto" else 12.5
 	body = AnimatableBody3D.new()
-	body.sync_to_physics = true
+	body.sync_to_physics = false
 	body.collision_layer = 2
 	body.collision_mask = 0
 	var size := VehicleMeshes.size_of(kind)
@@ -38,6 +38,7 @@ func setup(traffic_kind: String, variant: int, xf: Transform3D, to: Vector3, mon
 	cs.shape = box
 	cs.position.y = size.y * 0.5
 	body.add_child(cs)
+	RoadTraffic.join_rail(body, size)
 	var mi := MeshInstance3D.new()
 	mi.mesh = VehicleMeshes.get_mesh(kind, variant)
 	body.add_child(mi)
@@ -143,8 +144,12 @@ func _physics_process(delta: float) -> void:
 
 func _move(p: Vector3, delta: float) -> void:
 	var step := _speed * delta
+	var to := Vector3(p.x, 0.0, p.z) + _heading * step
+	if step > 0.0 and not RoadTraffic.may_move(body, Transform3D(Basis.looking_at(_heading, Vector3.UP), to)):
+		_speed = 0.0
+		return
 	meter_m += step
-	_pos = Vector3(p.x, 0.0, p.z) + _heading * step
+	_pos = to
 	body.global_transform = Transform3D(Basis.looking_at(_heading, Vector3.UP), _pos)
 
 

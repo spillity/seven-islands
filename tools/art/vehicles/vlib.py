@@ -11,6 +11,7 @@ stroke font of our own (A-Z, 0-9, a few signs), so plates and slogans are
 geometry and need no texture.
 """
 import math
+import os
 
 import bpy  # noqa: F401  (bpy first: it sets up bmesh)
 import bmesh
@@ -494,14 +495,27 @@ def plate(name, plane, w, h, txt, ink="decal_dark", lines=1, rows=None):
          abs(plane.u.z) * w + abs(n.z) * 0.012 + abs(plane.v.z) * h)
     rbox(name, c, s, "plate", 0.004, 1)
     face = Plane(plane.p(0, 0, 0.012), plane.u, plane.v)
-    if not lite():
+    if not lite() and w >= SMALL_PLATE:        # no room for a rim on a bike's
         strokes(name + "_rim", face, [rrect(0, 0, w - 0.02, h - 0.018, 0.01, 1)], 0.006, ink, 0.002, closed=True)
     if rows:
         for k, (row, hh, cy) in enumerate(rows):
+            hh = plate_cap(row, hh, w, name)
             text(name + "_t%d" % k, face, row, hh, ink, 0, cy, 0.003)
     else:
-        hh = min(h * 0.55, (w - 0.05) / max(1, len(txt)) * 1.25)
+        hh = plate_cap(txt, min(h * 0.55, (w - 0.05) / max(1, len(txt)) * 1.25), w, name)
         text(name + "_t", face, txt, hh, ink, 0, 0, 0.003)
+
+
+SMALL_PLATE = 0.25                     # narrower than this is a two-wheeler's
+
+
+def plate_cap(txt, hh, w, name=""):
+    """Cap height no taller than lets `txt`, strokes and all, sit inside the
+    rim of a plate `w` wide."""
+    fit = (w - (0.014 if w < SMALL_PLATE else 0.006)) / max(1e-6, text_width(txt, 1.0) + 0.15)
+    if fit < hh and os.environ.get("PLATE_LOG"):
+        print("PLATE_CLAMPED", name, repr(txt), w, round(hh, 4), round(fit, 4), flush=True)
+    return min(hh, fit)
 
 
 def seam(name, pts, r=0.0045, mat="seam"):

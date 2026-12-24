@@ -95,12 +95,45 @@ func test_traffic_never_starts_or_drives_on_top_of_itself():
 	var worst := 0
 	for i in 40:
 		await wait_physics_frames(15)
-		if tm.squeezes == 0:
-			worst = maxi(worst, _piled(tm))
+		worst = maxi(worst, _piled(tm))
 	assert_eq(worst, 0, "nobody drove into anybody")
 	for c in tm.cars:
 		tm._spawn(c, 20.0, false)
 	assert_eq(_piled(tm), 0, "nor when a whole street respawns at once")
+
+
+func test_traffic_and_other_vehicles_are_solid_to_each_other():
+	var tm := RoadTraffic.new()
+	add_child_autofree(tm)
+	tm.setup(10, 0, 6, 7, Places.pos("tapri"))
+	await wait_physics_frames(2)
+	var c: RoadTraffic.Car = null
+	for x in tm.cars:
+		if not x.parked and c == null:
+			c = x
+	assert_not_null(c)
+	# something the size of a bus standing across its path
+	var bus := Node3D.new()
+	add_child_autofree(bus)
+	bus.global_position = c.at + c.fwd * 14.0
+	bus.global_rotation.y = atan2(c.fwd.x, c.fwd.z) + PI * 0.5
+	RoadTraffic.join_rail(bus, Vector3(2.5, 3.0, 10.0))
+	assert_false(RoadTraffic.may_move(_mover(c.at + Vector3(0, 0, 30)), Transform3D(Basis.IDENTITY, c.at)), "not into a car")
+	for i in 120:
+		await wait_physics_frames(1)
+		var was := tm._stand_in(bus)
+		for o in tm.cars:
+			if not o.parked:
+				assert_false(RoadTraffic.boxes_meet(Vector2(o.at.x, o.at.z), Vector2(o.fwd.x, o.fwd.z), o.shape.size, was, -0.1),
+						"nobody drives into the bus")
+
+
+func _mover(from: Vector3) -> Node3D:
+	var n := Node3D.new()
+	add_child_autofree(n)
+	n.global_position = from
+	RoadTraffic.join_rail(n, Vector3(1.7, 1.9, 4.2))
+	return n
 
 
 func _piled(tm: RoadTraffic) -> int:

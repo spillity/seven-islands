@@ -71,3 +71,62 @@ func test_the_green_apps_rider_wears_green() -> void:
 	assert_eq(m.who, "Green Rider")
 	var top: Color = SceneCast.outfit(m.who).cols[1]
 	assert_gt(top.g, top.r * 1.5)
+
+
+# ---- the Sonnet playthrough, 24 Dec
+
+func test_a_man_hit_as_he_leaves_the_pool_stays_in_one_piece():
+	var floor_ := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(200, 1, 200)
+	cs.shape = box
+	cs.position.y = -0.5
+	floor_.add_child(cs)
+	add_child_autofree(floor_)
+	var v := Victim.new()
+	v.setup(0)
+	add_child_autofree(v)
+	v.retire()
+	await wait_physics_frames(5)
+	v.spawn(Transform3D(Basis.IDENTITY, Vector3(40, 0.05, -40)))
+	v.hit(15.0, Vector3(0, 10, -45), "Chest", Vector3(40, 0, -39))
+	await wait_physics_frames(8)
+	var hips := v.ragdoll.bone("Hips").global_position
+	for b in v.ragdoll.bones:
+		assert_lt(b.global_position.distance_to(hips), 1.5, b.name)
+
+
+func test_pause_menu_offers_restart_and_quit_only_in_a_mission():
+	var menu := PauseMenu.new()
+	menu.cfg = get_node("/root/Config")
+	add_child_autofree(menu)
+	assert_false(menu.ids().has("restart"))
+	assert_false(menu.ids().has("leave"))
+	menu.mission = "Monsoon Surge"
+	assert_true(menu.ids().has("restart"))
+	assert_true(menu.ids().has("leave"))
+	menu.can_restart = false
+	assert_false(menu.ids().has("restart"))
+	assert_eq(menu.items().size(), menu.ids().size())
+
+
+func test_only_deliveries_blame_a_customer():
+	for m in MissionDefs.all():
+		for s in m.steps:
+			if s.type == "run" and m.id == "a2_extra":
+				assert_false(str(s.get("late", "")).contains("customer"), s.text)
+				assert_true(s.has("late"), s.text)
+
+
+func test_the_bus_boards_are_blank_for_the_route_to_write_on():
+	var model: Dictionary = VehicleMeshes.load_model("bus")
+	for part in model.parts:
+		if part.mat != "decal_dark":
+			continue
+		for i in int(part.v.size() / 3):
+			var z := float(part.v[i * 3 + 2])
+			var on_front := absf(z + 5.295) < 0.02 and absf(float(part.v[i * 3 + 1]) - 2.45) < 0.12
+			assert_false(on_front, "lettering is still baked on the destination board")
+			if on_front:
+				return

@@ -517,6 +517,11 @@ Kalbadevi or Colaba while driving. The aim is the feel, not a copy.
 - Other vehicles (buses, the getaway car, hailed rides, physics vehicles) call
   `RoadTraffic.join_rail(body, size)` to be solid to traffic; kinematic ones ask
   `RoadTraffic.may_move(body, xf)` before each step.
+- Buses can't reverse: two that turn across each other would wait for ever.
+  One held too long by vehicles (not by Adi) goes on to the next clear bit of
+  its route, out of view if it can (`BusService._held_up`).
+- A failed mission step starts again from where that step began
+  (`GameWorld._checkpoint`); the pause menu can restart or quit a mission.
 - Spawns are always clear of everything; with no free spot a slot waits
   hidden (`Car.parked`). Teleports are untouchable for three ticks.
 

@@ -262,9 +262,25 @@ func still_time() -> float:
 
 
 func _wake() -> void:
+	# The bodies only follow the skeleton once it has drawn a frame. A man
+	# taken from the pool and hit at once still has them where he last lay,
+	# and joints strung between there and here stretch him across the sky.
+	if mode == Mode.OFF or mode == Mode.FROZEN:
+		_to_pose()
 	active = true
 	if mode == Mode.FROZEN or mode == Mode.OFF:
 		influence = 0.0
+
+
+## Stands every body on its bone, at rest.
+func _to_pose() -> void:
+	var xf := _skel.global_transform
+	for b in bones:
+		var at := xf * _skel.get_bone_global_pose(_skel.find_bone(b.bone_name)) * b.body_offset
+		b.global_transform = at
+		PhysicsServer3D.body_set_state(b.get_rid(), PhysicsServer3D.BODY_STATE_TRANSFORM, at)
+		b.linear_velocity = Vector3.ZERO
+		b.angular_velocity = Vector3.ZERO
 
 
 func _ramp(from: float, to: float, time: float) -> void:

@@ -24,9 +24,13 @@ const CREDITS := [
 ]
 
 signal quit_chosen
+signal restart_chosen       ## the running mission, from its start
+signal leave_chosen         ## give it up
 signal quality_changed
 
 var cfg: Node
+var mission := ""            ## title of the running mission, "" for none
+var can_restart := true
 var _sel := 0
 var _credits := false
 var _font: Font
@@ -57,29 +61,51 @@ func close() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
+## The rows of the menu, as ids: the mission ones only during a mission.
+func ids() -> Array[String]:
+	var out: Array[String] = ["resume"]
+	if mission != "":
+		if can_restart:
+			out.append("restart")
+		out.append("leave")
+	out.append_array(["graphics", "screen", "quit", "credits"])
+	return out
+
+
 func items() -> Array[String]:
-	return ["Resume", "Graphics: " + str(cfg.quality).capitalize(),
-		"Full screen: " + ("On" if cfg.fullscreen else "Off"), "Save and quit",
-		"Controls" if _credits else "Credits"]
+	var labels := {"resume": "Resume", "restart": "Restart mission", "leave": "Quit mission",
+		"graphics": "Graphics: " + str(cfg.quality).capitalize(),
+		"screen": "Full screen: " + ("On" if cfg.fullscreen else "Off"),
+		"quit": "Save and quit", "credits": "Controls" if _credits else "Credits"}
+	var out: Array[String] = []
+	for id in ids():
+		out.append(labels[id])
+	return out
 
 
 func choose(i: int) -> void:
-	match i:
-		0:
+	match ids()[i]:
+		"resume":
 			close()
-		1:
+		"restart":
+			close()
+			restart_chosen.emit()
+		"leave":
+			close()
+			leave_chosen.emit()
+		"graphics":
 			var qs: Array = cfg.QUALITIES
 			cfg.set_quality(qs[(qs.find(cfg.quality) + 1) % qs.size()])
 			cfg.save_settings()
 			quality_changed.emit()
-		2:
+		"screen":
 			cfg.fullscreen = not cfg.fullscreen
 			cfg.save_settings()
 			apply_window(cfg)
-		3:
+		"quit":
 			get_tree().paused = false
 			quit_chosen.emit()
-		4:
+		"credits":
 			_credits = not _credits
 	queue_redraw()
 

@@ -134,13 +134,13 @@ static func rider_1() -> Dictionary:
 				["ZipZap", "NEW ORDER: 2 masala chai + 1 bun maska. Sea-facing flat, Marine Drive. Promise: 10 minutes."],
 				["Adi", "Ten minutes in app time is about three in real life. Fine."],
 			]},
-			{"type": "run", "need": "vehicle", "text": "Deliver to the sea-facing flat on Marine Drive", "pos": at("sea_flat"), "radius": 8.0, "time": 120.0,
+			{"type": "run", "late": "Too late. The customer cancelled.", "need": "vehicle", "text": "Deliver to the sea-facing flat on Marine Drive", "pos": at("sea_flat"), "radius": 8.0, "time": 120.0,
 				"load": {"name": "chai", "meter": "SPILLED", "fragile": 0.8, "tip": 40, "lost": "Both chais are now part of Marine Drive. Start again."}},
 			{"type": "talk", "speaker": "Uncle", "lines": [
 				["Uncle", "Chai is hot. Good boy. No tip, but I'll give you five stars."],
 				["Adi", "Five stars. My mother will be thrilled."],
 			]},
-			{"type": "run", "need": "vehicle", "text": "Second drop: bhel for a family at Chowpatty", "pos": at("chowpatty"), "radius": 9.0, "time": 130.0,
+			{"type": "run", "late": "Too late. The customer cancelled.", "need": "vehicle", "text": "Second drop: bhel for a family at Chowpatty", "pos": at("chowpatty"), "radius": 9.0, "time": 130.0,
 				"banter": [
 					["ZipZap", "You are 40 seconds behind the average rider."],
 					["Adi", "The average rider doesn't stop for cows."],
@@ -245,6 +245,6 @@ static func zipzap_delivery(seed_value: int, month := 6) -> Dictionary:
 		"id": "zipzap", "title": "ZipZap delivery", "strand": "Rider", "type": "Run", "side": true,
 		"giver": "ZipZap", "start": hub, "reward": 40 + int(dist / 20.0),
 		"steps": [
-			{"type": "run", "need": "vehicle", "text": "Deliver %s" % dishes[rng.randi() % dishes.size()], "pos": drop, "radius": 7.0, "time": t},
+			{"type": "run", "late": "Too late. The customer cancelled.", "need": "vehicle", "text": "Deliver %s" % dishes[rng.randi() % dishes.size()], "pos": drop, "radius": 7.0, "time": t},
 		],
 	}

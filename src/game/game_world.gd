@@ -101,6 +101,9 @@ var reel_site: ReelSite           ## the painted Girgaon lane
 var _landmark_here := ""       ## id of the landmark Adi is at, for the name card
 var _autosave_t := 0.0
 var _failed_reason := ""
+var _checkpoint := {}          ## where the running step began: a retry starts there
+var _begin := {}               ## and where the mission began, for Restart
+var _woke_elsewhere := false   ## hospital: no going back after this failure
 var _zipzap_seed := 1
 var _quitting := false
 var heat := Heat.new()
@@ -273,6 +276,8 @@ func _ready() -> void:
 	pause_menu = PauseMenu.new()
 	pause_menu.cfg = cfg
 	pause_menu.quality_changed.connect(_on_window_resized)
+	pause_menu.restart_chosen.connect(restart_mission)
+	pause_menu.leave_chosen.connect(leave_mission)
 	pause_menu.quit_chosen.connect(func() -> void:
 		save_game()
 		quit_game())
@@ -612,6 +617,8 @@ func start_mission_data(m: Dictionary) -> void:
 		giver_markers[k].queue_free()
 	giver_markers.clear()
 	hud.toast(m.title, 2.5)
+	_begin = _mark_place()
+	_checkpoint = _begin
 	runner.global_flags = state.flags
 	runner.heat_level = heat.level
 	runner.start(m)
@@ -690,6 +697,8 @@ func open_ground(at: Vector3, room: float) -> Transform3D:
 
 
 func _on_step_started(s: Dictionary) -> void:
+	if not s.type in ["talk", "cutscene"]:
+		_checkpoint = _mark_place()
 	if s.type != "tail" and chase is TailTarget:
 		_drop_chase()
 	_set_weather(s.type in ["talk", "cutscene"] or runner.step_index == 0)
@@ -1062,7 +1071,9 @@ func _on_mission_failed(m: Dictionary, reason: String) -> void:
 	_drop_chase()
 	# put Adi back where the failed step makes sense, then retry that step
 	var s := runner.step()
-	if s.type in ["chase", "tail"]:
+	if _woke_elsewhere or s.type in ["talk", "cutscene"]:
+		pass
+	elif s.type in ["chase", "tail"]:
 		var start: Vector3 = s.path[0]
 		if s.has("car") and player.in_vehicle:
 			var ahead: Vector3 = s.path[mini(3, s.path.size() - 1)] - start
@@ -1070,8 +1081,89 @@ func _on_mission_failed(m: Dictionary, reason: String) -> void:
 			player.in_vehicle.place(start + Vector3(0, 0.2, 0), ahead.normalized())
 			BlockStreamer.update_focus(start)
 		else:
-			_teleport(start + Vector3(-4, 0.2, 0))
+			# a good way back down his road: at his elbow he'd spot Adi at once
+			if player.in_vehicle and s.type == "tail":
+				player.exit_vehicle()
+			var back: float = 6.0 if s.type == "chase" else float(s.get("near", 7.0)) * 2.0
+			_teleport(behind_spot(s.path, back))
+	else:
+		_go_back(_checkpoint)
 	runner.retry()
+
+
+func _mark_place() -> Dictionary:
+	var v := player.in_vehicle
+	var at: Node3D = v if v else player
+	return {"pos": at.global_position, "vehicle": v, "forward": -at.global_transform.basis.z}
+
+
+## Adi (and what he was riding) back where he stood at `mark`.
+func _go_back(mark: Dictionary) -> void:
+	if mark.is_empty():
+		return
+	var v: Variant = mark.vehicle
+	var pos: Vector3 = mark.pos + Vector3(0, 0.2, 0)
+	if v != null and (not is_instance_valid(v) or (v as Node).is_queued_for_deletion()):
+		v = null
+	if player.in_vehicle and player.in_vehicle != v:
+		player.exit_vehicle()
+	_teleport(pos)
+	if v == null:
+		return
+	var f: Vector3 = mark.forward
+	f.y = 0.0
+	(v as Vehicle).place(pos, f.normalized() if f.length_squared() > 0.01 else Vector3.FORWARD)
+	if player.in_vehicle != v:
+		player.enter(v)
+
+
+## Open ground about `back` metres short of the start of a walk along `path`.
+func behind_spot(path: Array, back: float) -> Vector3:
+	var map := MapData.get_map()
+	var start: Vector3 = path[0]
+	var way: Vector3 = path[1] - start
+	way.y = 0.0
+	way = way.normalized()
+	for turn: float in [0.0, 0.5, -0.5, 1.0, -1.0, 1.6, -1.6, 2.3, -2.3]:
+		for d: float in [back, back * 0.75, back * 1.25]:
+			var p := start - way.rotated(Vector3.UP, turn) * d
+			var clear := map.is_land_at(p)
+			for i in range(1, 9):       # no wall between him and where Adi lands
+				clear = clear and not map.in_building(start.lerp(p, i / 8.0), 0.6)
+			if clear:
+				return p + Vector3(0, 0.2, 0)
+	return start + Vector3(0, 0.2, 0)
+
+
+## Pause menu: the running mission again from its first step.
+func restart_mission() -> void:
+	var m := runner.mission
+	if m.is_empty() or m.has("moment"):
+		return
+	var from := _begin
+	leave_mission()
+	_go_back(from)
+	start_mission_data(m)
+
+
+## Pause menu: give the running mission up; its giver is back on the street.
+func leave_mission() -> void:
+	if runner.mission.is_empty():
+		return
+	cutscene.abort()
+	dialogue.hush()
+	_dialog_cb = Callable()
+	rhythm.visible = false
+	if reel.active:
+		reel.close()
+		player.visible = true
+		companion.busy = false
+		cam.camera.current = true
+	hud.visible = true
+	combat.hud.visible = true
+	touch.visible = cfg.is_touch()
+	_drop_companion()
+	_drop_mission("")
 
 
 ## A hard knock with the player aboard: camera shake, and a hard enough hit
@@ -2039,7 +2131,9 @@ func _on_player_down() -> void:
 	state.day += 1
 	_teleport(stay.pos)
 	if in_mission:
+		_woke_elsewhere = true
 		runner.fail_now("Adi woke up in Seva Hospital.")
+		_woke_elsewhere = false
 	hud.toast("Seva Hospital. Stitches, a lecture, a bill of ₹%d.%s" % [stay.bill,
 		" The guns are gone." if stay.lost_guns and not in_mission else ""], 5.0)
 	save_game()
@@ -2173,6 +2267,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_ESCAPE:
 		if not map_screen.visible and Engine.get_process_frames() > _map_closed_f + 2:
+			pause_menu.mission = str(runner.mission.get("title", ""))
+			pause_menu.can_restart = not runner.mission.has("moment")
 			pause_menu.open()
 			get_viewport().set_input_as_handled()
 	elif event is InputEventMouseButton and event.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not map_screen.visible:

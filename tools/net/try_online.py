@@ -148,7 +148,7 @@ if "shooter" in roles and "driver" in roles and killed not in ("driver", "shoote
 if "rider" in roles and killed != "rider":
     if not any(x.get("beside") for x in data["rider"]):
         bad.append("the rider never got in")
-    if killed != "shooter" and min((x["hp"] for x in data["rider"] if "hp" in x), default=100) > 95:
+    if not killed and min((x["hp"] for x in data["rider"] if "hp" in x), default=100) > 95:
         bad.append("the rider was never run over")
 if killed:
     for r in roles:

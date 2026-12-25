@@ -6,6 +6,7 @@
 const PROTO = 1;                    // NetPack.PROTO
 const MOST = 8;                     // players
 const QUIET = 45000;                // ms of silence before someone counts as gone
+const LOADING = 180000;             // the same for somebody whose game is still loading the city
 const BIGGEST = 8192;               // bytes in one packet
 const BUSIEST = 40;                 // packets a second from one player
 const CODE = /^\/room\/([A-HJKMNP-Z]{5})$/;
@@ -32,7 +33,7 @@ export class Room {
     // nothing for hibernation to save
     ws.accept();
     ws.binaryType = "arraybuffer";
-    const p = { ws, id: 0, name: "", look: 0, heard: Date.now(), allowance: BUSIEST };
+    const p = { ws, id: 0, name: "", look: 0, heard: Date.now(), allowance: BUSIEST, playing: false };
     if (this.peers.size >= MOST * 2) {
       ws.close(1013, "busy");
       return new Response(null, { status: 101, webSocket: client });
@@ -56,10 +57,11 @@ export class Room {
     }
     if (data.byteLength > BIGGEST || p.id === 0 || p.allowance < 1) return;
     p.allowance -= 1;
+    p.playing = true;
     const out = new Uint8Array(data.byteLength + 1);
     out[0] = p.id;
     out.set(new Uint8Array(data), 1);
-    for (const o of this.peers) if (o !== p && o.id > 0) this.send(o, out);
+    for (const o of this.peers) if (o !== p && o.playing) this.send(o, out);  // no use to somebody still loading
   }
 
   hello(p, text) {
@@ -96,7 +98,7 @@ export class Room {
   }
 
   quiet() {
-    for (const p of [...this.peers]) if (Date.now() - p.heard > QUIET) this.drop(p);
+    for (const p of [...this.peers]) if (Date.now() - p.heard > (p.playing || p.id === 0 ? QUIET : LOADING)) this.drop(p);
   }
 
   send(p, what) {

@@ -10,8 +10,9 @@ extends Node
 ## sender's number put in front.
 
 const PORT := 8077
+const LOADING := 180.0             ## the same for somebody whose game is still loading the city
 const MOST := 8                    ## players
-const QUIET := 45.0                ## seconds of silence before someone counts as gone; loading the city in a browser takes a while
+const QUIET := 45.0                ## seconds of silence before someone counts as gone
 const BIGGEST := 8192              ## bytes in one packet
 const BUSIEST := 40                ## packets a second from one player
 const BEHIND := 1 << 20            ## bytes waiting for someone who doesn't read
@@ -22,6 +23,7 @@ class Peer:
 	var who := ""
 	var look := 0
 	var quiet := 0.0
+	var playing := false            ## has sent something of the game's
 	var allowance := float(BUSIEST)
 
 
@@ -79,7 +81,7 @@ func _process(delta: float) -> void:
 			while p.ws.get_available_packet_count() > 0:
 				var data := p.ws.get_packet()
 				_got(p, data, p.ws.was_string_packet())
-		if st == WebSocketPeer.STATE_CLOSED or p.quiet > QUIET or p.ws.get_current_outbound_buffered_amount() > BEHIND:
+		if st == WebSocketPeer.STATE_CLOSED or p.quiet > (QUIET if p.playing or p.id == 0 else LOADING) or p.ws.get_current_outbound_buffered_amount() > BEHIND:
 			_drop(p)
 
 
@@ -93,11 +95,12 @@ func _got(p: Peer, data: PackedByteArray, text: bool) -> void:
 		return
 	if p.id == 0 or p.allowance < 1.0:
 		return
+	p.playing = true
 	p.allowance -= 1.0
 	var out := PackedByteArray([p.id])
 	out.append_array(data)
 	for o in _peers:
-		if o != p and o.id > 0:
+		if o != p and o.playing:         # no use to somebody still loading
 			o.ws.send(out)
 
 

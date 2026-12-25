@@ -72,7 +72,7 @@ func _physics_process(delta: float) -> void:
 	inp.clear()
 	var t := online.link.room_age - _start_t + skip
 	call("_be_" + role, t, delta)
-	for at: float in [4.0, 11.0, 24.0, 44.0, 47.0, 50.0, 53.0, 56.0, 66.0, 70.0, 74.0]:
+	for at: float in [4.0, 11.0, 24.0, 44.5, 46.5, 47.5, 48.5, 50.0, 64.0, 66.8, 67.6, 68.4, 70.0]:
 		if t > at and not _shots.has(at):
 			_shots[at] = true
 			if out_dir != "" and DisplayServer.get_name() != "headless":
@@ -137,7 +137,7 @@ func _walk_to(p: Vector3, run := false) -> float:
 func _be_watcher(t: float, delta: float) -> void:
 	var who := "driver"
 	if t > 60.0:
-		who = "shooter" if t < 69.0 else "rider"
+		who = "shooter" if t < 65.0 else "rider"
 	var f := _friend(who)
 	if f == null:
 		return

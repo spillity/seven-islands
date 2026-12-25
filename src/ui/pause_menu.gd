@@ -76,7 +76,7 @@ func items() -> Array[String]:
 	var labels := {"resume": "Resume", "restart": "Restart mission", "leave": "Quit mission",
 		"graphics": "Graphics: " + str(cfg.quality).capitalize(),
 		"screen": "Full screen: " + ("On" if cfg.fullscreen else "Off"),
-		"quit": "Save and quit", "credits": "Controls" if _credits else "Credits"}
+		"quit": "Save" if OS.has_feature("web") else "Save and quit", "credits": "Controls" if _credits else "Credits"}
 	var out: Array[String] = []
 	for id in ids():
 		out.append(labels[id])

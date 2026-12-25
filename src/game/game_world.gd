@@ -10,6 +10,7 @@ extends Node3D
 const ENTER_RANGE := 3.5
 const GIVER_RANGE := 3.0
 const AUTOSAVE_EVERY := 60.0
+const WEB_AUTOSAVE_EVERY := 10.0     ## a browser tab closes without warning
 
 ## What the other driver shouts when you hit them (Mumbai street Hindi).
 const SHOUTS := [
@@ -99,7 +100,7 @@ static var _window_set := false
 var landmarks: LandmarkLayer
 var reel_site: ReelSite           ## the painted Girgaon lane
 var _landmark_here := ""       ## id of the landmark Adi is at, for the name card
-var _autosave_t := 0.0
+var _web_save_t := 0.0
 var _failed_reason := ""
 var _checkpoint := {}          ## where the running step began: a retry starts there
 var _begin := {}               ## and where the mission began, for Restart
@@ -280,6 +281,10 @@ func _ready() -> void:
 	pause_menu.leave_chosen.connect(leave_mission)
 	pause_menu.quit_chosen.connect(func() -> void:
 		save_game()
+		if OS.has_feature("web"):      # a browser tab cannot be quit from inside
+			pause_menu.close()
+			hud.toast("Saved.", 2.0)
+			return
 		quit_game())
 	dialogue = DialogueBox.new()
 	ui.add_child(dialogue)
@@ -1281,7 +1286,9 @@ func _teleport(p: Vector3) -> void:
 
 
 func save_game() -> void:
-	state.player_pos = player.global_position + Vector3(0, 0.2, 0)
+	var here := player.global_position + Vector3(0, 0.2, 0)
+	if _spot_ok(here):          # against a wall he can read as inside it: keep the last good spot
+		state.player_pos = here
 	if combat:
 		state.guns = combat.arsenal.to_dict()
 	var sc := _vehicle_of("scooter")
@@ -1298,6 +1305,8 @@ func save_game() -> void:
 func _process(delta: float) -> void:
 	if _quitting:
 		return
+	if OS.has_feature("web"):
+		_web_tick(delta)
 	_gather_input(delta)
 	_update_navigation(delta)
 	_update_map_screen(delta)
@@ -1403,9 +1412,9 @@ func _process(delta: float) -> void:
 			hud.objective_pos = g.pos
 	_update_hud(driving, focus)
 	input.clear_edges()
-	_autosave_t += delta
-	if _autosave_t > AUTOSAVE_EVERY and not runner.is_running():
-		_autosave_t = 0.0
+	_web_save_t += delta
+	if _web_save_t > (WEB_AUTOSAVE_EVERY if OS.has_feature("web") else AUTOSAVE_EVERY) and _autosave_ok():
+		_web_save_t = 0.0
 		save_game()
 
 
@@ -2267,15 +2276,39 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_ESCAPE:
 		if not map_screen.visible and Engine.get_process_frames() > _map_closed_f + 2:
-			pause_menu.mission = str(runner.mission.get("title", ""))
-			pause_menu.can_restart = not runner.mission.has("moment")
-			pause_menu.open()
+			_open_pause()
 			get_viewport().set_input_as_handled()
 	elif event is InputEventMouseButton and event.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not map_screen.visible:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED     # clicked back into the window
 
 
+var _mouse_was_captured := false
+
+
+func _web_tick(delta: float) -> void:
+	# the browser keeps Esc for itself to free the mouse, so the game never
+	# sees the key: a freed mouse opens the pause menu instead
+	var captured := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+	if _mouse_was_captured and not captured and not get_tree().paused and not map_screen.visible \
+			and not dialogue.is_open() and not autoplay:
+		_open_pause()
+	_mouse_was_captured = captured
+
+
+func _autosave_ok() -> bool:
+	return state != null and player != null and not runner.is_running() and not extras.busy() \
+		and not cutscene.active
+
+
+func _open_pause() -> void:
+	pause_menu.mission = str(runner.mission.get("title", ""))
+	pause_menu.can_restart = not runner.mission.has("moment")
+	pause_menu.open()
+
+
 func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and OS.has_feature("web") and _autosave_ok():
+		save_game()
 	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED:
 		if state and player:
 			save_game()

@@ -80,6 +80,11 @@ func _draw() -> void:
 		draw_circle(c, 1.6 * u, col)
 		if ar.reloading():
 			draw_arc(c, 22 * u, -PI * 0.5, -PI * 0.5 + TAU * ar.reload_frac(), 32, Color(GameHud.CREAM, 0.8), 3.0 * u)
+	elif not combat.world.cfg.is_touch() and combat.world.runner.step_type() == "shoot" and combat.world.player.in_vehicle == null:
+		var hint := "Hold the right mouse button to aim, left click to shoot"
+		var hs := int(22 * u)
+		var hw := _font.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, hs).x
+		_text(Vector2(c.x - hw * 0.5, vs.y - 110 * u), hint, hs, GameHud.CREAM)
 	if _hit_t > 0.0:
 		var s := (10.0 if _hit_kill else 7.0) * u
 		var col := Color(0.95, 0.2, 0.15) if _hit_kill else Color(1, 1, 1, 0.9)

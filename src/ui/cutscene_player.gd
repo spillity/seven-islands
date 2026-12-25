@@ -779,10 +779,10 @@ func _frame(kind: String, s: SceneActor) -> Dictionary:
 			fov2 = 36.0
 			lift = -0.3
 			drop = -0.72
-		"hands":
-			dist = 1.0
-			fov2 = 28.0
-			drop = -0.42
+		"hands":           # what they hold, with the face still in the top of the frame
+			dist = 1.4
+			fov2 = 31.0
+			drop = -0.24
 			lift = 0.0
 		"profile":
 			dist = 1.5

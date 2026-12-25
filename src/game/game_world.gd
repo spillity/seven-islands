@@ -290,6 +290,7 @@ func _ready() -> void:
 	cutscene.finished.connect(_on_cutscene_finished)
 	runner.pay_requested.connect(_on_pay_requested)
 	rhythm = RhythmOverlay.new()
+	rhythm.touch = cfg.is_touch()
 	ui.add_child(rhythm)
 	rhythm.finished.connect(_on_rhythm_finished)
 	combat = Combat.new()
@@ -806,7 +807,21 @@ func _start_reel(s: Dictionary) -> void:
 	player.visible = false
 	hud.visible = false
 	touch.visible = false
-	reel.open(s, companion.body, reel_mark(s.pos))
+	# poles, leaves and stalls have no collision: learn what is really drawn there
+	var walls: SightWalls = await SightWalls.round(s.pos, [self, BlockStreamer] as Array[Node])
+	add_child(walls)
+	for k in 2:
+		await get_tree().physics_frame
+	if runner.step_type() != "reel" or companion == null:     # given up meanwhile
+		walls.queue_free()
+		return
+	var mark := reel_mark(s.pos)
+	walls.queue_free()
+	# and no passers-by in the frame
+	crowd.keep_out = [[mark.origin, 5.0], [mark.origin - mark.basis.z * 3.5, 3.0]]
+	for n in npcs.npcs:
+		n.visible = crowd.keep_out.all(func(k: Array) -> bool: return n.global_position.distance_to(k[0]) > k[1])
+	reel.open(s, companion.body, mark)
 
 
 ## Where she dances near `spot`, facing a phone held 4 m in front of her:
@@ -827,11 +842,28 @@ func reel_mark(spot: Vector3) -> Transform3D:
 		var phone := home + front * ReelOverlay.DIST
 		if map.in_building(phone, 0.3) or not map.is_land_at(phone):
 			continue
-		var q := PhysicsRayQueryParameters3D.create(phone + Vector3(0, 1.35, 0), home + Vector3(0, 1.0, 0), 1 | 2 | 8)
-		if not space.intersect_ray(q).is_empty():
+		if not _clear_take(space, phone, home):
 			continue
 		return Transform3D(Basis.looking_at(front, Vector3.UP), home)
 	return Transform3D(Basis.looking_at(to_road, Vector3.UP), home)
+
+
+## Nothing in the picture between the phone and the dancer: not a post, not a
+## wall, and above all not the scooter Adi has just got off.
+func _clear_take(space: PhysicsDirectSpaceState3D, phone: Vector3, home: Vector3) -> bool:
+	var side := (home - phone).cross(Vector3.UP).normalized()
+	for x: float in [-0.9, -0.45, 0.0, 0.45, 0.9]:     # the width of the frame at her
+		for h: float in [0.5, 1.0, 1.7]:
+			var q := PhysicsRayQueryParameters3D.create(phone + Vector3(0, 1.35, 0), home + side * x + Vector3(0, h, 0), 1 | 2 | 8 | CityCell.SHADE_LAYER | SightWalls.LAYER)
+			if not space.intersect_ray(q).is_empty():
+				return false
+	var a := Vector2(phone.x, phone.z)
+	var b := Vector2(home.x, home.z)
+	for v in vehicles:
+		var at := Vector2(v.global_position.x, v.global_position.z)
+		if Geometry2D.get_closest_point_to_segment(at, a, b).distance_to(at) < 1.6:
+			return false
+	return true
 
 
 func _on_reel_finished(score: float) -> void:
@@ -840,6 +872,9 @@ func _on_reel_finished(score: float) -> void:
 	touch.visible = cfg.is_touch()
 	cam.camera.current = true
 	companion.busy = false
+	crowd.keep_out = []
+	for n in npcs.npcs:
+		n.visible = true
 	if score >= runner.step().get("pass", 0.68):
 		hud.toast("Got it. That take scored %d%%." % int(score * 100), 2.5)
 		runner.reel_done(score)
@@ -921,6 +956,10 @@ func after_scene(mark: Vector3, yaw: float) -> void:
 	scene_focus = Vector3.INF
 	if extras.busy():
 		extras.take_screen.call_deferred()     # the next game opened under the scene
+		return
+	if reel.active:
+		# she is already dancing: the talk before the take has only now struck
+		reel.camera.current = true
 		return
 	crowd.keep_out = []
 	for n in npcs.npcs:
@@ -1158,6 +1197,7 @@ func leave_mission() -> void:
 		reel.close()
 		player.visible = true
 		companion.busy = false
+		crowd.keep_out = []
 		cam.camera.current = true
 	hud.visible = true
 	combat.hud.visible = true
@@ -1206,7 +1246,7 @@ func _spot_ok(p: Vector3) -> bool:
 		return false
 	var map := MapData.get_map()
 	# a map update can put a new building where an old save stood
-	return map.in_map(p, 160.0) and map.is_land_at(p) and map.district_open(p, state.month()) and not map.in_building(p)
+	return map.in_map(p, 160.0) and map.is_land_at(p) and map.district_open(p, state.month()) and not map.in_building(p, 0.1)   # hugging a wall is fine
 
 
 var _was_busy := false

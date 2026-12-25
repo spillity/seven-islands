@@ -130,3 +130,44 @@ func test_the_bus_boards_are_blank_for_the_route_to_write_on():
 			assert_false(on_front, "lettering is still baked on the destination board")
 			if on_front:
 				return
+
+
+func test_a_scene_survives_the_street_changing_under_it():
+	var street := Node3D.new()
+	add_child_autofree(street)
+	var things: Array[MeshInstance3D] = []
+	for i in 3:
+		var mi := MeshInstance3D.new()
+		mi.mesh = BoxMesh.new()
+		mi.position = Vector3(i * 2.0, 2.0, 0.0)
+		street.add_child(mi)
+		things.append(mi)
+	var got: Array = []
+	var look := func() -> void:
+		got.append(await SightWalls.round(Vector3.ZERO, [street] as Array[Node], 0.000001))
+	look.call()
+	for mi in things:      # a cell of the city unloads while the walls are being learnt
+		mi.free()
+	await wait_process_frames(6)
+	assert_eq(got.size(), 1)
+	if got.size() == 1:
+		assert_not_null(got[0])
+		got[0].free()
+
+
+func test_no_boarding_from_the_street_below_a_platform() -> void:
+	var tr := Transit.new()
+	tr.net = TransitNet.get_net()
+	var l: TransitNet.Line = tr.net.lines[0]
+	var fr := TransitWorld.line_frame(l, float(l.stations[2].s))
+	var p: Vector3 = fr[0] + fr[2] * (TransitNet.PLATFORM_EDGE + TransitNet.PLATFORM_W + 2.0)
+	assert_true(tr.platform_at(p).is_empty(), "standing on the pavement")
+	p.y = TransitWorld.PLAT_Y
+	assert_false(tr.platform_at(p).is_empty(), "standing on the platform")
+	tr.free()
+
+
+func test_a_save_made_against_a_wall_is_kept() -> void:
+	# Adi's middle is about 0.3 m from a wall he leans on: that is not indoors
+	var map := MapData.get_map()
+	assert_false(map.in_building(Vector3(1180.3, 0, 4139.6), 0.1))

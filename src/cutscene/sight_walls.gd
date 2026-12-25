@@ -25,7 +25,7 @@ static func round(at: Vector3, roots: Array[Node], slice := 0.0) -> SightWalls:
 	var near := _reach(at)
 	for r in roots:
 		var tree := r.get_tree()
-		for mi: MeshInstance3D in _near(r, near):
+		for mi: Variant in _near(r, near):      # untyped: it may be freed by now
 			if slice > 0.0 and Time.get_ticks_usec() - t0 > slice * 1000.0:
 				await tree.process_frame
 				t0 = Time.get_ticks_usec()

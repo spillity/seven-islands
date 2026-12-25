@@ -27,10 +27,13 @@ signal quit_chosen
 signal restart_chosen       ## the running mission, from its start
 signal leave_chosen         ## give it up
 signal quality_changed
+signal room_left            ## Online: back to the title
 
 var cfg: Node
 var mission := ""            ## title of the running mission, "" for none
 var can_restart := true
+var online: Online           ## the game goes on behind the menu: friends are in it
+var _friend := 0             ## the one "Go to" names
 var _sel := 0
 var _credits := false
 var _font: Font
@@ -50,7 +53,7 @@ func open() -> void:
 	_sel = 0
 	_credits = false
 	visible = true
-	get_tree().paused = true
+	get_tree().paused = online == null
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	queue_redraw()
 
@@ -64,6 +67,11 @@ func close() -> void:
 ## The rows of the menu, as ids: the mission ones only during a mission.
 func ids() -> Array[String]:
 	var out: Array[String] = ["resume"]
+	if online:
+		if not online.friends.is_empty():
+			out.append("friend")
+		out.append_array(["graphics", "screen", "room", "credits"])
+		return out
 	if mission != "":
 		if can_restart:
 			out.append("restart")
@@ -73,10 +81,10 @@ func ids() -> Array[String]:
 
 
 func items() -> Array[String]:
-	var labels := {"resume": "Resume", "restart": "Restart mission", "leave": "Quit mission",
+	var labels := {"friend": "Go to " + _friend_name(), "room": "Leave the room", "resume": "Resume", "restart": "Restart mission", "leave": "Quit mission",
 		"graphics": "Graphics: " + str(cfg.quality).capitalize(),
 		"screen": "Full screen: " + ("On" if cfg.fullscreen else "Off"),
-		"quit": "Save and quit", "credits": "Controls" if _credits else "Credits"}
+		"quit": "Save" if OS.has_feature("web") else "Save and quit", "credits": "Controls" if _credits else "Credits"}
 	var out: Array[String] = []
 	for id in ids():
 		out.append(labels[id])
@@ -87,6 +95,14 @@ func choose(i: int) -> void:
 	match ids()[i]:
 		"resume":
 			close()
+		"friend":
+			var ids_now := online.friends.keys()
+			close()
+			online.go_to(ids_now[_friend % ids_now.size()])
+			_friend += 1
+		"room":
+			close()
+			room_left.emit()
 		"restart":
 			close()
 			restart_chosen.emit()
@@ -108,6 +124,16 @@ func choose(i: int) -> void:
 		"credits":
 			_credits = not _credits
 	queue_redraw()
+
+
+func _friend_name() -> String:
+	if online == null or online.friends.is_empty():
+		return ""
+	var all := online.friends.values()
+	return (all[_friend % all.size()] as NetPlayer).who
+
+
+static var window_set := false     ## done once, when the program starts
 
 
 static func apply_window(c: Node) -> void:
@@ -159,7 +185,7 @@ func _draw() -> void:
 	var left := s.x * 0.5 - 520 * u
 	var mid := s.y * 0.5
 	_text(Vector2(left, mid - 190 * u), "Bombay Tera Adda", int(48 * u), Color(0.98, 0.85, 0.45))
-	_text(Vector2(left, mid - 145 * u), "Paused", int(24 * u), CREAM)
+	_text(Vector2(left, mid - 145 * u), "Paused" if online == null else "Room %s  ·  the game goes on" % online.link.code, int(24 * u), CREAM)
 	var list := items()
 	for i in list.size():
 		var r := _rect(i)

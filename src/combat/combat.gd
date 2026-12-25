@@ -295,6 +295,10 @@ func _shoot(at = null) -> void:
 	for k in int(g.pellets):
 		var dir := _jitter(fwd, spread)
 		_pellet(from, dir, muzzle, gun)
+	if world.online:
+		var ray := PhysicsRayQueryParameters3D.create(muzzle, from + fwd * float(g.range), SHOT_MASK, [world.player.get_rid()])
+		var end := get_world_3d().direct_space_state.intersect_ray(ray)
+		world.online.fired(muzzle, end.position if not end.is_empty() else ray.to, gun)
 	fx.muzzle_flash(muzzle)
 	_sfx(str(g.sfx), muzzle, 2.0)
 	world.cam.kick = deg_to_rad(float(g.recoil)) * 0.12
@@ -365,6 +369,9 @@ func _apply_hit(info: Dictionary, dir: Vector3, dist: float, gun: String) -> voi
 		v = _knocked(info.folk)
 	else:
 		var col: Object = info.collider
+		if world.online and world.online.shot_at(col, info.pos, dir, dist, gun):
+			hits += 1
+			return
 		if col is Victim:
 			v = col
 		elif col is PhysicalBone3D:
@@ -498,6 +505,8 @@ func punch() -> void:
 	if who != null:
 		best = _knocked(who)
 	if best == null:
+		if world.online and world.online.punched(p, fwd):
+			return
 		if not _punch_vehicle(p, fwd):
 			_sfx("whoosh", p)
 		return

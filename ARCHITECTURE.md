@@ -88,7 +88,9 @@ streaming), phones enforce all of them.
 
 ## Game (June district, first playable)
 
-Main scene is `scenes/game.tscn` (`src/game/game_world.gd`); with
+The program starts in `scenes/title.tscn` (`src/ui/title_screen.gd`: Story or
+Online, see [ONLINE.md](ONLINE.md)); any option for the game itself skips it.
+The game is `scenes/game.tscn` (`src/game/game_world.gd`); with
 `--scenario=N` it hands over to the bench scene so CI and Test Lab runs are
 unchanged.
 

@@ -195,7 +195,7 @@ func _draw() -> void:
 			GameHud.draw_booth(self, _to_screen(Vector2(bp.x, bp.z)), 10 * u, _font)
 	for g in givers:
 		var gp := _to_screen(Vector2(g.pos.x, g.pos.z))
-		draw_circle(gp, 8 * u, GOLD)
+		draw_circle(gp, 8 * u, g.get("colour", GOLD))
 		draw_arc(gp, 8 * u, 0, TAU, 16, Color(0.1, 0.08, 0.06), 2 * u)
 		_text(gp + Vector2(0, -16 * u), str(g.get("title", "")), int(16 * u), CREAM)
 	if has_objective:

@@ -51,6 +51,7 @@ var search_at := Vector3.ZERO      ## the search circle on the map
 var search_r := 0.0
 var cops: Array = []               ## [{pos, fwd, reach}] everyone who could spot him
 var booths: Array = []             ## [Vector3] chowkis that would take chai-paani
+var online := false                ## friends instead of money and a calendar
 var key_hints := false             ## desktop: show "M  Map" under the minimap
 var _toasts: Array = []            ## [{text, t}]
 var _font: Font
@@ -123,8 +124,9 @@ func _draw() -> void:
 				Color(0.95, 0.35, 0.2) if val > 0.65 else (Color(0.95, 0.68, 0.25) if gauge.get("bad", true) else TEAL))
 	# money and calendar
 	var cal := "Day %d  ·  %s" % [day, _date_label()]
-	_draw_right(Vector2(vs.x - (2 * MAP_R + 40) * u, 34 * u), "₹ %d" % money, int(26 * u))
-	_draw_right(Vector2(vs.x - (2 * MAP_R + 40) * u, 60 * u), cal, int(17 * u))
+	if not online:
+		_draw_right(Vector2(vs.x - (2 * MAP_R + 40) * u, 34 * u), "₹ %d" % money, int(26 * u))
+		_draw_right(Vector2(vs.x - (2 * MAP_R + 40) * u, 60 * u), cal, int(17 * u))
 	# wanted level: siren lamps under the calendar (three, five after a shooting)
 	if heat > 0:
 		var blink := int(Time.get_ticks_msec() / 250) % 2 == 0
@@ -269,8 +271,10 @@ func _draw_minimap(c: Vector2, u: float) -> void:
 	_mini_route(waypoint_route, to_screen, c, r, WAYPOINT, 3.0 * u)
 	for g in givers:
 		var gp: Vector2 = to_screen.call(Vector2(g.pos.x, g.pos.z))
-		if gp.distance_to(c) < r - 6 * u:
-			draw_circle(gp, 5 * u, Color(0.95, 0.75, 0.3))
+		if gp.distance_to(c) >= r - 6 * u and online:
+			gp = c + (gp - c).normalized() * (r - 6 * u)      # friends stay on the rim
+		if gp.distance_to(c) < r - 5 * u:
+			draw_circle(gp, 5 * u, g.get("colour", Color(0.95, 0.75, 0.3)))
 	if has_objective:
 		var op: Vector2 = to_screen.call(Vector2(objective_pos.x, objective_pos.z))
 		if op.distance_to(c) > r - 8 * u:

@@ -53,6 +53,8 @@ const SETTINGS := "user://settings.cfg"
 
 var quality := ""                 ## "" = the phone preset (phones, --tier=mobile, bench routes)
 var fullscreen := false
+var player_name := ""             ## Online: what friends see
+var player_look := 0              ## and who (Online.LOOKS)
 var _fixed_scale := false         ## --render-scale given: don't fit to the window
 
 
@@ -78,6 +80,8 @@ func _load_settings() -> void:
 	var ok := cf.load(SETTINGS) == OK
 	var q := str(cf.get_value("graphics", "quality", "")) if ok else ""
 	fullscreen = bool(cf.get_value("graphics", "fullscreen", false)) if ok else false
+	player_name = NetPack.clean_name(str(cf.get_value("online", "name", "")))
+	player_look = int(cf.get_value("online", "look", 0))
 	set_quality(q if QUALITIES.has(q) else default_quality())
 
 
@@ -85,6 +89,8 @@ func save_settings() -> void:
 	var cf := ConfigFile.new()
 	cf.set_value("graphics", "quality", quality)
 	cf.set_value("graphics", "fullscreen", fullscreen)
+	cf.set_value("online", "name", player_name)
+	cf.set_value("online", "look", player_look)
 	cf.save(SETTINGS)
 
 

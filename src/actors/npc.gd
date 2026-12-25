@@ -37,6 +37,8 @@ var _feel := 0                     ## ticks until the ground is felt for again
 var _feel_first := true            ## just put here: stand on it at once
 var _floor := MapData.KERB_H
 var settled := false               ## stands about somewhere instead of walking the streets
+var gen := 0                       ## goes up when they are put somewhere else (Online)
+var dressed_by := 0                ## the number their colours and size came from
 var waiting := false               ## settled, but with no place yet: not on the street
 signal jostled(pos: Vector3)       ## Adi walked into them (audio hook)
 
@@ -60,13 +62,22 @@ func setup(variant: int, seed_value: int) -> void:
 func _dress(variant: int) -> void:
 	if body != null:
 		body.free()
-	body = Humanoid.create(variant, Humanoid.recoloured(variant, _rng))
+	dressed_by = _rng.randi() & 0xffff
+	body = somebody(variant, dressed_by)
 	add_child(body)
 	walk_speed = body.walk_pace() * _rng.randf_range(0.9, 1.1)
 	_habit = body.idle_style
 	run_speed = minf(RUN_SPEED, body.run_pace())
-	body.scale = Vector3.ONE * _rng.randf_range(0.95, 1.05)
 	set_meta("variant", variant)
+
+
+## The same person on every computer for the same two numbers.
+static func somebody(variant: int, look: int) -> Humanoid:
+	var r := RandomNumberGenerator.new()
+	r.seed = look
+	var h := Humanoid.create(variant, Humanoid.recoloured(variant, r))
+	h.scale = Vector3.ONE * r.randf_range(0.95, 1.05)
+	return h
 
 
 func place_on_lot(lot: Vector2, u_value: float) -> void:
@@ -92,6 +103,7 @@ func suit(area: String, hour: float) -> void:
 ## Place on a real-map footpath: edge e, side, distance s.
 func place_on_edge(e: int, side_value: float, s: float) -> void:
 	_drop()
+	gen += 1
 	waiting = false
 	use_map = true
 	edge = e
@@ -139,6 +151,7 @@ func _stand_at(kind: String) -> String:
 ## Nowhere to stand yet: off the street until NpcManager finds them a place.
 func wait() -> void:
 	_drop()
+	gen += 1
 	waiting = true
 	_go_in(INF)
 	global_position.y = -50.0

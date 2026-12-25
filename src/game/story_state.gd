@@ -20,6 +20,7 @@ var vehicle_kind := "scooter"
 var vehicle_pos := Vector3.ZERO
 var vehicle_yaw := 0.0
 var deliveries := 0
+var for_keeps := true              ## false: Online, which never touches the story's save
 var guns := {}                     ## Arsenal.to_dict(): guns owned, rounds (src/combat/)
 
 
@@ -76,6 +77,8 @@ static func from_dict(d: Dictionary) -> StoryState:
 
 
 func save(path := SAVE_PATH) -> bool:
+	if not for_keeps:
+		return false
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	if f == null:
 		return false

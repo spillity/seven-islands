@@ -10,6 +10,7 @@ extends Node3D
 const ENTER_RANGE := 3.5
 const GIVER_RANGE := 3.0
 const AUTOSAVE_EVERY := 60.0
+const WEB_AUTOSAVE_EVERY := 10.0     ## a browser tab closes without warning
 
 ## What the other driver shouts when you hit them (Mumbai street Hindi).
 const SHOUTS := [
@@ -95,11 +96,10 @@ var _map_held := false
 var map_screen: MapScreen
 var pause_menu: PauseMenu      ## Esc on a computer
 var sun: DirectionalLight3D
-static var _window_set := false
 var landmarks: LandmarkLayer
 var reel_site: ReelSite           ## the painted Girgaon lane
 var _landmark_here := ""       ## id of the landmark Adi is at, for the name card
-var _autosave_t := 0.0
+var _web_save_t := 0.0
 var _failed_reason := ""
 var _checkpoint := {}          ## where the running step began: a retry starts there
 var _begin := {}               ## and where the mission began, for Restart
@@ -118,6 +118,7 @@ var deliveries: TempoDeliveries
 var weather: Weather
 var film_set: FilmSet
 var ride: HailedRide               ## Adi in the back of a hailed auto or taxi
+var online: Online                 ## friends in the same city (src/net/); null in the story
 var combat: Combat                 ## guns, health, ragdolls (src/combat/)
 var crashes: Crashes               ## knocked-loose traffic, wrecks, thrown riders
 var transit: Transit               ## buses, trains, stops and stations (src/transit/)
@@ -160,7 +161,8 @@ func _ready() -> void:
 	sun = Lighting.golden_hour(self, cfg)
 	BlockStreamer.use_real_map()
 
-	state = null if new_game else StoryState.load_from()
+	var link := NetLink.current
+	state = null if new_game or link != null else StoryState.load_from()
 	if _carry != null:
 		state = _carry
 		_carry = null
@@ -168,6 +170,11 @@ func _ready() -> void:
 		state = StoryState.new()
 		if story_from != "":
 			_skip_to(story_from)
+	if link != null:
+		# a city of its own: September, every district open, nothing of the story
+		state.for_keeps = false
+		state.day = (9 - MapLayout.START_MONTH) * StoryState.DAYS_PER_MONTH + 1
+		state.player_pos = Online.start_place(link.id)
 	if not _spot_ok(state.player_pos):
 		state.player_pos = Places.pos("adi_chawl") + Vector3(0, 0.2, 0)
 	if not _spot_ok(state.vehicle_pos):
@@ -189,7 +196,7 @@ func _ready() -> void:
 	add_child(reel_site)
 	reel_site.use_light(sun)
 
-	for spec in PARKED:
+	for spec: Array in PARKED if link == null else []:
 		var v := Vehicle.create(spec[0])
 		add_child(v)
 		var lane: Array = Places.lane_near(Places.pos(spec[1]) + Vector3(spec[2], 0, spec[3]))
@@ -203,6 +210,8 @@ func _ready() -> void:
 		sc.place(state.vehicle_pos, Basis(Vector3.UP, state.vehicle_yaw) * Vector3.FORWARD)
 
 	player = Player.new()
+	if link != null:
+		player.outfit = Online.outfit(link.look)
 	add_child(player)
 	player.global_position = state.player_pos
 
@@ -212,10 +221,14 @@ func _ready() -> void:
 	# approved it with the top-50 research, Dec 20 2026); they come with the suburbs
 	add_child(traffic)
 	# transit: scheduled SBT buses replace the random traffic buses
-	traffic.setup(cfg.traffic_cars, 0, cfg.traffic_small, 99, state.player_pos)
+	if link != null:
+		traffic.setup(Online.CARS * 3 / 5, 0, Online.CARS - Online.CARS * 3 / 5, randi(), state.player_pos)
+	else:
+		traffic.setup(cfg.traffic_cars, 0, cfg.traffic_small, 99, state.player_pos)
 	transit = Transit.new()
 	add_child(transit)
-	transit.setup(self, state.month(), float(state.day) * 3600.0)
+	transit.with_buses = link == null      # a train's place is a sum on the clock; a bus is driven
+	transit.setup(self, state.month(), float(state.day) * 3600.0 if link == null else 3600.0 + link.room_age)
 	police = PoliceChase.new()
 	police.month = state.month()
 	police.target = state.player_pos
@@ -244,11 +257,11 @@ func _ready() -> void:
 	npcs = NpcManager.new()
 	add_child(npcs)
 	npcs.hour = traffic.hour
-	npcs.setup(cfg.smart_npcs, 1234, state.player_pos, true, state.month())
+	npcs.setup(cfg.smart_npcs if link == null else Online.PEOPLE, 1234 if link == null else randi(), state.player_pos, true, state.month())
 	crowd = Crowd.new()
 	add_child(crowd)
 	crowd.hour = traffic.hour
-	crowd.setup(cfg.street_crowd(), 777, state.player_pos, true, state.month())
+	crowd.setup(cfg.street_crowd() if link == null else 0, 777, state.player_pos, true, state.month())
 
 	cam = ShoulderCamera.new()
 	add_child(cam)
@@ -280,6 +293,10 @@ func _ready() -> void:
 	pause_menu.leave_chosen.connect(leave_mission)
 	pause_menu.quit_chosen.connect(func() -> void:
 		save_game()
+		if OS.has_feature("web"):      # a browser tab cannot be quit from inside
+			pause_menu.close()
+			hud.toast("Saved.", 2.0)
+			return
 		quit_game())
 	dialogue = DialogueBox.new()
 	ui.add_child(dialogue)
@@ -314,8 +331,17 @@ func _ready() -> void:
 	extras.autoplay = autoplay
 	moments = MomentDirector.new()
 	moments.world = self
-	moments.enabled = not autoplay
+	moments.enabled = not autoplay and link == null
 	add_child(moments)
+	if link != null:
+		online = Online.new()
+		add_child(online)
+		online.setup(self, link, ui)
+		online.ended.connect(_to_title)
+		online.bring_scooter()
+		hud.online = true
+		pause_menu.online = online
+		pause_menu.room_left.connect(_to_title.bind(""))
 	ui.add_child(pause_menu)          # on top of everything
 
 	objective_marker = WorldMarker.make(GameHud.TEAL, true, 2.2)
@@ -366,6 +392,8 @@ func _ready() -> void:
 			scene_bot = true
 	if scene_bot:
 		pass
+	elif online != null and Array(OS.get_cmdline_user_args()).any(func(a: String) -> bool: return a.begins_with("--net-bot=")):
+		add_child(NetBot.new(self, shots_out))
 	elif OS.get_cmdline_user_args().has("--transit-bot"):   # transit: ride test
 		add_child(TransitBot.new(self, shots_out))
 	elif OS.get_cmdline_user_args().has("--perf-bot") or OS.get_cmdline_user_args().has("--perf-bot=stop"):   # what a frame costs here
@@ -388,11 +416,13 @@ func _ready() -> void:
 		add_child(DriveBot.new(self, shots_out))
 	elif DisplayServer.get_name() != "headless" and not cfg.is_touch():
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-		if not _window_set and cfg.quality != "" and not autoplay \
+		if not PauseMenu.window_set and cfg.quality != "" and not autoplay \
 				and Array(OS.get_cmdline_user_args()).all(func(a: String) -> bool: return a == "--fps-log"):
-			_window_set = true
+			PauseMenu.window_set = true
 			PauseMenu.apply_window(cfg)
-	if state.completed.is_empty():
+	if online:
+		hud.toast("Right mouse aims, left mouse fires, Q changes gun, E gets in with a friend.", 6.0)
+	elif state.completed.is_empty():
 		hud.toast("June. Girgaon. Aai wants a word.", 5.0)
 
 
@@ -517,6 +547,8 @@ func _spawn_givers() -> void:
 ## Each giver stands at the start of their next open mission; a giver with
 ## nothing open steps out of the world until they have.
 func _place_givers() -> void:
+	if NetLink.current != null:
+		return
 	var placed := {}
 	var running_giver: String = runner.mission.get("giver", "") if runner.is_running() else ""
 	for m in MissionDefs.available(state):
@@ -557,6 +589,8 @@ func _refresh_givers() -> void:
 	for id in giver_markers:
 		giver_markers[id].queue_free()
 	giver_markers.clear()
+	if online:
+		return
 	var list: Array = []
 	_place_givers()
 	if not runner.is_running():
@@ -1321,7 +1355,11 @@ func _teleport(p: Vector3) -> void:
 
 
 func save_game() -> void:
-	state.player_pos = player.global_position + Vector3(0, 0.2, 0)
+	if not state.for_keeps:
+		return
+	var here := player.global_position + Vector3(0, 0.2, 0)
+	if _spot_ok(here):          # against a wall he can read as inside it: keep the last good spot
+		state.player_pos = here
 	if combat:
 		state.guns = combat.arsenal.to_dict()
 	var sc := _vehicle_of("scooter")
@@ -1338,10 +1376,13 @@ func save_game() -> void:
 func _process(delta: float) -> void:
 	if _quitting:
 		return
+	if OS.has_feature("web"):
+		_web_tick(delta)
 	_gather_input(delta)
 	_update_navigation(delta)
 	_update_map_screen(delta)
-	var busy := dialogue.is_open() or rhythm.visible or reel.active or map_screen.visible or cutscene.active or extras.busy()
+	var busy := dialogue.is_open() or rhythm.visible or reel.active or map_screen.visible or cutscene.active or extras.busy() \
+		or online != null and (pause_menu.visible or online.dead > 0.0)
 	if busy:
 		input.move = Vector2.ZERO
 		input.throttle = 0.0
@@ -1400,7 +1441,7 @@ func _process(delta: float) -> void:
 	if not reel.active and not extras.busy():
 		cam.update_camera(delta, input.look)
 	player.camera_yaw = cam.yaw
-	combat.update(delta, input, busy)
+	combat.update(delta, input, busy or online != null and crashes.is_adi_down())
 	var focus := _focus()
 	_rescue_t -= delta
 	if focus.y < -2.0:
@@ -1410,10 +1451,10 @@ func _process(delta: float) -> void:
 	tick_wanted(delta, focus)
 	if booth_ready(focus) and input.interact and not busy:
 		pay_booth()
-	meter.update(delta, player.in_vehicle, not runner.is_running() and heat.level == 0)
+	meter.update(delta, player.in_vehicle, not runner.is_running() and heat.level == 0 and online == null)
 	if runner.is_running():
 		deliveries.put_away()
-	deliveries.update(delta, player.in_vehicle, not runner.is_running() and heat.level == 0)
+	deliveries.update(delta, player.in_vehicle, not runner.is_running() and heat.level == 0 and online == null)
 	_meter_hud()
 	moments.tick(delta, focus)
 	if Engine.get_process_frames() % 30 == 0:
@@ -1443,9 +1484,9 @@ func _process(delta: float) -> void:
 			hud.objective_pos = g.pos
 	_update_hud(driving, focus)
 	input.clear_edges()
-	_autosave_t += delta
-	if _autosave_t > AUTOSAVE_EVERY and not runner.is_running():
-		_autosave_t = 0.0
+	_web_save_t += delta
+	if _web_save_t > (WEB_AUTOSAVE_EVERY if OS.has_feature("web") else AUTOSAVE_EVERY) and _autosave_ok():
+		_web_save_t = 0.0
 		save_game()
 
 
@@ -1493,6 +1534,8 @@ func _physics_process(delta: float) -> void:
 			threats.append({"pos": v.global_position, "vel": v.linear_velocity, "radius": 10.0})
 	if input.horn:
 		threats.append({"pos": focus, "vel": Vector3.ZERO, "radius": 15.0})
+	if online:
+		online.add_threats(threats)
 	npcs.update_npcs(delta, focus, threats)
 	_run_over_people(focus)
 	traffic.focus = focus
@@ -1515,6 +1558,8 @@ func _physics_process(delta: float) -> void:
 	if chase is CarChase:
 		traffic.obstacles.append({"pos": chase.global_position, "vel": Vector3.ZERO, "radius": 1.4})
 	traffic.obstacles.append_array(cutscene.road_blocks)
+	if online:
+		online.add_obstacles(traffic.obstacles)
 	transit.add_obstacles(traffic.obstacles)   # transit: queue behind buses, wait at crossings
 
 
@@ -1525,7 +1570,10 @@ func _run_over_people(focus: Vector3) -> void:
 			continue
 		var mine := v == player.in_vehicle
 		var sp := v.linear_velocity.length()
-		if combat.run_over(v, mine) > 0 and mine:
+		var over := combat.run_over(v, mine)
+		if online and mine:
+			over += online.run_over(v)
+		if over > 0 and mine:
 			cam.bump(clampf(sp * 0.5, 2.0, 7.0))
 			if has_node("/root/Audio"):
 				get_node("/root/Audio").bark("hit", v.global_position + Vector3(0, 1.4, 0), 2.0)
@@ -1655,6 +1703,8 @@ func _toggle_vehicle() -> void:
 			_shout_thief()
 		player.enter(v)
 		return
+	if online and online.get_in():
+		return
 	if heat.level >= 2:
 		var u := police.stealable(player.global_position)
 		if u:
@@ -1670,6 +1720,10 @@ func _toggle_vehicle() -> void:
 ## Walk up to any car, auto or bike in traffic: its driver stops and you can
 ## pay to borrow it, or pull them out and take it (that's a crime).
 func _talk_to_driver(c: RoadTraffic.Car) -> void:
+	if online:                       # nobody haggles here
+		_swap_into(c, true)
+		_shout_thief()
+		return
 	traffic.hold(c, 60.0)
 	var role := VehicleRoster.role(c.kind)
 	var who: Array = DRIVER.get(role, DRIVER.car)
@@ -1909,6 +1963,8 @@ func _on_heat_changed(level: int) -> void:
 ## the street did, one of them phones it in some seconds later; if nobody
 ## did, nothing happens. `heard` is how far off it was noticed, m.
 func commit_crime(level: int, cap := Heat.STREET_MAX, heard := 22.0) -> void:
+	if online:
+		return                      # no police between friends
 	var at := _focus()
 	_note_ride()
 	if police.seen or heat.tip > 0.0 or booths.watching(at) or police.units.any(func(u: PoliceChase.Unit) -> bool:
@@ -2157,6 +2213,9 @@ func _caught_armed() -> void:
 ## Adi's health hit zero: Seva Hospital. A bill, no game over. Outside a
 ## mission the guns are gone too; inside one, Pinto's doctor keeps quiet.
 func _on_player_down() -> void:
+	if online:
+		online.go_down()
+		return
 	var in_mission := runner.is_running()
 	var keep := combat.arsenal.to_dict() if in_mission else {}
 	var v := player.in_vehicle
@@ -2268,12 +2327,15 @@ func _update_hud(driving: bool, focus: Vector3) -> void:
 			elif v:
 				prompt = "E  ·  Ride the " + v.label().to_lower()
 				can = true
+			elif online and online.get_in_prompt(player.global_position) != "":
+				prompt = online.get_in_prompt(player.global_position)
+				can = true
 			elif heat.level >= 2 and police.stealable(player.global_position):
 				prompt = "E  ·  Steal the police jeep"
 				can = true
 				label = "STEAL"
 			elif c:
-				prompt = "E  ·  Talk to the driver"
+				prompt = "E  ·  Talk to the driver" if online == null else "E  ·  Take it"
 				can = true
 				label = "TALK"
 			elif transit.prompt != "":   # transit: at a stop or on a platform
@@ -2307,18 +2369,55 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_ESCAPE:
 		if not map_screen.visible and Engine.get_process_frames() > _map_closed_f + 2:
-			pause_menu.mission = str(runner.mission.get("title", ""))
-			pause_menu.can_restart = not runner.mission.has("moment")
-			pause_menu.open()
+			_open_pause()
 			get_viewport().set_input_as_handled()
 	elif event is InputEventMouseButton and event.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not map_screen.visible:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED     # clicked back into the window
 
 
+var _mouse_was_captured := false
+
+
+func _web_tick(delta: float) -> void:
+	# the browser keeps Esc for itself to free the mouse, so the game never
+	# sees the key: a freed mouse opens the pause menu instead
+	var captured := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+	if _mouse_was_captured and not captured and not get_tree().paused and not map_screen.visible \
+			and not dialogue.is_open() and not autoplay:
+		_open_pause()
+	_mouse_was_captured = captured
+
+
+func _autosave_ok() -> bool:
+	return state != null and player != null and not runner.is_running() and not extras.busy() \
+		and not cutscene.active
+
+
+func _open_pause() -> void:
+	pause_menu.mission = str(runner.mission.get("title", ""))
+	pause_menu.can_restart = not runner.mission.has("moment")
+	pause_menu.open()
+
+
 func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and OS.has_feature("web") and _autosave_ok():
+		save_game()
 	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED:
 		if state and player:
 			save_game()
+
+
+## Out of the Online room, back to the choice of modes.
+func _to_title(why := "") -> void:
+	if _quitting:
+		return
+	_quitting = true
+	get_tree().paused = false
+	if online:
+		online.link.leave()
+	TitleScreen.news = why
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	get_tree().change_scene_to_file.call_deferred("res://scenes/title.tscn")
 
 
 func quit_game(code := 0) -> void:

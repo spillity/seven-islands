@@ -145,7 +145,7 @@ func _physics_process(delta: float) -> void:
 		return
 	var cam := get_viewport().get_camera_3d()
 	var near := cam != null and cam.global_position.distance_to(global_position) < ACTIVE_R
-	var on := (_vehicle.occupied or _vehicle.linear_velocity.length() > 1.0) and near and not _vehicle.freeze
+	var on := (_vehicle.occupied or absf(_vehicle.speed()) > 1.0) and near and (not _vehicle.freeze or _vehicle.puppet)
 	if on != _running:
 		_running = on
 		if on:
@@ -163,7 +163,7 @@ func _physics_process(delta: float) -> void:
 	if not _running:
 		return
 	var spec := _vehicle.spec
-	var v_fwd := _vehicle.linear_velocity.dot(-_vehicle.global_transform.basis.z)
+	var v_fwd := _vehicle.speed()
 	var speed_t := clampf(absf(v_fwd) / float(spec.top_speed), 0.0, 1.0)
 	var throttle := _vehicle.input.throttle if _vehicle.occupied else 0.3
 	var gears := int(_vehicle.profile.gears)

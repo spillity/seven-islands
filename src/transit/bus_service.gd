@@ -47,7 +47,7 @@ var _font: Font
 var _map: MapData
 
 
-func setup(road_traffic: RoadTraffic, seed_value := 31) -> void:
+func setup(road_traffic: RoadTraffic, seed_value := 31, running := true) -> void:
 	name = "Buses"
 	net = TransitNet.get_net()
 	traffic = road_traffic
@@ -56,6 +56,8 @@ func setup(road_traffic: RoadTraffic, seed_value := 31) -> void:
 	_font = UiFonts.main()
 	var id := 0
 	for rt in net.routes:
+		if not running:
+			break
 		var n := maxi(2, int(rt.length / SPACING))
 		for i in n:
 			var b := Bus.new()

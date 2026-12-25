@@ -85,6 +85,8 @@ var skin: Mesh                   ## set before adding: wear this mesh, wheels an
 ## func(me: Vehicle, other: Node, closing: float) -> Vehicle or null.
 var stand_in := Callable()
 var rail_speed := Vector3.ZERO   ## stand-ins: how fast it was going on its rails
+var puppet := false              ## Online: somebody else's computer moves this one (src/net/)
+var net_v := Vector3.ZERO        ## and this is how fast it is going there
 var fallen := false              ## a bike lying on its side until someone picks it up
 var _hit_w := Vector3.ZERO
 var _prev_w := Vector3.ZERO
@@ -168,6 +170,26 @@ func _ready() -> void:
 	add_child(audio)
 	if lights:
 		lights.on = false
+	if puppet:
+		freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
+		freeze = true
+
+
+## Online: put it where it is on its own computer, wheels, lean and all.
+func follow(xf: Transform3D, vel: Vector3, steer: float, tilt: float, delta: float) -> void:
+	net_v = vel
+	_hit_v = vel
+	global_transform = xf
+	steer_angle = steer
+	lean = tilt
+	var going := speed()
+	if spec.two_wheeler and not fallen:
+		body_node.basis = Basis(Vector3.FORWARD, lean)
+		_fork_dive(delta, going)
+	else:
+		_body_roll(delta, 0.0, going)
+	_compress.fill(float(spec.rest) - profile.rest + G / (_wheels.size() * SPRING_PER_KG))
+	_update_wheels(delta, going)
 
 
 ## Where the weight sits between the axles, and what the tyres make of it.
@@ -278,7 +300,7 @@ func label() -> String:
 
 
 func speed() -> float:
-	return -linear_velocity.dot(global_transform.basis.z)
+	return -(net_v if puppet else linear_velocity).dot(global_transform.basis.z)
 
 
 func is_two_wheeler() -> bool:
@@ -310,6 +332,8 @@ func ramp_steer(now: float, want: float, delta: float) -> float:
 ## Parks an empty vehicle: a frozen body cannot be shoved off down the road by
 ## traffic or roll away. Getting in wakes it.
 func set_occupied(on: bool) -> void:
+	if puppet:
+		return
 	occupied = on
 	_still_t = 0.0
 	if on:
@@ -329,7 +353,7 @@ func _physics_process(delta: float) -> void:
 	if occupied and _pull > 0.3:
 		for b in get_colliding_bodies():
 			var pv := b as Vehicle
-			if pv != null and pv.freeze and not pv.occupied and pv.mass < mass * 1.4:
+			if pv != null and pv.freeze and not pv.occupied and not pv.puppet and pv.mass < mass * 1.4:
 				pv.freeze = false          # leaning on a parked one pushes it, against its handbrake
 				pv._still_t = 0.0
 	if tipped_over:
@@ -683,6 +707,8 @@ func _crash_check(delta: float) -> void:
 	var their_v: Vector3 = hit.vel if o == null else o._hit_v
 	var closing := maxf(0.0, -(_hit_v - their_v).dot(hit.normal))
 	var speed := change.length()
+	if o != null and o.puppet:
+		o = null                       # it has a Vehicle of its own here, or it is a wall
 	if o == null and stand_in.is_valid():
 		# (something on rails can report a speed it does not have: what the blow
 		# did to this one says how hard it was)

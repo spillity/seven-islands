@@ -67,3 +67,15 @@ It runs on Aarsh's free Cloudflare plan at the address in
 `src/net/net_server.gd`. To put a new version up: `cd tools/net/worker`,
 `npx wrangler login` (Aarsh presses Allow), `npx wrangler deploy`,
 `npx wrangler logout`. If Cloudflare ever asks for a card, stop there.
+
+## The browser version for friends
+
+https://bta.bombay-adda.workers.dev, on the same free plan as a Worker with only
+files. `?room=QWERT` behind it fills in the room. To put a new version up:
+
+    godot --headless --export-release Web /tmp/web/index.html
+    python3 tools/web/pack.py /tmp/web /tmp/bta
+    cd /tmp/bta && npx wrangler deploy      # sign in and out as above
+
+Give friends a new version whenever `NetPack.PROTO` changes: different versions
+refuse each other.

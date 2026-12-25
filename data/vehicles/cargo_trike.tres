@@ -1,0 +1,44 @@
+[gd_resource type="Resource" script_class="VehicleProfile" format=3]
+
+[ext_resource type="Script" path="res://src/vehicles/vehicle_profile.gd" id="1_cknwb"]
+
+[sub_resource type="Curve" id="Curve_tj6lt"]
+_data = [Vector2(0, 1), 0.0, 0.0, 0, 0, Vector2(0.5, 0.6), 0.0, 0.0, 0, 0, Vector2(1, 0.1), 0.0, 0.0, 0, 0]
+point_count = 3
+
+[resource]
+script = ExtResource("1_cknwb")
+kind = "cargo_trike"
+label = "Teen-Pahiya"
+mesh = "cargo_trike_body"
+mass = 260.0
+top_speed = 4.444444444444445
+accel = 1.41
+brake = 2.6
+reverse = 4.5
+drag = 0.432
+max_steer = 36.0
+grip_cap = 4.6
+wheel_r = 0.3
+rest = 0.435
+box = Vector3(0.95, 0.605, 2.28)
+seat = Vector3(0, 0.8376259, 0.07)
+axles = Array[Vector3]([Vector3(0, -0.75, 1), Vector3(0.42, 0.5, 0)])
+torque = SubResource("Curve_tj6lt")
+lean_rate = 8.0
+coast = 0.35
+nose_weight = 0.36
+mass_height = 0.45
+swing = 1.5
+sway = 10.0
+roll_per_g = 7.0
+dive_per_g = 3.8500000000000005
+tip_lift = 4.0
+tip_over = 4.8
+tip_speed = 3.0
+horn = "bell"
+camera = "auto"
+steer_ramp = 2.4
+role = "cycle"
+pose = "ride_bike"
+ride_height = 0.18237410071942445

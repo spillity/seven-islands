@@ -1,0 +1,47 @@
+[gd_resource type="Resource" script_class="VehicleProfile" format=3]
+
+[ext_resource type="Script" path="res://src/vehicles/vehicle_profile.gd" id="1_xunr2"]
+
+[sub_resource type="Curve" id="Curve_x2uuq"]
+_data = [Vector2(0, 1), 0.0, 0.0, 0, 0, Vector2(0.6, 0.9), 0.0, 0.0, 0, 0, Vector2(1, 0.35), 0.0, 0.0, 0, 0]
+point_count = 3
+
+[resource]
+script = ExtResource("1_xunr2")
+kind = "yatri"
+label = "Yatri"
+mesh = "yatri_body"
+mass = 2600.0
+top_speed = 22.916666666666668
+accel = 2.67
+brake = 5.4
+reverse = 4.5
+drag = 0.606
+max_steer = 28.0
+grip_cap = 4.8
+wheel_r = 0.37
+rest = 0.5365
+box = Vector3(1.9, 1.4025, 5.225)
+seat = Vector3(0.36, 0.4462194, -1.53)
+axles = Array[Vector3]([Vector3(0.85, -1.6105, 1), Vector3(0.85, 1.7395, 0)])
+torque = SubResource("Curve_x2uuq")
+gears = 5
+shift_dip = 0.25
+lean_rate = 8.0
+coast = 1.0
+throttle_rate = 1.6
+brake_rate = 2.2
+nose_weight = 0.45
+mass_height = 1.0
+swing = 1.35
+sway = 5.5
+roll_per_g = 8.0
+dive_per_g = 4.4
+horn = "horn_truck"
+camera = "tall"
+steer_ramp = 1.8
+lane_assist = true
+passengers = 3
+role = "car"
+pose = "drive"
+ride_height = 0.28178057553956837

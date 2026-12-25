@@ -1,0 +1,69 @@
+# Online: friends in the same city
+
+Two modes on the first screen (`scenes/title.tscn`, `src/ui/title_screen.gd`):
+**Story**, the game as it was, and **Online**, up to 8 friends in one city with
+guns and vehicles, no police, no missions, no money and few people about.
+
+## How it fits together
+
+```
+ game A ──┐                              every game runs its own player, the
+ game B ──┼── room server ── game D      vehicles it last used and a share of
+ game C ──┘  (passes packets on)         the people and traffic near it
+```
+
+* **The line** (`NetLink`) is a plain WebSocket, because a browser can open
+  nothing else. It lives under the root, `NetLink.current` is null in the story,
+  and everything Online hangs off that.
+* **The room server** knows nothing about the game. There are two that must stay
+  alike: `src/net/room_server.gd` inside a computer's game, for friends on one
+  Wi-Fi, and `tools/net/worker/worker.js` for the internet on Cloudflare's free
+  plan, where a room is a five-letter code. `NetServer.ROOMS` holds its address;
+  while that is empty only the Wi-Fi kind is offered.
+* **Nobody is in charge.** Each game tells the others about its own things 15
+  times a second (`Online._send`) and shows theirs a moment late
+  (`NetTrack`, 0.12 s plus however much the line wobbles), so they move smoothly.
+  Anybody can leave at any time and takes only their own things with them. (In a
+  Wi-Fi room the server is inside the game of whoever opened it: when they quit,
+  the room closes and the others go back to the first screen.)
+* **Whoever is hit decides.** The shooter's game sees the hit on its own screen
+  and says so; the victim's game takes the health, and says when it fell.
+* **Taking a friend's car**: touching or entering an empty one, or a car in
+  their traffic, makes it yours at once (`CLAIM`). If somebody was quicker the
+  old owner says no (`DENY`).
+* **Packets** (`NetPack`) come from strangers' computers: a reader never trusts
+  them, a short or silly one is dropped. Change `PROTO` (also in worker.js) with
+  any change of the format; different versions refuse each other politely.
+* **The story is safe**: `StoryState.for_keeps` is false Online, and then
+  nothing writes a save.
+
+About 2 KB/s goes out from each player. 24 people and 22 cars in all are shared
+out between the games (`Online.PEOPLE`, `Online.CARS`).
+
+## Adding an activity
+
+Races, train dash, Holi, kites, football, cricket, boats and fishing, dahi handi
+and carrom come one at a time. Give each its own file in `src/net/` with its own
+packet numbers from 40 up, started by one player and joined by the rest; use
+`link.room_age` as the clock that all share, and let each player's own game
+decide what happened to that player.
+
+## Testing
+
+* `tests/unit/test_online.gd`: packets, smoothing, the room server, no saving.
+* `tools/net/try_online.py` starts real copies of the game with bots, compares
+  where each saw the others with where they were, and checks riding, shooting,
+  taking a car and being run over. `--lag 80,60`, `--kill rider@30`,
+  `--shots watcher:DIR`, `--url ws://127.0.0.1:8787/room/ABCDE`.
+* `tools/net/try_menu.gd`: opens and joins a room by the buttons of the first screen,
+  on the live server.
+* By hand: `godot --path . -- --online-host --name=A` and
+  `godot --path . -- --online-join=127.0.0.1 --name=B`.
+* The internet server on this computer: `cd tools/net/worker && npx wrangler dev`.
+
+## The internet server
+
+It runs on Aarsh's free Cloudflare plan at the address in
+`src/net/net_server.gd`. To put a new version up: `cd tools/net/worker`,
+`npx wrangler login` (Aarsh presses Allow), `npx wrangler deploy`,
+`npx wrangler logout`. If Cloudflare ever asks for a card, stop there.

@@ -1,0 +1,41 @@
+[gd_resource type="Resource" script_class="VehicleProfile" format=3]
+
+[ext_resource type="Script" path="res://src/vehicles/vehicle_profile.gd" id="1_cg2x6"]
+
+[sub_resource type="Curve" id="Curve_pgf7u"]
+_data = [Vector2(0, 1), 0.0, -0.6, 1, 1, Vector2(1, 0.4), -0.6, 0.0, 1, 1]
+point_count = 2
+
+[resource]
+script = ExtResource("1_cg2x6")
+kind = "bulao_xl"
+label = "Bulao XL"
+mesh = "bulao_xl_body"
+mass = 1250.0
+top_speed = 26.666666666666664
+brake = 7.4
+reverse = 4.5
+drag = 0.5027999999999999
+max_steer = 30.0
+grip_cap = 6.6
+wheel_r = 0.31
+rest = 0.4495
+box = Vector3(1.6435, 0.9295, 4.18)
+seat = Vector3(0.36, 0.43521944, -0.75)
+axles = Array[Vector3]([Vector3(0.74, -1.3202, 1), Vector3(0.74, 1.4198, 0)])
+torque = SubResource("Curve_pgf7u")
+gears = 5
+lean_rate = 8.0
+nose_weight = 0.57
+front_drive = 1.0
+mass_height = 0.5030799961090088
+swing = 0.96
+sway = 8.9
+roll_per_g = 6.5
+dive_per_g = 3.575
+horn = "horn_car"
+steer_ramp = 2.3
+passengers = 3
+role = "cab"
+pose = "drive"
+ride_height = 0.22178057553956834

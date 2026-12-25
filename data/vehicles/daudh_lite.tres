@@ -1,0 +1,47 @@
+[gd_resource type="Resource" script_class="VehicleProfile" format=3]
+
+[ext_resource type="Script" path="res://src/vehicles/vehicle_profile.gd" id="1_eems7"]
+
+[sub_resource type="Curve" id="Curve_y0vkh"]
+_data = [Vector2(0, 1), 0.0, -0.6, 1, 1, Vector2(1, 0.4), -0.6, 0.0, 1, 1]
+point_count = 2
+
+[resource]
+script = ExtResource("1_eems7")
+kind = "daudh_lite"
+label = "Daudh Lite"
+mesh = "daudh_lite_body"
+mass = 215.0
+top_speed = 19.166666666666668
+accel = 5.24
+brake = 6.2
+reverse = 1.2
+drag = 0.08
+max_steer = 34.0
+min_steer = 8.0
+grip_cap = 6.4
+wheel_r = 0.3
+rest = 0.435
+box = Vector3(0.665, 0.594, 1.8525)
+seat = Vector3(0, 0.698, 0.186)
+two_wheeler = true
+axles = Array[Vector3]([Vector3(0.22, -0.65, 1), Vector3(0.22, 0.65, 0)])
+torque = SubResource("Curve_y0vkh")
+gears = 4
+lean_max = 35.146995832255996
+lean_rate = 79.06976744186046
+coast = 0.9
+throttle_rate = 7.0
+brake_rate = 6.0
+nose_weight = 0.51
+mass_height = 0.45
+swing = 0.85
+sway = 10.0
+dive_per_g = 3.0
+horn = "horn_bike"
+camera = "bike"
+steer_ramp = 3.5
+passengers = 1
+role = "bike"
+pose = "ride_bike"
+ride_height = 0.182

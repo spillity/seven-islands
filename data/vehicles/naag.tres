@@ -1,0 +1,47 @@
+[gd_resource type="Resource" script_class="VehicleProfile" format=3]
+
+[ext_resource type="Script" path="res://src/vehicles/vehicle_profile.gd" id="1_s54qg"]
+
+[sub_resource type="Curve" id="Curve_d27b8"]
+_data = [Vector2(0, 0.75), 0.0, 0.0, 0, 0, Vector2(0.55, 1), 0.0, 0.0, 0, 0, Vector2(1, 0.45), 0.0, 0.0, 0, 0]
+point_count = 3
+
+[resource]
+script = ExtResource("1_s54qg")
+kind = "naag"
+label = "Naag 250"
+mesh = "naag_body"
+mass = 250.0
+top_speed = 26.041666666666664
+accel = 20.0
+brake = 8.2
+reverse = 1.2
+drag = 0.08
+max_steer = 34.0
+min_steer = 8.0
+grip_cap = 8.4
+wheel_r = 0.3
+rest = 0.435
+box = Vector3(0.76, 0.605, 1.9)
+seat = Vector3(0, 0.698, 0.097)
+two_wheeler = true
+axles = Array[Vector3]([Vector3(0.22, -0.68, 1), Vector3(0.22, 0.68, 0)])
+torque = SubResource("Curve_d27b8")
+gears = 6
+lean_max = 42.60129464500447
+lean_rate = 68.0
+coast = 0.9
+throttle_rate = 7.0
+brake_rate = 6.0
+nose_weight = 0.51
+mass_height = 0.45
+swing = 0.85
+sway = 10.0
+dive_per_g = 3.0
+horn = "horn_bike"
+camera = "bike"
+steer_ramp = 4.0
+passengers = 1
+role = "bike"
+pose = "ride_bike"
+ride_height = 0.182

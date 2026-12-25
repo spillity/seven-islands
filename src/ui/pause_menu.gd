@@ -1,0 +1,205 @@
+class_name PauseMenu
+extends Control
+## Esc on a computer: pauses the game, frees the mouse and shows the
+## controls, picture quality, full screen and quit. Drawn in GameHud's style.
+## Arrow keys and Enter, number keys or the mouse.
+
+const CREAM := GameHud.CREAM
+const TEAL := GameHud.TEAL
+const KEYS := [
+	["W A S D", "Walk, drive"], ["Shift", "Run"], ["Mouse", "Look around"],
+	["E", "Talk, get in, get off"], ["Space", "Jump, handbrake when driving"], ["H", "Horn"],
+	["M", "Map"], ["C", "Take a photo"], ["R", "Radio (driving), reload (on foot)"],
+	["Q", "Take out or put away a gun"], ["Mouse buttons", "Right aims, left fires or punches"],
+	["J K, arrows", "Drum beats"], ["F7", "Street language"], ["F8", "Blood on or off"],
+]
+## The real recordings (art/audio/real/CREDITS.md has titles and links).
+const CREDITS := [
+	["Mumbai recorded by", ""], ["Jean-Francois Cavro", "market, public domain"],
+	["Francois-Emmanuel Fodere", "Dadar station, CC BY-SA 3.0"], ["pminuss", "horns, CC BY-SA 3.0"],
+	["The_Sound_Side", "rooftops and crows, CC BY 4.0"], ["dropctuned", "Marine Drive, CC0"],
+	["chhavi", "local train, CC BY 4.0"], ["loganbking", "Ganpati drums, CC BY 3.0"],
+	["kalhan", "auto rickshaw, CC BY 4.0"], ["", "Links: art/audio/real/CREDITS.md"],
+	["Map", "OpenStreetMap contributors, ODbL"],
+]
+
+signal quit_chosen
+signal restart_chosen       ## the running mission, from its start
+signal leave_chosen         ## give it up
+signal quality_changed
+signal room_left            ## Online: back to the title
+
+var cfg: Node
+var mission := ""            ## title of the running mission, "" for none
+var can_restart := true
+var online: Online           ## the game goes on behind the menu: friends are in it
+var _friend := 0             ## the one "Go to" names
+var _sel := 0
+var _credits := false
+var _font: Font
+
+
+func _ready() -> void:
+	name = "PauseMenu"
+	set_anchors_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	visible = false
+	_font = UiFonts.main()
+	get_viewport().size_changed.connect(queue_redraw)
+
+
+func open() -> void:
+	_sel = 0
+	_credits = false
+	visible = true
+	get_tree().paused = online == null
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	queue_redraw()
+
+
+func close() -> void:
+	visible = false
+	get_tree().paused = false
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+## The rows of the menu, as ids: the mission ones only during a mission.
+func ids() -> Array[String]:
+	var out: Array[String] = ["resume"]
+	if online:
+		if not online.friends.is_empty():
+			out.append("friend")
+		out.append_array(["graphics", "screen", "room", "credits"])
+		return out
+	if mission != "":
+		if can_restart:
+			out.append("restart")
+		out.append("leave")
+	out.append_array(["graphics", "screen", "quit", "credits"])
+	return out
+
+
+func items() -> Array[String]:
+	var labels := {"friend": "Go to " + _friend_name(), "room": "Leave the room", "resume": "Resume", "restart": "Restart mission", "leave": "Quit mission",
+		"graphics": "Graphics: " + str(cfg.quality).capitalize(),
+		"screen": "Full screen: " + ("On" if cfg.fullscreen else "Off"),
+		"quit": "Save" if OS.has_feature("web") else "Save and quit", "credits": "Controls" if _credits else "Credits"}
+	var out: Array[String] = []
+	for id in ids():
+		out.append(labels[id])
+	return out
+
+
+func choose(i: int) -> void:
+	match ids()[i]:
+		"resume":
+			close()
+		"friend":
+			var ids_now := online.friends.keys()
+			close()
+			online.go_to(ids_now[_friend % ids_now.size()])
+			_friend += 1
+		"room":
+			close()
+			room_left.emit()
+		"restart":
+			close()
+			restart_chosen.emit()
+		"leave":
+			close()
+			leave_chosen.emit()
+		"graphics":
+			var qs: Array = cfg.QUALITIES
+			cfg.set_quality(qs[(qs.find(cfg.quality) + 1) % qs.size()])
+			cfg.save_settings()
+			quality_changed.emit()
+		"screen":
+			cfg.fullscreen = not cfg.fullscreen
+			cfg.save_settings()
+			apply_window(cfg)
+		"quit":
+			get_tree().paused = false
+			quit_chosen.emit()
+		"credits":
+			_credits = not _credits
+	queue_redraw()
+
+
+func _friend_name() -> String:
+	if online == null or online.friends.is_empty():
+		return ""
+	var all := online.friends.values()
+	return (all[_friend % all.size()] as NetPlayer).who
+
+
+static var window_set := false     ## done once, when the program starts
+
+
+static func apply_window(c: Node) -> void:
+	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if c.fullscreen else DisplayServer.WINDOW_MODE_MAXIMIZED)
+
+
+func _input(event: InputEvent) -> void:
+	if not visible:
+		return
+	if event is InputEventKey and event.pressed and not event.echo:
+		var n := items().size()
+		match event.physical_keycode:
+			KEY_ESCAPE: close()
+			KEY_UP, KEY_W: _sel = posmod(_sel - 1, n)
+			KEY_DOWN, KEY_S: _sel = posmod(_sel + 1, n)
+			KEY_ENTER, KEY_SPACE, KEY_E: choose(_sel)
+			_:
+				var k: int = event.physical_keycode - KEY_1
+				if k >= 0 and k < n:
+					_sel = k
+					choose(k)
+		queue_redraw()
+		get_viewport().set_input_as_handled()
+	elif event is InputEventMouse:
+		for i in items().size():
+			if _rect(i).has_point(event.position):
+				_sel = i
+				if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+					choose(i)
+		queue_redraw()
+		get_viewport().set_input_as_handled()
+
+
+func _u() -> float:
+	var s := get_viewport_rect().size
+	return minf(s.x / 1280.0, s.y / 720.0)
+
+
+func _rect(i: int) -> Rect2:
+	var u := _u()
+	var s := get_viewport_rect().size
+	return Rect2(Vector2(s.x * 0.5 - 520 * u, s.y * 0.5 + (-100 + i * 64) * u), Vector2(380, 52) * u)
+
+
+func _draw() -> void:
+	var u := _u()
+	var s := get_viewport_rect().size
+	draw_rect(Rect2(Vector2.ZERO, s), Color(0.05, 0.03, 0.03, 0.72))
+	var left := s.x * 0.5 - 520 * u
+	var mid := s.y * 0.5
+	_text(Vector2(left, mid - 190 * u), "Bombay Tera Adda", int(48 * u), Color(0.98, 0.85, 0.45))
+	_text(Vector2(left, mid - 145 * u), "Paused" if online == null else "Room %s  ·  the game goes on" % online.link.code, int(24 * u), CREAM)
+	var list := items()
+	for i in list.size():
+		var r := _rect(i)
+		draw_rect(r, Color(0.07, 0.05, 0.04, 0.85))
+		draw_rect(Rect2(r.position, Vector2((8 if i == _sel else 4) * u, r.size.y)), TEAL)
+		_text(r.position + Vector2(22, 35) * u, list[i], int(24 * u), CREAM if i == _sel else Color(CREAM, 0.75))
+	var x := s.x * 0.5 - 60 * u
+	var rows: Array = CREDITS if _credits else KEYS
+	for i in rows.size():
+		var y := mid + (-190 + i * 32) * u
+		_text(Vector2(x, y), rows[i][0], int(18 * u), Color(0.55, 0.85, 0.8))
+		_text(Vector2(x + (250 if _credits else 160) * u, y), rows[i][1], int(18 * u), CREAM)
+
+
+func _text(p: Vector2, t: String, size: int, col: Color) -> void:
+	draw_string_outline(_font, p, t, HORIZONTAL_ALIGNMENT_LEFT, -1, size, maxi(2, size / 6), Color(0.05, 0.03, 0.02, 0.85))
+	draw_string(_font, p, t, HORIZONTAL_ALIGNMENT_LEFT, -1, size, col)

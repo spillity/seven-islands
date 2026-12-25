@@ -7,15 +7,48 @@ var move := Vector2.ZERO      ## on foot: x = right, y = forward, length <= 1
 var look := Vector2.ZERO      ## camera delta this frame, in radians (x yaw, y pitch)
 var sprint := false
 var interact := false         ## edge: true for one frame when enter/exit is pressed
+var jump := false             ## edge, on foot
 var throttle := 0.0           ## 0..1
 var brake := 0.0              ## 0..1 (also reverse when stopped)
+var handbrake := false        ## held: locks the rear wheels
 var steer := 0.0              ## -1 left .. 1 right
 var horn := false
+## combat (src/combat/)
+var aim := false              ## held: gun raised
+var fire := false             ## held: trigger (semi-auto guns fire once per press)
+var fire_pressed := false     ## edge
+var reload := false           ## edge
+var cycle_gun := false        ## edge: next gun / holster
+var swap_shoulder := false    ## edge
 
 
 func clear_edges() -> void:
 	interact = false
+	jump = false
 	look = Vector2.ZERO
+	fire_pressed = false
+	reload = false
+	cycle_gun = false
+	swap_shoulder = false
+
+
+func clear() -> void:
+	move = Vector2.ZERO
+	look = Vector2.ZERO
+	sprint = false
+	interact = false
+	jump = false
+	throttle = 0.0
+	brake = 0.0
+	steer = 0.0
+	handbrake = false
+	horn = false
+	aim = false
+	fire = false
+	fire_pressed = false
+	reload = false
+	cycle_gun = false
+	swap_shoulder = false
 
 
 func copy_from(o: PlayerInput) -> void:
@@ -23,7 +56,15 @@ func copy_from(o: PlayerInput) -> void:
 	look = o.look
 	sprint = o.sprint
 	interact = o.interact
+	jump = o.jump
 	throttle = o.throttle
 	brake = o.brake
 	steer = o.steer
+	handbrake = o.handbrake
 	horn = o.horn
+	aim = o.aim
+	fire = o.fire
+	fire_pressed = o.fire_pressed
+	reload = o.reload
+	cycle_gun = o.cycle_gun
+	swap_shoulder = o.swap_shoulder

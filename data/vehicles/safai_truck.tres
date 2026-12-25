@@ -1,0 +1,47 @@
+[gd_resource type="Resource" script_class="VehicleProfile" format=3]
+
+[ext_resource type="Script" path="res://src/vehicles/vehicle_profile.gd" id="1_4m3lj"]
+
+[sub_resource type="Curve" id="Curve_vcpsd"]
+_data = [Vector2(0, 1), 0.0, 0.0, 0, 0, Vector2(0.6, 0.9), 0.0, 0.0, 0, 0, Vector2(1, 0.35), 0.0, 0.0, 0, 0]
+point_count = 3
+
+[resource]
+script = ExtResource("1_4m3lj")
+kind = "safai_truck"
+label = "Safai Truck"
+mesh = "safai_truck_body"
+mass = 8500.0
+top_speed = 17.916666666666668
+accel = 1.3900000000000001
+brake = 4.2
+reverse = 4.5
+drag = 0.6719999999999999
+max_steer = 28.0
+grip_cap = 3.4
+wheel_r = 0.5
+rest = 0.6
+box = Vector3(2.28, 1.6, 6.65)
+seat = Vector3(0.66, 0.9082194, -2.3)
+axles = Array[Vector3]([Vector3(1, -2.75, 1), Vector3(1, 1.15, 0)])
+torque = SubResource("Curve_vcpsd")
+gears = 5
+shift_dip = 0.25
+lean_rate = 8.0
+coast = 1.0
+throttle_rate = 1.6
+brake_rate = 2.2
+nose_weight = 0.45
+mass_height = 1.0
+swing = 1.35
+sway = 5.5
+roll_per_g = 7.0
+dive_per_g = 3.8500000000000005
+horn = "horn_air"
+camera = "tall"
+steer_ramp = 1.4
+lane_assist = true
+passengers = 1
+role = "truck"
+pose = "drive"
+ride_height = 0.41178057553956837

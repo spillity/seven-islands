@@ -1,0 +1,41 @@
+[gd_resource type="Resource" script_class="VehicleProfile" format=3]
+
+[ext_resource type="Script" path="res://src/vehicles/vehicle_profile.gd" id="1_tbtmv"]
+
+[sub_resource type="Curve" id="Curve_s5m2g"]
+_data = [Vector2(0, 0.75), 0.0, 0.0, 0, 0, Vector2(0.55, 1), 0.0, 0.0, 0, 0, Vector2(1, 0.45), 0.0, 0.0, 0, 0]
+point_count = 3
+
+[resource]
+script = ExtResource("1_tbtmv")
+kind = "chhotu"
+label = "Chhotu 800"
+mesh = "chhotu_body"
+mass = 700.0
+top_speed = 22.916666666666668
+accel = 4.24
+brake = 7.0
+reverse = 4.5
+drag = 0.47159999999999996
+max_steer = 36.0
+grip_cap = 6.8
+wheel_r = 0.27
+rest = 0.3915
+box = Vector3(1.4155, 0.7865, 3.23)
+seat = Vector3(0.36, 0.38021943, -0.5)
+axles = Array[Vector3]([Vector3(0.62, -1.0481, 1), Vector3(0.62, 1.1219, 0)])
+torque = SubResource("Curve_s5m2g")
+gears = 4
+lean_rate = 8.0
+nose_weight = 0.57
+front_drive = 1.0
+mass_height = 0.4687599945068359
+swing = 0.85
+sway = 10.0
+roll_per_g = 6.5
+dive_per_g = 3.575
+steer_ramp = 3.0
+passengers = 3
+role = "car"
+pose = "drive"
+ride_height = 0.18178057553956836

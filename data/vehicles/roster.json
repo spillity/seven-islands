@@ -1,0 +1,1513 @@
+{
+ "_doc": "The 50 vehicle archetypes on Mumbai roads (research/vehicles/top50.md). Invented names; 'ref' is the size class modellers aim at and never ships as a name. share = spawn weight on a busy South Bombay day street; group multipliers per district and 'time' multipliers per hour range adjust it; 'only' replaces the group multiplier per district. Read by tools/art/vehicles/build_vehicles.py (dims), tools/make_vehicle_profiles.gd and VehicleRoster.",
+ "districts": {
+  "colaba": {
+   "taxi": 1.5,
+   "auto": 0,
+   "luxury": 2,
+   "two_wheeler": 0.8,
+   "cart": 0.7,
+   "goods": 0.6,
+   "heavy": 0.2,
+   "bus": 1.2
+  },
+  "fort": {
+   "taxi": 1.5,
+   "auto": 0,
+   "luxury": 2,
+   "two_wheeler": 0.8,
+   "cart": 0.7,
+   "goods": 0.6,
+   "heavy": 0.2,
+   "bus": 1.2
+  },
+  "girgaon": {
+   "taxi": 1.2,
+   "auto": 0,
+   "luxury": 0.5,
+   "two_wheeler": 1.4,
+   "cart": 3,
+   "goods": 1.8,
+   "heavy": 0.3,
+   "bus": 1
+  },
+  "mill": {
+   "taxi": 1,
+   "auto": 0,
+   "luxury": 1.5,
+   "two_wheeler": 1.1,
+   "cart": 1,
+   "goods": 1,
+   "heavy": 0.7,
+   "bus": 1
+  },
+  "docks": {
+   "taxi": 0.6,
+   "auto": 0,
+   "luxury": 0.2,
+   "two_wheeler": 0.8,
+   "cart": 2,
+   "goods": 2.5,
+   "heavy": 4,
+   "bus": 0.7
+  },
+  "suburbs": {
+   "taxi": 0.3,
+   "auto": 1,
+   "luxury": 0.7,
+   "two_wheeler": 1.2,
+   "cart": 0.8,
+   "goods": 1,
+   "heavy": 1,
+   "bus": 1
+  }
+ },
+ "group_time": {
+  "two_wheeler": {
+   "17-21": 1.3
+  },
+  "taxi": {
+   "9-13": 1.3,
+   "0-6": 1.5
+  },
+  "cart": {
+   "13-17": 1.3,
+   "20-24": 0.4,
+   "0-6": 0.1
+  },
+  "goods": {
+   "13-17": 1.3,
+   "0-6": 1.5
+  },
+  "heavy": {
+   "0-6": 4
+  },
+  "police": {
+   "0-6": 2
+  }
+ },
+ "tag_time": {
+  "delivery": {
+   "21-24": 2
+  }
+ },
+ "palettes": {
+  "car_common": [
+   [0.9, 0.9, 0.88],
+   [0.92, 0.92, 0.9],
+   [0.66, 0.67, 0.69],
+   [0.44, 0.45, 0.47],
+   [0.16, 0.16, 0.18],
+   [0.56, 0.1, 0.1],
+   [0.2, 0.3, 0.52],
+   [0.7, 0.62, 0.5],
+   [0.42, 0.12, 0.14],
+   [0.86, 0.86, 0.84]
+  ],
+  "car_old": [
+   [0.8, 0.78, 0.7],
+   [0.55, 0.14, 0.12],
+   [0.86, 0.86, 0.82],
+   [0.3, 0.4, 0.5],
+   [0.62, 0.6, 0.52],
+   [0.36, 0.3, 0.24]
+  ],
+  "suv": [
+   [0.9, 0.9, 0.88],
+   [0.12, 0.12, 0.13],
+   [0.6, 0.61, 0.63],
+   [0.4, 0.4, 0.42],
+   [0.5, 0.12, 0.1],
+   [0.22, 0.28, 0.36],
+   [0.86, 0.86, 0.84]
+  ],
+  "luxury": [
+   [0.08, 0.08, 0.09],
+   [0.12, 0.12, 0.14],
+   [0.7, 0.71, 0.73],
+   [0.92, 0.92, 0.92],
+   [0.2, 0.22, 0.28]
+  ],
+  "power_suv": [
+   [0.06, 0.06, 0.07],
+   [0.92, 0.92, 0.9],
+   [0.08, 0.08, 0.09]
+  ],
+  "white_fleet": [
+   [0.92, 0.92, 0.9],
+   [0.9, 0.9, 0.88],
+   [0.86, 0.86, 0.84]
+  ],
+  "kaali_peeli": [
+   [0.09, 0.09, 0.1]
+  ],
+  "cool_cab": [
+   [0.42, 0.66, 0.86],
+   [0.4, 0.62, 0.82]
+  ],
+  "scooter": [
+   [0.88, 0.86, 0.82],
+   [0.16, 0.16, 0.18],
+   [0.66, 0.12, 0.1],
+   [0.24, 0.38, 0.62],
+   [0.58, 0.6, 0.62],
+   [0.36, 0.12, 0.16],
+   [0.3, 0.52, 0.46],
+   [0.9, 0.76, 0.36]
+  ],
+  "sport_scooter": [
+   [0.36, 0.37, 0.38],
+   [0.1, 0.1, 0.11],
+   [0.8, 0.8, 0.8],
+   [0.14, 0.3, 0.64]
+  ],
+  "ev_scooter": [
+   [0.92, 0.92, 0.92],
+   [0.2, 0.24, 0.28],
+   [0.18, 0.48, 0.62],
+   [0.9, 0.5, 0.12]
+  ],
+  "bike": [
+   [0.1, 0.1, 0.11],
+   [0.6, 0.08, 0.08],
+   [0.14, 0.28, 0.58],
+   [0.4, 0.4, 0.42],
+   [0.12, 0.34, 0.2]
+  ],
+  "sport_bike": [
+   [0.1, 0.1, 0.11],
+   [0.7, 0.1, 0.08],
+   [0.12, 0.26, 0.62],
+   [0.92, 0.92, 0.92],
+   [0.26, 0.26, 0.28]
+  ],
+  "bullet": [
+   [0.08, 0.08, 0.09],
+   [0.42, 0.1, 0.1],
+   [0.2, 0.26, 0.2],
+   [0.52, 0.5, 0.44]
+  ],
+  "naag": [
+   [0.92, 0.42, 0.06],
+   [0.1, 0.1, 0.11],
+   [0.86, 0.86, 0.86]
+  ],
+  "moped": [
+   [0.18, 0.28, 0.5],
+   [0.12, 0.12, 0.13],
+   [0.5, 0.12, 0.12]
+  ],
+  "cycle": [
+   [0.06, 0.06, 0.07],
+   [0.07, 0.07, 0.08],
+   [0.3, 0.12, 0.1]
+  ],
+  "wood": [
+   [0.46, 0.32, 0.2],
+   [0.4, 0.28, 0.18],
+   [0.52, 0.38, 0.24]
+  ],
+  "auto": [
+   [0.13, 0.42, 0.22]
+  ],
+  "goods_blue": [
+   [0.2, 0.4, 0.62],
+   [0.86, 0.84, 0.8],
+   [0.3, 0.5, 0.32],
+   [0.7, 0.16, 0.12]
+  ],
+  "goods_white": [
+   [0.9, 0.9, 0.88],
+   [0.8, 0.8, 0.78],
+   [0.24, 0.4, 0.62]
+  ],
+  "truck_cab": [
+   [0.92, 0.6, 0.1],
+   [0.2, 0.46, 0.66],
+   [0.7, 0.16, 0.12],
+   [0.2, 0.46, 0.3]
+  ],
+  "tanker": [
+   [0.2, 0.42, 0.72],
+   [0.9, 0.9, 0.88]
+  ],
+  "garbage": [
+   [0.16, 0.46, 0.22]
+  ],
+  "prime_mover": [
+   [0.86, 0.86, 0.84],
+   [0.7, 0.16, 0.12],
+   [0.2, 0.36, 0.62]
+  ],
+  "sbt": [
+   [0.74, 0.13, 0.1]
+  ],
+  "sbt_ac": [
+   [0.8, 0.8, 0.8]
+  ],
+  "police": [
+   [0.9, 0.9, 0.88]
+  ],
+  "van": [
+   [0.92, 0.92, 0.9],
+   [0.46, 0.12, 0.14],
+   [0.6, 0.61, 0.63]
+  ]
+ },
+ "vehicles": [
+  {
+   "num": 1,
+   "id": "scooter",
+   "name": "Hawa 110",
+   "class": "scooter",
+   "role": "scooter",
+   "dims": {
+    "L": 1.8,
+    "W": 0.7,
+    "H": 1.15,
+    "wb": 1.24,
+    "track": 0,
+    "r": 0.23
+   },
+   "share": 9,
+   "group": "two_wheeler",
+   "plate": "white",
+   "paint": "scooter",
+   "ref": "110cc family scooter",
+   "wheel": "wheel",
+   "drivable": true
+  },
+  {
+   "num": 2,
+   "id": "hawa_plus",
+   "name": "Hawa Plus",
+   "class": "scooter",
+   "role": "scooter",
+   "dims": {
+    "L": 1.85,
+    "W": 0.7,
+    "H": 1.16,
+    "wb": 1.27,
+    "track": 0,
+    "r": 0.24
+   },
+   "share": 4,
+   "group": "two_wheeler",
+   "plate": "white",
+   "paint": "scooter",
+   "ref": "110cc scooter, big seat, glovebox, two-tone",
+   "paint2": [
+    [0.92, 0.9, 0.86]
+   ],
+   "wheel": "wheel_steel",
+   "seat": [0.0, 0.87, 0.184],
+   "drivable": true
+  },
+  {
+   "num": 3,
+   "id": "chaska",
+   "name": "Chaska 125",
+   "class": "scooter",
+   "role": "scooter",
+   "dims": {
+    "L": 1.85,
+    "W": 0.7,
+    "H": 1.16,
+    "wb": 1.27,
+    "track": 0,
+    "r": 0.25
+   },
+   "share": 3,
+   "group": "two_wheeler",
+   "plate": "white",
+   "paint": "scooter",
+   "ref": "125cc retro scooter, oval chrome lamp",
+   "wheel": "wheel_steel",
+   "seat": [0.0, 0.84, 0.184],
+   "drivable": true
+  },
+  {
+   "num": 4,
+   "id": "phurti",
+   "name": "Phurti 125",
+   "class": "scooter",
+   "role": "scooter",
+   "dims": {
+    "L": 1.85,
+    "W": 0.72,
+    "H": 1.15,
+    "wb": 1.29,
+    "track": 0,
+    "r": 0.25
+   },
+   "share": 2,
+   "group": "two_wheeler",
+   "plate": "white",
+   "paint": "sport_scooter",
+   "ref": "sporty 125 scooter, sharp LED face",
+   "time": {
+    "21-24": 1.5
+   },
+   "wheel": "wheel",
+   "seat": [0.0, 0.84, 0.187],
+   "drivable": true
+  },
+  {
+   "num": 5,
+   "id": "motorbike",
+   "name": "Daudh 100",
+   "class": "bike",
+   "role": "bike",
+   "dims": {
+    "L": 2.0,
+    "W": 0.72,
+    "H": 1.1,
+    "wb": 1.4,
+    "track": 0,
+    "r": 0.3
+   },
+   "share": 7,
+   "group": "two_wheeler",
+   "plate": "white",
+   "paint": "bike",
+   "ref": "100cc commuter bike",
+   "tags": [
+    "delivery"
+   ],
+   "wheel": "wheel_spoke",
+   "drivable": true
+  },
+  {
+   "num": 6,
+   "id": "daudh_lite",
+   "name": "Daudh Lite",
+   "class": "bike",
+   "role": "bike",
+   "dims": {
+    "L": 1.95,
+    "W": 0.7,
+    "H": 1.08,
+    "wb": 1.3,
+    "track": 0,
+    "r": 0.3
+   },
+   "share": 3,
+   "group": "two_wheeler",
+   "plate": "white",
+   "paint": "bike",
+   "ref": "budget 100cc bike, rear carrier",
+   "time": {
+    "6-9": 2
+   },
+   "wheel": "wheel_spoke",
+   "seat": [0.0, 0.88, 0.186],
+   "drivable": true
+  },
+  {
+   "num": 7,
+   "id": "toofan",
+   "name": "Toofan 150",
+   "class": "bike",
+   "role": "bike",
+   "dims": {
+    "L": 2.05,
+    "W": 0.75,
+    "H": 1.12,
+    "wb": 1.36,
+    "track": 0,
+    "r": 0.31
+   },
+   "share": 3,
+   "group": "two_wheeler",
+   "plate": "white",
+   "paint": "sport_bike",
+   "ref": "150cc sports commuter",
+   "wheel": "wheel",
+   "seat": [0.0, 0.909, 0.097],
+   "drivable": true
+  },
+  {
+   "num": 8,
+   "id": "bijli",
+   "name": "Bijli 155",
+   "class": "bike",
+   "role": "bike",
+   "dims": {
+    "L": 2.0,
+    "W": 0.78,
+    "H": 1.1,
+    "wb": 1.34,
+    "track": 0,
+    "r": 0.31
+   },
+   "share": 2,
+   "group": "two_wheeler",
+   "plate": "white",
+   "paint": "sport_bike",
+   "ref": "155cc streetfighter, fat rear tyre",
+   "tags": [
+    "delivery"
+   ],
+   "wheel": "wheel",
+   "seat": [0.0, 0.909, 0.096],
+   "drivable": true
+  },
+  {
+   "num": 9,
+   "id": "garjana",
+   "name": "Garjana 350",
+   "class": "bike",
+   "role": "bike",
+   "dims": {
+    "L": 2.15,
+    "W": 0.8,
+    "H": 1.12,
+    "wb": 1.4,
+    "track": 0,
+    "r": 0.33
+   },
+   "share": 2,
+   "group": "two_wheeler",
+   "plate": "white",
+   "paint": "bullet",
+   "ref": "350cc classic single, round lamp, chrome",
+   "wheel": "wheel_spoke",
+   "seat": [0.0, 0.966, 0.05],
+   "drivable": true
+  },
+  {
+   "num": 10,
+   "id": "naag",
+   "name": "Naag 250",
+   "class": "bike",
+   "role": "bike",
+   "dims": {
+    "L": 2.0,
+    "W": 0.8,
+    "H": 1.1,
+    "wb": 1.36,
+    "track": 0,
+    "r": 0.3
+   },
+   "share": 0.5,
+   "group": "two_wheeler",
+   "plate": "white",
+   "paint": "naag",
+   "ref": "250cc naked, trellis frame",
+   "time": {
+    "21-24": 4,
+    "0-3": 3
+   },
+   "wheel": "wheel",
+   "seat": [0.0, 0.88, 0.097],
+   "drivable": true
+  },
+  {
+   "num": 11,
+   "id": "kaka_moped",
+   "name": "Kaka Moped",
+   "class": "moped",
+   "role": "bike",
+   "dims": {
+    "L": 1.8,
+    "W": 0.65,
+    "H": 1.05,
+    "wb": 1.23,
+    "track": 0,
+    "r": 0.28
+   },
+   "share": 1.5,
+   "group": "two_wheeler",
+   "plate": "white",
+   "paint": "moped",
+   "ref": "100cc moped, loaded rear rack",
+   "time": {
+    "6-9": 3
+   },
+   "wheel": "wheel_spoke",
+   "seat": [0.0, 0.89, 0.35],
+   "drivable": true
+  },
+  {
+   "num": 12,
+   "id": "chingari",
+   "name": "Chingari E",
+   "class": "scooter",
+   "role": "scooter",
+   "dims": {
+    "L": 1.85,
+    "W": 0.7,
+    "H": 1.15,
+    "wb": 1.3,
+    "track": 0,
+    "r": 0.24
+   },
+   "share": 0.5,
+   "group": "two_wheeler",
+   "plate": "green",
+   "paint": "ev_scooter",
+   "ref": "electric scooter",
+   "wheel": "wheel",
+   "seat": [0.0, 0.84, 0.189],
+   "drivable": true
+  },
+  {
+   "num": 13,
+   "id": "cycle",
+   "name": "Chalti Roadster",
+   "class": "cycle",
+   "role": "cycle",
+   "dims": {
+    "L": 1.8,
+    "W": 0.6,
+    "H": 1.1,
+    "wb": 1.12,
+    "track": 0,
+    "r": 0.35
+   },
+   "share": 2,
+   "group": "cart",
+   "plate": "none",
+   "paint": "cycle",
+   "ref": "black roadster cycle with dabba rack",
+   "time": {
+    "6-9": 2,
+    "11-13": 2
+   },
+   "wheel": "wheel_spoke",
+   "seat": [0.0, 1.06, 0.2],
+   "drivable": true
+  },
+  {
+   "num": 14,
+   "id": "handcart",
+   "name": "Hathgaadi",
+   "class": "handcart",
+   "role": "cart",
+   "dims": {
+    "L": 2.8,
+    "W": 1.2,
+    "H": 0.9,
+    "wb": 0,
+    "track": 0.55,
+    "r": 0.5
+   },
+   "share": 2,
+   "group": "cart",
+   "plate": "none",
+   "paint": "wood",
+   "drivable": false,
+   "ref": "wooden two-wheel handcart",
+   "time": {
+    "13-17": 1.5
+   },
+   "only": {
+    "mill": 1,
+    "girgaon": 1.5
+   },
+   "seat": [0.0, 0.0, -1.7]
+  },
+  {
+   "num": 15,
+   "id": "cargo_trike",
+   "name": "Teen-Pahiya",
+   "class": "trike",
+   "role": "cycle",
+   "dims": {
+    "L": 2.4,
+    "W": 1.0,
+    "H": 1.1,
+    "wb": 1.25,
+    "track": 0.42,
+    "r": 0.3
+   },
+   "share": 1,
+   "group": "cart",
+   "plate": "none",
+   "paint": "goods_blue",
+   "ref": "pedal cargo tricycle",
+   "wheel": "wheel_spoke",
+   "seat": [0.0, 1.02, 0.07],
+   "drivable": true
+  },
+  {
+   "num": 16,
+   "id": "thela",
+   "name": "Thela",
+   "class": "thela",
+   "role": "cart",
+   "dims": {
+    "L": 2.0,
+    "W": 1.0,
+    "H": 2.1,
+    "wb": 1.2,
+    "track": 0.42,
+    "r": 0.16
+   },
+   "share": 0.4,
+   "group": "cart",
+   "plate": "none",
+   "paint": "goods_blue",
+   "drivable": false,
+   "ref": "four-wheel food stall cart",
+   "canopy": [0.2, 0.42, 0.7],
+   "seat": [0.0, 0.0, 1.35]
+  },
+  {
+   "num": 17,
+   "id": "auto",
+   "name": "Rikku",
+   "class": "auto",
+   "role": "auto",
+   "dims": {
+    "L": 2.6,
+    "W": 1.3,
+    "H": 1.75,
+    "wb": 1.95,
+    "track": 0.62,
+    "r": 0.24
+   },
+   "share": 18,
+   "group": "auto",
+   "plate": "yellow",
+   "paint": "auto",
+   "ref": "CNG autorickshaw (suburbs only)",
+   "wheel": "wheel_steel",
+   "drivable": true
+  },
+  {
+   "num": 18,
+   "id": "bail_3w",
+   "name": "Bail 3W",
+   "class": "goods3w",
+   "role": "goods",
+   "dims": {
+    "L": 3.1,
+    "W": 1.4,
+    "H": 1.75,
+    "wb": 2.1,
+    "track": 0.62,
+    "r": 0.27
+   },
+   "share": 1.5,
+   "group": "goods",
+   "plate": "yellow",
+   "paint": "goods_blue",
+   "ref": "goods three-wheeler",
+   "paint2": [
+    [0.2, 0.4, 0.62],
+    [0.86, 0.84, 0.8]
+   ],
+   "canopy": [0.16, 0.3, 0.55],
+   "wheel": "wheel_steel",
+   "seat": [0.0, 0.83, -0.62],
+   "drivable": true
+  },
+  {
+   "num": 19,
+   "id": "taxi",
+   "name": "Pankhudi Deluxe",
+   "class": "taxi",
+   "role": "taxi",
+   "dims": {
+    "L": 4.1,
+    "W": 1.6,
+    "H": 1.7,
+    "wb": 2.6,
+    "track": 0.72,
+    "r": 0.32
+   },
+   "share": 3,
+   "group": "taxi",
+   "plate": "yellow",
+   "paint": "kaali_peeli",
+   "ref": "Padmini kaali-peeli",
+   "wheel": "wheel_steel",
+   "drivable": true
+  },
+  {
+   "num": 20,
+   "id": "peeli_gilli",
+   "name": "Peeli Gilli",
+   "class": "car",
+   "role": "taxi",
+   "dims": {
+    "L": 3.6,
+    "W": 1.62,
+    "H": 1.68,
+    "wb": 2.43,
+    "track": 0.69,
+    "r": 0.29
+   },
+   "share": 9,
+   "group": "taxi",
+   "plate": "yellow",
+   "paint": "kaali_peeli",
+   "ref": "tall-boy hatch kaali-peeli, CNG",
+   "wheel": "wheel_steel",
+   "seat": [0.36, 0.619, -0.6],
+   "drivable": true
+  },
+  {
+   "num": 21,
+   "id": "thanda_cab",
+   "name": "Thanda Cab",
+   "class": "car",
+   "role": "taxi",
+   "dims": {
+    "L": 4.4,
+    "W": 1.73,
+    "H": 1.69,
+    "wb": 2.74,
+    "track": 0.74,
+    "r": 0.31
+   },
+   "share": 1.5,
+   "group": "taxi",
+   "plate": "yellow",
+   "paint": "cool_cab",
+   "ref": "blue AC cab MPV",
+   "wheel": "wheel_steel",
+   "seat": [0.36, 0.657, -0.75],
+   "drivable": true
+  },
+  {
+   "num": 22,
+   "id": "bulao_sedan",
+   "name": "Bulao Sedan",
+   "class": "car",
+   "role": "cab",
+   "dims": {
+    "L": 4.0,
+    "W": 1.7,
+    "H": 1.5,
+    "wb": 2.45,
+    "track": 0.73,
+    "r": 0.3
+   },
+   "share": 5,
+   "group": "taxi",
+   "plate": "yellow",
+   "paint": "white_fleet",
+   "ref": "white app-cab compact sedan",
+   "time": {
+    "9-13": 1.3
+   },
+   "wheel": "wheel_steel",
+   "seat": [0.36, 0.588, -0.45],
+   "drivable": true
+  },
+  {
+   "num": 23,
+   "id": "bulao_xl",
+   "name": "Bulao XL",
+   "class": "car",
+   "role": "cab",
+   "dims": {
+    "L": 4.4,
+    "W": 1.73,
+    "H": 1.69,
+    "wb": 2.74,
+    "track": 0.74,
+    "r": 0.31
+   },
+   "share": 1.5,
+   "group": "taxi",
+   "plate": "yellow",
+   "paint": "white_fleet",
+   "ref": "white app-cab 7-seat MPV",
+   "wheel": "wheel_steel",
+   "seat": [0.36, 0.657, -0.75],
+   "drivable": true
+  },
+  {
+   "num": 24,
+   "id": "chhotu",
+   "name": "Chhotu 800",
+   "class": "car",
+   "role": "car",
+   "dims": {
+    "L": 3.4,
+    "W": 1.49,
+    "H": 1.43,
+    "wb": 2.17,
+    "track": 0.62,
+    "r": 0.27
+   },
+   "share": 3,
+   "group": "car",
+   "plate": "white",
+   "paint": "car_old",
+   "ref": "tiny 800cc hatch",
+   "wheel": "wheel_steel",
+   "seat": [0.36, 0.562, -0.5],
+   "drivable": true
+  },
+  {
+   "num": 25,
+   "id": "dabba",
+   "name": "Dabba",
+   "class": "car",
+   "role": "car",
+   "dims": {
+    "L": 3.6,
+    "W": 1.62,
+    "H": 1.68,
+    "wb": 2.43,
+    "track": 0.69,
+    "r": 0.29
+   },
+   "share": 4,
+   "group": "car",
+   "plate": "white",
+   "paint": "car_common",
+   "ref": "tall-boy hatch",
+   "wheel": "wheel_steel",
+   "seat": [0.36, 0.619, -0.6],
+   "drivable": true
+  },
+  {
+   "num": 26,
+   "id": "hatch",
+   "name": "Gilli GX",
+   "class": "car",
+   "role": "car",
+   "dims": {
+    "L": 3.7,
+    "W": 1.62,
+    "H": 1.5,
+    "wb": 2.3,
+    "track": 0.68,
+    "r": 0.3
+   },
+   "share": 5,
+   "group": "car",
+   "plate": "white",
+   "paint": "car_common",
+   "ref": "premium small hatch",
+   "wheel": "wheel",
+   "drivable": true
+  },
+  {
+   "num": 27,
+   "id": "shaan",
+   "name": "Shaan",
+   "class": "car",
+   "role": "car",
+   "dims": {
+    "L": 4.0,
+    "W": 1.7,
+    "H": 1.5,
+    "wb": 2.45,
+    "track": 0.73,
+    "r": 0.3
+   },
+   "share": 5,
+   "group": "car",
+   "plate": "white",
+   "paint": "car_common",
+   "ref": "compact sedan",
+   "wheel": "wheel",
+   "seat": [0.36, 0.588, -0.45],
+   "drivable": true
+  },
+  {
+   "num": 28,
+   "id": "shaan_royale",
+   "name": "Shaan Royale",
+   "class": "car",
+   "role": "car",
+   "dims": {
+    "L": 4.5,
+    "W": 1.74,
+    "H": 1.48,
+    "wb": 2.6,
+    "track": 0.75,
+    "r": 0.31
+   },
+   "share": 2,
+   "group": "car",
+   "plate": "white",
+   "paint": "car_common",
+   "ref": "mid-size sedan",
+   "wheel": "wheel",
+   "seat": [0.36, 0.597, -0.55],
+   "drivable": true
+  },
+  {
+   "num": 29,
+   "id": "lamba",
+   "name": "Lamba",
+   "class": "car",
+   "role": "car",
+   "dims": {
+    "L": 4.4,
+    "W": 1.73,
+    "H": 1.69,
+    "wb": 2.74,
+    "track": 0.74,
+    "r": 0.31
+   },
+   "share": 2,
+   "group": "car",
+   "plate": "white",
+   "paint": "car_common",
+   "ref": "7-seat MPV",
+   "wheel": "wheel",
+   "seat": [0.36, 0.657, -0.75],
+   "drivable": true
+  },
+  {
+   "num": 30,
+   "id": "raja",
+   "name": "Raja",
+   "class": "car",
+   "role": "car",
+   "dims": {
+    "L": 4.7,
+    "W": 1.82,
+    "H": 1.8,
+    "wb": 2.75,
+    "track": 0.77,
+    "r": 0.33
+   },
+   "share": 2,
+   "group": "car",
+   "plate": "white",
+   "paint": "white_fleet",
+   "ref": "big MPV, corporate driver",
+   "tint": true,
+   "wheel": "wheel",
+   "seat": [0.36, 0.704, -0.77],
+   "drivable": true
+  },
+  {
+   "num": 31,
+   "id": "pahadi",
+   "name": "Pahadi",
+   "class": "car",
+   "role": "car",
+   "dims": {
+    "L": 4.5,
+    "W": 1.82,
+    "H": 1.95,
+    "wb": 2.68,
+    "track": 0.76,
+    "r": 0.36
+   },
+   "share": 1.5,
+   "group": "car",
+   "plate": "white",
+   "paint": "power_suv",
+   "ref": "boxy ladder-frame SUV",
+   "tint": true,
+   "wheel": "wheel",
+   "seat": [0.36, 0.78, -0.63],
+   "drivable": true
+  },
+  {
+   "num": 32,
+   "id": "chabi",
+   "name": "Chabi",
+   "class": "car",
+   "role": "car",
+   "dims": {
+    "L": 4.0,
+    "W": 1.8,
+    "H": 1.62,
+    "wb": 2.5,
+    "track": 0.76,
+    "r": 0.33
+   },
+   "share": 4,
+   "group": "car",
+   "plate": "white",
+   "paint": "suv",
+   "ref": "compact SUV",
+   "wheel": "wheel",
+   "seat": [0.36, 0.714, -0.48],
+   "drivable": true
+  },
+  {
+   "num": 33,
+   "id": "shehzada",
+   "name": "Shehzada",
+   "class": "car",
+   "role": "car",
+   "dims": {
+    "L": 4.3,
+    "W": 1.79,
+    "H": 1.64,
+    "wb": 2.61,
+    "track": 0.77,
+    "r": 0.34
+   },
+   "share": 2.5,
+   "group": "car",
+   "plate": "white",
+   "paint": "suv",
+   "ref": "mid-size SUV",
+   "wheel": "wheel",
+   "seat": [0.36, 0.722, -0.55],
+   "drivable": true
+  },
+  {
+   "num": 34,
+   "id": "patthar",
+   "name": "Patthar",
+   "class": "car",
+   "role": "car",
+   "dims": {
+    "L": 4.0,
+    "W": 1.82,
+    "H": 1.9,
+    "wb": 2.45,
+    "track": 0.76,
+    "r": 0.37
+   },
+   "share": 0.5,
+   "group": "car",
+   "plate": "white",
+   "paint": "power_suv",
+   "ref": "short off-roader",
+   "time": {
+    "18-24": 2
+   },
+   "wheel": "wheel",
+   "seat": [0.36, 0.828, -0.4],
+   "drivable": true
+  },
+  {
+   "num": 35,
+   "id": "bada_sahab",
+   "name": "Bada Sahab",
+   "class": "car",
+   "role": "luxury",
+   "dims": {
+    "L": 4.9,
+    "W": 1.85,
+    "H": 1.46,
+    "wb": 2.95,
+    "track": 0.79,
+    "r": 0.33
+   },
+   "share": 2,
+   "group": "luxury",
+   "plate": "white",
+   "paint": "luxury",
+   "ref": "luxury sedan with chauffeur",
+   "tint": true,
+   "wheel": "wheel",
+   "seat": [0.36, 0.614, -0.6],
+   "drivable": true
+  },
+  {
+   "num": 36,
+   "id": "nawab",
+   "name": "Nawab",
+   "class": "car",
+   "role": "luxury",
+   "dims": {
+    "L": 4.8,
+    "W": 1.88,
+    "H": 1.85,
+    "wb": 2.75,
+    "track": 0.8,
+    "r": 0.37
+   },
+   "share": 1,
+   "group": "luxury",
+   "plate": "white",
+   "paint": "power_suv",
+   "ref": "big luxury SUV",
+   "tint": true,
+   "wheel": "wheel",
+   "seat": [0.36, 0.788, -0.62],
+   "drivable": true
+  },
+  {
+   "num": 37,
+   "id": "dibba_van",
+   "name": "Dibba Van",
+   "class": "car",
+   "role": "car",
+   "dims": {
+    "L": 3.7,
+    "W": 1.48,
+    "H": 1.82,
+    "wb": 2.35,
+    "track": 0.64,
+    "r": 0.28
+   },
+   "share": 2,
+   "group": "car",
+   "plate": "white",
+   "paint": "van",
+   "ref": "box van, school and catering",
+   "time": {
+    "6-9": 3,
+    "13-15": 2
+   },
+   "wheel": "wheel_steel",
+   "seat": [0.36, 0.611, -0.89],
+   "drivable": true
+  },
+  {
+   "num": 38,
+   "id": "purana_sahab",
+   "name": "Purana Sahab",
+   "class": "car",
+   "role": "car",
+   "dims": {
+    "L": 4.3,
+    "W": 1.66,
+    "H": 1.55,
+    "wb": 2.47,
+    "track": 0.7,
+    "r": 0.31
+   },
+   "share": 0.5,
+   "group": "car",
+   "plate": "white",
+   "paint": "car_old",
+   "ref": "80s boxy old sedan",
+   "only": {
+    "girgaon": 3,
+    "fort": 1.5,
+    "colaba": 1,
+    "mill": 0.5
+   },
+   "wheel": "wheel_steel",
+   "seat": [0.36, 0.617, -0.47],
+   "drivable": true
+  },
+  {
+   "num": 39,
+   "id": "tempo",
+   "name": "Bail 4W",
+   "class": "tempo",
+   "role": "goods",
+   "dims": {
+    "L": 4.6,
+    "W": 1.7,
+    "H": 2.3,
+    "wb": 3.0,
+    "track": 0.8,
+    "r": 0.36
+   },
+   "share": 3,
+   "group": "goods",
+   "plate": "yellow",
+   "paint": "goods_blue",
+   "ref": "mini truck",
+   "wheel": "wheel_steel",
+   "drivable": true
+  },
+  {
+   "num": 40,
+   "id": "bail_pickup",
+   "name": "Bail Pickup",
+   "class": "truck",
+   "role": "goods",
+   "dims": {
+    "L": 5.0,
+    "W": 1.72,
+    "H": 1.9,
+    "wb": 3.0,
+    "track": 0.76,
+    "r": 0.36
+   },
+   "share": 1.5,
+   "group": "goods",
+   "plate": "yellow",
+   "paint": "goods_white",
+   "ref": "pickup with long bed",
+   "paint2": [
+    [0.9, 0.9, 0.88]
+   ],
+   "wheel": "wheel_steel",
+   "seat": [0.38, 0.93, -0.65],
+   "drivable": true
+  },
+  {
+   "num": 41,
+   "id": "bail_bada",
+   "name": "Bail Bada",
+   "class": "truck",
+   "role": "goods",
+   "dims": {
+    "L": 5.8,
+    "W": 2.0,
+    "H": 2.8,
+    "wb": 3.2,
+    "track": 0.82,
+    "r": 0.42
+   },
+   "share": 1,
+   "group": "goods",
+   "plate": "yellow",
+   "paint": "goods_blue",
+   "ref": "light truck with high sides",
+   "paint2": [
+    [0.86, 0.62, 0.12],
+    [0.2, 0.42, 0.66],
+    [0.7, 0.16, 0.12]
+   ],
+   "canopy": [0.18, 0.34, 0.62],
+   "wheel": "wheel_steel",
+   "seat": [0.46, 1.24, -1.7],
+   "drivable": true
+  },
+  {
+   "num": 42,
+   "id": "yatri",
+   "name": "Yatri",
+   "class": "van",
+   "role": "car",
+   "dims": {
+    "L": 5.5,
+    "W": 2.0,
+    "H": 2.55,
+    "wb": 3.35,
+    "track": 0.85,
+    "r": 0.37
+   },
+   "share": 1,
+   "group": "goods",
+   "plate": "yellow",
+   "paint": "white_fleet",
+   "ref": "tall 12-seat van",
+   "wheel": "wheel_steel",
+   "seat": [0.36, 0.728, -1.53],
+   "drivable": true
+  },
+  {
+   "num": 43,
+   "id": "paani_tanker",
+   "name": "Paani Tanker",
+   "class": "truck",
+   "role": "goods",
+   "dims": {
+    "L": 6.5,
+    "W": 2.3,
+    "H": 2.8,
+    "wb": 3.6,
+    "track": 0.95,
+    "r": 0.48
+   },
+   "share": 0.5,
+   "group": "goods",
+   "plate": "yellow",
+   "paint": "truck_cab",
+   "ref": "water tanker",
+   "time": {
+    "22-24": 4,
+    "0-6": 4
+   },
+   "paint2": [
+    [0.2, 0.42, 0.72],
+    [0.92, 0.92, 0.9]
+   ],
+   "wheel": "wheel_steel",
+   "seat": [0.61, 1.3, -2.05],
+   "drivable": true
+  },
+  {
+   "num": 44,
+   "id": "hathi",
+   "name": "Hathi",
+   "class": "truck",
+   "role": "truck",
+   "dims": {
+    "L": 8.0,
+    "W": 2.5,
+    "H": 3.4,
+    "wb": 4.6,
+    "track": 1.0,
+    "r": 0.52
+   },
+   "share": 3,
+   "group": "heavy",
+   "plate": "yellow",
+   "paint": "truck_cab",
+   "ref": "painted medium truck",
+   "time": {
+    "6-22": 0,
+    "22-24": 1,
+    "0-6": 1
+   },
+   "paint2": [
+    [0.95, 0.62, 0.1],
+    [0.2, 0.5, 0.7],
+    [0.75, 0.15, 0.12]
+   ],
+   "canopy": [0.2, 0.32, 0.18],
+   "wood": [0.62, 0.42, 0.22],
+   "wheel": "wheel_steel",
+   "seat": [0.71, 1.34, -2.8],
+   "drivable": true
+  },
+  {
+   "num": 45,
+   "id": "safai_truck",
+   "name": "Safai Truck",
+   "class": "truck",
+   "role": "truck",
+   "dims": {
+    "L": 7.0,
+    "W": 2.4,
+    "H": 3.1,
+    "wb": 3.9,
+    "track": 1.0,
+    "r": 0.5
+   },
+   "share": 1.5,
+   "group": "heavy",
+   "plate": "yellow",
+   "paint": "garbage",
+   "ref": "municipal garbage compactor",
+   "time": {
+    "0-5": 0,
+    "5-10": 1,
+    "10-24": 0
+   },
+   "paint2": [
+    [0.95, 0.8, 0.15]
+   ],
+   "wheel": "wheel_steel",
+   "seat": [0.66, 1.32, -2.3],
+   "drivable": true
+  },
+  {
+   "num": 46,
+   "id": "godi_trailer",
+   "name": "Godi Trailer",
+   "class": "truck",
+   "role": "truck",
+   "dims": {
+    "L": 12.0,
+    "W": 2.5,
+    "H": 3.9,
+    "wb": 3.4,
+    "track": 1.0,
+    "r": 0.5
+   },
+   "share": 1.5,
+   "group": "heavy",
+   "plate": "yellow",
+   "paint": "prime_mover",
+   "drivable": false,
+   "ref": "prime mover with 20 ft container (docks road)",
+   "time": {
+    "6-22": 0,
+    "22-24": 1,
+    "0-6": 1
+   },
+   "only": {
+    "mill": 1
+   },
+   "paint2": [
+    [0.6, 0.24, 0.12],
+    [0.16, 0.3, 0.55],
+    [0.82, 0.5, 0.14],
+    [0.3, 0.45, 0.3]
+   ],
+   "wheel": "wheel_steel",
+   "seat": [0.71, 1.32, -4.8]
+  },
+  {
+   "num": 47,
+   "id": "sbt_single",
+   "name": "SBT Single",
+   "class": "bus",
+   "role": "bus",
+   "dims": {
+    "L": 11.0,
+    "W": 2.6,
+    "H": 3.2,
+    "wb": 5.8,
+    "track": 1.0,
+    "r": 0.5
+   },
+   "share": 2,
+   "group": "bus",
+   "plate": "yellow",
+   "paint": "sbt",
+   "drivable": false,
+   "ref": "city single-decker",
+   "paint2": [
+    [0.95, 0.88, 0.7]
+   ],
+   "wheel": "wheel_steel"
+  },
+  {
+   "num": 48,
+   "id": "bus",
+   "name": "SBT Double",
+   "class": "bus",
+   "role": "bus",
+   "dims": {
+    "L": 10.5,
+    "W": 2.5,
+    "H": 4.4,
+    "wb": 6.5,
+    "track": 1.0,
+    "r": 0.5
+   },
+   "share": 0.5,
+   "group": "bus",
+   "plate": "yellow",
+   "paint": "sbt",
+   "drivable": false,
+   "ref": "red double-decker",
+   "wheel": "wheel_steel"
+  },
+  {
+   "num": 49,
+   "id": "sbt_thanda",
+   "name": "SBT Thanda",
+   "class": "bus",
+   "role": "bus",
+   "dims": {
+    "L": 12.0,
+    "W": 2.6,
+    "H": 3.3,
+    "wb": 6.2,
+    "track": 1.0,
+    "r": 0.5
+   },
+   "share": 0.5,
+   "group": "bus",
+   "plate": "green",
+   "paint": "sbt_ac",
+   "drivable": false,
+   "ref": "AC electric single-decker",
+   "wheel": "wheel_steel"
+  },
+  {
+   "num": 50,
+   "id": "police_jeep",
+   "name": "Police jeep",
+   "class": "car",
+   "role": "police",
+   "dims": {
+    "L": 4.0,
+    "W": 1.7,
+    "H": 1.95,
+    "wb": 2.6,
+    "track": 0.72,
+    "r": 0.33
+   },
+   "share": 1,
+   "group": "police",
+   "plate": "white",
+   "paint": "police",
+   "ref": "patrol jeep",
+   "time": {
+    "0-6": 2
+   },
+   "wheel": "wheel_steel",
+   "drivable": true
+  }
+ ]
+}

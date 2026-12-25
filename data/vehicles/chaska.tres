@@ -1,0 +1,46 @@
+[gd_resource type="Resource" script_class="VehicleProfile" format=3]
+
+[ext_resource type="Script" path="res://src/vehicles/vehicle_profile.gd" id="1_auux0"]
+
+[sub_resource type="Curve" id="Curve_pxtpd"]
+_data = [Vector2(0, 1), 0.0, -0.6, 1, 1, Vector2(1, 0.4), -0.6, 0.0, 1, 1]
+point_count = 2
+
+[resource]
+script = ExtResource("1_auux0")
+kind = "chaska"
+label = "Chaska 125"
+mesh = "chaska_body"
+mass = 205.0
+top_speed = 17.416666666666668
+accel = 5.21
+brake = 6.3
+reverse = 1.2
+drag = 0.08
+max_steer = 34.0
+min_steer = 8.0
+grip_cap = 6.4
+wheel_r = 0.25
+rest = 0.3625
+box = Vector3(0.665, 0.638, 1.7575)
+seat = Vector3(0, 0.688, 0.184)
+two_wheeler = true
+axles = Array[Vector3]([Vector3(0.22, -0.635, 1), Vector3(0.22, 0.635, 0)])
+torque = SubResource("Curve_pxtpd")
+lean_max = 35.146995832255996
+lean_rate = 82.92682926829268
+coast = 0.9
+throttle_rate = 7.0
+brake_rate = 6.0
+nose_weight = 0.51
+mass_height = 0.45
+swing = 0.85
+sway = 10.0
+dive_per_g = 3.0
+horn = "horn_scooter"
+camera = "bike"
+steer_ramp = 3.9
+passengers = 1
+role = "scooter"
+pose = "ride"
+ride_height = 0.152

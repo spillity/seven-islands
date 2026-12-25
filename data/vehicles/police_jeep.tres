@@ -1,0 +1,36 @@
+[gd_resource type="Resource" script_class="VehicleProfile" format=3]
+
+[ext_resource type="Script" path="res://src/vehicles/vehicle_profile.gd" id="1_ak2ed"]
+
+[sub_resource type="Curve" id="Curve_2xxjq"]
+_data = [Vector2(0, 1), 0.0, 0.0, 0, 0, Vector2(0.5, 0.85), 0.0, 0.0, 0, 0, Vector2(1, 0.4), 0.0, 0.0, 0, 0]
+point_count = 3
+
+[resource]
+script = ExtResource("1_ak2ed")
+kind = "police_jeep"
+label = "Police jeep"
+mesh = "police_jeep"
+mesh_has_wheels = true
+mesh_variant = 0
+mass = 1500.0
+top_speed = 26.4
+accel = 5.11
+brake = 7.0
+drag = 0.42
+grip_cap = 6.2
+wheel_r = 0.33
+box = Vector3(1.7, 1, 4)
+seat = Vector3(0.38, 0.51, 0.02)
+torque = SubResource("Curve_2xxjq")
+gears = 5
+nose_weight = 0.51
+front_drive = 0.4
+mass_height = 0.52
+swing = 1.01
+sway = 8.4
+roll_per_g = 7.5
+dive_per_g = 4.125
+horn = "horn_air"
+siren = true
+passengers = 3

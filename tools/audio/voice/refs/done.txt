@@ -1,0 +1,1253 @@
+near_miss_00_annoyed_street_m1.ogg|street_m1|annoyed|अरे! देख के चला ना!
+near_miss_00_angry_street_m3.ogg|street_m3|angry|अरे! देख के चला ना!
+near_miss_00_furious_street_f2.ogg|street_f2|furious|अरे! देख के चला ना!
+near_miss_01_annoyed_street_m2.ogg|street_m2|annoyed|अरे बाप रे!
+near_miss_01_angry_street_f1.ogg|street_f1|angry|अरे बाप रे!
+near_miss_01_furious_street_m1.ogg|street_m1|furious|अरे बाप रे!
+near_miss_02_annoyed_street_m3.ogg|street_m3|annoyed|भाई, साइड से!
+near_miss_02_angry_street_f2.ogg|street_f2|angry|भाई, साइड से!
+near_miss_02_furious_street_m2.ogg|street_m2|furious|भाई, साइड से!
+near_miss_03_annoyed_street_f1.ogg|street_f1|annoyed|आँखें हैं कि बटन?
+near_miss_03_angry_street_m1.ogg|street_m1|angry|आँखें हैं कि बटन?
+near_miss_03_furious_street_m3.ogg|street_m3|furious|आँखें हैं कि बटन?
+near_miss_04_annoyed_street_f2.ogg|street_f2|annoyed|अरे बाबा, हळू!
+near_miss_04_angry_street_m2.ogg|street_m2|angry|अरे बाबा, हळू!
+near_miss_04_furious_street_f1.ogg|street_f1|furious|अरे बाबा, हळू!
+near_miss_05_annoyed_street_m1.ogg|street_m1|annoyed|अबे ओ, अंधा है क्या?
+near_miss_05_angry_street_m3.ogg|street_m3|angry|अबे ओ, अंधा है क्या?
+near_miss_05_furious_street_f2.ogg|street_f2|furious|अबे ओ, अंधा है क्या?
+near_miss_06_annoyed_street_m2.ogg|street_m2|annoyed|साला, मारेगा क्या?
+near_miss_06_angry_street_f1.ogg|street_f1|angry|साला, मारेगा क्या?
+near_miss_06_furious_street_m1.ogg|street_m1|furious|साला, मारेगा क्या?
+near_miss_07_annoyed_street_m3.ogg|street_m3|annoyed|अबे, तेरे बाप का रस्ता है क्या?
+near_miss_07_angry_street_f2.ogg|street_f2|angry|अबे, तेरे बाप का रस्ता है क्या?
+near_miss_07_furious_street_m2.ogg|street_m2|furious|अबे, तेरे बाप का रस्ता है क्या?
+near_miss_08_annoyed_street_f1.ogg|street_f1|annoyed|आयला, डोकं फिरलंय का?
+near_miss_08_angry_street_m1.ogg|street_m1|angry|आयला, डोकं फिरलंय का?
+near_miss_08_furious_street_m3.ogg|street_m3|furious|आयला, डोकं फिरलंय का?
+near_miss_09_annoyed_street_f2.ogg|street_f2|annoyed|चूतिया है क्या बे?
+near_miss_09_angry_street_m2.ogg|street_m2|angry|चूतिया है क्या बे?
+near_miss_09_furious_street_f1.ogg|street_f1|furious|चूतिया है क्या बे?
+near_miss_10_annoyed_street_m1.ogg|street_m1|annoyed|भेनचोद, देख के चला!
+near_miss_10_angry_street_m3.ogg|street_m3|angry|भेनचोद, देख के चला!
+near_miss_10_furious_street_f2.ogg|street_f2|furious|भेनचोद, देख के चला!
+near_miss_11_annoyed_street_m2.ogg|street_m2|annoyed|भोसडीके, धीरे चला!
+near_miss_11_angry_street_f1.ogg|street_f1|angry|भोसडीके, धीरे चला!
+near_miss_11_furious_street_m1.ogg|street_m1|furious|भोसडीके, धीरे चला!
+near_miss_12_annoyed_street_m3.ogg|street_m3|annoyed|ए ढक्कन, सामने देख!
+near_miss_12_angry_street_f2.ogg|street_f2|angry|ए ढक्कन, सामने देख!
+near_miss_12_furious_street_m2.ogg|street_m2|furious|ए ढक्कन, सामने देख!
+near_miss_13_annoyed_street_f1.ogg|street_f1|annoyed|काय रे, गाडी आहे की विमान?
+near_miss_13_angry_street_m1.ogg|street_m1|angry|काय रे, गाडी आहे की विमान?
+near_miss_13_furious_street_m3.ogg|street_m3|furious|काय रे, गाडी आहे की विमान?
+near_miss_14_annoyed_street_f2.ogg|street_f2|annoyed|अपुन अभी मरते मरते बचा रे!
+near_miss_14_angry_street_m2.ogg|street_m2|angry|अपुन अभी मरते मरते बचा रे!
+near_miss_14_furious_street_f1.ogg|street_f1|furious|अपुन अभी मरते मरते बचा रे!
+near_miss_15_annoyed_street_m1.ogg|street_m1|annoyed|येड़ा है क्या?
+near_miss_15_angry_street_m3.ogg|street_m3|angry|येड़ा है क्या?
+near_miss_15_furious_street_f2.ogg|street_f2|furious|येड़ा है क्या?
+near_miss_16_annoyed_street_m2.ogg|street_m2|annoyed|हवा आने दे, चल!
+near_miss_16_angry_street_f1.ogg|street_f1|angry|हवा आने दे, चल!
+near_miss_16_furious_street_m1.ogg|street_m1|furious|हवा आने दे, चल!
+near_miss_17_annoyed_street_m3.ogg|street_m3|annoyed|गांडू, फुटपाथ पे चढ़ाएगा क्या?
+near_miss_17_angry_street_f2.ogg|street_f2|angry|गांडू, फुटपाथ पे चढ़ाएगा क्या?
+near_miss_17_furious_street_m2.ogg|street_m2|furious|गांडू, फुटपाथ पे चढ़ाएगा क्या?
+hit_00_street_m1.ogg|street_m1|angry|आह! मेरा पैर!
+hit_00_street_m3.ogg|street_m3|angry|आह! मेरा पैर!
+hit_01_street_m2.ogg|street_m2|angry|अरे मार डाला!
+hit_01_street_f1.ogg|street_f1|angry|अरे मार डाला!
+hit_02_street_m3.ogg|street_m3|angry|कोई पकड़ो इसको!
+hit_02_street_f2.ogg|street_f2|angry|कोई पकड़ो इसको!
+hit_03_street_f1.ogg|street_f1|angry|आई गं!
+hit_03_street_m1.ogg|street_m1|angry|आई गं!
+hit_04_street_f2.ogg|street_f2|angry|साला, गिरा दिया!
+hit_04_street_m2.ogg|street_m2|angry|साला, गिरा दिया!
+hit_05_street_m1.ogg|street_m1|angry|अबे रुक, भाग कहाँ रहा है?
+hit_05_street_m3.ogg|street_m3|angry|अबे रुक, भाग कहाँ रहा है?
+hit_06_street_m2.ogg|street_m2|angry|मादरचोद, रुक तू!
+hit_06_street_f1.ogg|street_f1|angry|मादरचोद, रुक तू!
+hit_07_street_m3.ogg|street_m3|angry|भेनचोद, पैसे दे अब!
+hit_07_street_f2.ogg|street_f2|angry|भेनचोद, पैसे दे अब!
+hit_08_street_f1.ogg|street_f1|angry|अरे देवा! पाय गेला माझा!
+hit_08_street_m1.ogg|street_m1|angry|अरे देवा! पाय गेला माझा!
+hit_09_street_f2.ogg|street_f2|angry|एम्बुलेंस बुलाओ रे कोई!
+hit_09_street_m2.ogg|street_m2|angry|एम्बुलेंस बुलाओ रे कोई!
+hit_10_street_m1.ogg|street_m1|angry|नंबर नोट कर इसका, नंबर!
+hit_10_street_m3.ogg|street_m3|angry|नंबर नोट कर इसका, नंबर!
+hit_11_street_m2.ogg|street_m2|angry|तेरी तो वाट लगाता है मैं, रुक!
+hit_11_street_f1.ogg|street_f1|angry|तेरी तो वाट लगाता है मैं, रुक!
+bump_00_annoyed_street_m1.ogg|street_m1|annoyed|सॉरी बोल ना कम से कम।
+bump_00_angry_street_m3.ogg|street_m3|angry|सॉरी बोल ना कम से कम।
+bump_00_furious_street_f2.ogg|street_f2|furious|सॉरी बोल ना कम से कम।
+bump_01_annoyed_street_m2.ogg|street_m2|annoyed|ओ भाई, धक्का मत दे।
+bump_01_angry_street_f1.ogg|street_f1|angry|ओ भाई, धक्का मत दे।
+bump_01_furious_street_m1.ogg|street_m1|furious|ओ भाई, धक्का मत दे।
+bump_02_annoyed_street_m3.ogg|street_m3|annoyed|Excuse me, hello?
+bump_02_angry_street_f2.ogg|street_f2|angry|Excuse me, hello?
+bump_02_furious_street_m2.ogg|street_m2|furious|Excuse me, hello?
+bump_03_annoyed_street_f1.ogg|street_f1|annoyed|अरे, जगह नहीं दिख रही?
+bump_03_angry_street_m1.ogg|street_m1|angry|अरे, जगह नहीं दिख रही?
+bump_03_furious_street_m3.ogg|street_m3|furious|अरे, जगह नहीं दिख रही?
+bump_04_annoyed_street_f2.ogg|street_f2|annoyed|क्या रे, चढ़ेगा क्या ऊपर?
+bump_04_angry_street_m2.ogg|street_m2|angry|क्या रे, चढ़ेगा क्या ऊपर?
+bump_04_furious_street_f1.ogg|street_f1|furious|क्या रे, चढ़ेगा क्या ऊपर?
+bump_05_annoyed_street_m1.ogg|street_m1|annoyed|अबे हट!
+bump_05_angry_street_m3.ogg|street_m3|angry|अबे हट!
+bump_05_furious_street_f2.ogg|street_f2|furious|अबे हट!
+bump_06_annoyed_street_m2.ogg|street_m2|annoyed|चल निकल, चूतिये।
+bump_06_angry_street_f1.ogg|street_f1|angry|चल निकल, चूतिये।
+bump_06_furious_street_m1.ogg|street_m1|furious|चल निकल, चूतिये।
+bump_07_annoyed_street_m3.ogg|street_m3|annoyed|काय को धक्का मारता है रे?
+bump_07_angry_street_f2.ogg|street_f2|angry|काय को धक्का मारता है रे?
+bump_07_furious_street_m2.ogg|street_m2|furious|काय को धक्का मारता है रे?
+bump_08_annoyed_street_f1.ogg|street_f1|annoyed|भीड़ू, शांति से।
+bump_08_angry_street_m1.ogg|street_m1|angry|भीड़ू, शांति से।
+bump_08_furious_street_m3.ogg|street_m3|furious|भीड़ू, शांति से।
+bump_09_annoyed_street_f2.ogg|street_f2|annoyed|लोकल ट्रेन है क्या ये?
+bump_09_angry_street_m2.ogg|street_m2|angry|लोकल ट्रेन है क्या ये?
+bump_09_furious_street_f1.ogg|street_f1|furious|लोकल ट्रेन है क्या ये?
+bump_10_annoyed_street_m1.ogg|street_m1|annoyed|ज़्यादा शाणा मत बन।
+bump_10_angry_street_m3.ogg|street_m3|angry|ज़्यादा शाणा मत बन।
+bump_10_furious_street_f2.ogg|street_f2|furious|ज़्यादा शाणा मत बन।
+road_rage_00_annoyed_driver_m1.ogg|driver_m1|annoyed|अरे भाई, इंडिकेटर नाम की चीज़ होती है!
+road_rage_00_angry_driver_m1.ogg|driver_m1|angry|अरे भाई, इंडिकेटर नाम की चीज़ होती है!
+road_rage_00_furious_driver_m1.ogg|driver_m1|furious|अरे भाई, इंडिकेटर नाम की चीज़ होती है!
+road_rage_01_annoyed_driver_m2.ogg|driver_m2|annoyed|लाइसेंस किसने दिया तेरे को?
+road_rage_01_angry_driver_m2.ogg|driver_m2|angry|लाइसेंस किसने दिया तेरे को?
+road_rage_01_furious_driver_m2.ogg|driver_m2|furious|लाइसेंस किसने दिया तेरे को?
+road_rage_02_annoyed_driver_m1.ogg|driver_m1|annoyed|गाड़ी है या खिलौना?
+road_rage_02_angry_driver_m1.ogg|driver_m1|angry|गाड़ी है या खिलौना?
+road_rage_02_furious_driver_m1.ogg|driver_m1|furious|गाड़ी है या खिलौना?
+road_rage_03_annoyed_driver_m2.ogg|driver_m2|annoyed|साला, नया नया चलाना सीखा है क्या?
+road_rage_03_angry_driver_m2.ogg|driver_m2|angry|साला, नया नया चलाना सीखा है क्या?
+road_rage_03_furious_driver_m2.ogg|driver_m2|furious|साला, नया नया चलाना सीखा है क्या?
+road_rage_04_annoyed_driver_m1.ogg|driver_m1|annoyed|अबे, गाड़ी साइड में ले!
+road_rage_04_angry_driver_m1.ogg|driver_m1|angry|अबे, गाड़ी साइड में ले!
+road_rage_04_furious_driver_m1.ogg|driver_m1|furious|अबे, गाड़ी साइड में ले!
+road_rage_05_annoyed_driver_m2.ogg|driver_m2|annoyed|बाप का रोड है क्या, साले?
+road_rage_05_angry_driver_m2.ogg|driver_m2|angry|बाप का रोड है क्या, साले?
+road_rage_05_furious_driver_m2.ogg|driver_m2|furious|बाप का रोड है क्या, साले?
+road_rage_06_annoyed_driver_m1.ogg|driver_m1|annoyed|भेनचोद, ठोक दिया ना!
+road_rage_06_angry_driver_m1.ogg|driver_m1|angry|भेनचोद, ठोक दिया ना!
+road_rage_06_furious_driver_m1.ogg|driver_m1|furious|भेनचोद, ठोक दिया ना!
+road_rage_07_annoyed_driver_m2.ogg|driver_m2|annoyed|भोसडीके, पैसे कौन देगा अब?
+road_rage_07_angry_driver_m2.ogg|driver_m2|angry|भोसडीके, पैसे कौन देगा अब?
+road_rage_07_furious_driver_m2.ogg|driver_m2|furious|भोसडीके, पैसे कौन देगा अब?
+road_rage_08_annoyed_driver_m1.ogg|driver_m1|annoyed|मादरचोद, रुक, बताता हूँ!
+road_rage_08_angry_driver_m1.ogg|driver_m1|angry|मादरचोद, रुक, बताता हूँ!
+road_rage_08_furious_driver_m1.ogg|driver_m1|furious|मादरचोद, रुक, बताता हूँ!
+road_rage_09_annoyed_driver_m2.ogg|driver_m2|annoyed|अरे टकल्या, सिग्नल लाल है!
+road_rage_09_angry_driver_m2.ogg|driver_m2|angry|अरे टकल्या, सिग्नल लाल है!
+road_rage_09_furious_driver_m2.ogg|driver_m2|furious|अरे टकल्या, सिग्नल लाल है!
+road_rage_10_annoyed_driver_m1.ogg|driver_m1|annoyed|खाली पीली टाइम खोटी मत कर!
+road_rage_10_angry_driver_m1.ogg|driver_m1|angry|खाली पीली टाइम खोटी मत कर!
+road_rage_10_furious_driver_m1.ogg|driver_m1|furious|खाली पीली टाइम खोटी मत कर!
+road_rage_11_annoyed_driver_m2.ogg|driver_m2|annoyed|आईच्या गावात! मेरा बंपर!
+road_rage_11_angry_driver_m2.ogg|driver_m2|angry|आईच्या गावात! मेरा बंपर!
+road_rage_11_furious_driver_m2.ogg|driver_m2|furious|आईच्या गावात! मेरा बंपर!
+road_rage_12_annoyed_driver_m1.ogg|driver_m1|annoyed|लेन में चल रे, लेन में!
+road_rage_12_angry_driver_m1.ogg|driver_m1|angry|लेन में चल रे, लेन में!
+road_rage_12_furious_driver_m1.ogg|driver_m1|furious|लेन में चल रे, लेन में!
+honked_at_00_annoyed_street_m1.ogg|street_m1|annoyed|हाँ हाँ, जा रहा हूँ!
+honked_at_00_angry_street_m3.ogg|street_m3|angry|हाँ हाँ, जा रहा हूँ!
+honked_at_00_furious_street_f2.ogg|street_f2|furious|हाँ हाँ, जा रहा हूँ!
+honked_at_01_annoyed_street_m2.ogg|street_m2|annoyed|हॉर्न मत बजा, सुनाई देता है!
+honked_at_01_angry_street_f1.ogg|street_f1|angry|हॉर्न मत बजा, सुनाई देता है!
+honked_at_01_furious_street_m1.ogg|street_m1|furious|हॉर्न मत बजा, सुनाई देता है!
+honked_at_02_annoyed_street_m3.ogg|street_m3|annoyed|इतनी जल्दी है तो उड़ के जा।
+honked_at_02_angry_street_f2.ogg|street_f2|angry|इतनी जल्दी है तो उड़ के जा।
+honked_at_02_furious_street_m2.ogg|street_m2|furious|इतनी जल्दी है तो उड़ के जा।
+honked_at_03_annoyed_street_f1.ogg|street_f1|annoyed|अबे, सब्र कर!
+honked_at_03_angry_street_m1.ogg|street_m1|angry|अबे, सब्र कर!
+honked_at_03_furious_street_m3.ogg|street_m3|furious|अबे, सब्र कर!
+honked_at_04_annoyed_street_f2.ogg|street_f2|annoyed|बजा ले, साला।
+honked_at_04_angry_street_m2.ogg|street_m2|angry|बजा ले, साला।
+honked_at_04_furious_street_f1.ogg|street_f1|furious|बजा ले, साला।
+honked_at_05_annoyed_street_m1.ogg|street_m1|annoyed|हॉर्न अपने गांड में डाल।
+honked_at_05_angry_street_m3.ogg|street_m3|angry|हॉर्न अपने गांड में डाल।
+honked_at_05_furious_street_f2.ogg|street_f2|furious|हॉर्न अपने गांड में डाल।
+honked_at_06_annoyed_street_m2.ogg|street_m2|annoyed|कान फाड़ेगा क्या रे?
+honked_at_06_angry_street_f1.ogg|street_f1|angry|कान फाड़ेगा क्या रे?
+honked_at_06_furious_street_m1.ogg|street_m1|furious|कान फाड़ेगा क्या रे?
+honked_at_07_annoyed_street_m3.ogg|street_m3|annoyed|ट्रैफिक है भिडू, उड़ेगा क्या?
+honked_at_07_angry_street_f2.ogg|street_f2|angry|ट्रैफिक है भिडू, उड़ेगा क्या?
+honked_at_07_furious_street_m2.ogg|street_m2|furious|ट्रैफिक है भिडू, उड़ेगा क्या?
+honked_at_08_annoyed_street_f1.ogg|street_f1|annoyed|बजा, बजा, पोंगा बजा!
+honked_at_08_angry_street_m1.ogg|street_m1|angry|बजा, बजा, पोंगा बजा!
+honked_at_08_furious_street_m3.ogg|street_m3|furious|बजा, बजा, पोंगा बजा!
+carjacked_00_driver_m1.ogg|driver_m1|furious|अरे! मेरी गाड़ी!
+carjacked_01_driver_m2.ogg|driver_m2|furious|चोर! चोर! पकड़ो!
+carjacked_02_driver_m1.ogg|driver_m1|furious|पुलिस! पुलिस!
+carjacked_03_driver_m2.ogg|driver_m2|furious|साला, गाड़ी लेके भागा!
+carjacked_04_driver_m1.ogg|driver_m1|furious|भेनचोद, मेरी EMI बाकी है!
+cop_warn_00_cop_m1.ogg|cop_m1|firm|ए, गाड़ी साइड में लगा।
+cop_warn_01_cop_m1.ogg|cop_m1|firm|लाइसेंस दिखा।
+cop_warn_02_cop_m1.ogg|cop_m1|firm|हेल्मेट कहाँ है तेरा?
+cop_warn_03_cop_m1.ogg|cop_m1|firm|ज़्यादा हीरो मत बन।
+cop_warn_04_cop_m1.ogg|cop_m1|firm|ए हीरो, इकडे ये। कागद दाखव।
+cop_warn_05_cop_m1.ogg|cop_m1|firm|नो पार्किंग दिसत नाही का?
+cop_chase_00_cop_m1.ogg|cop_m1|angry|रुक! रुक जा!
+cop_chase_01_cop_m1.ogg|cop_m1|angry|गाड़ी रोक, अभी के अभी!
+cop_chase_02_cop_m1.ogg|cop_m1|angry|कंट्रोल, एक लड़का भाग रहा है, स्कूटर पे!
+cop_chase_03_cop_m1.ogg|cop_m1|angry|साला, भागेगा कहाँ?
+cop_chase_04_cop_m1.ogg|cop_m1|angry|अबे रुक, वरना डंडा पड़ेगा!
+cop_chase_05_cop_m1.ogg|cop_m1|angry|रुक भोसडीके!
+cop_chase_06_cop_m1.ogg|cop_m1|angry|ए थांब! थांब रे!
+cop_chase_07_cop_m1.ogg|cop_m1|angry|पकड़ो उसको, गली से घुमाओ!
+cop_bribe_00_cop_m1.ogg|cop_m1|sly|चलो, चाय-पानी हो जाए।
+cop_bribe_01_cop_m1.ogg|cop_m1|sly|ठीक है, आज के लिए जा।
+cop_bribe_02_cop_m1.ogg|cop_m1|sly|अगली बार सीधा थाने।
+hawker_00_hawker_m1.ogg|hawker_m1|calling|चाय! गरम चाय!
+hawker_01_hawker_m2.ogg|hawker_m2|calling|वडा पाव! गरमा गरम वडा पाव!
+hawker_02_hawker_m1.ogg|hawker_m1|calling|भुट्टा! भुट्टा ले लो!
+hawker_03_hawker_m2.ogg|hawker_m2|calling|नींबू पानी, ठंडा ठंडा!
+hawker_04_hawker_m1.ogg|hawker_m1|calling|दस का दो, दस का दो!
+hawker_05_hawker_m2.ogg|hawker_m2|calling|कांदा भजी, ताज़ा ताज़ा!
+hawker_06_hawker_m1.ogg|hawker_m1|calling|पेपर! आज का पेपर!
+hawker_07_hawker_m2.ogg|hawker_m2|calling|छत्री, छत्री! बारिश आ रही है!
+hawker_08_hawker_m1.ogg|hawker_m1|calling|ए बर्फ़ गोला! काला खट्टा!
+hawker_09_hawker_m2.ogg|hawker_m2|calling|भाजी घ्या भाजी! ताजी भाजी!
+hawker_10_hawker_m1.ogg|hawker_m1|calling|पाव वाला, पाव!
+hawker_11_hawker_m2.ogg|hawker_m2|calling|चना जोर गरम!
+hawker_12_hawker_m1.ogg|hawker_m1|calling|सौ का तीन, सौ का तीन! खाली पीली मत देखो, ले लो!
+hawker_13_hawker_m2.ogg|hawker_m2|calling|मच्छी घे, ताजी मच्छी! बोंबील, सुरमई!
+auntie_00_auntie_f1.ogg|auntie_f1|annoyed|आजकल के लड़के, बाप रे।
+auntie_01_auntie_f1.ogg|auntie_f1|annoyed|हेल्मेट पहन, बेटा!
+auntie_02_auntie_f1.ogg|auntie_f1|annoyed|इतनी तेज़? घर पे माँ है ना?
+auntie_03_auntie_f1.ogg|auntie_f1|annoyed|अरे, ये मोरे का लड़का है ना?
+auntie_04_auntie_f1.ogg|auntie_f1|annoyed|काय गं बाई, कसा चालवतोय बघ!
+auntie_05_auntie_f1.ogg|auntie_f1|annoyed|जेवलास का रे बाळा?
+greet_00_street_m1.ogg|street_m1|warm|क्या रे, कैसा है?
+greet_00_street_m3.ogg|street_m3|warm|क्या रे, कैसा है?
+greet_01_street_m2.ogg|street_m2|warm|बोल भाई।
+greet_01_street_f1.ogg|street_f1|warm|बोल भाई।
+greet_02_street_m3.ogg|street_m3|warm|नमस्ते।
+greet_02_street_f2.ogg|street_f2|warm|नमस्ते।
+greet_03_street_f1.ogg|street_f1|warm|काय रे, कसा आहेस?
+greet_03_street_m1.ogg|street_m1|warm|काय रे, कसा आहेस?
+greet_04_street_f2.ogg|street_f2|warm|Hello hello!
+greet_04_street_m2.ogg|street_m2|warm|Hello hello!
+greet_05_street_m1.ogg|street_m1|warm|हाँ बोलो, क्या चाहिए?
+greet_05_street_m3.ogg|street_m3|warm|हाँ बोलो, क्या चाहिए?
+greet_06_street_m2.ogg|street_m2|warm|बोले तो, एकदम झकास!
+greet_06_street_f1.ogg|street_f1|warm|बोले तो, एकदम झकास!
+greet_07_street_m3.ogg|street_m3|warm|क्या बोलता है भिडू?
+greet_07_street_f2.ogg|street_f2|warm|क्या बोलता है भिडू?
+greet_08_street_f1.ogg|street_f1|warm|मस्त है रे, तू बोल।
+greet_08_street_m1.ogg|street_m1|warm|मस्त है रे, तू बोल।
+greet_09_street_f2.ogg|street_f2|warm|चाय मारेगा क्या?
+greet_09_street_m2.ogg|street_m2|warm|चाय मारेगा क्या?
+panic_00_street_m1.ogg|street_m1|afraid|भागो!
+panic_00_street_m3.ogg|street_m3|afraid|भागो!
+panic_01_street_m2.ogg|street_m2|afraid|अरे, बचाओ!
+panic_01_street_f1.ogg|street_f1|afraid|अरे, बचाओ!
+panic_02_street_m3.ogg|street_m3|afraid|पुलिस आई, पुलिस!
+panic_02_street_f2.ogg|street_f2|afraid|पुलिस आई, पुलिस!
+panic_03_street_f1.ogg|street_f1|afraid|आयला, बघ बघ!
+panic_03_street_m1.ogg|street_m1|afraid|आयला, बघ बघ!
+panic_04_street_f2.ogg|street_f2|afraid|पळा, पळा!
+panic_04_street_m2.ogg|street_m2|afraid|पळा, पळा!
+panic_05_street_m1.ogg|street_m1|afraid|लफड़ा हो गया रे, निकल!
+panic_05_street_m3.ogg|street_m3|afraid|लफड़ा हो गया रे, निकल!
+cheer_00_street_m1.ogg|street_m1|joyful|वाह!
+cheer_00_street_m3.ogg|street_m3|joyful|वाह!
+cheer_01_street_m2.ogg|street_m2|joyful|एक नंबर!
+cheer_01_street_f1.ogg|street_f1|joyful|एक नंबर!
+cheer_02_street_m3.ogg|street_m3|joyful|क्या बात है!
+cheer_02_street_f2.ogg|street_f2|joyful|क्या बात है!
+cheer_03_street_f1.ogg|street_f1|joyful|गणपती बाप्पा मोरया!
+cheer_03_street_m1.ogg|street_m1|joyful|गणपती बाप्पा मोरया!
+cheer_04_street_f2.ogg|street_f2|joyful|जोरात!
+cheer_04_street_m2.ogg|street_m2|joyful|जोरात!
+cheer_05_street_m1.ogg|street_m1|joyful|एक नंबर, भावा!
+cheer_05_street_m3.ogg|street_m3|joyful|एक नंबर, भावा!
+cheer_06_street_m2.ogg|street_m2|joyful|कडक!
+cheer_06_street_f1.ogg|street_f1|joyful|कडक!
+cheer_07_street_m3.ogg|street_m3|joyful|मोरया रे, बाप्पा मोरया रे!
+cheer_07_street_f2.ogg|street_f2|joyful|मोरया रे, बाप्पा मोरया रे!
+passenger_00_street_m1.ogg|street_m1|neutral|भैया, जल्दी चलो, लेट हो रहा है।
+passenger_00_street_m3.ogg|street_m3|neutral|भैया, जल्दी चलो, लेट हो रहा है।
+passenger_01_street_m2.ogg|street_m2|neutral|भैया, लेफ्ट से लेना।
+passenger_01_street_f1.ogg|street_f1|neutral|भैया, लेफ्ट से लेना।
+passenger_02_street_m3.ogg|street_m3|neutral|मीटर से ही चलना, हाँ?
+passenger_02_street_f2.ogg|street_f2|neutral|मीटर से ही चलना, हाँ?
+passenger_03_street_f1.ogg|street_f1|neutral|आराम से भाई, जान प्यारी है।
+passenger_03_street_m1.ogg|street_m1|neutral|आराम से भाई, जान प्यारी है।
+passenger_04_street_f2.ogg|street_f2|neutral|बढ़िया चलाया, ये रख लो।
+passenger_04_street_m2.ogg|street_m2|neutral|बढ़िया चलाया, ये रख लो।
+passenger_05_street_m1.ogg|street_m1|neutral|बांद्रा चलेगा क्या?
+passenger_05_street_m3.ogg|street_m3|neutral|बांद्रा चलेगा क्या?
+passenger_06_street_m2.ogg|street_m2|neutral|छुट्टा नहीं है भैया, जी पे चलेगा?
+passenger_06_street_f1.ogg|street_f1|neutral|छुट्टा नहीं है भैया, जी पे चलेगा?
+passenger_07_street_m3.ogg|street_m3|neutral|शॉर्टकट से लो ना, इधर बहुत खड्डे हैं।
+passenger_07_street_f2.ogg|street_f2|neutral|शॉर्टकट से लो ना, इधर बहुत खड्डे हैं।
+f224eb5edc4d.ogg|Aai|firm|आदी। बैस। फोन नाही। बैठ इधर।
+f824dd5db239.ogg|Aai|firm|दो साल कॉलेज उस टूटे हुए स्क्रीन पे देखा। एक साल से अनजान लोगों को बिरयानी पहुँचा रहा है।
+421ff020856f.ogg|Aai|firm|तन्वी की फीस विसर्जन वाले हफ्ते में भरनी है। विसर्जन तक तू घर में बताएगा कि तू करने क्या वाला है।
+d87cd3725af0.ogg|Aai|weary|तू सबको हाँ बोलता है। वही तो प्रॉब्लम है।
+5a018a7aaffc.ogg|Juhi|teasing|फिर से लेट, डिलीवरी बॉय। ऐप ने तेरा स्लॉट हेल्मेट कैमरा वाले को दे दिया।
+c037183029f9.ogg|Juhi|teasing|वो हेल्मेट नहीं, बाल्टी है। चल जा। पिंग आएगा तेरे को।
+e496427fd94b.ogg|Pandu-kaka|warm|आदी! एक कटिंग मारेगा? पैसा नको, तेरा थोबड़ा एकदम सोमवार जैसा दिख रहा है।
+956f1d608c89.ogg|Pandu-kaka|urgent|बिल्डर का लड़का है। मेरा लाइसेंस चाहिए उसको। चालीस साल से ये टपरी... अरे! ले गया! लाइसेंस ले गया रे!
+9a2df019d957.ogg|Pandu-kaka|urgent|मेरे भांजे की बाइक उधर खड़ी है। जा! उसके पीछे चिपक जा, जब तक उसकी फटती नहीं!
+015c0475677f.ogg|Pandu-kaka|warm|मेरी चाय उबलने से पहले तू आ गया रे। रोज़ सुबह आ। असली रेसिपी सिखाता हूँ तेरे को।
+c63d51b84a28.ogg|Tanvi|urgent|दादा। दादा। दादा! सूरज डूबने से पहले रील बनानी है, और तू मेरा कैमरामैन है।
+db4a029a93ee.ogg|Tanvi|teasing|तू स्कूटर पे बैठ के मेरा वड़ा पाव खा रहा है। सी कर्व, चौपाटी, पांडू काका की टपरी। तू शूट कर, मैं नाचती हूँ। चल!
+17acbf6350e4.ogg|Tanvi|joyful|अरे, ये तो सच में अच्छे आए हैं यार! तू पक्का, मेरा कैमरामैन।
+013d6afaa438.ogg|Tanvi|teasing|जो वड़ा पाव चुराया ना, वो रख ले।
+d081a6a7d721.ogg|Bhau|firm|दूसरा ढोल वाला चक्कर खा के गिरा। गर्मी रे। तेरे हाथ है ना? मस्त। चल, बाँध ये।
+02d5117dd702.ogg|Bhau|firm|पहली बार में कोणी नाही बजाया। बाएँ हाथ से धा, दाएँ से तिन। मेरे पीछे पीछे।
+d779aef388ca.ogg|Bhau|deadpan|खराब नहीं। अच्छा भी नहीं। गणपती तक हर गुरुवार को यायचं। समझा?
+4f457c059b85.ogg|Juhi|urgent|आदी। इमरजेंसी है। मतलब असली वाली नहीं। फिल्म वाली इमरजेंसी।
+d598822924e5.ogg|Juhi|urgent|चौपाटी पे ओपन ऑडिशन है। असिस्टेंट डायरेक्टर ट्रेनी। मेहता सर का कास्टिंग वाला सनसेट तक पिच सुन रहा है।
+d530c100a2ca.ogg|Juhi|teasing|मेरी लोकल कैंसल, रिक्शावाला मेरे पे हँसा, और तेरे पास स्कूटर है और शर्म बिल्कुल नहीं।
+f46f3bc067bd.ogg|Juhi|annoyed|वज़न का एक और शब्द बोला ना, तो तेरी तेरहवीं मैं डायरेक्ट करूँगी। चल।
+4615f7b070ab.ogg|Juhi|urgent|ठीक है, मेरी पिच सुन। एक लड़का एक गली के हर घर में चाय पहुँचाता है, और पूरी गली को प्यार हो जाता है।
+fdb9252c3cdb.ogg|Juhi|annoyed|वो सेकंड हाफ में है, आदी!
+2d39d251a3a2.ogg|Juhi|urgent|तेज़! नहीं नहीं, धीरे! मेरे बाल भी पिच का हिस्सा हैं!
+f94621bc359a.ogg|Juhi|annoyed|तो मुँह बंद कर और झुक!
+ca864943eac2.ogg|Juhi|proud|जुही। बीस साल। एक्सपीरियंस, दुनिया की हर पिक्चर देखी है। दो दो बार। मेरी पिच है कि...
+b3786b4f6191.ogg|Juhi|afraid|एक लड़का चाय पहुँचाता है... हर... वो गली को। गली को प्यार... चाय से?
+460f3e948da3.ogg|Juhi|annoyed|नहीं! ये तड़प की कहानी है। और चाय की भी।
+0ccdbe94d6ed.ogg|Juhi|weary|वाह। सी व्यू के साथ बेइज़्ज़ती।
+6de6befb297e.ogg|Juhi|sad|मैं अपनी ही पिच भूल गई, आदी। अपनी खुद की! महीने भर से नहाते टाइम बोल रही हूँ।
+4f2e2904fd00.ogg|Juhi|joyful|तड़प की कहानी है। और चाय की भी! हे भगवान। मेरी समाधि पे यही लिखवा देना।
+d7a7d870a61b.ogg|Juhi|teasing|तू कुछ भी देखेगा, बस खाना फ्री होना चाहिए।
+290d8e413948.ogg|Juhi|firm|ठीक है। अगले ऑडिशन में तू भी चलेगा। ड्राइवर भी तू, ऑडियंस भी तू।
+e9ecd06d7d69.ogg|Juhi|teasing|वड़ा पाव में। इंडस्ट्री का रेट वही है। चल घर छोड़, नहीं तो आई फिर तेरे को आवारा बोलेगी।
+3ebb88286acc.ogg|Juhi|warm|थैंक्स यार, आदी। सच में। दूसरा कोई होता तो बोलता, फिल्म लाइन कोई काम है क्या।
+c1e9813d11ce.ogg|Juhi|teasing|नकली नौकरी। मेरी अगली पिक्चर का नाम। बाय, हीरो।
+16eca81c6406.ogg|Aai|neutral|आदी, बाहर एक माणूस तन्वी को पूछ रहा है। हेल्मेट पे खटाखट का स्टिकर है।
+4d251e50dda6.ogg|Aai|annoyed|डिलीवरी वाले ऐसे नहीं खड़े रहते। मकान मालिक जैसा खड़ा है वो। जा, बघ जरा।
+3e6b1b4e7552.ogg|Raju|sly|नमस्ते, नमस्ते! राजू। खटाखट इंस्टेंट लोन। मिनटों में पैसा, ज़िंदगी भर टेंशन। वैसे ये ऑफिशियल स्लोगन नहीं है।
+58024f219f8b.ogg|Raju|sly|मिस तन्वी मोरे। लोन अठारह हज़ार। प्रोसेसिंग फीस, लेट फीस, सुविधा फीस, असुविधा फीस... आज का टोटल, चालीस हज़ार।
+381442020b04.ogg|Tanvi|pleading|दादा... चिल्ला मत ना। प्लीज़। पूरी बिल्डिंग सुन रही है।
+a76d4cd6887b.ogg|Aai|firm|तन्वी। काय बोलतोय हा?
+693fb9c59def.ogg|Tanvi|pleading|फीस, आई। क्लास की फीस भरनी थी, तू डबल शिफ्ट कर रही थी, और मैं नहीं चाहती थी... बस एक टैप था। ऐप में लिखा था, ज़ीरो टेंशन।
+ef58ac7d2abd.ogg|Raju|sly|पहला हफ्ता ज़ीरो टेंशन, मैडम। उसके बाद फुल टेंशन। टर्म्स में लिखा है। पेज चालीस।
+e5f9d8135377.ogg|Aai|firm|एकदम मस्त, जोशी काका! तुम्ही बातम्या बघा!
+564613e66363.ogg|Tanvi|sad|मैं रील्स से चुकाने वाली थी। ग्यारह हज़ार फॉलोअर हैं मेरे, दादा। ग्यारह!
+4f5f44cbf9e7.ogg|Tanvi|sad|रोज़ फोन करते थे। मेरी फ्रेंड्स को मैसेज किया। मेरी टीचर को मैसेज किया, दादा।
+aa8cf9237be8.ogg|Aai|sad|और तूने कुछ नहीं बोला। मेरे को। अपनी आई को। तू एक बिस्किट ज़्यादा खाए तो भी मेरे को पता चलता है।
+6310ae09ba4a.ogg|Tanvi|pleading|सॉरी, आई। सॉरी ना।
+f80d50e3ae65.ogg|Raju|sly|बहुत इमोशनल। ब्यूटीफुल। दस में से दस। अभी सिक्योरिटी के लिए फोन मैं ले जाता हूँ।
+2070fe6508ed.ogg|Tanvi|afraid|मेरा फोन? मेरी पूरी लाइफ है उसमें!
+8ca63cfe1c8a.ogg|Adi|deadpan|कुछ नहीं। बस देख रहा हूँ।
+c0fafdade0ab.ogg|Adi|deadpan|बैठा हूँ, आई। बैठा इच हूँ।
+48f90e279edb.ogg|Adi|teasing|विसर्जन तक। डन। ईज़ी।
+f7ee36fc88b7.ogg|Adi|deadpan|मेरे पास भी हेल्मेट है।
+a4fabe15b5b1.ogg|Adi|deadpan|ऐप का दस मिनट मतलब असली का तीन। ठीक है, चलो।
+a7b288a5ed56.ogg|Adi|deadpan|फाइव स्टार। मेरी आई तो नाचेगी।
+a8341f246800.ogg|Adi|deadpan|एवरेज राइडर गाय के लिए नहीं रुकता होगा।
+ebe570de9a97.ogg|Adi|neutral|काका, वो चमकीली शर्ट वाला कौन है? आपकी टपरी का फोटो काय को निकाल रहा है?
+b55fa71f0f78.ogg|Adi|surprised|और गाड़ी भी बहुत महँगी वाली है साले की।
+2dbf14567095.ogg|Adi|firm|जाके बोल तेरे डैड को, टपरी इधर से नहीं हिलेगी।
+7fa386221a66.ogg|Adi|deadpan|मैं काम कर रहा हूँ।
+0e1e5073e500.ogg|Adi|deadpan|पैसे मिलेंगे क्या?
+43d928ab6fde.ogg|Adi|deadpan|भाऊ, मैंने कभी ढोल बजाया नहीं है।
+3a4269121de4.ogg|Adi|warm|मैं कर लूँगा कुछ, प्रॉमिस।
+531792af75ef.ogg|Adi|neutral|शिफ्ट के बाद बात करें क्या?
+4338bf3f4082.ogg|Adi|neutral|सिखाओ ना, काका।
+d6a047341064.ogg|Adi|neutral|आप बस चाय पिलाते रहो।
+b9c5a02f508b.ogg|Adi|warm|हर गुरुवार। पक्का, भाऊ।
+0e68ff9bdc2a.ogg|Adi|deadpan|ट्राय करता हूँ...
+3948e661af6d.ogg|Adi|teasing|उसमें खाना मिलेगा क्या?
+d1593243607b.ogg|Adi|teasing|उस स्कूटर का अपना मूड है, जुही। वज़न पसंद नहीं उसको।
+3342574b35fb.ogg|Adi|teasing|टिप मिलती है उसको?
+928ac4bf5547.ogg|Adi|neutral|पकड़ के बैठ। खड्डों का सीज़न है।
+f128538c2ebc.ogg|Adi|annoyed|तेरे बाल मेरे मुँह में जा रहे हैं, जुही।
+c79c1096a9a2.ogg|Adi|warm|चार परसेंट पे था वो। चार परसेंट पे कोई अच्छा डिसीज़न नहीं लेता।
+872ff7108990.ogg|Adi|warm|सच बोलूँ? मैं तो देखता वो चाय वाली पिक्चर।
+477bab22ff27.ogg|Adi|deadpan|फोकट में?
+5c309af63d88.ogg|Adi|deadpan|आई बोलती है डिलीवरी भी कोई काम नहीं है। अपन दोनों नकली नौकरी वाले।
+218ebee12284.ogg|Adi|deadpan|डिलीवरी होगी। तन्वी हर दूसरे दिन लिप ग्लॉस मँगाती है।
+2710c76f4e95.ogg|Adi|neutral|अच्छा... किससे मिलना है?
+94b63aa83608.ogg|Adi|surprised|चालीस हज़ार? अठारह का?
+ade0d49b6c25.ogg|Adi|annoyed|ग्यारह हज़ार फॉलोअर, और फीस भरने वाला एक भी नहीं?
+c101fce6da60.ogg|Adi|angry|अबे ओए! फोन वापस दे!
+6c8e41bae689.ogg|Adi|firm|आई, मैं देख लूँगा।
+26b99d9d9396.ogg|Adi|warm|गधी नहीं है तू। ग्यारह हज़ार फॉलोअर वाली गधी है। उसको इन्फ्लुएंसर बोलते हैं।
+2d40693c2cd1.ogg|Adi|neutral|स्कूटर से बाइक नहीं पकड़ी जाएगी। वो मोटरसाइकिल किसकी है?
+aa4ff89cdc00.ogg|Raju|sly|एकदम सही, मैडम। इसीलिए तो अच्छी सिक्योरिटी है। टाटा, फैमिली!
+2bd2e25d04b8.ogg|Raju|sly|चालीस हज़ार, हीरो! नहीं तो फोन जाएगा लैमिंगटन रोड, मेरे कज़न की दुकान पे!
+d9037d6912bd.ogg|Aai|weary|चालीस हज़ार। और तीन महीने में विसर्जन। बाप्पा इस साल मज़ाक के मूड में है।
+89d1f5258cde.ogg|Aai|deadpan|देख लेगा। लोग छींक के सॉरी बोलते हैं ना, तू वैसे ये बोलता है।
+49a5a6a81044.ogg|Aai|thoughtful|जा, बहन को देख। रोते रोते नीचे भागी है। और आदी... प्यार से। सत्रह की है वो।
+5b7ad65594d6.ogg|Tanvi|sad|मत बोल कुछ। मालूम है। मैं गधी हूँ।
+a74715195003.ogg|Tanvi|teasing|चुप बैठ।
+35c9fb7a126a.ogg|Tanvi|urgent|सुन। मेरे फोन की लोकेशन चालू है। पुराने लैपटॉप पे दिखती है। वो किसी दुकान पे नहीं है, दादा।
+d5d297e922cf.ogg|Tanvi|annoyed|मरीन ड्राइव पे खड़ा है। भुट्टा खा रहा है। छुट्टी पे आया विलन जैसा।
+52fe3cbc061d.ogg|Tanvi|hushed|अभी भी उधर इच है। सी कर्व, कट्टे के पास। दस मिनट से डॉट हिला नहीं।
+6725ea68b577.ogg|Tanvi|sly|बिल्डिंग की। मतलब वैसा ही। गणेश दादा चाबी टायर पे छोड़ता है। सबको मालूम है। बोलता कोई नहीं।
+7ec7ac7b68c2.ogg|Tanvi|urgent|दादा, संभाल के। और फोन मिला ना, तो मेरी चैट मत पढ़ना।
+a66440d5f1a9.ogg|Tanvi|hushed|अभी भी उधर इच है। दूसरा भुट्टा लिया उसने।
+dddcf384e5e6.ogg|Tanvi|proud|जिसने ये बहुत बार किया है ना, वो, दादा।
+76806d6b6b64.ogg|Raju|sly|हाँ बॉस। फोन मिल गया। लड़की रो रही है, भाई फुकट है, माँ डेंजर है। एकदम नॉर्मल फैमिली।
+fcd3a8c7b78f.ogg|Raju|joyful|वैसे ये भुट्टा एक नंबर है बॉस। नींबू, मिर्ची, नमक। कला है, कला।
+ca7112e83d8f.ogg|Raju|afraid|अरे, फुकट भाई! साला, तू इधर कैसे... चल बाय!
+04153a84d5a2.ogg|Raju|afraid|अरे अरे! ओके! रुक! बाइक पे स्क्रैच आएगा, ई एम आई चालू है इसकी!
+9b3f5a58aee2.ogg|Raju|afraid|ले, ले ले! फोन तो बस सिक्योरिटी था, हीरो। लोन तो लोन ही रहेगा।
+100f137b5306.ogg|Raju|teasing|ऊ... अभी तेरा प्रॉब्लम। बाय बाय!
+ff6c5d368f77.ogg|Raju|menacing|अच्छा चलाता है, हीरो। सच्ची। इंप्रेस हो गया मैं।
+9c520590c281.ogg|Raju|menacing|पर सुन। फोन मेरे को नहीं चाहिए। खटाखट के पास तेरा पता है, तेरी बिल्डिंग, तेरी माँ का नंबर।
+b2a4f56fd7d3.ogg|Raju|menacing|विसर्जन तक चालीस हज़ार, हीरो। एक दिन भी लेट नहीं। गणपती बाप्पा मोरया!
+828f4c4322d5.ogg|Raju|menacing|बॉस? गिरगाँव, शांती निवास। हाँ। अभी उन्नीस दरवाज़े हो गए।
+d68c64fb97cb.ogg|Tanvi|urgent|दादा? डॉट हिला! तूने... तू है क्या?
+9a3ac3e7c1c2.ogg|Tanvi|joyful|तू सच में पागल है। थैंक यू। मेरी चैट पढ़ी क्या?
+89901a142c4d.ogg|Tanvi|sad|घर आ जा। चालीस हज़ार का क्या करेंगे?
+ceff6f785a5e.ogg|Aai|annoyed|लोन वाले के पीछे भागा। चोरी की बाइक पे। मरीन ड्राइव पे। रात को।
+47c72bdf98f2.ogg|Aai|warm|वेडे। दोघं पण वेडे। माझे वेडे। चलो अभी खाओ, डाल ठंडी हो रही है।
+845f22d1ff03.ogg|Pinto|proud|आदित्य मोरे! गिरगाँव का डिलीवरी किंग! आ, आ, मेरी छत्री के नीचे आ। इंपोर्टेड है। क्रॉफर्ड मार्केट से।
+a386075afe71.ogg|Pinto|proud|पिंटो को कोई नहीं जानता। पिंटो सबको जानता है। वही तो सेटिंग है।
+b673405983fc.ogg|Pinto|sly|खटाखट वाला मैटर सुना मैंने। राजू। फोन छीना। मरीन ड्राइव। एकदम पिक्चर, मेरे को बहुत मज़ा आया।
+993b6637f89b.ogg|Pinto|teasing|अरे, पूरे सी कर्व को पता है। एक आंटी ने वीडियो निकाला। ग्यारह हज़ार व्यूज़। लंबा दिखता है तू उसमें।
+e6b038e9bb4b.ogg|Pinto|sly|सुन। चालीस हज़ार। विसर्जन। ब्याज मनी प्लांट के माफ़िक बढ़ रहा है। मैं फुल सेटिंग कर सकता है।
+e47dac4790bd.ogg|Pinto|sly|राजू के लोगों से मैं बात करेगा, रोज़ का ब्याज बंद, तू किश्त में भर। तब तक मेरे छोटे छोटे काम कर दे।
+e76be06dd4cc.ogg|Pinto|sly|डिलीवरी! इधर से उठाना, उधर छोड़ना। कुछ भारी नहीं। तू डिलीवरी बॉय, मैं डिलीवरी क्लाइंट। सिंपल।
+d257e51e5f8a.ogg|Pinto|sly|इल्लीगल, लीगल, कितने भारी शब्द हैं यार। मैं बोलता है, पेपरवर्क पेंडिंग।
+3dcf26978479.ogg|Pinto|sly|तेरी खुशी मेरा कट। और दस परसेंट। पर ज़्यादा खुशी।
+89b6c705aaaa.ogg|Pinto|sly|ये ले। पंद्रह सौ एडवांस। साइनिंग अमाउंट। हर बड़े हीरो को मिलता है।
+110a658a2261.ogg|Pinto|sly|चल जा। बारिश धंधे के लिए अच्छी है। फोन करेगा मैं। नंबर पिंटो नाम से सेव मत कर। प्लंबर लिख।
+ea279985cc2f.ogg|Pinto|hushed|पहला काम, अभी के अभी। वो आदमी दिखा? बगल में लाल फाइल। उसके पीछे चल। साथ में नहीं। पीछे।
+936b1f10fa91.ogg|Pinto|hushed|वापस आके एक पता बोलने के पैसे दे रहा है। वो देखे तो तू कबूतर देखने वाला लड़का है।
+b40dbeab0317.ogg|Juhi|urgent|आदी! किधर है तू? छोड़, सुन। तेरे को एक दिन का एक्स्ट्रा का काम दिलाया। आज़ाद मैदान। मेहता सर का शूट।
+fdc7c5db3d39.ogg|Juhi|urgent|पैसे मिलेंगे! ज़्यादा नहीं! पर खाना! और प्लीज़ कैमरे को टाटा मत करना। सब लोग कैमरे को टाटा करते हैं।
+7a79316a02f4.ogg|Raju|sly|हीरो! क्या शाम है घूमने की। समुंदर, बारिश, रोमांस। और किश्त।
+53f17b2dc3f3.ogg|Raju|sly|खटाखट ऐप के पास तेरी लाइव लोकेशन है, बॉस। तूने परमिशन दी थी। टर्म्स का पेज बयालीस।
+c48e56f8f3f0.ogg|Raju|sly|तेरे दोस्त पिंटो ने मेरे मैनेजर को फोन किया। बहुत अच्छा आदमी। बहुत ज़ोर से बोलता है। तो किश्त। पहली, दो हज़ार। आज।
+e36523abf0a0.ogg|Raju|sly|परफेक्ट! दो हज़ार दे, भुट्टा रख। मैं समझदार राक्षस हूँ।
+ed58d3f7a905.ogg|Raju|sly|खटाखट चुनने के लिए धन्यवाद। आपका विश्वास, हमारा ब्याज। सच में।
+1566fa7cf1f6.ogg|Juhi|joyful|आ गया तू! और वही नीली हरी शर्ट। और क्या पहनेगा तू।
+fff9bb4803b0.ogg|Juhi|weary|मेहता सर का दिमाग गरम है आज। हीरो बांद्रा में अटका है, बारिश कंटिन्यूटी में नहीं है, और चाय लेट है।
+ff7283fb46f1.ogg|Juhi|hushed|बोल कैरेक्टर की चॉइस थी। बोल ऑफिस मैन फोर को एलर्जी है।
+a7d9de85fdc8.ogg|Juhi|pleading|आदी। तू डिलीवरी वाला है ना। टर्मिनस के पास टपरी है। नब्बे सेकंड। मेरा करियर बचा ले।
+3b6e375a40dc.ogg|Juhi|proud|ऑफिस मैन नंबर फोर, सर।
+e69403cb3979.ogg|Juhi|teasing|बैठ मत। स्टंट वाले ने गीला रोड देखा और उसको याद आया कि घर पे बीवी बच्चे हैं।
+6cabe0b37880.ogg|Juhi|joyful|मालूम है ना, पूरा शेड्यूल तूने बचाया। मेहता सर ने मेरा नाम पूछा। मेरा नाम, आदी!
+9a6825350ca8.ogg|Juhi|teasing|अभी मैं चाय वाले की फ्रेंड हूँ। पर शुरुआत तो है। ए... वो चमकीले ब्लेज़र वाला गेट पे क्या कर रहा था?
+d56478ec0837.ogg|Juhi|deadpan|हम्म। तेरी एक्टिंग इससे तो हम्म में अच्छी थी।
+68aa1a1fb26b.ogg|Pandu-kaka|thoughtful|आदी, आसमान बघ। मेरी पहली बायको के गुस्से जैसा काला। आज रात को बड़ी वाली आएगी।
+63d59ff2876a.ogg|Pandu-kaka|thoughtful|चालीस साल में बारिश के लिए टपरी कभी बंद नहीं की। पर पुराने तिरपाल में तिरपाल कम, छेद ज़्यादा है।
+0f371a36ecd3.ogg|Pandu-kaka|urgent|नए तिरपाल ज़िपज़ैप के गोडाउन में पड़े हैं। टेम्पो उधर खड़ा है। आसमान फटने से पहले ले के आ।
+d7312a1226c7.ogg|Pandu-kaka|teasing|स्कूटर आता है ना? टेम्पो मतलब पेट भर के खाया हुआ स्कूटर। जा।
+e53aa5db208b.ogg|Pandu-kaka|afraid|आदी, मेरे नाक पे एक थेंब पड़ा। एक! किधर है तू?
+e299a680d9a8.ogg|Pandu-kaka|angry|तो बिल्डिंग को जल्दी चला रे!
+717b5b9e6a15.ogg|Pandu-kaka|angry|उधर बाँध! नहीं, उधर! बांबू, आदी, बांबू! मेरा डोका नहीं!
+b3567a2303f2.ogg|Pandu-kaka|deadpan|बिल्डर के लोग हैं। हर हफ्ते मेरी जगह नापने आते हैं। जैसे दर्ज़ी कफ़न सिलता है।
+d1a6e40ffa57.ogg|Pandu-kaka|warm|नापने दे। देख, आ गई बारिश... और देख, पूरा रोड भाग के आ रहा है, एक ही सूखे छप्पर के नीचे। अपने।
+440aa8f0b9f1.ogg|Pandu-kaka|firm|आदी! हाथ धो ले। मैं डालता हूँ, तू बना। चालीस गीले लोग, दो हाथ, एक रूल। किसी को रुकाने का नहीं।
+7de8a9bd6234.ogg|Pandu-kaka|warm|देखा तूने? आखिरी कप नापने वाले को गया। पी के बोला, बॉस, मस्त है। और टेप लपेट ली उसने।
+d6e223560f14.ogg|Pandu-kaka|thoughtful|सोमवार तक सॉल्व होता है। सोमवार को फिर आएगा। बैठ। तेरा बन मस्का ठंडा हो रहा है।
+d21d2c39e7e2.ogg|Pandu-kaka|thoughtful|बेटा, जो पैसा फटाफट आता है ना, वो उससे भी फटाफट जाता है। और जाते जाते कुछ साथ ले जाता है।
+210f8187cb35.ogg|Pinto|proud|आदित्य! मेरा स्टार! सुन। सिंपल सेटिंग। इतनी सिंपल कि बोर हो जाएगा तू।
+59bf6293e1d3.ogg|Pinto|sly|मेरी क्लाइंट, बहुत इज़्ज़तदार आंटी, इस दुकान में हार पॉलिश करने को दिया। दुकान ने नकली वापस किया।
+ca42312cf6bb.ogg|Pinto|sly|वो शर्मीली है, झगड़ा नहीं करेगी। तो अपन बदली करेंगे। नकली दे के असली ले आओ। कूरियर के माफ़िक।
+a8fab169366a.ogg|Pinto|sly|चोरी तब होती है जब माल अपना ना हो। ये उसका है। रसीद की ज़ेरॉक्स है मेरे पास। देख। धुंधली है, पर रसीद है।
+9a7c9292813e.ogg|Pinto|sly|बारह हज़ार, आदित्य। बारह! पंद्रह मिनट के काम का। राजू का तीस परसेंट, खल्लास।
+41ae65f15e26.ogg|Pinto|sly|अंदर जा, सोने की चेन दिखाने को बोल। तेरी शादी है, तू नर्वस है, क्यूट है। सेठ को बातों में लगा।
+dae52c7a8a0f.ogg|Pinto|hushed|वो पीछे अलमारी की तरफ घूमा, कि तू ये डिब्बा उधर रख, वो इधर। सेम मखमल, सेम साइज़। बदली।
+36c080099be3.ogg|Pinto|deadpan|तो तू भाग, और मेरे को तू जानता नहीं। मैं कोने पे केले खरीदने की एक्टिंग करेगा।
+93bf3efd1f92.ogg|Pinto|joyful|आदित्य! हीरो! केले वाले के पास से सब देखा। क्या भागा! क्या कूदा! मेहता सर को तेरे को लेना चाहिए।
+e03a68460dbe.ogg|Pinto|sly|है ना! मालकिन का ही है। बस मालकिन... वो नहीं है जो सेठ समझता है। मालिकी एक सफ़र है।
+a126884ccf95.ogg|Pinto|sly|ये ले। बारह हज़ार। गिन। इधर मत गिन, खंबे पे सी सी टी वी है। दिल में गिन।
+82ef56c94d93.ogg|Pinto|sly|अगले महीने, कोलाबा। एक बड़ी सेटिंग। डॉक, कार्गो, एकदम प्रोफेशनल। कॉलर वाली शर्ट पहनेगा तू।
+78ca93e4f08f.ogg|Aai|surprised|दस हज़ार? आदी। कुठून आले हे?
+c1812f08d860.ogg|Aai|deadpan|हम्म। ठीक है। तन्वी की फाइल में रखती हूँ। कुछ खा ले। किसी से भाग के आया लगता है।
+6c1ecb62f690.ogg|Tanvi|firm|दादा, मैं तेरे पैसे वापस करूँगी। एक एक रुपया। उसपे रील भी बना रही हूँ। तेरे पे नहीं। उधारी पे।
+a1feb061dfe5.ogg|Aai|warm|बाळा, डब्बे में जेवण रखा है। तन्वी आज भी रोते रोते सोई। संभाल के घर आ।
+9fda796ae718.ogg|Tanvi|angry|तो अरेस्ट करो ना उसको, शिंदे काका!
+8c55d4d219f4.ogg|Pandu-kaka|thoughtful|बेटा, ज़िंदगी भर तूने सबको हाँ बोला। अभी एक बार सोच समझ के बोल।
+d317ef2fc0c0.ogg|Tanvi|firm|शर्ट की जेब। फोन रिकॉर्डिंग पे। छूना मत, देखना मत, और वो झूठ वाला मुँह मत बनाना।
+75ffe3851a3c.ogg|Tanvi|teasing|वो। वही वाला।
+1f47c271a5bb.ogg|Pinto|proud|पार्टनर! मेरा ऑफिस ऊपर है। इक्कीसवाँ माला! जिस जिस ने मेरा पैसा लिया है, सब दिखते हैं उधर से। उसको पैनोरमा बोलते हैं। पर लिफ्ट बंद है, तो आज ऑफिस ये जूस की दुकान।
+08e4ea90cc2e.ogg|Pinto|sly|बैठ। जूस? बैठ। दिल खोलने से पहले, छोटे छोटे सवाल। बस फॉर्मैलिटी है। सबको पूछता है मैं। दो लोग फेल हो गए।
+4e76d30bb8c2.ogg|Pinto|menacing|अगस्त में फाउंटेन पे तूने गाली दी मेरे को। सितंबर में हँस के आ रहा है। तेरे उसूल किधर गए?
+10cb2a2b226e.ogg|Pinto|joyful|हा! उसूल पॉज़ पे। इससे अच्छी बात तूने आज तक नहीं बोली।
+0f0cccbd439f.ogg|Pinto|deadpan|ये ज़्यादा हो गया, पार्टनर। मेरी मम्मी भी नहीं बोलती ऐसा।
+c18326c59ec1.ogg|Pinto|deadpan|हम्म। वही जो मेरे पे चिल्लाया था। कबूतरों के सामने।
+00daabd787db.ogg|Pinto|menacing|तेरा दोस्त वो हवलदार। शिंदे। रोज़ सुबह तेरी टपरी पे चाय पीता है। क्या बातें करते हो तुम दोनों?
+5ec551f3c476.ogg|Pinto|menacing|तेरी बिल्डिंग में रहता है, पार्टनर। दूसरे माले पे। तोते के साथ।
+ccd70edeb1bd.ogg|Pinto|afraid|वो तोता! मेरी रिंगटोन आती है उसको! ओके। ओके, गुड।
+9b00a36e0666.ogg|Pinto|joyful|मेरे? हा! मेरे! बहुत फनी। फिर मत करना ऐसा, बी पी है मेरे को।
+7cd437b83ee6.ogg|Pinto|menacing|और वो लाइट, तेरी जेब में। छोटी सी लाल। वो क्या है?
+375428880b1c.ogg|Pinto|menacing|वो जो हाथ से छुपा रहा है।
+2bdc1c8d84a7.ogg|Pinto|weary|इक्कीस साल का, और दिल में लाल बत्ती। आजकल के बच्चे मैदा बहुत खाते हैं।
+d607be9f4d9a.ogg|Pinto|joyful|नौ मिनट! ब्यूटीफुल! मेरे को क्यों नहीं सूझा ये? मेरे ऐप में डालेगा मैं।
+5d77467e8871.ogg|Pinto|proud|अपना ऐप, पार्टनर। खटाखट! मेरा बच्चा है वो। अभी सुन। हार्बर कप फाइनल। सागर स्टेडियम। अपने लड़के और बाहर वाले। पूरे शहर की साँस रुकेगी।
+38bc8e8b87e6.ogg|Pinto|proud|और पूरे शहर ने लकी स्लिप लिया है उसपे। पचास रुपये, पाँच सौ, पाँच हज़ार। पैसा नहीं है? नो प्रॉब्लम! खटाखट लोन देता है। खट, खट।
+fbe8ca77ae45.ogg|Pinto|sly|अपने जीते, तो कुछ लोग जीते। बाहर वाले जीते, तो कुछ लोग जीते। पर मैच हुआ ही नहीं तो? बाहर वाले आए ही नहीं तो? बारीक अक्षर पढ़।
+caa77b727601.ogg|Pinto|menacing|और हाउस मैं है! शहर की हर स्लिप। और हर लोन फिर भी लोन। एक शाम में, मैच कोई नहीं हारेगा, और दरवाज़ा सब हारेंगे।
+ad480298b30f.ogg|Pinto|hushed|दो छोटी सेटिंग। एक, उनके कपड़े कपड़ा घाट पे धुल रहे हैं। वो गुम होने चाहिए। दो, उनकी बस को ड्राइवर चाहिए। तू चलाता है ना?
+11d82314cd34.ogg|Pinto|sly|और तू मेरा पार्टनर है, तो ये ले। एक स्लिप। इसपे लिखा है फोरफिट। पूरे शहर में एक ही है। दो लाख मिलेंगे।
+9158803df07e.ogg|Tanvi|annoyed|नौ बार सुना मैंने। सुन। खटाखट मेरा घर्रर्रर्र। और मैं इच घर्रर्रर्र।
+605ddf366fbf.ogg|Pandu-kaka|neutral|और तब तक?
+9d02e54468fb.ogg|Pinto|urgent|पार्टनर! गुम हुआ क्या? बोल गुम हुआ। मैंने मेरे लड़के भेजे हैं तेरे से लेने, मतलब डबल गुम।
+98918311ee97.ogg|Pinto|annoyed|मेरे लड़के क्यों बोल रहे हैं कि तू उनसे दूर भाग रहा है?
+7a4527efa136.ogg|Aai|annoyed|आदित्य। मेरी रस्सी पे ग्यारह अनजान आदमियों की पैंट क्यों टँगी है?
+9caefd3eed9d.ogg|Aai|firm|मैंने पूछा क्या? कॉलर काली है। किसने धोया, म्हैस ने? दे इधर। कल तक इतना सफेद करूँगी कि बॉल उसमें खो जाएगी।
+15c5eae8d047.ogg|Tanvi|surprised|दादा, तो फिर वो लोग पहनेंगे क्या?
+5efd8f2ceea3.ogg|Aai|deadpan|चलो, कोई तो अच्छा दिखेगा।
+94884ef619f1.ogg|Pinto|proud|पार्टनर! बड़ा दिन! हवा सूँघ। पैसे की खुशबू है, और थोड़ी मच्छी की।
+fc24d3a43dac.ogg|Pinto|sly|उनके असली ड्राइवर को लोनावला की फ्री ट्रिप लगी। मेरी तरफ से। तो ड्राइवर तू। ये ले टोपी। गुमाना मत, भाड़े की है।
+a8324bbd4f1a.ogg|Pinto|sly|टॉस छह बजे। साढ़े छह तक ग्राउंड पे नहीं पहुँचे, तो फोरफिट। तो घुमा उनको। अपना सुंदर शहर दिखा। पूरा। बस स्टेडियम छोड़ के।
+5a6f01e18990.ogg|Pinto|sly|बोल, ट्रैफिक। इस शहर में उस शब्द पे आज तक किसी ने सवाल नहीं पूछा।
+3a28c30b4d8c.ogg|Pandu-kaka|sad|पूरी गली ने ली रे। पाँच पाँच सौ की, लोन ले के। बिल्डिंग के लिए। सोचा, एक बार तो नसीब खुले।
+d61898f6d1ca.ogg|Pinto|afraid|पार्टनर, मेरे लोग बोल रहे हैं बस स्टेडियम की तरफ जा रही है। बोल कि तू रास्ता भूल गया।
+6f58b5df4788.ogg|Pinto|furious|रोको इसको! बस रोको! स्क्रैच मारो! इंश्योरेंस है! रोको!
+9074d49b2a2d.ogg|Aai|firm|सरको, सरको। बाजूला व्हा। ग्यारह शर्ट, ग्यारह पैंट, एक लकी मोज़ा। इस्त्री किया हुआ। इतना पतला कौन है तुम में? तू, बाद में कुछ खा।
+9fc1c664a63c.ogg|Pinto|furious|रुको! सब रुको! ये लड़का चोर है! कपड़े चुराए इसने, बस चुराई! छह उनतीस मतलब साढ़े छह ही हुआ ना!
+56eece57ea4d.ogg|Pinto|afraid|मैं तो बस एक फिकरमंद नागरिक है! क्रिकेट लवर! स्लिप विप से मेरा कोई लेना देना नहीं!
+89836b577ef9.ogg|Pinto|sly|मतलब, कोई नहीं, थोड़ा भारी शब्द है। जीनियस? जीनियस किसने बोला?
+6ecf592824b5.ogg|Pinto|sly|देखा? इमोशनल। लड़के को नींद चाहिए। नेक्स्ट क्वेश्चन।
+720a1a0b08f8.ogg|Pinto|sly|क्या कबूल करूँ, बेटा? कि मेरे को क्रिकेट पसंद है?
+5de5077086b5.ogg|Pinto|proud|जो भी मालिक होगा, पक्का कोई... बहुत हैंडसम बिज़नेसमैन होगा।
+28c4ac774c83.ogg|Pinto|furious|पुणे? वो ऐप बॉम्बे में बना है! एक आदमी ने बनाया! उधार के लैपटॉप पे!
+5a6888c804d8.ogg|Pinto|deadpan|हा हा हा। नहीं।
+94a7c008030d.ogg|Pinto|sly|फ्रॉड वो होता है जो पकड़ा जाए, बेटा। मैंने सुना ये वाला बहुत संभाल के चलता है।
+6a9855458556.ogg|Pinto|angry|हर स्लिप, हर लोन, उस बिल्डिंग का हर दरवाज़ा, एक दिमाग! तेरे को लगता है पुणे वाला कर सकता है ये?
+9ac841d3e71f.ogg|Pinto|afraid|कौन सी बिल्डिंग? मैंने बिल्डिंग नहीं बोला।
+6e932990a235.ogg|Pinto|furious|बिल्डर? बिल्डर को पी डी एफ खोलना नहीं आता! मैंने किया! मैं हूँ खटाखट! मैं हूँ हाउस! मैं! पिंटो!
+2749e3fffa25.ogg|Pinto|surprised|धीरे क्यों?
+53c0e87b2784.ogg|Raju|furious|बॉस? तू है बॉस? मैं तेरे लिए काम कर रहा था? टॉयलेट गया तो फाइन मारा था तूने मेरे को!
+84d2ec6807d4.ogg|Pinto|pleading|पार्टनर! आदित्य! अपनी सेटिंग थी!
+37a861602264.ogg|Tanvi|joyful|दादा! दादा! स्लिप! टाय का तो खाना ही नहीं है! रूल है, कोई नहीं जीता तो हर स्लिप का पैसा वापस!
+37f2d0aa61a1.ogg|Pandu-kaka|surprised|सबका? पूरी गली का?
+670a90b9428f.ogg|Tanvi|joyful|पूरे शहर का, काका!
+b84e53751e62.ogg|Juhi|pleading|गुस्सा मत होना। बोला था ना छोटी सी चीज़ है। वो... बड़ी हो गई।
+fb41c2aadd91.ogg|Juhi|warm|शहर को दोनों टीम का जुलूस निकालना था। एक बस, दोनों टीम, क्योंकि टाय था। ऊपर से खुली। और उनका कैप्टन बोला, अपने ड्राइवर के बिना नहीं चढ़ेगा।
+c4d35bf272f2.ogg|Juhi|teasing|नहीं, गधे। कोई और चला रहा है।
+c95acac3a835.ogg|Aai|firm|तेरी वो शर्ट इस्त्री की है मैंने। वाद नको घालू। ऊपर जा। रेलिंग पकड़। इंसान जैसा हँस।
+de124c00899e.ogg|Tanvi|joyful|दादा, तू है वो! तेरे लिए चिल्ला रहे हैं!
+56d6ff8ff85d.ogg|Juhi|warm|अभी देख रहे हैं।
+5aa8dfa8fdd1.ogg|Aai|warm|आज चालीस हज़ार लोगों ने मेरे बेटे का नाम पुकारा। मैंने उन सबसे ज़्यादा पुकारा है, रोज़ सुबह, इक्कीस साल। मेरे को किसी ने बस नहीं दी।
+184c85d8c1e6.ogg|Aai|deadpan|रेलिंग साफ है क्या?
+4790ad374356.ogg|Tanvi|joyful|रो रही है! आई रो रही है! कोई वीडियो निकालो!
+6de334ecb6e6.ogg|Aai|deadpan|डीज़ल का धुआँ है। और आदी? जुलूस एक दिन का। विसर्जन भी एक दिन का। तेरा जवाब अभी बाकी है।
+8500b058b18e.ogg|Pinto|hushed|आदी बॉस। आ। मेरे साथ चल। नहीं, धीरे। ऐसे चल जैसे मौसम की बात कर रहे हैं।
+17d70b479ceb.ogg|Pinto|sly|वो कार्ट्रिज। फिश डॉक वाला शेट्टी बोलता है बारह का पैसा दिया, ग्यारह मिले। शेट्टी का हिसाब बहुत पक्का है।
+517771c6bb27.ogg|Pinto|hushed|मेरे को भरोसा है तेरे पे। शेट्टी को नहीं। तो आज तू उसके गोडाउन से मेरा पैसा लाएगा, और साथ में ले जाएगा... सेफ्टी।
+8773d3c9002a.ogg|Pinto|thoughtful|ये देख।
+022d3f92b35e.ogg|Pinto|sly|इंश्योरेंस है ये। इंश्योरेंस कोई यूज़ नहीं करता। बस दिखाता है, और लोग समझदार हो जाते हैं।
+b46849fa6856.ogg|Pinto|sly|बिरयानी के लिए कोई गोली नहीं मारता। इसके लिए मारता है। तो रख। मेरे लिए। मेरे सुकून के लिए।
+89061ba811e3.ogg|Pinto|sly|लोबो फिश डॉक के पीछे ड्रम पे बोतलें रखता है। जा, बोतलों को हैलो बोल। एक गोली, रीलोड, साँस ले।
+0ee20423fc9e.ogg|Pinto|sly|निशाना देख, दबा, दूसरी डाल। और फिर अंदर रख दे, वो मेरा फेवरेट पार्ट है।
+3a3073106e75.ogg|Pinto|joyful|आदी बॉस! सुना मैंने! सबने सुना! मच्छी ने भी सुना! ज़िंदा है ना? दोनों टाँग हैं?
+4c7a7585cc65.ogg|Pinto|sly|नहीं करता! क्लेम आने तक। ये क्लेम था। छह हज़ार, तेरा हिस्सा। और रिवॉल्वर रख ले, जँचती है तेरे पे।
+2b0421b75334.ogg|Pinto|proud|बड़ी सेटिंग। सबसे बड़ी। वो बिल्डर जिसको पांडू काका की टपरी चाहिए? उसके लोग पुराने मिल कंपाउंड में बैठ गए हैं।
+235365f7046b.ogg|Pinto|sly|भाऊ के मंडल के ढोल अंदर बंद कर दिए। भाड़ा, बोलते हैं। विसर्जन को दस दिन, और ढोल किडनैप।
+03fb2ce83efb.ogg|Pinto|hushed|बिल्डर के लिए शिंदे काका को नहीं बुला सकते, आदी। शिंदे काका की फैमिली है। लोबो, दिखा इसको।
+5bc572fbb638.ogg|Pinto|joyful|बिल्डर का फोन आया मेरे को। खुद का! रो रहा था! बोलता है मिल अभी सूटेबल नहीं है। सूटेबल। क्या शब्द है यार।
+9618505a4106.ogg|Pinto|proud|नौ हज़ार, पार्टनर। देखा? तू और मैं, अपन ऐसी सेटिंग बनाते हैं कि शहर हिलता है।
+121345093fab.ogg|Pinto|joyful|शायरी! दो नाली रख ले। विसर्जन आ रहा है। हर किसी का कोई शौक होना चाहिए।
+c77c2533178e.ogg|Tanvi|angry|दादा! तू मेरी फीड पे बांद्रा वाली लड़की के साथ क्या कर रहा है? रॉ लोकल किंग? मर गई मैं!
+a581c46d1978.ogg|Juhi|deadpan|फ्रेमिंग अच्छी है। लाइन क्रिमिनल है। फोन कर मेरे को।
+e61270ccaa8c.ogg|Pinto|sly|आदी बॉस! फेमस! बहुत अच्छी सेटिंग। और बहुत खराब सेटिंग भी। अभी सबको तेरा चेहरा मालूम है, हाँ? आके मिल।
+74bea8f2d37c.ogg|Pinto|proud|आदी बॉस! मेरा फेमस क्लाइंट! बैठ, बैठ। ये एकदम साफ, शुद्ध, शाकाहारी सेटिंग है।
+632c126ad8a9.ogg|Pinto|sly|बारह बक्से प्रिंटर कार्ट्रिज। एकदम मासूम। तेरा ज़िपज़ैप टेम्पो गिरगाँव हब पे है, मेरे कज़न ने लोड किया।
+654e7862c8e8.ogg|Pinto|sly|क्योंकि प्रिंटर, आदी, बहुत... इंटरनेशनल चीज़ है। बक्से खोलना मत। स्याही लग जाएगी।
+803b4b226eff.ogg|Pinto|sly|और कर्ज़ा कम हुआ ना? सेटिंग मतलब सेटिंग। टेम्पो, डॉक, खल्लास। चार सौ, कैश, नो जी एस टी।
+ffaee0067a7e.ogg|Pinto|afraid|आदी बॉस! नॉर्मल चला! ये कैसा नॉर्मल मुँह बनाया है, मेरे को इधर तक दिख रहा है!
+908854567b7b.ogg|Pinto|joyful|बारह बक्से! बारह! आदी बॉस, तू तो नैचुरल है। नैचुरल सेटिंग वाला।
+4b97a0050e4d.ogg|Pinto|sly|हा! शिंदे नरम दिल का है, दिवाली तक भूल जाएगा। ये ले, चार सौ। और अगले महीने, बड़ा वाला।
+fbe5d2a628be.ogg|Pinto|teasing|क्योंकि लाइफ, आदी, बड़ी है। घर जा। कुछ खा। तू ऐसा दिख रहा है जैसे प्रिंटर की स्याही खतम।
+9a13ced3552d.ogg|Pinto|furious|तूने उसको बता दिया? हवलदार को? मेरा नाम? पूरा नाम?
+b870f690b621.ogg|Pinto|furious|तेरी आई को सब जानते हैं! वो कोई लीगल डिफेंस है क्या! मालूम है मेरी सेटिंग का क्या होगा अभी?
+bcc191fd9849.ogg|Pinto|sly|ओके। ओके। साँस ले, पिंटो। एक सेटिंग है। तेरे पे मेरा एक उधार। बड़ा वाला। अगले महीने।
+ae87214af8e6.ogg|Pinto|annoyed|चार सौ समुंदर में गया, मेरी इज़्ज़त के साथ।
+a11832e20044.ogg|Juhi|joyful|आदी। आज रात। मेहता सर का नाइट शूट, स्टेशन पे। मेरे को सेकंड ए डी बनाया! सेकंड! ए डी!
+bfb89d66852b.ogg|Juhi|firm|जो कोई नहीं करना चाहता वो सब। मेरे को एक भरोसे वाला रनर चाहिए। दस बजे। लेट मत होना। आदी मत बनना।
+b4554fbc592d.ogg|Juhi|teasing|वो उल्टा नहीं, उल्टा लिखा हुआ है। बस आ जा।
+f8b72d488465.ogg|Tanvi|urgent|दादा, पानी दूसरी सीढ़ी तक आ गया। आई गैस का सिलेंडर ऊपर ले जा रही है और बारिश पे चिल्ला रही है।
+409592f482fd.ogg|Aai|neutral|(in the background) बारिश को भी आज ही आना था!
+2f41945cc013.ogg|Pandu-kaka|afraid|आदी... टपरी तैर रही है रे। मेरा स्टोव, मेरे गिलास। अकेले से नहीं उठ रहा, बेटा।
+95a180cc940e.ogg|Pinto|hushed|आदी बॉस। ग्रांट रोड पे बिल्डर का ऑफिस आज खाली है। पानी देख के सब भाग गए।
+dcbcbbff94d5.ogg|Pinto|sly|उसका बही खाता, लाल वाला। हर रिश्वत, हर टपरी जो उसको हटानी है। मेरे को ला के दे, पूरा कर्ज़ा माफ। पूरा।
+cb7a6a4ab49d.ogg|Juhi|annoyed|नौ इकतालीस। कॉल टाइम दस। किधर है तू?
+86fe5fdcb94c.ogg|Aai|firm|आलास! बरं झालं। जोशी आजी को तीसरे माले पे ले जा। उनका वज़न उनके भाषण से कम है।
+f860ec735703.ogg|Tanvi|urgent|दादा, शिंदे लोगों का फ्रिज सीढ़ी के नीचे अटका है, पूरा रस्ता बंद! मैंने रस्सी बाँध दी है!
+53baaa0febcc.ogg|Tanvi|urgent|निकल गया! सब नीचे जाओ, नहीं, सब ऊपर जाओ, अरे मालूम नहीं, बस चलो सब!
+b76491875ab4.ogg|Aai|firm|पांडू काका के पास जा। हम ठीक हैं। जा!
+1ed36094c173.ogg|Pandu-kaka|urgent|आदी! स्टोव! मेरे को नहीं, स्टोव को! मेरे को तैरना आता है, स्टोव को नहीं!
+58c69a23a5d4.ogg|Pandu-kaka|sad|चालीस साल की टपरी। बिल्डर को चाहिए। बारिश को चाहिए। सबको मेरी टपरी चाहिए।
+033a6af87397.ogg|Juhi|sad|बिना रनर के पैकअप हो गया। मेहता सर ने पूछा भरोसा किस पे किया। मैंने तेरा नाम लिया।
+79be8047a5cc.ogg|Pinto|sly|ओहो, देख इसको। लाल। मोटी। पाप से भरी हुई। ब्यूटीफुल।
+4903fd4bb8a8.ogg|Pinto|sly|आदी बॉस। बही खाता कार्ट्रिज जैसा है। जिधर स्याही चाहिए, उधर जाता है।
+c217e8342811.ogg|Pinto|sly|ये सेटिंग हुई। कर्ज़ा खतम। घर जा, मेरे जूतों पे पानी टपका रहा है।
+366905b62cc1.ogg|Juhi|sad|गुस्सा नहीं हूँ मैं। बस... थक गई हूँ बोल बोल के, कि आ जाएगा वो। गुडनाइट, आदी।
+22e86126a45c.ogg|Pandu-kaka|sad|चालीस साल। चालीस साल, और एक लाल फीता।
+dd3cd8d5b858.ogg|Pandu-kaka|sad|पिंटो ने किताब बिल्डर को ही वापस बेच दी, आदी। उसमें के सब नाम बच गए। मेरा छोड़ के।
+4d4c2f6ec088.ogg|Pandu-kaka|angry|तेरे को मालूम था बिल्डर की किताब है, और तूने दलाल को दे दी। क्या लगा, चाय बनाएगी वो?
+d02db2255c96.ogg|Pandu-kaka|weary|बैठ। स्टोव अभी चालू है। टपरी सील की है, मेरे हाथ नहीं।
+704e6c463911.ogg|Pandu-kaka|thoughtful|सेटिंग यही होती है, बेटा। कोई ना कोई भरता है। जा। पिंटो से मिल। इस बार ठीक से देख उसको।
+baba47fe0438.ogg|Pinto|sly|किताब बेची मैंने, आदी बॉस। किताब बिकती है। इसीलिए तो पीछे दाम लिखा होता है।
+95310ce76fe7.ogg|Pinto|sly|और तू? बहन का कर्ज़ा गया। हँस! सितंबर आ रहा है। गणपती आ रहे हैं। बड़े बड़े काम।
+7dad4035465a.ogg|Pinto|sly|ओके, पार्टनर।
+cb369d6cddd1.ogg|Pandu-kaka|joyful|हीरो! बारिश का हीरो! कटिंग फ्री। एक महीना। ठीक है, एक हफ्ता। ठीक है, आज।
+3adc1f3330b0.ogg|Pandu-kaka|proud|इस स्टोव ने पचासी देखा है, दो हज़ार पाँच देखा है। बारिश पे हँसता है ये।
+225736cd4cb1.ogg|Pandu-kaka|thoughtful|पर बेटा... आज सुबह जुही आई थी। चाय नहीं ली उसने। जुही चाय छोड़ती नहीं कभी।
+e4ca897a164a.ogg|Pandu-kaka|thoughtful|समुंदर पे जा। बचपन में जिधर तुम दोनों बैठते थे, उधर बैठी है। बात से ठीक कर, मज़ाक से नहीं।
+964e0c6e1c85.ogg|Juhi|weary|मेहता सर ने निकाल दिया मेरे को। रनर नहीं, केबल नहीं, जनरेटर भीग गया, और सेकंड ए डी अनरिलायबल।
+5dad7c5582fd.ogg|Juhi|sad|मालूम है। तन्वी ने वीडियो भेजे। कमाल किया तूने। गर्व है तेरे पे, आदी, बहुत गर्व है। और बहुत गुस्सा है।
+e8097af858eb.ogg|Juhi|sad|दोनों। एक साथ। क्योंकि तूने मेरे को हाँ बोला, फिर पूरे शहर को तेरी ज़रूरत पड़ी, तूने उसको भी हाँ बोल दिया।
+e12e76f5db47.ogg|Juhi|firm|सबको हाँ नहीं बोल सकता तू। फिर तेरी किसी बात का मतलब नहीं रहता।
+f3a4ce6e5f03.ogg|Juhi|thoughtful|प्रॉमिस मत कर। बस आ जा। एक बार। विसर्जन से पहले।
+87f71a5bf715.ogg|Tanvi|hushed|दादा, मैंने बिल्डिंग में पूछा। चुपचाप। उन्नीस के उन्नीस ने खटाखट से लोन लिया है। और हर एक को लगता था, बस मैंने ही लिया है।
+7171fcc146af.ogg|Tanvi|annoyed|लोन था ही नहीं वो। अच्छे लोगो वाला जाल था। तो मैंने देखा ऐप का मालिक कौन है। चार घंटे लगे, और बहुत सारे बिस्किट।
+138ec7c60e81.ogg|Tanvi|hushed|खटाखट फिनसर्व। एक ही डायरेक्टर। नाम देख, दादा।
+cfda5a2b6dfd.ogg|Aai|firm|आदी। दो हफ्ते में गणपती। बाप्पा येणार, तू तैयार असो की नसो।
+e209b083ca06.ogg|Aai|firm|भाऊ का फोन आया था। मिल वाले मंडल को अपना पथक चाहिए। तन्वी की फीस भरनी है। और तेरा जवाब अभी बाकी है।
+e4046ef6719e.ogg|Aai|deadpan|सितंबर ही चालू है, बाळा। कैलेंडर बघ। आज सुबह से सितंबर है।
+d378617a7d1c.ogg|Bhau|deadpan|आदी। आलास तू। तेरा ढोल मैं लालबाग के एक पोरगा को देने वाला था, जो उल्टे ठेके पे ताली मारता है।
+aed2d882a665.ogg|Bhau|firm|सगळे बिज़ी आहेत। मंडल को फरक नहीं पड़ता। विसर्जन को दस दिन, और आज रात मिल कंपाउंड में प्रैक्टिस।
+d6ccd551cd0b.ogg|Juhi|proud|अभी तेज़ हो गया है ये, भाऊ। एक सौ सोलह। मेरे फोन का मेट्रोनोम डर गया है।
+8619b440c841.ogg|Bhau|firm|बारह बार तक एक सौ सोलह, रुकने का नहीं। ढीला पड़ा तो ताशा वाले कच्चा खा जाएँगे।
+12a25ccf9106.ogg|Bhau|firm|ढोल को सिर्फ़ प्रेशर समझता है। चल, बाँध।
+b967e3067c31.ogg|Bhau|deadpan|हम्म।
+81c1e31f89bf.ogg|Bhau|warm|हम्म मतलब तीसरे माले का काका शिकायत छोड़ के नाचने लगा। उसके आगे कोई रिव्यू नहीं।
+403da0c72247.ogg|Bhau|firm|विसर्जन को तू पहली लाइन में चलेगा। मेरे बाजू में। पछताने मत लगा मेरे को।
+a2e5e4137dd4.ogg|Juhi|teasing|पहली लाइन। तेरी आई पूरा वीडियो खड़ा निकालेगी।
+19e5565cb3be.ogg|Aai|warm|कुकर बंद आहे। बिल्डिंग आज पहली बार शांत है। बसा, दोघं। गैलरी में।
+7812e6afdc7f.ogg|Aai|teasing|तो आड़ा बैठ। रस्सी के कपड़ों जैसा।
+5d4befe0ff48.ogg|Tanvi|pleading|आई... सॉरी। मैंने लोन इसलिए लिया क्योंकि मैं इस टेबल पे एक और बिल नहीं बनना चाहती थी।
+5ff480e0f880.ogg|Tanvi|sad|फिर ऐप ने तेरे को फोन किया। और दादा मरीन ड्राइव पे लड़ा। मेरे फोन के लिए।
+afec11f6c484.ogg|Aai|sad|तेरे को लगा मैं गुस्सा थी? अगं, पगली। डर गई थी मैं।
+14c7e7d0495f.ogg|Aai|sad|दरवाज़े पे अनजान आदमी, मेरी बेटी का नाम ऐसे ले रहा, जैसे लिस्ट का नंबर हो। उस रात मैं सोई नहीं।
+8b01e29d10c5.ogg|Aai|thoughtful|गुस्सा आसान है। गुस्सा तो मैं चपाती बनाते बनाते कर लूँ। डर पेट में बैठ जाता है।
+26f1fd2106a5.ogg|Tanvi|pleading|मैं चुका दूँगी। रील्स, ट्यूशन, जो भी।
+ac2d58775184.ogg|Aai|firm|हम चुकाएँगे। इस घर में कोई काम अकेले नहीं होता। झगड़ा भी नहीं।
+5cc924e4a8fe.ogg|Aai|firm|और तू, मिस्टर सबको हाँ। अगले हफ्ते विसर्जन है। तेरे जवाब की राह देख रही हूँ अभी।
+0769fb5bbcb2.ogg|Aai|deadpan|वा। जल्दी सोच।
+c120a03a8e61.ogg|Tanvi|warm|इतना गधा है ना तू। थैंक यू।
+ef2fedc46bd3.ogg|Tanvi|teasing|दादा, और ज़ोर से दबाया तो मेरे फोन को भी लोन लेना पड़ेगा।
+06edcd9e89ec.ogg|Aai|teasing|करू दे त्याला। साल में एक बार गले लगता है। मेरे बर्थडे पे। वो भी ज़बरदस्ती।
+0570bb154a15.ogg|Aai|firm|बस हुआ रोना। चालीस मोदक, उन्नीस दरवाज़े। जिसने भी वो कागज़ साइन किया, उसको लगता है वो अकेला है। जाओ, बोलो अकेले नहीं हो।
+63b41bad4692.ogg|Aai|firm|जेवण है ये। एक भी मोदक गिरा ना, तो आंदोलन तेरे पे होगा।
+7537689a7627.ogg|Tanvi|warm|दादा, मैंने ग्रुप बनाया। उन्नीस दरवाज़े। इकतालीस लोग, और एक अंकल जो गुड मॉर्निंग के फूल भेज रहे हैं।
+8b76f46e44b9.ogg|Bhau|thoughtful|जुनी गिरणी का गेट। मेरे बाबा इधर बजाते थे, जब भोंगा बजता था तो पाली बदलती थी।
+e306aa544999.ogg|Bhau|thoughtful|आज चिमनी में धुआँ नहीं है। आज काम रोड करेगा।
+c8863bb941ff.ogg|Bhau|warm|और बैनर देख, पहली लाइन वाले। मंडल ने वोट किया। लिखा है, नेतृत्व, आदी, शांती निवास। मेरे ढोल पे रोने का नहीं।
+e8bc2bb44380.ogg|Juhi|joyful|गुलाल, फूल, हज़ार लोग, और एक बहुत नर्वस डिलीवरी बॉय। मेरे को ये शूट करना चाहिए।
+f6f04061dc20.ogg|Aai|annoyed|मैं कर रही हूँ ना शूट। आदी, हँस। ऐसे नहीं। इंसान जैसा।
+be185ea0e60b.ogg|Tanvi|teasing|आई, फ्रंट कैमरा चालू है। सिर्फ़ तेरा कान दिख रहा है।
+f7cda653d72f.ogg|Bhau|firm|ढोल वर! ताशे तयार! सीधा समुंदर तक, आणि ठेका कोणी सोडायचा नाही!
+aac12aa2dc02.ogg|Bhau|angry|उनको मत देख! ठेका देख! ठीक है। एक बार देख ले।
+6459d7959a62.ogg|Juhi|urgent|आदी। आदी! दान पेटी। खटाखट के जैकेट वाला अभी ले के निकला।
+ba95d8ba3e6d.ogg|Bhau|firm|जा। तेरी साइड मैं संभालता हूँ। और आदी, मेरा बी पी मिरवणूक खतम करे उससे पहले वापस ला।
+f8a8f1da2048.ogg|Raju|afraid|ओके ओके ओके! रुक! दमा है मेरे को। इमोशनल दमा।
+968d38758bf3.ogg|Raju|angry|खटाखट खतम, तेरी मेहरबानी से! फिर भी ऐप ने मेरे को निकाल दिया! नोटिफिकेशन भेज के! आपकी सेवाओं की अब ज़रूरत नहीं है। हाथ जोड़ने वाले इमोजी के साथ, भाई!
+3ad49c2dde98.ogg|Raju|sad|पगार नहीं, इन्सेंटिव नहीं, और बाइक की ई एम आई... दूसरे लोन ऐप की है। मैं रिकवरी एजेंट हूँ जिसकी खुद की रिकवरी चाहिए।
+2f47d6a2d730.ogg|Raju|deadpan|अभी सोचता हूँ तो, प्लानिंग थोड़ी कमज़ोर थी।
+d63cab64fa8b.ogg|Raju|surprised|तू... जाने दे रहा है मेरे को? तेरी बहन का फोन लिया था मैंने।
+45ce05aeb328.ogg|Raju|warm|हीरो। सच बोलता हूँ। कभी रिकवरी एजेंट की ज़रूरत पड़े, तो मत लेना। घटिया धंधा है।
+40aba7cdbff9.ogg|Raju|pleading|साहेब, मिरवणूक के साथ चल तो सकता हूँ ना? पानी उठाऊँगा।
+5b09e79456a7.ogg|Bhau|firm|पेटी आली। मस्त। तेरा ढोल उस हाथगाड़ी पे है। इधर से तू आगे, मैं पोरांसोबत ठेका पकड़ता हूँ।
+e43f5a91b8e5.ogg|Juhi|warm|चौपाटी तक लंबा रास्ता है। चल के जा, गाड़ी पे साथ चल, बस मिरवणूक छूटनी नहीं चाहिए।
+9b0e017dce1c.ogg|Bhau|thoughtful|सावकाश। धक्का कोई नहीं देगा। जितने प्यार से लाए थे, उतने प्यार से जाने दो।
+ef0cae820114.ogg|Aai|sad|हर साल इधर रोती हूँ। हर साल बोलती हूँ, इस बार नहीं रोऊँगी।
+7488cef0cdf4.ogg|Juhi|thoughtful|वो सूरज देख। फिल्म में ऐसा शॉट लूँ तो बोलेंगे ज़्यादा हो गया।
+142f86b287d0.ogg|Aai|warm|तो। विसर्जन। समुंदर, सनसेट, तेरी आई, तेरी बहन, तेरी बेस्ट फ्रेंड, और एक पसीने वाला ढोल का आदमी।
+5b170156220f.ogg|Bhau|firm|हजर!
+9225d2fd5828.ogg|Aai|firm|आज तक जवाब देने का प्रॉमिस था। तू करणार काय आहेस, आदी?
+70625d66bd88.ogg|Juhi|warm|और वो फिल्म स्कूल का फॉर्म, जो मैंने भरा और तूने नाटक किया कि देखा नहीं। मेहता सर को ए डी ट्रेनी चाहिए। मेरे साथ।
+54ee85948e90.ogg|Tanvi|pleading|दादा, जो भी करना है कर, बस तीनों को हाँ मत बोल। हाथ जोड़ती हूँ।
+2b9f1cf476e4.ogg|Tanvi|joyful|ऑफिशियल है! कोर्ट ने खटाखट के सब लोन कैंसल किए। उन्नीस के उन्नीस। मेरे में लिखा है, बैलेंस ज़ीरो। स्क्रीनशॉट ले लिया मैंने।
+58a87a804321.ogg|Aai|warm|वो स्क्रीनशॉट फ्रेम कर। तेरे कॉलेज के फोटो के बाजू में। टी वी के ऊपर।
+22cc272df9a3.ogg|Juhi|warm|अच्छा करता है तू ये काम। सबको साथ में रखना।
+47748e700f23.ogg|Aai|warm|तूने हमको चुना। छोटी बात नहीं है वो। पर वो कुर्सी तेरी पूरी ज़िंदगी ना खा जाए, हाँ?
+a7011636b7c3.ogg|Pinto|proud|पार्टनर! सेटिंग की सेटिंग में वापस वेलकम। आदी बिस्किट। आदी हेल्मेट। और ये मेरा फेवरेट, आदी इंस्टेंट लोन।
+57169c57c749.ogg|Pinto|sly|चेहरा तेरा, बारीक अक्षर मेरे। लोग उस चेहरे पे भरोसा करते हैं। वही तो खूबसूरती है।
+7ca7567e0a75.ogg|Tanvi|sad|मेरे कॉलेज में एक नया ऐप चल रहा है। उसपे तेरा फोटो है, दादा। मेरी दो फ्रेंड्स ने लोन ले भी लिया।
+bbdc0ea7a50e.ogg|Aai|sad|नया फ्रिज, नया फोन, नए जूते। और एक बेटा जो रात को दो बजे आता है, और बोलता नहीं किधर से।
+7fe1073d9ad2.ogg|Juhi|thoughtful|अमीर लग रहा है तू, आदी। थका हुआ भी। पहले ये दोनों अलग दिखते थे।
+c0c8698578e9.ogg|Juhi|deadpan|पिंटो बहुत कुछ बोलता है।
+63d937391877.ogg|Aai|sad|मैं चिल्लाऊँगी नहीं। बस तू घर आए तब तक लाइट चालू रखूँगी।
+3fa78d850ffe.ogg|Aai|thoughtful|सेटिंग बदलती है, बाळा। तेरा चेहरा भी बदलता है। दोनों पे नज़र रख।
+f6a5d3479d7a.ogg|Juhi|teasing|रोलिंग! आदी, तूने एक्शन की जगह ऑर्डर पिक्ड अप चिल्लाया अभी।
+4a2b48176a16.ogg|Tanvi|warm|लोन कैंसल, उन्नीस दरवाज़े सेफ, फीस दादा के स्टाइपेंड और मेरी रील्स से भरी। धीरे धीरे, पर अपना है।
+347075a9cb78.ogg|Aai|warm|रात को शूटिंग, दिन में क्लास, पैसा नाही। सबसे मुश्किल वाला चुना, गाढवा। इतना गर्व है कि एक थप्पड़ मारूँ।
+2ba21163d3ab.ogg|Juhi|teasing|पहली पिक्चर मैं डायरेक्ट करूँगी, तू ए डी। दूसरी तू डायरेक्ट कर, मैं शिकायत करूँगी।
+2565fef17910.ogg|Aai|warm|जून में तू बोला था, मैं कर लूँगा कुछ, प्रॉमिस। मेरे को भरोसा नहीं था। अभी बोलती हूँ, सबके सामने। केलंस तू।
+67952be0bfc3.ogg|Pandu-kaka|warm|इतवार की सुबह, मेरे चेले। पहले अदरक, फिर पत्ती, फिर सबर। अभी भी जल्दी उबालता है तू।
+cffeeceb17d7.ogg|Bhau|deadpan|हर गुरुवार, जैसा तू बोला था। अगले साल नए पोरांना तू सिखाएगा। देव वाचवो त्यांना।
+3b9b3ccd58ee.ogg|Tanvi|hushed|जुलाई में तूने आई को जो पहले पैसे दिए थे ना? कर्ज़े में नहीं डाले उसने। मेरी एग्ज़ाम की किताबें लाई। मैंने बताया, ये मत बोलना।
+44d55b513a36.ogg|Juhi|deadpan|जुलाई में पिंटो वाला कट जो तूने रखा था ना? अभी भी कालबादेवी में पीछे मुड़ मुड़ के देखता है तू। बस बोल रही हूँ।
+2cda476731f4.ogg|Juhi|thoughtful|गिल्ट भी आदत है।
+e4a90c122089.ogg|Juhi|thoughtful|अगस्त की बात नहीं करता तू। मिल की भी नहीं। ठीक है। नहीं पूछूँगी।
+854d48a189c9.ogg|Juhi|thoughtful|बस... बाप्पा के साथ उसको पानी में मत ले जा, ओके? आज कुछ तो छोड़ दे।
+a295ec8862cc.ogg|Pandu-kaka|joyful|आज सुबह वॉर्ड ऑफिसर खुद आया, लाल फीता काटा। मेरी पाव वाली छुरी से। सेल्फी और कटिंग माँगी उसने।
+21a136dea39f.ogg|Pandu-kaka|thoughtful|मालूम है, बेटा। पहले से मालूम था। तूने तोड़ा, और फिर पूरे शहर के लिए ठीक किया। पी ले। सॉरी भी चाय के साथ अच्छी लगती है।
+dac1f089ea4e.ogg|Tanvi|teasing|गैलरी वाली रात के बाद, नो सीक्रेट। ओके, छोटे वाले सीक्रेट। रील्स लेवल के।
+7aa210d5ad83.ogg|Raju|joyful|भाई! नई नौकरी! अभी मैं ज़िपज़ैप में डिलीवरी करता हूँ। दस मिनट वाला वादा। रोज़ लेट होता हूँ। कस्टमर लोग बहुत बदतमीज़ हैं।
+8ff164819839.ogg|Juhi|teasing|तो? अभी क्या, हीरो?
+11085ab3dfda.ogg|Adi|deadpan|ठीक है। उधार ले रहा हूँ। चोरी नहीं। वापस करने वाला उधार।
+c0e27a1ba74e.ogg|Adi|deadpan|चोरी का फोन जेब में रख के दो दो भुट्टे कौन खाता है?
+167c76420d9a.ogg|Adi|sly|राजू भाई! मस्त हवा है ना? भुट्टा अच्छा है?
+2b9b84f426dc.ogg|Adi|angry|फोन। अभी।
+7563e15bc452.ogg|Adi|deadpan|तो बिल भेज। असुविधा फीस काट के।
+3c072ad97dc3.ogg|Adi|joyful|मिल गया। मिल गया। तन्वी की पूरी लाइफ। ग्यारह हज़ार फॉलोअर।
+2e58c241d67a.ogg|Adi|deadpan|मैं इच हूँ। तेरा फोन मिल गया। और थोड़ा सा क्रिमिनल रिकॉर्ड भी। ऑफिशियल नहीं है।
+c7a69d10f7e8.ogg|Adi|deadpan|नहीं। एक पढ़ी। तू मेरे को स्कूटर वाला बोलती है फ्रेंड्स के सामने?
+57177d2f595c.ogg|Adi|deadpan|उधार की बाइक, आई।
+2809aebbffe6.ogg|Adi|warm|देखना, एक दिन कट तू ही चिल्लाएगी।
+504f4be2dec2.ogg|Adi|surprised|चालीस हज़ार मतलब कितनी डिलीवरी होती है, मालूम है तेरे को?
+49dde856256e.ogg|Adi|firm|भरेंगे। एक एक रुपया। डबल शिफ्ट मारूँगा मैं।
+8df25dc37487.ogg|Adi|firm|मेरे पे छोड़। कोई फास्ट रास्ता निकालता हूँ।
+3492f9e0a144.ogg|Adi|neutral|तो जाके माँग ले ना।
+7245f92d248c.ogg|Adi|deadpan|चालीस रुपये हैं इसमें, मैडम। चालीस रुपये के लिए भागा मैं।
+07f767d38f89.ogg|Adi|firm|दे इधर। किधर जाना है?
+44c5dcc5c6f6.ogg|Adi|proud|ये मेरी बॉम्बे है, और इसको तुम्हारे...
+cca85497a6ad.ogg|Adi|teasing|मेरी आजी से पुरानी है, मैडम, और उससे अच्छी हालत में।
+411c8b85d863.ogg|Adi|neutral|बैंक है, मैडम।
+347981a032b6.ogg|Adi|proud|चार हज़ार साल।
+5bb1b5ab48d6.ogg|Adi|deadpan|गुस्से में हैं।
+3a9d96019bda.ogg|Adi|teasing|ऐसे बोलते हैं कि मैं इधर हूँ। एक हॉर्न हैलो, दो हॉर्न हट, तीन हॉर्न फैमिली।
+29c50add577a.ogg|Adi|deadpan|कौन सा हॉर्न?
+59a2e52bf09f.ogg|Adi|warm|आंटी, आपकी बेटी बहुत बहादुर है। बीच रोड पे रोका मेरे को।
+76af39ae52b2.ogg|Adi|pleading|आंटी, इसको बोलो पढ़ाई करे।
+0fe4d4c52b3b.ogg|Adi|thoughtful|जुलाई। फोर्ट। बारिश ऐसी, जैसे ऊपर कोई नल खुला छोड़ गया।
+5e609a264896.ogg|Adi|weary|विसर्जन तक चालीस हज़ार। मेरे पास हैं चार सौ बारह। और एक टूटा हुआ फोन।
+c92671c3f833.ogg|Adi|neutral|मैं आपको जानता हूँ क्या?
+af28765b38f0.ogg|Adi|surprised|आपको कैसे पता चला?
+546c37b2a1cd.ogg|Adi|neutral|कैसे काम?
+37cba9c8b9cb.ogg|Adi|thoughtful|कुछ किया नहीं और इतना पैसा। ये... ठीक ही होगा शायद।
+56c0d9056850.ogg|Adi|surprised|बस? चलने के पैसे दे रहा है?
+4bc5acbadc1a.ogg|Adi|thoughtful|बिल्डर का लड़का। लाल गाड़ी वाला। कौन सी बिल्डिंग? सत्रह नाम किसके?
+358fd758558e.ogg|Adi|thoughtful|पिंटो को सिर्फ़ पता चाहिए था। पता दे दूँगा। बाकी मेरे पास रहेगा।
+29cda0c51ba2.ogg|Adi|deadpan|फोर्ट में खड़े रहने के पैसे। आखिर मेरे लायक काम मिला।
+8fecb7325d63.ogg|Adi|deadpan|ऐप ने कस्टमर को बोला है कि मैं पानी से तेज़ भागता हूँ। वाह। क्या कंपनी है।
+0db96cdd64f1.ogg|Adi|surprised|रोड पे मछली है। सच्ची की मछली।
+22577fcd1b6f.ogg|Adi|annoyed|कस्टमर की है ना! मैं कैसे खोलूँ!
+d167a2a87738.ogg|Adi|deadpan|इस बारिश में नरीमन पॉइंट। लॉबी में समुंदर मिलेगा।
+0075f35ae7dc.ogg|Adi|deadpan|हो गया। चार्जर, चाय, दोनों सूखे। पूरे टापू पे बस यही दो चीज़ें सूखी हैं।
+94690ed3bc46.ogg|Adi|surprised|राजू। तू इधर कैसे?
+9866969801fa.ogg|Adi|surprised|दो हज़ार? अभी तो पंद्रह सौ मिले... मतलब, उतने ही हैं मेरे पास, और थोड़ा भुट्टा।
+0a8f4217b465.ogg|Adi|annoyed|अबे, थैंक यू तो बोल।
+8c8bb137a36d.ogg|Adi|weary|अड़तीस हज़ार बाकी। मेरा पाकिट अभी चाय में डूबे बिस्किट जैसा है।
+d5bafa8de7c1.ogg|Adi|thoughtful|फिल्म का सेट। लाइट, तिरपाल, चालीस लोग एक कैमरे पे छत्री पकड़ के खड़े। वी आई पी सिर्फ़ कैमरा है।
+29c6ac74a342.ogg|Adi|deadpan|सर, मेरे पास नौकरी है। डिलीवरी करता हूँ। दुखी दिखने में मेरा पूरा एक्सपीरियंस है।
+b81018c24234.ogg|Adi|pleading|वो... मैं था, सर। नाक में बारिश चली गई।
+aeb88585cae4.ogg|Adi|deadpan|हम्म।
+81b2ea090446.ogg|Adi|deadpan|अभी भी हम्म बोलना है क्या?
+2442b5143e11.ogg|Adi|angry|मैं इक्कीस का हूँ, सर!
+a643f49f5785.ogg|Adi|angry|बारिश है सर ये!
+1a2efb5128da.ogg|Adi|teasing|तो अभी तू असिस्टेंट डायरेक्टर जुही?
+6f196af8cda4.ogg|Adi|neutral|पिंटो? कुछ नहीं। वो... क्लाइंट है। डिलीवरी क्लाइंट।
+5a9ee8e48990.ogg|Adi|pleading|काका, मेरे को टेम्पो चलाना नहीं आता।
+1ff355bc68b1.ogg|Adi|deadpan|तिरपाल भर लिए। और दो पेटी पाव भी, जो किसी ने माँगे नहीं। काका ने बोला था, सब ले आ।
+21266e5d09ee.ogg|Adi|deadpan|वो फोकट का इंटर्न फिर से। नई चमकीली शर्ट में। इंटरेस्टिंग।
+6240529607c2.ogg|Adi|weary|काका, टेम्पो खाया पिया स्कूटर नहीं है। टेम्पो चलती फिरती बिल्डिंग है।
+4de0955e6e26.ogg|Adi|hushed|काका। बत्ती के पास दो लोग। टेप से नाप रहे हैं। बारिश में।
+ee4585540344.ogg|Adi|neutral|मतलब चाय से सब सॉल्व हो जाता है?
+a2a616c47ded.ogg|Adi|thoughtful|काका... कोई आपको पैसे दे, कि बिल्डर का टेंशन खतम, तो लोगे क्या?
+eafa84157d43.ogg|Adi|hushed|कालबादेवी। सोने वाली गली। हर दुकान का नाम श्री कुछ ना कुछ ज्वेलर्स, और हर अंकल दूसरे अंकल पे नज़र रख के बैठा है।
+9ce4028e183c.ogg|Adi|deadpan|पिंटो, ये तो हार चोरी करने जैसा लग रहा है।
+6fc4fb34ed78.ogg|Adi|neutral|और उसको पता चल गया तो?
+1149e41d386f.ogg|Adi|afraid|सोने की चेन, अंकल। मेरी... शादी के लिए। मेरी खुद की शादी। जो हो रही है। एक लड़की से।
+9f6e25cbd2db.ogg|Adi|afraid|घूम गया वो। मखमल का डिब्बा सामने है। हाथ ऐसे पसीना छोड़ रहा है जैसे सर्ज शिफ्ट चालू है।
+3e5d2f7cfce2.ogg|Adi|afraid|बदली। हो गया। बाप रे। हो गया।
+5ca2ab25f2ca.ogg|Adi|afraid|अभी याद आया... उसको एलर्जी है। सोने से। बहुत रेयर बीमारी है। बाय, अंकल!
+ebfa421a6999.ogg|Adi|annoyed|ये शर्ट क्यों पहनी मैंने! हर बार यही शर्ट क्यों पहनता हूँ!
+f3641f673296.ogg|Adi|pleading|सॉरी भाई। सच में। मामला... थोड़ा कॉम्प्लिकेटेड है।
+54dd8c092b90.ogg|Adi|angry|पीछे भागे मेरे, पिंटो। पुलिस थी! तूने बोला था मालकिन का खुद का हार है।
+1009ba26d7e3.ogg|Adi|thoughtful|बारह हज़ार रुपये। मेरे हाथ में। गरम। जैसे किसी गलत जगह से आए हों।
+f6b5c3a60601.ogg|Adi|thoughtful|आई अभी जागी है। तन्वी की फीस की रसीद और कैलकुलेटर ले के बैठी है।
+69f259c214db.ogg|Adi|thoughtful|या फिर... रख लूँ। अच्छी बाइक भाड़े पे। डबल डिलीवरी। बाद में एक साथ सब चुका दूँ।
+afaf05ecebde.ogg|Adi|thoughtful|कहाँ से आया, ये तो वैसे भी किसी को पता नहीं चलेगा।
+b5b0e6602764.ogg|Adi|deadpan|ओवरटाइम, आई। मॉनसून सर्ज। और एक शूटिंग। कैमरे पे हम्म बोला मैंने।
+982a95907854.ogg|Adi|thoughtful|बता दूँगा उसको। बाद में। कोलाबा के बाद। जब पूरा पैसा होगा, अजीब वाला नहीं।
+3d53d4545269.ogg|Adi|sad|पैसा बैग में ऐसे पड़ा है जैसे दूसरी बैग हो, और उससे भी भारी।
+65ebc4c8de9c.ogg|Adi|firm|ठीक है। पर कुछ इल्लीगल नहीं।
+903c696e2ebe.ogg|Adi|neutral|तेरा कट कितना, पिंटो?
+96b2c1a2dd5a.ogg|Adi|deadpan|कैरेक्टर की चॉइस थी, सर। एलर्जी है उसको।
+3cc902d3c9ce.ogg|Adi|pleading|सॉरी सर। मेरी गलती। फिर से?
+81a998bd7da1.ogg|Adi|warm|बताऊँगा तेरे को उसके बारे में। जल्दी। प्रॉमिस।
+642cb07538ce.ogg|Adi|deadpan|टेंशन मत ले, छोटे मोटे काम हैं।
+01a9ce29e535.ogg|Adi|thoughtful|याद रखूँगा, काका।
+bd2642ef830f.ogg|Adi|deadpan|ऐसे ही पूछा। बस ऐसे ही।
+d9e6697b9f00.ogg|Adi|firm|ठीक है। पंद्रह मिनट। फिर मैं निकला।
+fcde6e7cb4af.ogg|Adi|firm|कुछ गड़बड़ हुई ना, तो मैं सब बता दूँगा।
+11546c4ac5ce.ogg|Adi|deadpan|शुभ वाली, अंकल। पंडित और मेरी आई का अभी झगड़ा चालू है उसपे।
+6a7fecda0453.ogg|Adi|afraid|कल।
+3e27bd323e0d.ogg|Adi|afraid|अं... कौन सी तारीख खाली है?
+e40e043d3555.ogg|Adi|afraid|मॉडर्न। नहीं, सिंपल। नहीं... सब?
+669ff71ec6b4.ogg|Adi|deadpan|भारी। उसकी मम्मी बहुत... हेवी ड्यूटी है।
+24859d74b471.ogg|Adi|neutral|अंकल, मैच चालू है क्या? बैटिंग किसकी?
+8d5382cc6223.ogg|Adi|afraid|श्री... ज्वेलर्स। श्रीजा! श्रीजा।
+4de2a7e44b7d.ogg|Adi|pleading|सोने के सामने नाम लेने में शरम आती है, अंकल।
+cba47774ac89.ogg|Adi|surprised|क्यों, आप उसके पापा को जानते हो?
+3badbecc4c26.ogg|Adi|thoughtful|उसने बोला था कुछ बड़ा है। सितंबर। बड़ा वाला। उसको लगता है मैं उसका पार्टनर हूँ।
+ddf84e129cf4.ogg|Adi|annoyed|मेरा कोई झूठ वाला मुँह नहीं है।
+2be47fab0ade.ogg|Adi|thoughtful|हाँ, पिंटो। बिल्कुल, पिंटो। पार्टनर। बाप रे, कितना अच्छा करता हूँ मैं ये। यही सबसे खराब बात है।
+2e6af1fd1b95.ogg|Adi|surprised|तेरा ऐप?
+a05ec6c37127.ogg|Adi|thoughtful|फोरफिट होने पर, सारा पैसा हाउस के पास रहेगा।
+d92299b6b66c.ogg|Adi|thoughtful|उन्नीस दरवाज़े तो बस प्रैक्टिस थी।
+de6ad0d27c2a.ogg|Adi|weary|जूसर। पूरे टाइम जूस बना रहा था वो।
+fba00f21ac82.ogg|Adi|thoughtful|तो उसको बिना जूसर वाली जगह पे बोलना पड़ेगा। भीड़ वाली जगह, जिधर सब सुन रहे हों।
+3f82a7e19f4f.ogg|Adi|firm|तब तक मैं उसका पार्टनर। कपड़े मैं चुराऊँगा। बस मैं चलाऊँगा। और दोनों में से कुछ भी गुम नहीं होने दूँगा।
+f9f121517fb6.ogg|Adi|deadpan|मैं... नया हूँ। सीखने आया हूँ। धुलाई मेरा सपना है।
+0bf238c7c92d.ogg|Adi|surprised|आपको कैसे मालूम?
+03eaaa79f0a4.ogg|Adi|hushed|हरे थैले के बाजू में, एक और हरा थैला। राजकमल ब्रास बैंड, शादी और फंक्शन। अरे नहीं। अरे, ये तो बहुत ही मस्त है।
+a2162adf4069.ogg|Adi|afraid|एकदम गुम, पिंटो! इतना गुम! अभी... अभी गुम कर रहा हूँ!
+2bacb5858e50.ogg|Adi|pleading|वन वे है, पिंटो! तेरे को तो मालूम है ये शहर!
+68c4b65830de.ogg|Adi|pleading|आई, समझाता हूँ। एक क्रिकेट टीम है, एक लोन ऐप है, और एक बाजा है।
+b800a635000a.ogg|Adi|deadpan|कल शाम तक? सोने की डोरी। लाल पट्टी। कंधे पे झालर।
+9e8a543304c6.ogg|Adi|neutral|और पूछा कि पहुँचे क्यों नहीं, तो?
+f780d625c0be.ogg|Adi|deadpan|आप पे जँचता है, सर। ये गोल्डन डोरी बहुत... लीडरशिप वाली है।
+27cb652bc2bf.ogg|Adi|pleading|दूर नहीं है, सर। बस... ट्रैफिक।
+00e652ad751e.ogg|Adi|deadpan|वो फोन के मिनट हैं, सर। बॉम्बे के मिनट बड़े होते हैं।
+fcd368a5ea34.ogg|Adi|proud|लेफ्ट में, कॉज़वे! इधर घड़ी मिलेगी, कालीन मिलेगा, और दूसरी घड़ी मिलेगी जो पहली वाली ही है!
+b7b6025e923b.ogg|Adi|proud|फाउंटेन, सर! डेढ़ सौ साल पुराना। पानी नया है।
+c39fbb885fd7.ogg|Adi|proud|इधर शहर खतम, समुंदर चालू। रोज़ शाम को दोनों झगड़ते हैं इसपे।
+bdf7185a32b2.ogg|Adi|proud|टर्मिनस! रोज़ तीस लाख लोग, और सब के सब लेट!
+04cda9d933f8.ogg|Adi|sad|काका। शिंदे लोग। राइडर लोग। वो छत्री वाला प्यून। सबने ली। जिस जिस ने कभी मेरे से प्यार से बात की, सबने।
+5c573e22d1c9.ogg|Adi|firm|आपके कपड़े मेरी आई के घर पे हैं, सर। इतने साफ कभी नहीं हुए होंगे। और आपकी शाम भी वापस दे सकता हूँ, अगर पागल जैसे चलाऊँ तो।
+4789a1a890ac.ogg|Adi|deadpan|ऐसे तो कोई चांस नहीं। पर मैं ज़िपज़ैप राइडर हूँ, सर। दस मिनट का वादा है मेरा।
+8dcb4721d213.ogg|Adi|urgent|रोड कम, सलाह ज़्यादा है, सर। दस मिनट का वादा!
+4edd90f8b00e.ogg|Adi|joyful|भूल गया था, पिंटो! तीन महीने! अभी एकदम मालूम है किधर जाना है!
+cd93188965a2.ogg|Adi|joyful|हम लोग ऐसे ही हैलो बोलते हैं, सर! लेफ्ट झुको! सब लोग झुको!
+1bca655ae576.ogg|Adi|hushed|जूसर नहीं है। सब सुन रहे हैं। चल पिंटो। जो तेरे को सबसे ज़्यादा पसंद है वो कर। बोल।
+e13754bd6650.ogg|Adi|thoughtful|थी, पिंटो। कोई ना कोई भरता है। तूने ही सिखाया।
+15aac2071750.ogg|Adi|sad|स्लिप अभी भी जेब में है। फोरफिट। दो लाख। फीस, लोन, छत। सब कुछ।
+6e97fcbfbf30.ogg|Adi|thoughtful|इतने महँगे कागज़ के हिसाब से, बहुत आराम से फटता है ये।
+743cd22d7fa9.ogg|Adi|surprised|जुही, मरीन ड्राइव बंद क्यों है? मरीन ड्राइव कभी बंद नहीं होता। बाढ़ में भी नहीं हुआ।
+02426a615989.ogg|Adi|warm|मतलब मैं चला रहा हूँ।
+4849e4410346.ogg|Adi|thoughtful|हज़ार बार निकला हूँ इस रोड से। किसी ने कभी फोन से सर उठा के नहीं देखा।
+7acd6cb4a56d.ogg|Adi|warm|ऊपर आ, आई। जगह है।
+3e180303bd97.ogg|Adi|deadpan|उधर ही हैं। बस फीस नहीं भरते।
+8adb28d4d6cc.ogg|Adi|deadpan|आय लव यू, पिंटो। हमेशा से करता था।
+63181a71f0b9.ogg|Adi|deadpan|कौन से उसूल?
+6b6854021466.ogg|Adi|afraid|कुछ नहीं। मिला ही नहीं कभी। शिंदे कौन?
+a28a5af568e5.ogg|Adi|afraid|उनके घुटने। उनका तोता। फिर से घुटने।
+11b6afb3365b.ogg|Adi|deadpan|ज़्यादातर तेरे बारे में।
+2b8d844bf6a3.ogg|Adi|afraid|कौन सी लाइट? कोई लाइट नहीं है। किधर है लाइट?
+21afdc50c6e5.ogg|Adi|afraid|वो... मेरा दिल है। दिल की प्रॉब्लम है।
+380124eda5ec.ogg|Adi|neutral|ज़िपज़ैप वाले। मैं बैठूँ तो देखते हैं। नौ मिनट बैठा तो फाइन।
+eb9b6bf28f3b.ogg|Adi|sly|रख तेरे पास। पार्टनर को कागज़ नहीं चाहिए।
+fa39a33439d3.ogg|Adi|firm|सर, मैं आपका ड्राइवर नहीं हूँ। आप मेरी वजह से लेट हो। कुछ पकड़ लो।
+5e0e7ceb1bc9.ogg|Adi|urgent|एक शॉर्टकट मालूम है, सर। रोड... नहीं है वो। कुछ पकड़ लो।
+b50728f1b63c.ogg|Adi|sly|सही बोल रहा है, रिया। ये कोई नहीं है। खटाखट का असली मालिक तो जीनियस है।
+d4f5c8f49bfb.ogg|Adi|urgent|इसने किया! सब इसने किया! पकड़ो इसको!
+528ee4e14bcc.ogg|Adi|pleading|पिंटो, कबूल कर ले प्लीज़।
+b41d85a4ca5a.ogg|Adi|sly|मैंने तो सुना पुणे का है।
+3abff8802de3.ogg|Adi|sly|तू है क्या?
+b93f02e6b773.ogg|Adi|sly|मैंने सुना फ्रॉड है वो।
+060183650f3d.ogg|Adi|sly|कौन सी बिल्डिंग, पिंटो?
+b0c66bba1fcb.ogg|Adi|sly|नहीं। मेरे को लगता है उसके बॉस ने किया। बिल्डर ने। दिमाग वाला वही है।
+df8a61e9aad2.ogg|Adi|sly|थोड़ा धीरे बोलेगा क्या?
+0a7b69e33760.ogg|Adi|firm|बारह थे, पिंटो। गिने मैंने। दो बार। बारिश में।
+7077680b78e4.ogg|Adi|surprised|पिंटो। ये कट्टा है।
+15d8c0e2bf78.ogg|Adi|thoughtful|टिफिन जैसे मेरे बैग में डाल दिया उसने। दिखता है उससे भारी है।
+201ca8048d4b.ogg|Adi|pleading|नहीं... मेरे को दुकान नहीं चाहिए, लोबो।
+dc014382766c.ogg|Adi|firm|ग्यारह बक्से या बारह, भाई, पिंटो को पैसा चाहिए। समझदारी से करते हैं ना।
+12294cb8f7fb.ogg|Adi|afraid|सन्नाटा। कान में सीटी बज रही है। ड्रम के पीछे कोई अभी भी कराह रहा है।
+d0ef625edd6f.ogg|Adi|thoughtful|किसी की रिवॉल्वर गिरी है। पुरानी पुलिस वाली, मूठ का रंग घिसा हुआ। किसी की गुम हुई सरकारी बंदूक।
+e55d58f8b148.ogg|Adi|deadpan|पिंटो का पैसा बिस्किट के डब्बे में है। और किधर होगा।
+9bd5262a11f9.ogg|Adi|annoyed|तूने बोला था इंश्योरेंस कोई यूज़ नहीं करता, पिंटो।
+ad9628a8cb98.ogg|Adi|sad|नहीं जँचती। हाथ अभी भी काँप रहे हैं मेरे।
+d6f93fd47155.ogg|Adi|annoyed|तो पुलिस को बोल। शिंदे काका को बोल।
+32e2751d9837.ogg|Adi|firm|ढोल चाहिए, भाई। बस। शेड खोल।
+30b0e704fdf9.ogg|Adi|thoughtful|तीसरी लात में दरवाज़ा गया। बारह ढोल, ऊपर तिरपाल, एक में गड्ढा।
+b3bd794059d9.ogg|Adi|thoughtful|भाऊ बोलेगा गड्ढे से कैरेक्टर आता है। भाऊ ये भी पूछेगा गड्ढा आया किधर से।
+62ebadd41342.ogg|Adi|weary|बारह ढोल हिलाए मैंने, पिंटो। शहर नहीं हिला। बस कुछ लोग रुक गए।
+e717e93e3cfb.ogg|Adi|firm|ठीक है। बैग में ही रहेगा।
+03874ccc1e1d.ogg|Adi|annoyed|मैं डिलीवरी बॉय हूँ, पिंटो। बिरयानी देता हूँ।
+72c352a67bbf.ogg|Adi|weary|ठीक है।
+8f4b2ba57cc8.ogg|Adi|firm|ये आखिरी था, पिंटो।
+c4a1d4cdd332.ogg|Adi|annoyed|अगली बार, पैसा भी क्लेम जितना देना।
+0280a9d13833.ogg|Adi|firm|ढोल के लिए। फिर बस।
+8e72edf2be3b.ogg|Adi|firm|पैसे के लिए। कितना बोला, फिर से बोल।
+dd73983428ee.ogg|Adi|proud|चाचा, पहिया होना चाहिए, मैं कुछ भी चला लूँगा। एक बार मार्केट की भीड़ में हाथगाड़ी चलाई है।
+1441feee433d.ogg|Adi|proud|मीटर डाउन, चाचा। आदी टैक्सी सर्विस चालू।
+5f8f2a0cf16e.ogg|Adi|warm|वॉटरफ्रंट। डन। मीटर चालू है मैडम, नो टूरिस्ट रेट।
+ed235c8ff45e.ogg|Adi|teasing|ये तो शांत वाला है मैडम। गणपती में देखना।
+59a7e22350ca.ogg|Adi|deadpan|छुट्टा। और थैंक यू मैडम, इस महीने की पहली टिप है ये।
+fa65f2f00616.ogg|Adi|surprised|बधाई हो मैडम! पर खिड़की से काय को चढ़ रही हो?
+b446b26dfa1c.ogg|Adi|urgent|मैडम, टोस्टर की यादें भी पकड़ो और सीट भी!
+3ed78c05b2f8.ogg|Adi|joyful|साठ साल की है और एस यू वी को पीछे छोड़ रही है। सुना सलीम चाचा? साठ!
+967fb32c4f4e.ogg|Adi|joyful|जाओ जाओ! पहले साइन, रोना बाद में!
+857b398266d8.ogg|Adi|warm|अगरबत्ती और पुराना लेदर? हाँ आंटी। घुटने को आराम दे रहे हैं।
+02f08a5fb686.ogg|Adi|thoughtful|चाचा, इस रोड पे बस वही एक चीज़ तो असली बची है।
+680048ca7b53.ogg|Adi|deadpan|अभी टैक्सी से उतरा हूँ, मैडम। पूरा पसीना ही पसीना हूँ।
+425da35792a7.ogg|Adi|deadpan|वाइब का कितना मिलेगा?
+c50dcff39108.ogg|Adi|surprised|हाय। मैं क्या करूँगा, मतलब?
+7e46d55ad1d6.ogg|Adi|deadpan|वो बारह परसेंट कौन हैं? मेरे को उनसे शादी करनी है।
+8d46a4f54823.ogg|Adi|urgent|साइड! साइड दे भाई! गरम चाय! साइड!
+60c3198b8c3f.ogg|Adi|pleading|भाऊ, माफ करना। आपका ढोल इंटरनेट के लिए बजाने वाला हूँ।
+5f397fe63ca6.ogg|Adi|deadpan|उधर एक बार सैंडविच देने गया था। मेरे को सब्ज़ी वाली लिफ्ट से भेजा।
+63b1ff491870.ogg|Adi|deadpan|ऐसे सोफे पे बैठा जो मेरी बिल्डिंग से महँगा है। नौ सेकंड। फिर किसी ने ठंडा टॉवल दिया और मैंने बहुत बार थैंक यू बोल दिया।
+c592256fb41b.ogg|Adi|deadpan|ये मेरी बॉम्बे है, और इसको तुम्हारे फिल्टर से कोई फरक नहीं पड़ता। किसने लिखा ये?
+140274b4dac4.ogg|Adi|pleading|किंग मत बोलो प्लीज़। मेरी आई इंस्टाग्राम पढ़ती है। भाड़ा माँगेगी।
+f03f003bab8f.ogg|Adi|annoyed|पुणे? मैंने पुणे का क्या बिगाड़ा है?
+a1528d534709.ogg|Adi|deadpan|फेमस हुए दो मिनट हुए, और ई एम आई चालू हो गई।
+eed7efdca026.ogg|Adi|firm|पार्ट टू करूँगा तो उसमें चाय वाला होना चाहिए। पांडू काका, गिरगाँव। चालीस साल। टैग करो उनको।
+47d3c299cbe7.ogg|Adi|deadpan|पचासी से उबल रहे हैं।
+d3862f4bcd36.ogg|Adi|surprised|प्रिंटर कार्ट्रिज को रात को डॉक पे क्यों जाना है?
+f6d902667ba4.ogg|Adi|annoyed|पिछली बार तूने मासूम बोला था, तो मैंने ज्वेलरी की दुकान में हार बदला था।
+be4402d1208d.ogg|Adi|afraid|प्रिंटर कार्ट्रिज। टिक टिक कर रहे हैं। नहीं, वो इंडिकेटर है।
+584ccf078740.ogg|Adi|thoughtful|आज हर सिग्नल हरा है। मेरे साथ ऐसा कभी नहीं हुआ। शहर भी चाहता है मैं कोई बेवकूफी करूँ।
+202629b2d0ac.ogg|Adi|neutral|रील देखी आपने, शिंदे काका?
+55202842a8bd.ogg|Adi|afraid|प्रिंटर कार्ट्रिज।
+acfa00af10d3.ogg|Adi|pleading|सॉरी काका। बहुत बहुत सॉरी।
+6aad21a548ac.ogg|Adi|annoyed|जिस आदमी ने मेरी आई का वड़ा खाया है, उससे झूठ बोला मैंने, पिंटो। पीछे पुलिस। टेम्पो में।
+9bfd1ea3d5ff.ogg|Adi|weary|तेरा हमेशा कोई ना कोई बड़ा वाला होता है।
+91143d63ddd1.ogg|Adi|pleading|समझा, काका। थैंक यू। और... आई को मत बताना प्लीज़।
+8a0322058db8.ogg|Adi|pleading|प्यार से पूछा उन्होंने, पिंटो। मेरी आई को जानते हैं।
+e222dc0aaa24.ogg|Adi|neutral|और वो चार सौ?
+553499f223f8.ogg|Adi|joyful|जुही! क्या बात है! पर... सेकंड ए डी करता क्या है?
+879c2bf6ea06.ogg|Adi|teasing|आदी का उल्टा बनूँगा। दीआ।
+1efa5567dd61.ogg|Adi|afraid|ओके। ओके ओके ओके। चॉल। टपरी। और मार्केट के हॉल में लोग फँसे हैं।
+2cf4829e9605.ogg|Adi|thoughtful|या फिर एक लाल किताब, और तन्वी का कर्ज़ा खतम। चालीस हज़ार। खतम।
+3e20fb7245a1.ogg|Adi|sad|और जुही का शूट। बोली थी, आदी मत बनना।
+347394202738.ogg|Adi|firm|आज रात मैं एकदम आदी बनने वाला हूँ।
+2f44dbefc27f.ogg|Adi|pleading|आजी, गला पकड़ो। इतना ज़ोर से नहीं। आजी, साँस लेनी है मेरे को।
+444fe1339ca5.ogg|Adi|urgent|ओके, तीन पे। एक, दो... इतना भारी फ्रिज, क्या रखते हैं ये लोग इसमें!
+6d9009c84be4.ogg|Adi|firm|काका, सत्तर के हो आप! स्टोव मेरे सर पे, आप मेरे हाथ पे। चलो।
+2f278cca2866.ogg|Adi|firm|आज किसी को नहीं मिलेगी। अभी मार्केट, हॉल में लोग भरे हैं।
+77b0b8cf6c15.ogg|Adi|firm|मार्केट हॉल! रस्सी लाओ! जो भी तैरता है वो लाओ!
+f938e376c4ef.ogg|Adi|firm|रस्सी दे मेरे को। बच्चों, दरवाज़े से पीछे! भाई, मेरी गिनती पे!
+62af47cf6318.ogg|Adi|urgent|खुल गया! सब लोग, रस्सी पकड़ो! आगे वाले को पकड़ो! विसर्जन जैसे, बस थोड़ा और गीला!
+f2764cfb7588.ogg|Adi|weary|आज रात तो सिर्फ़ गीला हूँ।
+4099baa2f637.ogg|Adi|afraid|प्लंबर। अर्जेंट। साब बोले वो... लाल पाइप देख लो।
+b21d7cfa5d41.ogg|Adi|urgent|बहुत पुराना पाइप है। बाय!
+655423f39969.ogg|Adi|neutral|पांडू काका की टपरी है उसमें, पिंटो। पेज चालीस के आसपास। बिल्डर के खिलाफ यूज़ करेगा ना?
+2c2143cb20fb.ogg|Adi|annoyed|ये कोई जवाब नहीं हुआ।
+dfd4cd43da14.ogg|Adi|angry|चलता अंकल जैसा है और भागता हिरन जैसा! रुक!
+fc3e30596533.ogg|Adi|pleading|काका, मेरे को नहीं पता था। कसम से नहीं...
+93a13c6a0995.ogg|Adi|sad|आपका कर्ज़ा गया, और उनकी टपरी गई। यही सेटिंग है।
+e83ce6588d27.ogg|Adi|angry|वापस बेच दी तूने। काका को बेच दिया तूने।
+544a4ddf8665.ogg|Adi|menacing|बॉस मत बोल मेरे को।
+dc62997bd3ba.ogg|Adi|thoughtful|एक चीज़ भूल गया वो। पेज इकतालीस का फोटो लिया था मैंने। काका के लिए। सिर्फ़ काका का नाम देखा था।
+09291e997c53.ogg|Adi|sad|उसके नीचे लिस्ट है। शांती निवास। उन्नीस दरवाज़े। उन्नीस नंबर हमारा है।
+b306bbb468ee.ogg|Adi|warm|काका, स्टोव बच गया?
+1d93b23c765a.ogg|Adi|pleading|जुही, चॉल में पानी भर रहा था। काका पानी में थे। मार्केट में बच्चे थे...
+ad633a35155d.ogg|Adi|pleading|तो ये वाली ठीक से बोलता हूँ। सॉरी। तेरे को वापस सेट पे पहुँचाऊँगा। जो करना पड़े।
+53f0859ee49e.ogg|Adi|surprised|ये तो सब लोग हैं। जोशी काका। शिंदे लोग। हम। बिल्डर की किताब में हम क्यों हैं?
+a08b07cad991.ogg|Adi|angry|मेरी बिल्डिंग के उन्नीस दरवाज़े। किसने भेजा तेरे को?
+4aef6117c17b.ogg|Adi|thoughtful|सबको बॉस बोलता है।
+7235d409ee9f.ogg|Adi|thoughtful|और विसर्जन तक जो नहीं भरेगा, वो दरवाज़ा लिख के देगा। लाल फाइल वाला यही बेच रहा था।
+18eec14c3b38.ogg|Adi|surprised|पी... पिंटो।
+b91dd3b29201.ogg|Adi|angry|राजू को उसी ने भेजा। फिर छत्री ले के मेरे को राजू से बचाने आया। जिसने कर्ज़ा बनाया, उसी के लिए कर्ज़ा उतार रहा था मैं।
+0afad4b6b804.ogg|Adi|weary|मालूम है, आई। सितंबर। सितंबर में बताता हूँ।
+7a625a69bcdb.ogg|Adi|warm|इतवार आपका, चाचा।
+6d0a02d113af.ogg|Adi|weary|ट्राय करूँगा चाचा... ये महीना बहुत बिज़ी है।
+083e4d9d2e69.ogg|Adi|proud|स्टेइंग? मैं तो सोच रहा हूँ खरीद लूँ क्या।
+e6b2770f14f2.ogg|Adi|afraid|हाँ। नहीं। सही जवाब कौन सा है?
+f5a079556763.ogg|Adi|neutral|मैं ज़िपज़ैप से हूँ।
+e480480d350b.ogg|Adi|deadpan|स्कूटर है।
+abdb8cc9219d.ogg|Adi|proud|वापस भेज दी। काले रंग का शेड गलत था।
+4f88fb89ab58.ogg|Adi|deadpan|कौन सी गाड़ी? किसने बोला गाड़ी?
+c5018a8762a8.ogg|Adi|firm|राइडर नंबर चार हज़ार चार सौ इकहत्तर।
+0cf65c395d51.ogg|Adi|proud|पूछना पड़ रहा है, मतलब मैं गलत होटल में आ गया।
+4c3f35a9fa7c.ogg|Adi|proud|राजा। किंग राजा। द फर्स्ट।
+68c7507ad60f.ogg|Adi|firm|पांडू काका की टपरी टैग करो, नहीं तो पार्ट टू नहीं।
+524527d82f9c.ogg|Adi|sly|पैसा डबल करो, मैं कुछ भी खा लूँगा।
+5d1e8cbf28d2.ogg|Adi|weary|भाऊ, बिज़ी था। बाढ़, लोन, एक वकील जो वकील नहीं है...
+8b59729c07d1.ogg|Adi|deadpan|मतलब कोई प्रेशर नहीं।
+0fe91d8a9fc7.ogg|Adi|surprised|अच्छा वाला हम्म, या घर जा वाला हम्म?
+d1949227e4f3.ogg|Adi|weary|चालीस बॉक्स। एक स्कूटर। ऐप को लगता है मैं मालगाड़ी हूँ।
+bd7738ed487f.ogg|Adi|warm|पूरा काफिला? भाई, इतना ऑर्गनाइज़्ड काम मैंने आज तक नहीं किया।
+77e779b88919.ogg|Adi|urgent|कोई ज़ोर से ब्रेक मत मारो! चालीस डब्बे खुशी के हैं इधर!
+10a450c8cd3e.ogg|Adi|annoyed|म्यूट। म्यूट। इसको म्यूट कैसे करते हैं यार?
+d2220c7a525e.ogg|Adi|deadpan|किसी ने नहीं, आंटी। बस उस टाइमर से नफरत है।
+90767cbca3de.ogg|Adi|teasing|राइडर की ज़ुबान? अपना स्लोगन कब से हो गया?
+ab0df6db1e5e.ogg|Adi|deadpan|गैलरी एक मीटर की है, आई।
+ef0cea7bf490.ogg|Adi|deadpan|लड़ा नहीं, उसपे गिरा था मैं। प्लान कर के।
+1c21958cc3e3.ogg|Adi|thoughtful|मालूम है, आई। इस बार सच में सोच रहा हूँ।
+235f905ccfee.ogg|Adi|teasing|अच्छी बात ये है कि अपनी फैमिली अब लोन ऐप में फेमस है। सेलिब्रिटी ही समझो।
+5ccf5e4910a2.ogg|Adi|deadpan|आई, ये तो आंदोलन है। नाश्ते के साथ।
+413d3b97f465.ogg|Adi|warm|उन्नीस हैं अपन, काका। और कुछ साइन मत करना। मोदक खाओ।
+dfc42bb2f69f.ogg|Adi|warm|उन्नीस दरवाज़े, काका। एक बिल्डिंग।
+24c6432e8a35.ogg|Adi|annoyed|राजू? विसर्जन के दिन? मंडल की? शर्म नहीं है भाई को, सिर्फ़ जैकेट है।
+3427e36ee161.ogg|Adi|angry|मंडल की पेटी चुराई तूने, राजू। आज के दिन।
+e6919e2b7981.ogg|Adi|deadpan|तो तूने सोचा, पूरी गली जिस चीज़ को देख रही है, वही चुराता हूँ।
+e8b8c7a46ac2.ogg|Adi|deadpan|मरीन ड्राइव पे वापस छीन लिया था। उससे ज़्यादा तू रोया था।
+7f0f6fd4ca80.ogg|Adi|thoughtful|इधर सब कुछ ज़्यादा ही है। यही तो शहर है।
+d00b9bef8fce.ogg|Adi|warm|ज़िपज़ैप ने हब सुपरवाइज़र बनने को बोला है। फिक्स पगार। पी एफ। कुर्सी। सच्ची की कुर्सी, आई। और उस कुर्सी से मैं वो दस मिनट वाला टाइमर बंद करवा सकता हूँ।
+b7d9ef590136.ogg|Adi|deadpan|पिंटो बेल पे बाहर है। केक भेजा उसने। अब मेरे को बेचना चाहता है। आदी बिस्किट, आदी लोन, हर बस पे मेरा चेहरा। बहुत पैसा। बोलता है लीगल है। लगभग। दिल से।
+683f4f5dae73.ogg|Adi|proud|गले में पट्टा है। कुर्सी है। कुर्सी को पहिये हैं। मैं राजा हूँ।
+19e40f1f21c3.ogg|Adi|thoughtful|कभी कभी रात को शूटिंग के सेट के बाजू से जाता हूँ तो देखता हूँ। फिर घर जाता हूँ, और डाल गरम होती है।
+2a29ea0c6587.ogg|Adi|warm|इतवार ढोल का और पांडू काका का। कुर्सी रुकेगी।
+e3c0556805d4.ogg|Adi|surprised|लोन, पिंटो?
+1ec7937a3541.ogg|Adi|weary|एक साल और। फिर मैं बाहर। पिंटो बोलता है सब निकल जाते हैं।
+2d86ec1cb3e3.ogg|Adi|weary|आई, सब ठीक है। बस सेटिंग है।
+0d3e55c6de8d.ogg|Adi|proud|सर, एक साल दस मिनट वाली डिलीवरी की है। चार मिनट तो छुट्टी है।
+eb135fec28b7.ogg|Adi|deadpan|आदत है। चली जाएगी। लगभग।
+4e8660e53862.ogg|Adi|warm|डील। कॉल शीट पे लिखा है, छह बजे चाय, सात बजे सपने।
+f2faec85f011.ogg|Adi|warm|चालीस साल हो गए, और अभी भी गलती निकाल रहे हो, काका।
+ecc53016b326.ogg|Adi|deadpan|आदत है।
+4dc5dd919b2a.ogg|Adi|sad|कुछ चीज़ें तैरती नहीं, जुही।
+3107948f4deb.ogg|Adi|pleading|मालूम है, साहेब। सॉरी।
+e7e626925801.ogg|Adi|teasing|आपके पति ने ही बोला पहले कांदा, आंटी।
+7b9860d4e669.ogg|Adi|pleading|काका... वो खाता। मैंने दिया था।
+1f6b599fb332.ogg|Adi|teasing|इस साइड पे वेलकम, राजू।
+df3910b8975c.ogg|Adi|thoughtful|सात टापू, सिल के एक शहर बना दिया। शोर वाला, नामुमकिन वाला। और आधा तो अभी मैंने देखा भी नहीं।
+cb55c3f41f42.ogg|Adi|warm|अभी? अभी गाड़ी निकालता हूँ।
+a59fe5f5ec0e.ogg|Adi|firm|पहली लाइन। एक भी ठेका नहीं छोड़ूँगा।
+99ba1b9390eb.ogg|Adi|deadpan|दूसरी लाइन भी मस्त है, भाऊ...
+aa6ed164dd0c.ogg|Adi|firm|राइडर की ज़ुबान। विसर्जन पे, सब साथ में।
+840a72c79b29.ogg|Adi|warm|बस पानी ले आना, भाई। और वो शॉर्टकट।
+5fa0088341a0.ogg|Adi|firm|अब कोई सीक्रेट नहीं। किसी से नहीं। खुद से भी नहीं।
+facf0890b100.ogg|Adi|firm|हब का काम लूँगा। अंदर से ठीक करूँगा। तुम सबके साथ रहूँगा।
+aab27d8cb6c5.ogg|Adi|sly|पिंटो का केक। चेहरा फेमस है तब तक बेचो। बाकी बाद में ठीक करूँगा।
+4d3557102417.ogg|Adi|warm|फिल्म स्कूल। जुही के साथ ए डी का काम। मेरा अपना कुछ।
+657b08dac5e8.ogg|Lobo|menacing|पिंटो का लड़का, ना? सिर्फ़ कैश, रसीद नहीं मिलेगी, और तू इधर कभी आया इच नहीं।
+00504980494e.ogg|Lobo|menacing|बोल। क्या मंगता है?
+7ea13ce36951.ogg|ZipZap|announcer|नया ऑर्डर! दो मसाला चाय, एक बन मस्का। सी फेसिंग फ्लैट, मरीन ड्राइव। वादा, दस मिनट।
+b85f66b4e992.ogg|elder_m|warm|चाय गरम है। शाबाश। टिप नहीं दूँगा, पर फाइव स्टार देता हूँ।
+5da72f5be522.ogg|ZipZap|announcer|आप एवरेज राइडर से चालीस सेकंड पीछे हैं।
+064e4de7f98b.ogg|ZipZap|announcer|गाय, देरी का मान्य कारण नहीं है।
+541a2658f240.ogg|street_m3|afraid|ओके ओके! ले, ले ले! गाड़ी पे स्क्रैच मत मार यार, डैड की है!
+fe7fd4224ee4.ogg|street_m3|neutral|क्या हुआ भाई? जल्दी बोल।
+27244d3e870c.ogg|street_f2|neutral|हाँ? क्या चाहिए? मुझे देर हो रही है।
+174298b6db1a.ogg|elder_m|neutral|अरे बाबा, डब्बे लेट हो जाएंगे!
+cc23fd6e0997.ogg|driver_m1|neutral|कहाँ जाना है? मीटर से चलेगा, हाँ।
+7710d5fdde05.ogg|driver_m2|neutral|बोलो साहब, किधर चलना है?
+b7ad6a4da21f.ogg|driver_m2|surprised|ओ टी पी बोलो सर... अरे, आप तो मेरी बुकिंग नहीं हो।
+9ed4da1b443a.ogg|driver_m1|neutral|क्या है? हटो सामने से!
+3c9a26dd478d.ogg|driver_m2|neutral|साहब की गाड़ी है, हाथ मत लगाना!
+9f876f8a4f0a.ogg|driver_m2|neutral|माल की डिलीवरी है, टाइम नहीं है।
+0b254a253887.ogg|driver_m1|neutral|ऊपर मत चढ़, नीचे बात कर!
+0baf47bd9857.ogg|cop_m1|neutral|बस! बहुत भाग लिया। गाड़ी साइड में लगा।
+cb2bd4b4397b.ogg|cop_m1|neutral|हाथ ऊपर! बंदूक नीचे! एक भी हरकत की तो...
+b9a328a65dc9.ogg|cop_m1|menacing|मेरे एरिया में फायरिंग? ये चाय-पानी वाला मामला नहीं है, हीरो।
+ad8222553e11.ogg|street_m2|annoyed|नेक्स्ट! नाम, एक्सपीरियंस, एक लाइन। जल्दी, फोन चार परसेंट पे है।
+d7fcacada23c.ogg|street_m2|deadpan|मतलब ऐड है। चाय का।
+20d8ac40c9e4.ogg|street_m2|deadpan|थैंक यू बेटा। हम कॉल करेंगे। करेंगे नहीं, पर करने का सोचेंगे।
+125ab1adb76f.ogg|elder_m|surprised|सगळं ठीक आहे ना, मोरे वहिनी?
+3a982e70c277.ogg|cop_m1|angry|ए! दोनों! मेरे मरीन ड्राइव पे क्या तमाशा लगा रखा है? रुक जा वहीं!
+6e4b8eabc8e9.ogg|street_m3|pleading|भैया! अपना बॉल मेहरा आंटी की खिड़की में गया। बाजू में ही सो रही है वो। ग्यारह बॉल हैं उसके पास पहले से।
+99dfd943b2e0.ogg|street_m3|hushed|सनी ने माँगा था, दो हज़ार उन्नीस में। सनी की बात नहीं करते हम।
+fb4aac41a131.ogg|street_m3|joyful|ले आया! लेजेंड! पहले बैटिंग तेरी, भैया। नहीं, दूसरी। नहीं, तू फील्डिंग कर ले।
+0e4a12e0594e.ogg|auntie_f1|urgent|बेटा! उस आदमी का पाकिट गिरा, और वो ट्रेन पकड़ने भाग रहा है! मैं भागती, पर मेरे को देख, और ये चप्पल देख।
+c77ecf488cca.ogg|street_f1|afraid|मेरे पीछे क्यों पड़े हो? कुछ नहीं है मेरे पास! ओह। सच में कुछ नहीं है। वो मेरा पर्स है।
+3ea43f402d72.ogg|street_f1|warm|इसमें मेरी बेटी की ड्रॉइंग है। चालीस तुम रखो। थैंक यू।
+64dea6c4df79.ogg|street_m1|pleading|भाई, एक हाथ लगा! रिक्शा खड्डे में गई। ये खड्डा रिक्शा से भी पुराना है।
+18458d2dc614.ogg|street_m1|joyful|निकल गई! तीन सरकार से नहीं हुआ ये। ये ले, रख, रख।
+1627877f132c.ogg|elder_m|pleading|भाऊ, साइकिल की चेन गई, और चालीस लोगों का जेवण है इसपे। पूरी ज़िंदगी में एक डब्बा लेट हुआ। एक। अभी भी याद आता है।
+93782a8d493f.ogg|elder_m|urgent|ए तू! तेरी शकल ढोल वाली है! अपना ढोल वाला ट्रैफिक में अटका है, और दूल्हा चालीस मिनट से घोड़े पे बैठा है। दोनों परेशान हैं।
+86485efa7a1a.ogg|elder_m|joyful|घोड़ा नाचा! देखा तूने? खा, खा। कोई पूछे तो बोल लड़की वालों की तरफ से है।
+a10cdc02cbb6.ogg|street_f1|pleading|भाई, गाड़ी है तेरे पास? बेकरी के लिए तीन सौ अंडे, और मेरे टेम्पो वाले को प्यार हो गया है। धीरे हाँ? अंडे हैं!
+8f5c5d74ce31.ogg|Bhau|urgent|बेटा, मेरे भाई की दुकान पकड़। दो मिनट। वो संडास गया है, और लाइन लगी है। उधर, इधर नहीं।
+00883532168c.ogg|auntie_f1|afraid|मेरी पर्स! वो, वो वाला! मेरी पर्स ले गया! मेरे दाँत हैं उसमें!
+bb0cf2344d8a.ogg|auntie_f1|warm|दाँत, चश्मा, एक टॉफी। सब है। टॉफी तेरे लिए। नहीं, मुँह नहीं चलाने का। मेरे सामने खा।
+76a5a6ceef15.ogg|street_m1|proud|ज़िपज़ैप, हाँ? मैं हरे ऐप वाला। अपन बोलते हैं तुम लोग स्लो हो। वो मेरी बाइक। मेरा टाइम तोड़, मैं अपना ऐप डिलीट करता हूँ।
+75d2c3825915.ogg|street_f2|joyful|ओ माय गॉड। तुम! ये वही है! वो फिल्टर वाली लाइन बोलो ना!
+6dbfb75fd862.ogg|street_f2|joyful|आआ! मेरी मम्मी नहीं मानेगी। मम्मी से बात करो।
+072180f26ee7.ogg|street_f2|warm|बोल रही है तुम बहुत दुबले हो, खाना भेज रही है। बस, हो गया। तुम फैमिली हो।
+b0b390610d43.ogg|street_f2|annoyed|गद्दार! मम्मी बोली, आय लव यू।
+2bd01a4a15f2.ogg|street_m3|annoyed|लेट है तू। डैड को लेट पसंद नहीं। सब है ना इसमें?
+4a8bceb31f89.ogg|street_m2|sly|सत्रह नाम, सर। इस हफ्ते दो और। पैसा नहीं भर पाते तो दरवाज़ा लिख के देते हैं। एकदम स्मूद।
+4e3131bf2941.ogg|street_m3|menacing|गुड। दिवाली से पहले डैड को पूरी बिल्डिंग चाहिए। आधी नहीं। पूरी।
+667473945445.ogg|ZipZap|announcer|मॉनसून सर्ज चालू है! हर ऑर्डर पे एक दशमलव आठ गुना कमाई। शर्तें लागू। शर्तें भी गीली हैं।
+9f29e4879e04.ogg|ZipZap|announcer|नया ऑर्डर! चार गरम भुट्टे, एक छत्री। ओवल के पास ऑफिस। वादा, बाढ़ से भी तेज़।
+0b5ba2ba6dca.ogg|ZipZap|announcer|राइडर, आपने मुस्कुराना बंद कर दिया है। मुस्कुराने से रेटिंग बढ़ती है।
+904e37065fa3.ogg|ZipZap|announcer|मछली इस ऑर्डर में शामिल नहीं है।
+d069ca8e9c0f.ogg|elder_m|surprised|साहब, साहब, रुको। छत्री। बारिश में छत्री लाए। बिना छत्री के?
+c2d35caaffb1.ogg|elder_m|joyful|फोर्ट में इतनी ईमानदारी अट्ठानवे के बाद आज देखी। फाइव स्टार। और एक भुट्टा भी लो।
+60c71a80f5f8.ogg|ZipZap|announcer|बैक टू बैक बोनस चालू! एक कटिंग चाय, एक चार्जर, प्लीज़ जल्दी, मीटिंग है। नरीमन पॉइंट, इक्कीसवाँ माला।
+42ee9bba6c77.ogg|ZipZap|announcer|बहुत बढ़िया, राइडर! आपकी सर्ज कमाई तीन से पाँच वर्किंग मॉनसून में जमा होगी।
+a7a5290dee2c.ogg|Mehta-sir|angry|ये कौन है? एक्स्ट्रा है ये? एक्स्ट्रा इतना पहचान में क्यों आ रहा है! जुही, ये इतना टील क्यों है?
+5bdf7a4220b6.ogg|Mehta-sir|firm|सुन लड़के। तू है ऑफिस मैन नंबर फोर। बस स्टॉप से गेट तक चलेगा। बस, यही तेरी पूरी कहानी है।
+c2a923264abf.ogg|Mehta-sir|firm|कैमरे में नहीं देखना। हँसना नहीं। मम्मी को टाटा नहीं। तू दुखी है। तेरे पास नौकरी है।
+cc3e352b02e7.ogg|Mehta-sir|firm|बढ़िया। वही यूज़ कर। ज़मीन पे मार्क है, उसी पे रुकना। तीस सेकंड में एक्शन!
+6807e1a46f95.ogg|Mehta-sir|furious|कट! किसने छींका? मेरे इमोशनल लॉन्ग शॉट पे किसने छींका?
+dc13ab7435b2.ogg|Mehta-sir|annoyed|ठीक है। ठीक है! टेक टू। और कोई चाय लाओ मेरे लिए, नहीं तो मैं बादलों को डायरेक्ट करने लगूँगा।
+d756b5c19a06.ogg|street_m3|pleading|सर, चाय टर्मिनस पे अटकी है। चाय वाले की साइकिल की चेन टूट गई।
+44bb52928a19.ogg|Mehta-sir|weary|तो फिर साइलेंट फिल्म बनाता हूँ। हीरो, मेरा सरदर्द।
+900eb6a65a68.ogg|Mehta-sir|surprised|ये कौन लाया? बारिश में, केतली में, अदरक वाली चाय, दो मिनट के अंदर कौन लाया?
+3689f4730ba7.ogg|Mehta-sir|proud|ऑफिस मैन फोर का प्रमोशन। अब तू ऑफिस मैन टू। डायलॉग भी मिलेगा। डायलॉग है, हम्म।
+b2088e78044c.ogg|Mehta-sir|firm|रोलिंग! एक्शन!
+77e549b378fe.ogg|Mehta-sir|thoughtful|कट। इस साल का सबसे बढ़िया हम्म था ये। प्रिंट करो। कोई प्रिंट करो यार!
+90854281b25f.ogg|Mehta-sir|firm|ऑफिस मैन टू! तू रोज़ गाड़ी चलाता है। हीरो हॉस्पिटल भाग रहा है। बस स्टॉप, कॉर्नर, गेट। एक टेक। मरना मत, मेरे पास इंश्योरेंस नहीं है।
+4ecdabbc16e5.ogg|Mehta-sir|angry|आँखों से बोल!
+f9a15398d38c.ogg|Mehta-sir|angry|तेज़! तेरी बीवी को जुड़वाँ हो रहे हैं!
+c03ab7fa0911.ogg|Mehta-sir|angry|रो! हीरो रो रहा है!
+49b0a8da0cb6.ogg|Mehta-sir|angry|और भी बढ़िया!
+a0e6d1ad7659.ogg|Mehta-sir|sad|कट। प्रिंट। मैं रो नहीं रहा हूँ। जनरेटर का धुआँ है।
+e00a7a8e4684.ogg|street_m3|hushed|हाँ सर, अभी टेम्पो ले के जा रहा है। हाँ सर, टपरी पे। हाँ, आज रात।
+1f4917008754.ogg|Jeweller|warm|आओ, आओ बेटा। बैठो। पानी? चाय? क्या दिखाऊँ आपको?
+7c5a2522c5e3.ogg|Jeweller|joyful|अरे बधाई हो! कब की तारीख है?
+7a747f56a77f.ogg|Jeweller|joyful|हा! माँ ही जीतती है हमेशा। बढ़िया, बढ़िया।
+e8ca61142951.ogg|Jeweller|surprised|कल! और आज आए हो? इन जूतों में?
+bcf47c4904ff.ogg|Jeweller|deadpan|खाली? बेटा, शादी है, डेंटिस्ट का अपॉइंटमेंट नहीं।
+b6d66e74faba.ogg|Jeweller|warm|और बिटिया को क्या पसंद है? सिंपल, भारी, टेंपल डिज़ाइन, मॉडर्न?
+3b4c9bef3764.ogg|Jeweller|surprised|सब। हम्म। लड़की से मिले हो कभी?
+b7fbb4b5e0e6.ogg|Jeweller|warm|अच्छा, समझ गया, पूरा समझ गया। सास मेरी भी है।
+8fa209913929.ogg|Jeweller|deadpan|बारिश से खेल बंद है। किसी की बैटिंग नहीं। ध्यान इधर, बेटा।
+537034de9a99.ogg|Jeweller|warm|और बिटिया का शुभ नाम?
+8cd00a3022a7.ogg|Jeweller|deadpan|श्रीजा। जो मेरे बोर्ड पे लिखा है वही। क्या संयोग है।
+778d202e3178.ogg|Jeweller|joyful|अरे देखो इसको! टमाटर जैसा लाल! हमारे ज़माने में हम भी ऐसे ही थे।
+c5f2558bc08e.ogg|Jeweller|proud|मैं सबके पापा को जानता हूँ, बेटा। धंधा ही यही है।
+7a1e399a2cc2.ogg|Jeweller|warm|रुको, रुको। असली चीज़ मैं पीछे रखता हूँ। एक मिनट।
+8ebf951dd2a6.ogg|Jeweller|proud|ये देखो! बाईस कैरेट, चमक देखो। बेटा? खड़े क्यों हो गए?
+8543c66155dd.ogg|Jeweller|furious|एलर्जी... रुक! ये डिब्बा हल्का है! रमेश! रमेश, पकड़ उस लड़के को!
+2f93a8cb0028.ogg|street_m1|furious|ओए! हरी शर्ट! रुक!
+8d9937f6710f.ogg|street_m1|afraid|अरे ले, ले ले! नौ हज़ार पगार है मेरी, एक चेन के लिए मरूँगा क्या!
+38b5068e2d22.ogg|street_m1|annoyed|तुम लोगों का सब कॉम्प्लिकेटेड होता है। सेठजी ने पुलिस को फोन कर दिया है, वैसे।
+7a1812647d12.ogg|Havaldar Shinde|deadpan|तो खटाखट पिंटो का है। तेरी बिल्डिंग के उन्नीस घरों को लोन दिया, वो भर नहीं पाएँगे, बिल्डर को बिल्डिंग मिलेगी। एकदम सफाई का काम। सफाई से नफरत है मेरे को।
+157afeb97df7.ogg|Havaldar Shinde|weary|किस बात पे? बारीक अक्षर वाले लोन पे? चार वकील और एक केक ले के आएगा वो। मेरे को चाहिए कि वो खुद बोले। अपने मुँह से। कुछ बड़ा करते टाइम।
+974b5e114318.ogg|Havaldar Shinde|deadpan|मिक्सर ग्राइंडर की गवाही दुनिया का कोई कोर्ट नहीं मानेगा।
+9382789f61bd.ogg|Havaldar Shinde|deadpan|मैंने कुछ नहीं सुना। चाय पी रहा हूँ मैं। बहुत आवाज़ वाली चाय है।
+d0c20942f26f.ogg|Bhau|firm|रुक। कौन तू? सर पे गठरी के बिना कपड़ा घाट में कोई नहीं आता। चार सौ पत्थर, चार सौ घर। तेरा पत्थर कौन सा?
+5c321e3bdd24.ogg|Bhau|teasing|हा! धुलाई किसी का सपना नहीं होती। ग्यारह नंबर पत्थर खाली है, उसकी कमर गई। हाथ दिखा। ये हाथ हैं?
+2e2393448ace.ogg|Bhau|firm|पटक, फिर डुबा। पटक, डुबा। पूरी लाइन के साथ धोएगा, नहीं तो नहीं धोएगा। लाइन की एक ही धड़कन है। तोड़ी तो घर जा।
+b915444da24e.ogg|Bhau|proud|हम्म! हाथ बेकार हैं, पर कान अच्छे हैं। ढोल बजाता है क्या?
+85f940b058f7.ogg|Bhau|deadpan|चादर सात मात्रा में धो रहा था तू। जा, पानी पी। और हरे थैलों के पास मत जाना। वो बाहर वालों के सफेद कपड़े हैं, फाइनल के। वो आदमी अंडे जैसा संभाल रहा है।
+b626602344c2.ogg|Bhau|angry|ग्यारह नंबर! किधर जा रहा है ग्यारह नंबर? ग्यारह नंबर भाग क्यों रहा है?
+6b9e14ad08af.ogg|Radio|urgent|सागर स्टेडियम में चालीस हज़ार लोग, और मेहमान टीम का अभी तक पता नहीं! साढ़े छह तक नहीं आए तो फोरफिट, और शहर की हर लकी स्लिप हाउस के पास...
+6fca61342d8b.ogg|Radio|announcer|हमारे साथ लाइन पे हैं गिरगाँव से पांडुरंग। काका, आपने स्लिप ली क्या?
+d6040ae6ac3f.ogg|street_m1|joyful|भाई, दिख रहा है तू! फोर्ट से ग्राउंड तक हर सिग्नल पे अपना राइडर खड़ा है। सब हरा तेरे लिए। भगा!
+62345d3cc573.ogg|Doorman|surprised|छह उनतीस! आ गए! मेहमान टीम आ गई! ये लोग ब्रास बैंड क्यों हैं?
+6adc0f063131.ogg|Rhea|joyful|ओ माय गॉड, हाय! आप वो शाइनी ब्लेज़र वाले हो! वी आर लाइव, बाय द वे। लाइक, चौदह लाख लोग। हाय बोलो!
+95ea08e71566.ogg|Rhea|deadpan|एंड... दैट्स अ क्लिप।
+486815b79461.ogg|Havaldar Shinde|deadpan|पिंटो साब। चालीस हज़ार गवाह, और जूसर एक भी नहीं। चलो। मेरी जीप से व्यू बहुत अच्छा दिखता है। पैनोरमा।
+5351d395f0f3.ogg|Radio|joyful|आखिरी बॉल! जीत के लिए दो रन! मारा उसने, भाग रहे हैं, थ्रो आया... एक रन! टाय! हार्बर कप फाइनल टाय हो गया!
+749f9f0e0961.ogg|street_m1|joyful|दस मिनट! दस मिनट! दस मिनट!
+38a191977625.ogg|auntie_f1|joyful|सलीम का लड़का है वो! मंगलवार को मेरे को ले गया था!
+b006b8658e62.ogg|street_f2|joyful|भैया! शादी अभी भी टिकी है! थैंक यू!
+6f08433d636a.ogg|street_m1|joyful|आदी! आदी! आदी! आदी!
+e1350e5b2c9f.ogg|Lobo|menacing|चार बोतल। बिरयानी वाले के हिसाब से खराब नहीं। मेरा नाम लोबो। तूने कभी सुना नहीं।
+d4fb8ee6b27f.ogg|Lobo|menacing|पिंटो के दोस्त मेरे से माल लेते हैं। उस पाइप से अच्छा। रिवॉल्वर, ढंग की पिस्तौल, दो नाली। सिर्फ़ कैश।
+d1f532c98dd0.ogg|Lobo|menacing|किसी को नहीं चाहिए मेरी दुकान। फिर एक दिन सबको चाहिए। फिश डॉक के पीछे है मैं। हमेशा।
+1b706c550fbd.ogg|street_m2|menacing|पिंटो ने डिलीवरी बॉय भेजा? शेट्टी के पैसे के लिए? हा! पिंटो या तो बीमार है, या पागल।
+7d7f0dd82054.ogg|street_m2|furious|समझदारी? साले, दिखाता हूँ तेरे को समझदारी। ए लोग! डिलीवरी बॉय के पास घोड़ा है, सुना क्या!
+e61b91da99e0.ogg|Lobo|menacing|दो नाली। दो बैरल, दस गोली। पास से हर झगड़ा खतम। अगली दुकान के आगे, सिर्फ़ फटाका।
+8015daa66da3.ogg|street_m1|teasing|अरे, रील वाला ज़िपज़ैप! सेल्फी चाहिए क्या? सर इधर टावर बना रहे हैं। चालीस माले। इन्फिनिटी पूल।
+ac64c39d52b4.ogg|street_m1|angry|अबे, पांडू साइन करे तब तक ढोल इधर ही रहेंगे। ए लोग, हीरो को ढोल बजाना है!
+0da43d34751b.ogg|Salim-chacha|warm|बेटा, इधर आ। वो छोटा ज़िपज़ैप स्कूटर तू चलाता है ना? असली गाड़ी चलाएगा?
+a941181eae5e.ogg|Salim-chacha|weary|घुटना हड़ताल पे चला गया है मेरा। यूनियन का रूल, बोलता है आज क्लच नहीं।
+efc114d97d3a.ogg|Salim-chacha|sad|अड़तीस साल से इसी स्टैंड पे हूँ। पहले चालीस टैक्सी थी इधर। अभी? मैं और एक कबूतर।
+83faa7ef072a.ogg|Salim-chacha|teasing|कबूतर के पास लाइसेंस नहीं है। तो तू ही सही। कोई भी काली पीली ले आ स्टैंड पे। मेरी वाली मेरे जैसी आराम कर रही है।
+dedfe3a54caf.ogg|Salim-chacha|joyful|शाबाश! ऐसे ही करते थे हम। ईमान का मीटर, ज़ोर का हॉर्न।
+7ae91f4733df.ogg|street_f2|urgent|टैक्सी! चल। चल चल चल! नरीमन पॉइंट, रजिस्ट्रार ऑफिस। पाँच मिनट में मेरी शादी है!
+0e967c05d31e.ogg|street_f2|urgent|क्योंकि दरवाज़े पे मेरे मामा लोग खड़े हैं। उनके पास दूसरा दूल्हा है। सही वाला मेरे पास है। चला!
+d3aa419c25ba.ogg|street_f2|surprised|वो बंटी मामा है! ठोक रहा है हमको! पिछले हफ्ते टोस्टर गिफ्ट दिया था मेरे को!
+7086646ab24b.ogg|street_f2|joyful|लेफ्ट! नहीं, दूसरा वाला लेफ्ट! हाय, क्या टैक्सी है!
+88e08eb99f19.ogg|street_f2|joyful|वो रहा! हार ले के! उल्टे पकड़े हैं, पर वो रहा! भैया, मेरी लाइफ के हर फंक्शन में तुम्हारा इनविटेशन पक्का!
+f5f2ce84d8a6.ogg|auntie_f1|warm|कितनी प्यारी लड़की है। बेटा, कॉज़वे। सलीम का स्टैंड। ये सलीम की टैक्सी है क्या? खुशबू तो उसी की है।
+dd013126bcc1.ogg|auntie_f1|thoughtful|चालीस साल हर मंगलवार को मार्केट ले गया मेरे को। बोल कमला ने भेजा है।
+b079ff5f1191.ogg|auntie_f1|teasing|सलीम! तेरा लड़का एकदम तेरे जैसा चलाता है। बहुत तेज़ और बहुत शरीफ़।
+f03b8d89ffea.ogg|Salim-chacha|warm|कमला जी! अरे, मेरी मंगलवार की सवारी। आप आ गईं।
+3fc6c3184cb0.ogg|Salim-chacha|sad|आदी, पुरानी पद्मिनी कबाड़ में डालने वाले हैं ये लोग। बोलते हैं पुरानी हो गई। शहर गंदा दिखता है।
+e81682076e79.ogg|Salim-chacha|sad|गंदा। साठ साल इस शहर को गोदी में ले के घूमे हम। और अभी हम गंदे।
+5463a70828ac.ogg|Salim-chacha|warm|हाहा! ले, तेरा पैसा। और कभी कभी आके चलाया कर इसको। खड़ी टैक्सी उदास हो जाती है।
+cc614112af58.ogg|Rhea|joyful|ओ माय गॉड। स्टॉप। हिलना मत। यू आर सो रॉ! मतलब, एकदम अनफिल्टर्ड यार।
+e75b51e37837.ogg|Rhea|proud|स्वेट इज़ कंटेंट, बेब। आय एम रिया। टू पॉइंट वन मिल। मेरी नई सीरीज़ है, साउथ बॉम्बे थ्रू लोकल आइज़।
+0aad042a6ecf.ogg|Rhea|proud|मेरी आइज़ तो, लाइक, बांद्रा की हैं, तो वो काउंट नहीं होतीं। मुझे तुम्हारी आइज़ चाहिए। और फेस। फॉर द वाइब।
+570e978ea139.ogg|Rhea|joyful|एक्सपोज़र! और ढाई सौ। ओके तीन सौ। ओके ढाई सौ, मेरा मैनेजर देख रहा है।
+e2abdc1f0e5f.ogg|Rhea|joyful|सो, वी आर लाइव। लाइक, अभी। नौ हज़ार लोग। तुम क्या करोगे, वो वोट करते हैं। हाय बोलो!
+6ebc1dc4e830.ogg|Rhea|joyful|डेयर वन! बारह कटिंग चाय ले के कॉज़वे पे भागो। अट्ठासी परसेंट ने यस बोला!
+36edbf27d56c.ogg|Rhea|joyful|गाइज़, ही इज़ डूइंग इट! सच में कर रहा है! कबूतर पे चालीस रुपये!
+8c2b79be76f2.ogg|Rhea|joyful|नागपुर से कोई बोल रहा है तुम्हारी कोहनी गलत है!
+cfd3743a5ddc.ogg|Rhea|joyful|तीस हज़ार लोग देख रहे हैं! डेयर टू, लोकल किंग वर्सेस कॉज़वे के ढोल वाले। ये लोग दिन भर टूरिस्ट के लिए बजाते हैं। साथ दो, नहीं तो लंच तुम्हारी तरफ से।
+bfa9cf0823d1.ogg|Rhea|joyful|एक लाख लोग! ओके, लास्ट वन। टॉप कमेंट। राज महल पैलेस में ऐसे घुसो जैसे तुम्हारा ही है।
+b2106d062f93.ogg|Doorman|formal|गुड ईवनिंग, सर। आर यू... स्टेइंग विथ अस?
+1b99949f3f23.ogg|Doorman|surprised|खरीदने। ऑफ कोर्स, सर। पूरा... होटल, सर?
+97fc690a0fc4.ogg|Doorman|formal|है एक, सर। ये वाला नहीं था।
+787af93bf02b.ogg|Doorman|formal|अच्छा।
+df5558175964.ogg|Doorman|formal|और आपकी गाड़ी, सर? मैंने आते हुए नहीं देखी।
+f6fd9b606558.ogg|Doorman|formal|कितना... मॉडर्न, सर।
+2e2e60d46ade.ogg|Doorman|formal|ऐसा बहुत होता है, सर। मेरी सहानुभूति स्वीकार कीजिए।
+184461182fda.ogg|Doorman|pleading|किसी ने नहीं, सर। गाड़ी किसी ने नहीं बोला।
+8a3c3588d898.ogg|Doorman|formal|और रजिस्टर के लिए शुभ नाम, सर?
+19fc285473c3.ogg|Doorman|surprised|चार हज़ार... आप लोग हैं कितने?
+cbb147bc08fd.ogg|Doorman|pleading|माफ कीजिए, सर। इस तरफ, सर। सीढ़ी संभाल के, सर। वेलकम, सर!
+a84814970420.ogg|Doorman|proud|किंग किंग द फर्स्ट। वेलकम, योर मैजेस्टी।
+5770bcbece1f.ogg|Rhea|joyful|ही बाउड! दरवान ने बाउ किया! दो लाख लोग अभी, लाइक, ग्यारह लैंग्वेज में चिल्लाए!
+fda2152a7896.ogg|Rhea|firm|अब क्लोज़िंग लाइन बोलो। लेंस में देख के।
+3ddd20c22bf5.ogg|Rhea|proud|चैट समथिंग ने। पोस्टेड! कैप्शन, माय रॉ लोकल किंग। हैशटैग हंबल।
+ab40337a2250.ogg|Rhea|joyful|बेब। बेब! चालीस हज़ार व्यूज़। ग्यारह मिनट में। तुम्हारा फेस ट्रेंड हो रहा है, लाइक, पुणे में।
+37e374fac921.ogg|Rhea|proud|कल पार्ट टू? लोकल किंग ट्राइज़ सुशी। लोग खा जाएँगे। लिटरली।
+adafbbdf09d3.ogg|Rhea|surprised|वो... रॉ हैं?
+8fbff67d1031.ogg|Havaldar Shinde|firm|ए, टेम्पो! साइड में ले। साइड में। हाँ, तू इच। इंजिन बंद कर।
+b9e42dd59332.ogg|Havaldar Shinde|surprised|अरे... मोरे बाईंचा मुलगा? आदित्य? वो रॉ लोकल किंग?
+9b3acb7e3d85.ogg|Havaldar Shinde|deadpan|पूरी चौकी ने देखी। बारह बार। सब इंस्पेक्टर मेस में तेरा डायलॉग मारता है।
+c3640aa8d750.ogg|Havaldar Shinde|menacing|रात के ग्यारह बजे ज़िपज़ैप का टेम्पो, डॉक की तरफ। पीछे क्या है, बेटा?
+78e908ff592f.ogg|Havaldar Shinde|deadpan|प्रिंटर कार्ट्रिज। अगस्त में। बारिश में। जहाज़ को।
+891bb5382c9a.ogg|Havaldar Shinde|thoughtful|तेरी आई को जानता हूँ मैं। उसका साबूदाना वड़ा खाया है। वो खाते खाते उसको बुरी खबर देने को मत लगा मेरे को।
+4191dde5d0db.ogg|Havaldar Shinde|menacing|तो। एक बार और। किसके बक्से, किधर जा रहे हैं?
+255164e66a27.ogg|Havaldar Shinde|menacing|अर्जेंट डिलीवरी। हम्म। तो फिर एक बक्सा खोल के देखूँ तो चलेगा ना...
+19b741fca375.ogg|Havaldar Shinde|furious|आदित्य! अबे रुक! कंट्रोल, टेम्पो साउथ को जा रहा है, नंबर प्लेट... अरे ज़िपज़ैप का टेम्पो है, पचास घूम रहे हैं वैसे!
+c478d1c7d4b3.ogg|Havaldar Shinde|weary|पिंटो। वो चमकीले ब्लेज़र वाला वकील। हाँ, मालूम है मेरे को। सबको मालूम है, पकड़ता कोई नहीं।
+2e0123afe66e.ogg|Havaldar Shinde|firm|मेरी बात सुन। टेम्पो वापस हब पे ले जा। बक्से इधर छोड़। घर जा।
+c5de6d2f0da5.ogg|Havaldar Shinde|menacing|आज रात मैंने तेरे को देखा नहीं। पर अगली बार देखना पड़ेगा, बेटा। समझा?
+3e8e4d653286.ogg|Havaldar Shinde|deadpan|तू खुद बता। वो अपन दोनों से कड़क है।
+d5140b4a674e.ogg|Radio|announcer|शहर में रेड अलर्ट। आज रात ग्यारह चालीस पर हाई टाइड के साथ बहुत भारी बारिश। कृपया घर में ही रहें।
+2fcdc60ca226.ogg|Radio|urgent|ट्रेनें बंद हैं। भुलेश्वर सबवे बंद है। अगर आप सुन रहे हैं, तो अपने बाजू वाले की मदद कीजिए।
+28729b8da1f7.ogg|street_m1|urgent|भाई, पूरा राइडर ग्रुप निकला है। किधर आना है बोल!
+3f853aa151b6.ogg|street_f1|afraid|भाई! पीछे का दरवाज़ा अटक गया, बच्चे अंदर हैं, पानी घुटने तक आ गया!
+6cd6b2787cd1.ogg|street_f1|joyful|ये आखिरी! सब बाहर। तू वो रील वाला लड़का है ना? रॉ किंग?
+4a4195b5e56b.ogg|elder_m|annoyed|कौन है? ऑफिस बंद है! लिफ्ट में पानी है, साब लोनावला में हैं!
+f699d360fbe4.ogg|elder_m|joyful|प्लंबर! आखिर आया! तीन दिन पहले बोला था। देख, देख। मैं मैच देख रहा हूँ।
+82a6d78e91e0.ogg|elder_m|surprised|लाल पाइप? भाई, ये तो किताब है। तेरे हाथ में लाल किताब है।
+264bbd9b1cf0.ogg|elder_m|furious|चोर! चोर! पुलिस! रील वाला लड़का चोरी कर रहा है!
+2ae4adb84fd2.ogg|street_m2|afraid|आज लोन नहीं! ऑफिस बंद है! हमेशा के लिए!
+0dc26adc57d6.ogg|Doorman|formal|वॉर्ड ऑफिस का ऑर्डर है। अनधिकृत बांधकाम। सील। तकलीफ मत बढ़ाओ, काका।
+2b18a8395d62.ogg|street_m3|sly|साब ने बही के लिए थैंक यू बोला है। मतलब पिंटो ने बोला। साब ने पैसे दिए उसको। बोला, मस्त सेटिंग।
+617cc23abb42.ogg|Havaldar Shinde|deadpan|आदित्य। उस रात ग्रांट रोड पे कुछ तैरता हुआ आया। लाल किताब। मेरा कॉन्स्टेबल उसपे मोज़े सुखाने वाला था।
+7d16fea966a0.ogg|Havaldar Shinde|thoughtful|बिल्डर का खाता। इधर देख, पेज इकतालीस। लिस्ट। शांती निवास, उन्नीस दरवाज़े। तेरी ही बिल्डिंग है ना?
+babcd2387012.ogg|street_m2|afraid|प्लीज़! मैं सिर्फ़ फाइल उठाता हूँ! एक साइन के दो सौ रुपये और एक समोसा मिलता है!
+01ae267f6512.ogg|street_m2|afraid|मैं कभी मिला नहीं उससे! वॉइस नोट भेजता है! सबको बॉस बोलता है! फाइल ले लो, ले लो, मेरे घुटने गए!
+2971f87876d2.ogg|ZipZap|announcer|फेस्टिव सर्ज! रेसकोर्स के पास मंडल के लिए चालीस मोदक बॉक्स। वादा, दस मिनट। राइडर रेटिंग खतरे में है।
+7eb38e43f6ad.ogg|street_m1|warm|अकेला नहीं करेगा तू, भाई। बाढ़ वाली रात याद है? घुटने भर पानी में से मेरी बाइक खींच के निकाली थी तूने।
+5b6d2198802f.ogg|street_m1|urgent|छह लोग खाली हैं। बॉक्स बाँट ले। कौन किसके साथ चला रहा है, ज़िपज़ैप को नहीं दिखता।
+7722ef99de76.ogg|street_m1|joyful|पीछे हैं, भाई! छह के छह! बारात लग रही है अपनी!
+0fa43f3791f1.ogg|ZipZap|announcer|असामान्य राइडर गतिविधि मिली है। क्या आप... एक दूसरे की मदद कर रहे हैं?
+d7228c51fdaf.ogg|auntie_f1|joyful|सात लड़के, सात डब्बे, सब टाइम पे? अरे, किसने सिखाया तुम लोगों को?
+545f42caaae4.ogg|auntie_f1|firm|दो दो मोदक लो सब। तीन नहीं। मैं गिन रही हूँ।
+3bc43c10368d.ogg|street_m1|warm|सुन। विसर्जन के दिन रोड बंद, ऐप पागल। पर तेरे मंडल को कुछ भी चाहिए, तो ग्रुप पे डाल दे।
+9b9f3ce77e03.ogg|street_m1|warm|पानी की बोतल, गाड़ी खींचना, शॉर्टकट, बैनर पकड़ने वाला। राइडर की ज़ुबान।
+df3229f0890b.ogg|street_m1|teasing|पाँच मिनट से। बिगाड़ मत अभी।
+8ea464394239.ogg|elder_m|hushed|आदी! मैंने भी साइन किया रे। लगा बस मैंने ही किया। बायको को बोला गैस का फॉर्म है।
+c3fd26be5899.ogg|street_f1|angry|कोई साइन नहीं करेगा? कोई भी नहीं? तो मैं भी नहीं करेगी! दो मोदक दे मेरे को!
+da0d9f79fe2b.ogg|auntie_f1|pleading|बेटा, मैंने तीन बार साइन किया। उसके जूते इतने अच्छे थे।
+2ccd2595884c.ogg|elder_m|firm|तो ठरलं। लाल फाइल को कोई दरवाज़ा नहीं खोलेगा। कोई साइन नहीं करेगा। और मेरी बायको को गैस के फॉर्म का कोई नहीं बताएगा।
+ea25c58e2a03.ogg|elder_m|annoyed|मस्त डायलॉग। अभी आखिरी मोदक किधर है? चालीस गिने थे मैंने। उनचालीस निकले।
+bc93e9663d76.ogg|street_m1|joyful|गणपती बाप्पा... मोरया!
+9f1549a24a59.ogg|auntie_f1|joyful|वो रहा! बस वाला लड़का! आदी! आदी! इधर देख!
+e121db6366df.ogg|Havaldar Shinde|deadpan|दान पेटी का चोर, विसर्जन के दिन। राजू, मेरी लाठी को भी तेरे पे शर्म आ रही है।
+8df1fa070037.ogg|Havaldar Shinde|firm|रात बारह बजे तक सब कॉन्स्टेबल को पानी पिलाएगा तू। आदी, जा। तेरा भाऊ पंखे जैसा हाथ हिला रहा है।
+bc4e219556c6.ogg|street_m1|joyful|राइडर की ज़ुबान, भाई। छह बाइक गली खाली कर रही हैं। पानी, शॉर्टकट, बैनर, सब है। चल।
+49e79291ecd4.ogg|ZipZap|announcer|बधाई हो, हब सुपरवाइज़र आदित्य! आपका नया टारगेट, दूसरों के दस मिनट।
+90d712bdc9f7.ogg|Mehta-sir|firm|नया ए डी ट्रेनी! वॉकी पकड़ेगा, दो सौ एक्स्ट्रा संभालेगा, और चार मिनट में चाय लाएगा?
+0b2c58dc21e3.ogg|Havaldar Shinde|thoughtful|डॉक पे तूने सच बोला, जब झूठ आसान था। वो याद है मेरे को, आदी। इस नौकरी में बहुत कम चीज़ें याद रखता हूँ मैं।
+ea045f06c823.ogg|Havaldar Shinde|annoyed|उस रात डॉक पे तू मेरे मुँह पे झूठ बोल के भागा। तेरे बाप को जानता था मैं। एक बार छोड़ा। सिर्फ़ एक बार।
+2eeca370975f.ogg|auntie_f1|joyful|यही लड़का है! बाढ़ वाली रात को मेरी कांदे की बोरी और मेरे पति, दोनों को पानी से निकाला। उसी ऑर्डर में, पर निकाला।
+c375c7ef4f70.ogg|street_m1|warm|ग्रुप का नाम अभी राइडर की ज़ुबान है। तीन सौ चालीस मेंबर। पिछले हफ्ते एक खड्डा भरा हमने। बिना परमिशन। प्यार से।
+0ccde25d8e91.ogg|ZipZap|announcer|समाप्त... इस चैप्टर का। बॉम्बे अभी चालू है। डिलीवरी, सवारी, चाय और छोटे मोटे काम पूरे शहर में आपका इंतज़ार कर रहे हैं।
+d984c975d0d7.ogg|driver_m1|neutral|आगे चलो, आगे चलो! अंदर आओ!
+64f5cb68853d.ogg|auntie_f1|neutral|धक्का मत दो! जगह है, आ जाओ।
+b49f96fbed3a.ogg|Foreigner Aunty|joyful|Excuse me! Are you a guide? This building, how old is it?
+9aa609841ca8.ogg|Foreigner Aunty|joyful|Oh, wonderful! Harold, write that down!
+fd0b90b8c6dd.ogg|Foreigner Aunty|sad|Oh. It looked so historical.
+fd0c5f530d92.ogg|Foreigner Aunty|surprised|With an air conditioner?
+2e7e01cbc463.ogg|Foreigner Aunty|surprised|And why is everybody honking?
+fd212f6e2256.ogg|Foreigner Aunty|surprised|All of them? All day?
+d94d20777d1f.ogg|Foreigner Aunty|joyful|That's the loveliest thing I've ever heard. Honk honk honk, dear!
+bb88c6fc99ec.ogg|Foreigner Aunty|urgent|Pardon? I can't hear you!
+876dbd91e81b.ogg|Foreigner Aunty|warm|Best guide of the entire trip. Here, for you. Do you do weddings?
+dba0b4c7466e.ogg|Kit Man|firm|Eleven shirts. Eleven trousers. One lucky sock. I have counted them four times. I will count them again.
+5faddf863c1c.ogg|Kit Man|surprised|...ten, eleven. Correct. Wait. Why does this shirt have gold rope on the shoulder?
+f59c88792966.ogg|Kit Man|afraid|Why does this trouser have a STRIPE? Why is there a TRUMPET?
+817a8298015e.ogg|Captain|deadpan|Good evening, driver. Before you say anything, yes. We know how we look.
+ec2d105ad3af.ogg|Team Manager|angry|Our kit went to the laundry as cricket whites and came back as a WEDDING. I have a trumpet, driver. Nobody can tell me why I have a trumpet.
+0c001ba1b361.ogg|Captain|thoughtful|My grandmother was born in this city. All my life she told me about it. This is the first time I'm seeing it. Is the ground far?
+99dad305daf5.ogg|Team Manager|annoyed|Shouldn't we be there by now? It says eleven minutes on my phone.
+0d3b3892be09.ogg|Captain|joyful|My grandmother bought her wedding bangles here! Slow down, driver, slow down!
+ffc0071d5567.ogg|Team Manager|annoyed|People are taking photos of us. They think we're a band. Somebody asked our rate.
+4cc35147e92c.ogg|Captain|thoughtful|She used to sit there. On that wall. She said, 'When you go, sit there for me.'
+e0934ced16c6.ogg|Team Manager|urgent|So are WE, driver!
+29e4be31a604.ogg|Captain|surprised|Driver? Why have you stopped?
+c1030bd529dd.ogg|Captain|surprised|...You stole our kit? And our evening?
+9c98a4bb5dce.ogg|Captain|firm|How long do we have?
+9dc0e024e560.ogg|Captain|urgent|Boys! Seat belts! And somebody hold that trumpet!
+da40d8d361bb.ogg|Team Manager|afraid|What do you mean, not a road?
+4272fd391910.ogg|Captain|afraid|They're ramming us! Driver, they're RAMMING us!
+bc2c14ca7ea7.ogg|Team Manager|urgent|(blowing the trumpet) MOVE! MOVE! WEDDING COMING THROUGH!
+78fe9d4a06be.ogg|Captain|surprised|Madam... these are whiter than when they were new.
+1b3a6aaa7e92.ogg|Captain|joyful|Driver! Where's our driver? Lift him up, boys! This man stole my trousers and saved my match!
+a11c757341ad.ogg|Captain|warm|In my country they throw flowers at the players. Here they are throwing them at the driver.
+39f6a0b74569.ogg|Captain|proud|Madam, for the woman who washed our shirts, there's a throne.
+528e7f7db4e6.ogg|Foreigner Aunty|warm|Hello! The big old hotel by the water, please. The one on every postcard.
+8054cb5ec330.ogg|Foreigner Aunty|surprised|Is it always this... loud?
+c46fef5d1713.ogg|Foreigner Aunty|joyful|Lovely! Keep the change. What is 'change' in Hindi?

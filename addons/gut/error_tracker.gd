@@ -66,6 +66,10 @@ func _get_stack_data(current_test_name):
 
 func _is_error_failable(error : GutTrackedError):
 	var is_it = false
+	# Seven Islands: Jolt says this when the machine is too busy to start a job
+	# at once; it then waits and carries on, so it says nothing about the test.
+	if(str(error.code, error.rationale).contains("job system exceeded the maximum number of jobs")):
+		return false
 	if(error.handled == false):
 		if(error.is_gut_error()):
 			is_it = treat_gut_errors_as == GutUtils.TREAT_AS.FAILURE

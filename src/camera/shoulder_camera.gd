@@ -1,17 +1,37 @@
 class_name ShoulderCamera
 extends Node3D
 ## Behind-the-shoulder camera on a SpringArm3D. On foot: 2.2m back, 0.6m
-## right, 1.6m up, 60 degree FOV. In the taxi it pulls back to 5m and
+## right, 1.6m up, 60 degree FOV. In the taxi it pulls back to 5.8m and
 ## swings behind the car. "raised" mode is the chase-camera fallback from the
 ## design plan's risk table.
 
 const FOOT := {"length": 2.2, "height": 1.6, "side": 0.6, "pitch": -0.12}
-const CAR := {"length": 5.0, "height": 1.9, "side": 0.0, "pitch": -0.16}
+const CAR := {"length": 5.8, "height": 1.9, "side": 0.0, "pitch": -0.16}
 const RAISED := {"length": 4.5, "height": 3.4, "side": 0.0, "pitch": -0.38}
+## Two-wheelers: lower and closer, like the reel's street-level shots.
+const BIKE := {"length": 3.9, "height": 1.45, "side": 0.0, "pitch": -0.1}
+## Per vehicle (VehicleProfile.camera): the auto sits close and low, the
+## tempo high and far back so you can see over it.
+const AUTO := {"length": 4.7, "height": 1.75, "side": 0.0, "pitch": -0.13}
+const TALL := {"length": 7.2, "height": 2.7, "side": 0.0, "pitch": -0.2}
+const BUS := {"length": 9.5, "height": 4.0, "side": 0.0, "pitch": -0.17}
+const AIM := {"length": 1.25, "height": 1.58, "side": 0.62, "pitch": -0.05}   ## gun up, over the right shoulder
+const AIM_FOV := 42.0
+const FOV := 56.0
+const LEAVES_CLEAR := 9.0        ## metres of leaves that thin out round the crosshair
+const FOV_FAST := 63.0           ## widens with speed so it feels fast
 
 var target: Node3D
 var in_car := false
+var on_bike := false
+var vehicle_cam := "car"         ## profile camera of the vehicle being driven
+var lean := 0.0                  ## of the bike being ridden: the view tips a little with it
+var speed_t := 0.0               ## 0..1 of the vehicle's top speed
+var shake := 0.0                ## 0..1, decays; set by crashes
 var mode := "shoulder"
+var aiming := false              ## combat: gun raised, zoomed over the shoulder
+var shoulder := 1.0              ## 1 right shoulder, -1 left (swap button)
+var kick := 0.0                  ## recoil, radians of pitch to climb this frame
 var yaw := 0.0
 var pitch := -0.12
 var camera: Camera3D
@@ -21,9 +41,11 @@ var _len := 2.2
 var _height := 1.6
 var _side := 0.6
 var _manual_t := 0.0
+var _clear := 0.0
 
 
 func _ready() -> void:
+	RenderingServer.global_shader_parameter_set("leaf_clear", 0.0)
 	name = "CameraRig"
 	top_level = true
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
@@ -32,7 +54,7 @@ func _ready() -> void:
 	add_child(_pivot)
 	arm = SpringArm3D.new()
 	arm.name = "SpringArm3D"
-	arm.collision_mask = 1
+	arm.collision_mask = 1 | CityCell.SHADE_LAYER
 	arm.margin = 0.25
 	var sphere := SphereShape3D.new()
 	sphere.radius = 0.2
@@ -40,7 +62,7 @@ func _ready() -> void:
 	_pivot.add_child(arm)
 	camera = Camera3D.new()
 	camera.name = "Camera3D"
-	camera.fov = 60.0
+	camera.fov = 56.0
 	camera.near = 0.15
 	camera.far = 250.0
 	camera.current = true
@@ -56,33 +78,83 @@ func update_camera(delta: float, look: Vector2) -> void:
 	if target == null:
 		return
 	var p := _profile()
-	_len = lerpf(_len, p.length, 1.0 - exp(-4.0 * delta))
-	_height = lerpf(_height, p.height, 1.0 - exp(-4.0 * delta))
-	_side = lerpf(_side, p.side, 1.0 - exp(-4.0 * delta))
+	var want_fov := lerpf(FOV, FOV_FAST, clampf(speed_t, 0.0, 1.0)) if in_car else (AIM_FOV if aiming else FOV)
+	camera.fov = lerpf(camera.fov, want_fov, 1.0 - exp(-(9.0 if aiming else 3.0) * delta))
+	var clear := move_toward(_clear, LEAVES_CLEAR if aiming and not in_car else 0.0, delta * 40.0)
+	if clear != _clear:
+		_clear = clear
+		RenderingServer.global_shader_parameter_set("leaf_clear", clear)
+	var rate := 10.0 if aiming else 4.0
+	var v := target as Vehicle if in_car else null
+	# at speed it hangs back; pulling away stretches it and braking closes it up
+	var reach: float = p.length
+	if v != null:
+		reach *= 1.0 + 0.14 * clampf(speed_t, 0.0, 1.0) + clampf(v.tyres.pull * 0.012, -0.08, 0.06)
+	_len = lerpf(_len, reach, 1.0 - exp(-rate * delta))
+	_height = lerpf(_height, p.height, 1.0 - exp(-rate * delta))
+	_side = lerpf(_side, p.side, 1.0 - exp(-rate * delta))
 	if look.length_squared() > 0.0:
 		_manual_t = 1.5
 	yaw -= look.x
-	pitch = clampf(pitch - look.y, -1.0, 0.35)
+	pitch = clampf(pitch - look.y + kick, -1.0, 0.45)
+	kick = 0.0
 	_manual_t -= delta
 	if in_car and _manual_t <= 0.0:
 		# swing behind the car when the player is not steering the camera
 		var f := -target.get_global_transform_interpolated().basis.z
-		var car_yaw := atan2(-f.x, -f.z)
-		yaw = lerp_angle(yaw, car_yaw, 1.0 - exp(-2.5 * delta))
+		var behind := atan2(-f.x, -f.z)
+		if v == null:
+			yaw = lerp_angle(yaw, behind, 1.0 - exp(-2.5 * delta))
+		else:
+			yaw = lerp_angle(yaw, behind + _look_into(v), 1.0 - exp(-lerpf(3.2, 4.6, clampf(v.speed() / 12.0, 0.0, 1.0)) * delta))
 		pitch = lerpf(pitch, p.pitch, 1.0 - exp(-2.0 * delta))
 	if mode == "raised" and _manual_t <= 0.0:
 		pitch = lerpf(pitch, p.pitch, 1.0 - exp(-2.0 * delta))
 	var follow := target.get_global_transform_interpolated().origin + Vector3(0, _height, 0)
-	global_position = global_position.lerp(follow, 1.0 - exp(-12.0 * delta)) if global_position.distance_to(follow) < 8.0 else follow
+	global_position = global_position.lerp(follow, 1.0 - exp(-(20.0 if in_car else 12.0) * delta)) if global_position.distance_to(follow) < 8.0 else follow
 	_pivot.basis = Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch)
 	arm.position = Vector3(_side, 0, 0)
 	arm.spring_length = _len
+	shake = maxf(0.0, shake - delta * 1.8)
+	var k := shake * shake * 0.35
+	camera.h_offset = randf_range(-k, k)
+	camera.v_offset = randf_range(-k, k)
+	camera.rotation.z = lerpf(camera.rotation.z, -lean * 0.18 if in_car else 0.0, 1.0 - exp(-6.0 * delta))
+
+
+## Where to look besides straight ahead: a little into the bend, and in a slide
+## toward where the car is really going, so the road stays in view while the
+## tail swings.
+func _look_into(v: Vehicle) -> float:
+	var u := v.speed()
+	if u < 2.0:
+		return 0.0
+	var k := clampf((u - 2.0) / 4.0, 0.0, 1.0)
+	var drift := atan2(-v.linear_velocity.dot(v.global_basis.x), u)
+	return clampf(v.angular_velocity.y * 0.12, -0.16, 0.16) * k + clampf(drift, -1.1, 1.1) * 0.6 * k
+
+
+## A knock: strength in m/s of speed lost.
+func bump(strength: float) -> void:
+	shake = clampf(maxf(shake, strength / 12.0), 0.0, 1.0)
 
 
 func _profile() -> Dictionary:
+	if aiming and not in_car:
+		var a := AIM.duplicate()
+		a.side *= shoulder
+		return a
 	if mode == "raised":
 		return RAISED
-	return CAR if in_car else FOOT
+	if in_car:
+		if on_bike or vehicle_cam == "bike":
+			return BIKE
+		match vehicle_cam:
+			"auto": return AUTO
+			"tall": return TALL
+			"bus": return BUS
+		return CAR
+	return FOOT
 
 
 func snap() -> void:

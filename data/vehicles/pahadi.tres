@@ -1,0 +1,43 @@
+[gd_resource type="Resource" script_class="VehicleProfile" format=3]
+
+[ext_resource type="Script" path="res://src/vehicles/vehicle_profile.gd" id="1_t81ow"]
+
+[sub_resource type="Curve" id="Curve_c730j"]
+_data = [Vector2(0, 1), 0.0, 0.0, 0, 0, Vector2(0.6, 0.9), 0.0, 0.0, 0, 0, Vector2(1, 0.35), 0.0, 0.0, 0, 0]
+point_count = 3
+
+[resource]
+script = ExtResource("1_t81ow")
+kind = "pahadi"
+label = "Pahadi"
+mesh = "pahadi_body"
+mass = 1900.0
+top_speed = 27.916666666666664
+accel = 4.28
+brake = 7.0
+reverse = 4.5
+drag = 0.534
+max_steer = 30.0
+grip_cap = 5.8
+wheel_r = 0.36
+rest = 0.522
+box = Vector3(1.729, 1.0725, 4.275)
+seat = Vector3(0.36, 0.5082194, -0.63)
+axles = Array[Vector3]([Vector3(0.76, -1.2854, 1), Vector3(0.76, 1.3946, 0)])
+torque = SubResource("Curve_c730j")
+gears = 6
+lean_rate = 8.0
+nose_weight = 0.51
+front_drive = 0.4
+mass_height = 0.5373999977111816
+swing = 1.0899999999999999
+sway = 7.6
+roll_per_g = 8.5
+dive_per_g = 4.675000000000001
+horn = "horn_air"
+camera = "tall"
+steer_ramp = 1.9
+passengers = 3
+role = "car"
+pose = "drive"
+ride_height = 0.27178057553956836

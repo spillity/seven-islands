@@ -1,0 +1,47 @@
+[gd_resource type="Resource" script_class="VehicleProfile" format=3]
+
+[ext_resource type="Script" path="res://src/vehicles/vehicle_profile.gd" id="1_ea8ks"]
+
+[sub_resource type="Curve" id="Curve_oqe6k"]
+_data = [Vector2(0, 1), 0.0, 0.0, 0, 0, Vector2(0.6, 0.9), 0.0, 0.0, 0, 0, Vector2(1, 0.35), 0.0, 0.0, 0, 0]
+point_count = 3
+
+[resource]
+script = ExtResource("1_ea8ks")
+kind = "paani_tanker"
+label = "Paani Tanker"
+mesh = "paani_tanker_body"
+mass = 7000.0
+top_speed = 19.166666666666668
+accel = 1.5
+brake = 4.2
+reverse = 4.5
+drag = 0.6359999999999999
+max_steer = 28.0
+grip_cap = 3.4
+wheel_r = 0.48
+rest = 0.6
+box = Vector3(2.185, 1.54, 6.175)
+seat = Vector3(0.61, 0.9082194, -2.05)
+axles = Array[Vector3]([Vector3(0.95, -2.5, 1), Vector3(0.95, 1.1, 0)])
+torque = SubResource("Curve_oqe6k")
+gears = 5
+shift_dip = 0.25
+lean_rate = 8.0
+coast = 1.0
+throttle_rate = 1.6
+brake_rate = 2.2
+nose_weight = 0.45
+mass_height = 1.0
+swing = 1.35
+sway = 5.5
+roll_per_g = 8.0
+dive_per_g = 4.4
+horn = "horn_air"
+camera = "tall"
+steer_ramp = 1.5
+lane_assist = true
+passengers = 1
+role = "goods"
+pose = "drive"
+ride_height = 0.39178057553956835

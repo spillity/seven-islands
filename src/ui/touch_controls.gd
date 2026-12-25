@@ -7,10 +7,20 @@ extends Control
 ## Layout is in a 1280x720 reference frame and scales with the window.
 
 signal interact_pressed
+signal snap_pressed
+signal map_pressed
 
 var mode := "foot"          ## "foot" or "car"
 var can_enter := false
+var enter_label := "RIDE"   ## RIDE near a vehicle, START near a mission giver
+var snap_mode := false      ## photo step: shows the camera shutter button
 var look_sensitivity := 0.006
+var armed := false          ## combat: Adi has a gun (shows AIM, FIRE, GUN)
+var aim_on := false         ## AIM is a toggle on touch
+var _fire_was := false
+var _cycle_edge := false
+
+var _jump_edge := false
 
 var _stick_touch := -1
 var _stick_origin := Vector2.ZERO
@@ -28,7 +38,7 @@ func _ready() -> void:
 	name = "TouchControls"
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_font = ThemeDB.fallback_font
+	_font = UiFonts.main()
 	_layout()
 	get_viewport().size_changed.connect(_layout)
 
@@ -42,13 +52,20 @@ func _layout() -> void:
 	var bottom := s.y / u
 	_buttons = {
 		"sprint": {"rect": r.call(right - 170, bottom - 190, 130, 130), "label": "RUN", "mode": "foot"},
-		"enter": {"rect": r.call(right - 300, bottom - 140, 110, 110), "label": "TAXI", "mode": "foot_enter"},
+		"enter": {"rect": r.call(right - 300, bottom - 140, 110, 110), "label": "RIDE", "mode": "foot_enter"},
+		"jump": {"rect": r.call(right - 430, bottom - 140, 110, 110), "label": "JUMP", "mode": "foot"},
+		"snap": {"rect": r.call(right - 300, bottom - 300, 110, 110), "label": "SNAP", "mode": "snap"},
 		"gas": {"rect": r.call(right - 170, bottom - 250, 130, 200), "label": "GAS", "mode": "car"},
 		"brake": {"rect": r.call(right - 320, bottom - 170, 130, 120), "label": "BRAKE", "mode": "car"},
 		"left": {"rect": r.call(40, bottom - 190, 140, 140), "label": "<", "mode": "car"},
 		"right": {"rect": r.call(200, bottom - 190, 140, 140), "label": ">", "mode": "car"},
-		"exit": {"rect": r.call(right - 140, 30, 110, 80), "label": "EXIT", "mode": "car"},
-		"horn": {"rect": r.call(right - 270, 30, 110, 80), "label": "HORN", "mode": "car"},
+		"exit": {"rect": r.call(right - 140, 215, 110, 80), "label": "EXIT", "mode": "car"},
+		"horn": {"rect": r.call(right - 270, 215, 110, 80), "label": "HORN", "mode": "car"},
+		"map": {"rect": r.call(right - 140, 305, 110, 70), "label": "MAP", "mode": "always"},
+		# combat: fire under the right thumb, aim toggle above it, gun swap by the map
+		"fire": {"rect": r.call(right - 330, bottom - 330, 130, 130), "label": "FIRE", "mode": "armed"},
+		"aim": {"rect": r.call(right - 170, bottom - 340, 130, 110), "label": "AIM", "mode": "armed"},
+		"gun": {"rect": r.call(right - 270, 305, 110, 70), "label": "GUN", "mode": "has_gun"},
 	}
 	for k in _buttons:
 		_buttons[k]["touch"] = -1
@@ -60,6 +77,14 @@ func _visible_button(k: String) -> bool:
 	var m: String = _buttons[k].mode
 	if m == "foot_enter":
 		return mode == "foot" and can_enter
+	if m == "snap":
+		return snap_mode
+	if m == "always":
+		return true
+	if m == "armed":
+		return mode == "foot" and armed
+	if m == "has_gun":
+		return mode == "foot" and armed
 	return m == mode
 
 
@@ -74,6 +99,16 @@ func _input(event: InputEvent) -> void:
 					_buttons[k].touch = event.index
 					if k == "enter" or k == "exit":
 						interact_pressed.emit()
+					elif k == "snap":
+						snap_pressed.emit()
+					elif k == "map":
+						map_pressed.emit()
+					elif k == "aim":
+						aim_on = not aim_on
+					elif k == "jump":
+						_jump_edge = true
+					elif k == "gun":
+						_cycle_edge = true
 					queue_redraw()
 					get_viewport().set_input_as_handled()
 					return
@@ -123,6 +158,17 @@ func apply(out: PlayerInput) -> void:
 	if st != 0.0:
 		out.steer = st
 	out.horn = out.horn or _held("horn")
+	if not armed:
+		aim_on = false
+	out.aim = out.aim or (aim_on and mode == "foot")
+	var f := _held("fire")
+	out.fire = out.fire or f
+	out.fire_pressed = out.fire_pressed or (f and not _fire_was)
+	_fire_was = f
+	out.cycle_gun = out.cycle_gun or _cycle_edge
+	_cycle_edge = false
+	out.jump = out.jump or _jump_edge
+	_jump_edge = false
 	out.look += _look_accum
 	_look_accum = Vector2.ZERO
 
@@ -139,11 +185,12 @@ func _draw() -> void:
 		var b: Dictionary = _buttons[k]
 		var rect: Rect2 = b.rect
 		var held: bool = b.touch >= 0
-		var bg := Color(0.96, 0.78, 0.05, 0.55) if held else Color(0.05, 0.05, 0.05, 0.45)
+		var bg := Color(0.96, 0.78, 0.05, 0.55) if held or (k == "aim" and aim_on) else Color(0.05, 0.05, 0.05, 0.45)
 		draw_style_box(_box(bg, u), rect)
 		var fs := int(26 * u)
-		var tw := _font.get_string_size(b.label, HORIZONTAL_ALIGNMENT_CENTER, -1, fs).x
-		draw_string(_font, rect.get_center() + Vector2(-tw * 0.5, fs * 0.35), b.label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1, 1, 1, 0.95))
+		var lbl: String = enter_label if k == "enter" else b.label
+		var tw := _font.get_string_size(lbl, HORIZONTAL_ALIGNMENT_CENTER, -1, fs).x
+		draw_string(_font, rect.get_center() + Vector2(-tw * 0.5, fs * 0.35), lbl, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1, 1, 1, 0.95))
 
 
 func _box(c: Color, u: float) -> StyleBoxFlat:

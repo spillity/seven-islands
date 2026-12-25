@@ -1,0 +1,43 @@
+[gd_resource type="Resource" script_class="VehicleProfile" format=3]
+
+[ext_resource type="Script" path="res://src/vehicles/vehicle_profile.gd" id="1_7llhr"]
+
+[sub_resource type="Curve" id="Curve_xid5o"]
+_data = [Vector2(0, 1), 0.0, 0.0, 0, 0, Vector2(0.6, 0.9), 0.0, 0.0, 0, 0, Vector2(1, 0.35), 0.0, 0.0, 0, 0]
+point_count = 3
+
+[resource]
+script = ExtResource("1_7llhr")
+kind = "patthar"
+label = "Patthar"
+mesh = "patthar_body"
+mass = 1600.0
+top_speed = 27.916666666666664
+accel = 4.89
+brake = 7.0
+reverse = 4.5
+drag = 0.528
+max_steer = 30.0
+grip_cap = 5.6
+wheel_r = 0.37
+rest = 0.5365
+box = Vector3(1.729, 1.045, 3.8)
+seat = Vector3(0.36, 0.5462194, -0.4)
+axles = Array[Vector3]([Vector3(0.76, -1.1785, 1), Vector3(0.76, 1.2715, 0)])
+torque = SubResource("Curve_xid5o")
+gears = 6
+lean_rate = 8.0
+nose_weight = 0.51
+front_drive = 0.4
+mass_height = 0.5307999897003174
+swing = 1.03
+sway = 8.2
+roll_per_g = 9.0
+dive_per_g = 4.95
+horn = "horn_air"
+camera = "tall"
+steer_ramp = 2.8
+passengers = 3
+role = "car"
+pose = "drive"
+ride_height = 0.28178057553956837

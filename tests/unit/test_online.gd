@@ -57,6 +57,7 @@ func test_track_goes_between_and_coasts() -> void:
 func test_room_codes_and_addresses() -> void:
 	assert_true(NetLink.is_code(NetLink.new_code()))
 	assert_false(NetLink.is_code("HELLO"), "O and L look like other things")
+	assert_eq(NetLink.url_for(" qwert "), NetServer.ROOMS + "/QWERT")
 	assert_eq(NetLink.url_for("192.168.1.20"), "ws://192.168.1.20:%d" % RoomServer.PORT)
 	assert_eq(NetLink.url_for("192.168.1.20:9000"), "ws://192.168.1.20:9000")
 	assert_eq(NetLink.url_for("a b/c"), "")

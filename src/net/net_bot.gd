@@ -229,8 +229,12 @@ func _be_shooter(t: float, delta: float) -> void:
 			game.combat.arsenal.current = "pistol"
 		var to: Vector3 = d.global_position + Vector3(0, 1.1, 0) - game.player.global_position - Vector3(0, 1.4, 0)
 		var far := Vector2(to.x, to.z).length()
-		if far > 9.0 or _since > 4.0 and fmod(_since, 4.0) < 1.5:
+		if far > 9.0:
 			_walk_to(d.global_position, true)
+			return
+		if _since > 5.0:                  # something is in the way: from another side
+			_since = 0.0
+			game._teleport(_clear_spot(d.global_position, _rng.randf_range(3.5, 7.0)))
 			return
 		var cam: Node3D = game.cam.camera
 		var aim: Vector3 = d.global_position + Vector3(0, 1.1, 0) - cam.global_position

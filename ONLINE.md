@@ -59,12 +59,9 @@ decide what happened to that player.
   `godot --path . -- --online-join=127.0.0.1 --name=B`.
 * The internet server on this computer: `cd tools/net/worker && npx wrangler dev`.
 
-## Putting the internet server up (once)
+## The internet server
 
-It fits Cloudflare's free plan. If it ever asks for a card, stop there.
-
-1. Make a free account at https://dash.cloudflare.com/sign-up
-2. `cd tools/net/worker && npx wrangler deploy` (it opens the browser to sign in,
-   and asks for a name for your workers.dev address the first time)
-3. Put the address it prints into `src/net/net_server.gd`:
-   `ROOMS := "wss://adda-rooms.<your name>.workers.dev/room"`
+It runs on Aarsh's free Cloudflare plan at the address in
+`src/net/net_server.gd`. To put a new version up: `cd tools/net/worker`,
+`npx wrangler login` (Aarsh presses Allow), `npx wrangler deploy`,
+`npx wrangler logout`. If Cloudflare ever asks for a card, stop there.

@@ -47,7 +47,42 @@ static func _quad_of(p: Vector3) -> int:
 	return (1 if p.x >= 100.0 else 0) + (2 if p.z >= 100.0 else 0)
 
 
+## One cell being built. With a budget the work pauses between pieces and goes
+## on at the next step(), so a browser build with no baked cells never stops the
+## game for the whole cell.
+class Job extends RefCounted:
+	signal resumed
+	var budget_usec := 0          ## 0 builds it all at once
+	var result: Node3D            ## set when the cell is done
+	var _t0 := Time.get_ticks_usec()
+
+	func due() -> bool:
+		return budget_usec > 0 and Time.get_ticks_usec() - _t0 >= budget_usec
+
+	func step() -> void:
+		_t0 = Time.get_ticks_usec()
+		resumed.emit()
+
+	func finish() -> Node3D:
+		budget_usec = 0
+		while result == null:
+			step()
+		return result
+
+
 static func generate(c: Vector2i, world_seed: int) -> Node3D:
+	return start(c, world_seed, 0).result
+
+
+## Builds until the budget runs out; call step() until result is set.
+static func start(c: Vector2i, world_seed: int, budget_usec: int) -> Job:
+	var job := Job.new()
+	job.budget_usec = budget_usec
+	_build(c, world_seed, job)
+	return job
+
+
+static func _build(c: Vector2i, world_seed: int, job: Job) -> void:
 	var map := MapData.get_map()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = BlockCoords.block_seed(c, world_seed)
@@ -74,18 +109,26 @@ static func generate(c: Vector2i, world_seed: int) -> Node3D:
 		street.append(MeshBuilder.new())
 
 	_build_ground(map, c, o, ground, faces, props, solids, rng, walls)
+	if job.due():
+		await job.resumed
 	for stp: Dictionary in bus_stops_in_cell(c):
 		busy.append(stp.pos - o)
 	var prom: Array = []                   ## promenade edge segments, for SeaFront
 	_build_roads(map, c, o, ground, faces, props, cuts, rng, solids, busy, prom)
+	if job.due():
+		await job.resumed
 	_build_greens(map, c, o, props, cuts, solids)
 	_build_rail(map, c, o, ground, props)
 	var t_props := _tri_sum(props) + _tri_sum(cuts) + ground.triangle_count()
 	for sg: Array in prom:
 		walls.append([(sg[0] + sg[1]) * 0.5, sg[2]])
 	var on_wall := SeaFront.build(prom, o, props, life, solids)
+	if job.due():
+		await job.resumed
 	StreetLife.build_bus_stops(c, o, props, street, life, solids)
 	var st := StreetLife.build_streets(c, o, props, cuts, street, life, ground, solids, busy)
+	if job.due():
+		await job.resumed
 	var pigeons := StreetLife.build_pigeons(c, walls, props)
 	var street_tris := _tri_sum(props) + _tri_sum(cuts) + ground.triangle_count() - t_props
 	var t_dress := _tri_sum(props) + _tri_sum(cuts)
@@ -147,14 +190,22 @@ static func generate(c: Vector2i, world_seed: int) -> Node3D:
 		for box: Array in bd.shades:
 			shades.append([bd.xf * (box[0] as Transform3D), box[1]])
 		count += 1
+		if job.due():
+			await job.resumed
 	var dress_tris := _tri_sum(props) + _tri_sum(cuts) - t_dress
 	var tris := ground.triangle_count()
 	var cut_mat := WorldMaterials.cutout()
 	for i in 4:
+		if job.due():
+			await job.resumed
 		_add_mesh(root, "Shell%d" % i, shells[i], mat, true, 0.0)
+		if job.due():
+			await job.resumed
 		BlockGenerator._add_mesh(root, "Detail%d" % i, details[i], mat, false, BlockGenerator.DETAIL_RANGE, boards[i], WorldMaterials.signs())
 		if not fronts[i].is_empty():
 			fronts[i].build(WorldMaterials.shops(), (root.get_node("Detail%d" % i) as MeshInstance3D).mesh)
+		if job.due():
+			await job.resumed
 		_add_mesh(root, "Props%d" % i, props[i], mat, false, BlockGenerator.PROPS_RANGE, street[i], StreetLife.street_material())
 		_add_mesh(root, "Cutout%d" % i, cuts[i], cut_mat, false, BlockGenerator.CUT_RANGE)
 		var lm := StreetPeople.make_node(life[i], "Life%d" % i, StreetLife.PEOPLE_RANGE)
@@ -162,6 +213,8 @@ static func generate(c: Vector2i, world_seed: int) -> Node3D:
 			root.add_child(lm)
 		tris += shells[i].triangle_count() + details[i].triangle_count() + boards[i].triangle_count() + fronts[i].triangle_count() + props[i].triangle_count() + cuts[i].triangle_count()
 		tris += street[i].triangle_count() + life[i].triangle_count()
+	if job.due():
+		await job.resumed
 	_add_collision(root, faces, solids)
 	if not shades.is_empty():
 		_add_collision(root, PackedVector3Array(), shades, "Shades", SHADE_LAYER)
@@ -169,6 +222,8 @@ static func generate(c: Vector2i, world_seed: int) -> Node3D:
 	root.set_meta("triangles", tris)
 	# every pole and trunk people can bump into, whoever planted it, as the
 	# stretch of footpath it stands on
+	if job.due():
+		await job.resumed
 	var errands := []
 	var posts := {}
 	for it: Array in st.errands:
@@ -186,7 +241,7 @@ static func generate(c: Vector2i, world_seed: int) -> Node3D:
 	root.set_meta("life", {"people": people + st.people + on_wall, "stops": bus_stops_in_cell(c).size(), "poles": st.poles,
 		"stalls": st.stalls, "signals": st.signals, "dogs": st.dogs, "pigeons": pigeons,
 		"street_triangles": street_tris + _tri_sum(street), "dress_triangles": dress_tris, "people_triangles": life[0].triangle_count() + life[1].triangle_count() + life[2].triangle_count() + life[3].triangle_count()})
-	return root
+	job.result = root
 
 
 ## Bus stops whose shelter is in cell c: world positions and headings, see

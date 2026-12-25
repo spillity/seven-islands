@@ -39,6 +39,13 @@ var far_nodes := {}                ## Vector2i -> MeshInstance3D
 var far_pending := {}              ## Vector2i -> path
 var _filling: Array = []           ## [{b, node, parts: Array[Node], t0}]
 
+## With no baked cells a browser builds them a few milliseconds per frame.
+var sliced := OS.has_feature("web")
+const SLICE_USEC := 8000
+var _job: CityCell.Job             ## the one cell being built
+var _job_cell := Vector2i.ZERO
+var _far_wait: Array[Vector2i] = []  ## far meshes to make, one per frame
+
 ## Counters for tests and the bench summary.
 var load_count := {}               ## Vector2i -> times loaded
 var double_loads := 0
@@ -114,6 +121,8 @@ func reset() -> void:
 			far_nodes[b].queue_free()
 	far_nodes.clear()
 	far_pending.clear()
+	_drop_job()
+	_far_wait.clear()
 	pending.clear()
 	queued.clear()
 	_filling.clear()
@@ -211,6 +220,9 @@ func _request(b: Vector2i) -> void:
 				return
 			pending[b] = {"path": path, "t0": t0}
 		"generate":
+			if sliced and real_map:
+				pending[b] = {"build": true, "t0": t0}
+				return
 			var node := CityCell.generate(b, world_seed) if real_map else BlockGenerator.generate(b, world_seed)
 			_begin_fill(b, node, t0)
 		_:
@@ -219,9 +231,48 @@ func _request(b: Vector2i) -> void:
 			_begin_fill(b, stub, t0)
 
 
+## Moves the one cell under construction on by one slice.
+func _build_step() -> void:
+	if _job == null:
+		for b in pending:
+			if pending[b].has("build"):
+				_job_cell = b
+				_job = CityCell.start(b, world_seed, SLICE_USEC)
+				break
+	elif _job.result == null:
+		_job.step()
+	if _job != null and _job.result != null:
+		_take_job()
+
+
+func _take_job() -> void:
+	var node := _job.result
+	_job = null
+	if pending.has(_job_cell) and pending[_job_cell].has("build"):
+		var t0: int = pending[_job_cell].t0
+		pending.erase(_job_cell)
+		_begin_fill(_job_cell, node, t0)
+	else:
+		node.free()          # driven away from before it was done
+
+
+## A paused build must be run to its end, or its pieces are never freed.
+func _drop_job() -> void:
+	if _job:
+		_job.finish().free()
+		_job = null
+
+
 func _poll() -> void:
+	_build_step()
+	if not _far_wait.is_empty():
+		var w: Vector2i = _far_wait.pop_front()
+		if not far_nodes.has(w) and _far(current_cell).has(w):
+			_place_far(w, CityCell.generate_far_mesh(w, world_seed))
 	for b in pending.keys():
 		var info: Dictionary = pending[b]
+		if info.has("build"):
+			continue
 		var st := ResourceLoader.load_threaded_get_status(info.path)
 		if st == ResourceLoader.THREAD_LOAD_LOADED:
 			var ps: PackedScene = ResourceLoader.load_threaded_get(info.path)
@@ -302,6 +353,14 @@ func flush() -> void:
 			if not pending.has(b):
 				continue             # waiting for another one let this one in
 			var info: Dictionary = pending[b]
+			if info.has("build"):
+				if _job == null or _job_cell != b:
+					_drop_job()
+					_job_cell = b
+					_job = CityCell.start(b, world_seed, SLICE_USEC)
+				_job.finish()
+				_take_job()
+				continue
 			var ps: PackedScene = ResourceLoader.load_threaded_get(info.path)
 			pending.erase(b)
 			if ps:
@@ -356,6 +415,10 @@ func _retarget_far() -> void:
 				if ResourceLoader.load_threaded_request(path, "Mesh") == OK:
 					far_pending[b] = path
 			"generate":
+				if sliced and real_map and loaded.size() > 0:
+					if not _far_wait.has(b):
+						_far_wait.append(b)
+					continue
 				_place_far(b, CityCell.generate_far_mesh(b, world_seed) if real_map else BlockGenerator.generate_far_mesh(b, world_seed))
 			_:
 				_place_far(b, null)

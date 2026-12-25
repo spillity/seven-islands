@@ -19,6 +19,7 @@ var _doing := ""
 var _since := 0.0
 var _tick := 0
 var _shots := {}
+var skip := 0.0                    ## --net-from=SECONDS: begin that far into the plan
 
 
 func _init(g: Node, shots: String) -> void:
@@ -29,6 +30,8 @@ func _init(g: Node, shots: String) -> void:
 		if a.begins_with("--net-bot="):
 			role = a.substr(10).get_slice(",", 0)
 			players = int(a.get_slice(",", 1))
+		elif a.begins_with("--net-from="):
+			skip = float(a.substr(11))
 		elif a.begins_with("--net-log="):
 			log_file = FileAccess.open(a.substr(10), FileAccess.WRITE)
 
@@ -62,12 +65,12 @@ func _physics_process(delta: float) -> void:
 		if seen >= players - 1:
 			_start_t = online.link.room_age
 			note("all here")
-		elif _wait > 90.0:
+		elif _wait > 240.0:
 			note("nobody came")
 			game.quit_game(4)
 		return
 	inp.clear()
-	var t := online.link.room_age - _start_t
+	var t := online.link.room_age - _start_t + skip
 	call("_be_" + role, t, delta)
 	for at: float in [4.0, 11.0, 24.0, 44.0, 47.0, 50.0, 53.0, 56.0, 66.0, 70.0, 74.0]:
 		if t > at and not _shots.has(at):
@@ -130,8 +133,31 @@ func _walk_to(p: Vector3, run := false) -> float:
 	return to.length()
 
 
-func _be_watcher(_t_now: float, _delta: float) -> void:
-	pass
+## Goes where there is something to see and looks at it, for pictures.
+func _be_watcher(t: float, delta: float) -> void:
+	var who := "driver"
+	if t > 60.0:
+		who = "shooter" if t < 69.0 else "rider"
+	var f := _friend(who)
+	if f == null:
+		return
+	if _begin("watch %s %d" % [who, int(t / 7.0)], delta) or f.here().distance_to(game.player.global_position) > 30.0:
+		var ahead: Vector3 = f.ride.net_v * 3.0 if f.ride != null else Vector3.ZERO
+		game._teleport(_clear_spot(f.here() + ahead, 6.0))
+	var to: Vector3 = f.here() + Vector3(0, 0.6, 0) - game.cam.camera.global_position
+	game.cam.yaw = atan2(-to.x, -to.z)
+	game.cam.pitch = -0.1
+
+
+## Somewhere `r` metres from `p` with nothing in between.
+func _clear_spot(p: Vector3, r: float) -> Vector3:
+	var space: PhysicsDirectSpaceState3D = game.get_world_3d().direct_space_state
+	for i in 16:
+		var at := p + Vector3(r, 0, 0).rotated(Vector3.UP, i * TAU / 16.0)
+		var q := PhysicsRayQueryParameters3D.create(p + Vector3(0, 1.3, 0), at + Vector3(0, 1.3, 0), 1 | 2)
+		if game._spot_ok(at) and space.intersect_ray(q).is_empty():
+			return at + Vector3(0, 0.3, 0)
+	return p + Vector3(0, 0.3, r)
 
 
 func _be_driver(t: float, delta: float) -> void:
@@ -159,6 +185,7 @@ func _be_driver(t: float, delta: float) -> void:
 		game.input.handbrake = true
 		if _since > 3.0 and game.player.in_vehicle:
 			game.player.exit_vehicle()
+			game._teleport(_clear_spot(_v.global_position, 9.0))     # out in the open, to be shot at
 			note("got off")
 	else:
 		_begin("stand", delta)
@@ -196,6 +223,7 @@ func _be_shooter(t: float, delta: float) -> void:
 	elif t < 45.0:
 		if _begin("go to driver", delta):
 			online.go_to(d.id)
+			game._teleport(_clear_spot(d.here(), 5.0))
 	elif t < 62.0 and online.kills == 0:
 		if _begin("shoot", delta):
 			game.combat.arsenal.current = "pistol"
@@ -210,6 +238,10 @@ func _be_shooter(t: float, delta: float) -> void:
 		game.cam.pitch = lerpf(game.cam.pitch, atan2(aim.y, Vector2(aim.x, aim.z).length()), 0.5)
 		inp.aim = true
 		inp.fire_pressed = _since > 1.0 and _tick % 12 == 0
+		if inp.fire_pressed:
+			var q := PhysicsRayQueryParameters3D.create(cam.global_position, cam.global_position - cam.global_basis.z * 30.0, Combat.SHOT_MASK, [game.player.get_rid()])
+			var hit: Dictionary = game.get_world_3d().direct_space_state.intersect_ray(q)
+			note("fire %d, %s in hand, at %s" % [game.combat.shots, game.combat.arsenal.current, hit.collider.name if not hit.is_empty() else "nothing"])
 	elif t < 66.0:
 		if _begin("take the taxi", delta) or (_since > 1.0 and game.player.in_vehicle == null):
 			for k: Vector2i in online.rides:

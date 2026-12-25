@@ -130,7 +130,7 @@ func _hello(p: Peer, txt: String) -> void:
 
 func _refuse(p: Peer, why: String) -> void:
 	_say(p, {"t": "no", "why": why})
-	p.ws.close(1000, "no")
+	p.ws.close(NetLink.NO, why)
 
 
 func _drop(p: Peer) -> void:

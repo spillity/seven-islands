@@ -28,8 +28,9 @@ var _name: LineEdit
 var _room: LineEdit
 var _font: Font
 var _picture: Texture2D
-var _view: SubViewport             ## whoever is chosen, turning slowly
+var _view: SubViewport             ## whoever is chosen, for a look
 var _doll: Humanoid
+var _turn := 0.0
 var _from_script := false          ## started with --online-...: nobody is there to read an error
 
 
@@ -288,12 +289,12 @@ func _make_doll() -> void:
 	env.environment = Environment.new()
 	env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.environment.ambient_light_color = Color(0.75, 0.68, 0.72)
-	env.environment.ambient_light_energy = 0.8
+	env.environment.ambient_light_energy = 1.3
 	_view.add_child(env)
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-28, 40, 0)
 	sun.light_color = Color(1.0, 0.86, 0.66)
-	sun.light_energy = 1.2
+	sun.light_energy = 1.9
 	_view.add_child(sun)
 	var cam := Camera3D.new()
 	cam.fov = 26.0
@@ -308,14 +309,15 @@ func _dress() -> void:
 	if _doll:
 		_doll.queue_free()
 	_doll = Humanoid.create(0, Online.outfit(cfg.player_look))
-	_doll.rotation.y = PI + 0.35
+	_doll.rotation.y = PI - 0.35
 	_view.add_child(_doll)
 
 
 func _process(delta: float) -> void:
 	if _doll != null:
 		_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS if _page == "online" else SubViewport.UPDATE_DISABLED
-		_doll.rotation.y += delta * 0.35
+		_turn += delta
+		_doll.rotation.y = PI - 0.35 + sin(_turn * 0.6) * 0.5
 	if _page == "online":
 		queue_redraw()
 
@@ -391,7 +393,7 @@ func _draw() -> void:
 	var top := s.y * 0.5 - (150 if _page != "online" else 235) * u
 	_text(Vector2(LEFT * u, top), "Bombay Tera Adda", int((64 if _page != "online" else 48) * u), GOLD)
 	if _page == "online":
-		_text(Vector2(LEFT * u, top + 40 * u), "Up to %d friends, the whole city, no police." % RoomServer.MOST, int(20 * u), CREAM)
+		_text(Vector2(LEFT * u, top + 40 * u), "Up to %d of you, the whole city, no police." % RoomServer.MOST, int(20 * u), CREAM)
 		if _view != null:
 			var h := s.y * 0.86
 			draw_texture_rect(_view.get_texture(), Rect2(Vector2(s.x * 0.70 - h * 0.31, s.y * 0.1), Vector2(h * 560.0 / 900.0, h)), false)

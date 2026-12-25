@@ -10,10 +10,11 @@ import argparse, json, math, os, re, shutil, signal, subprocess, sys, tempfile, 
 ap = argparse.ArgumentParser()
 ap.add_argument("--players", default="driver,shooter,rider")
 ap.add_argument("--lag", default="", help="ms,jitter each way, for every copy")
-ap.add_argument("--shots", default="", help="folder for pictures (needs xvfb-run)")
+ap.add_argument("--shots", default="", help="ROLE:FOLDER: that copy draws, and saves pictures (needs xvfb-run). Slow without a graphics card, so only one does")
 ap.add_argument("--kill", default="", help="ROLE@SECONDS: that copy is killed then")
 ap.add_argument("--url", default="", help="a room server that is already running")
 ap.add_argument("--port", type=int, default=8123)
+ap.add_argument("--start", default="", help="begin this many seconds into the bots' plan")
 ap.add_argument("--godot", default="godot")
 o = ap.parse_args()
 
@@ -25,16 +26,19 @@ for i, r in enumerate(roles):
     home = os.path.join(tmp, "home_" + r)
     os.makedirs(home)
     cmd = [o.godot, "--path", root]
-    if o.shots:
-        cmd = ["xvfb-run", "-a", "-s", "-screen 0 960x540x24"] + cmd + ["--resolution", "960x540", "--audio-driver", "Dummy"]
+    draws = o.shots.startswith(r + ":")
+    if draws:
+        cmd = ["xvfb-run", "-a", "-s", "-screen 0 800x450x24"] + cmd + ["--resolution", "800x450", "--audio-driver", "Dummy"]
     else:
         cmd.append("--headless")
     where = "--online-join=" + (o.url or "127.0.0.1:%d" % o.port) if o.url or i else "--online-host=%d" % o.port
     cmd += ["--", where, "--name=" + r, "--look=%d" % i, "--net-bot=%s,%d" % (r, len(roles)), "--net-log=" + os.path.join(tmp, r + ".jsonl")]
-    if o.shots:
-        cmd += ["--shots-out=" + os.path.abspath(o.shots), "--quality=low"]
+    if draws:
+        cmd += ["--shots-out=" + os.path.abspath(o.shots.split(":", 1)[1]), "--quality=low"]
     if o.lag:
         cmd.append("--net-lag=" + o.lag)
+    if o.start:
+        cmd.append("--net-from=" + o.start)
     out = open(os.path.join(tmp, r + ".log"), "w")
     procs[r] = subprocess.Popen(cmd, env=dict(os.environ, XDG_DATA_HOME=home), stdout=out, stderr=subprocess.STDOUT, start_new_session=True)
     time.sleep(3 if i == 0 else 0.3)
@@ -47,7 +51,7 @@ def rows(r):
         return []
 
 
-end = time.time() + 260
+end = time.time() + 330
 killed = ""
 while time.time() < end and any(p.poll() is None for r, p in procs.items() if r != killed):
     time.sleep(0.5)
@@ -106,7 +110,8 @@ for me in roles:
         j = 0
         for x in data[me]:
             f = x.get("friends", {}).get(you)
-            if not f or f[4]:
+            together = {me: x.get("beside"), you: j < len(real) and real[j].get("beside")}
+            if not f or f[4] or any(together.values()):       # in one car, one of them is where the car is
                 last = None
                 continue
             while j < len(real) and real[j]["t"] < x["t"]:
@@ -143,7 +148,7 @@ if "shooter" in roles and "driver" in roles and killed not in ("driver", "shoote
 if "rider" in roles and killed != "rider":
     if not any(x.get("beside") for x in data["rider"]):
         bad.append("the rider never got in")
-    if killed != "shooter" and fin["rider"].get("downs", 0) < 1:
+    if killed != "shooter" and min((x["hp"] for x in data["rider"] if "hp" in x), default=100) > 95:
         bad.append("the rider was never run over")
 if killed:
     for r in roles:

@@ -16,6 +16,8 @@ const WAIT := 2.0                  ## seconds between them
 const PATIENCE := 8.0              ## to get an answer
 const SILENCE := 50.0              ## seconds without a word from a room with others in it
 
+const NO := 4000                   ## a room that shuts with this gives the reason
+
 static var current: NetLink
 
 var url := ""
@@ -181,7 +183,12 @@ func _process(delta: float) -> void:
 			elif id == 0 and _t > PATIENCE:
 				_lost()
 		WebSocketPeer.STATE_CLOSED:
-			_lost()
+			# the word "no" can be lost when the door shuts right behind it, so it is on the door too
+			var why := _ws.get_close_reason()
+			if id == 0 and why != "" and _ws.get_close_code() == NO:
+				_room_news(JSON.stringify({"t": "no", "why": why}))
+			else:
+				_lost()
 		_:
 			if _t > PATIENCE:
 				_lost()

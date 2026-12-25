@@ -55,6 +55,8 @@ decide what happened to that player.
   where each saw the others with where they were, and checks riding, shooting,
   taking a car and being run over. `--lag 80,60`, `--kill rider@30`,
   `--shots watcher:DIR`, `--url ws://127.0.0.1:8787/room/ABCDE`.
+* `tools/net/try_menu.gd`: opens and joins a room by the buttons of the first screen,
+  on the live server.
 * By hand: `godot --path . -- --online-host --name=A` and
   `godot --path . -- --online-join=127.0.0.1 --name=B`.
 * The internet server on this computer: `cd tools/net/worker && npx wrangler dev`.

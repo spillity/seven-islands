@@ -143,7 +143,8 @@ func test_shooting_one_of_a_pair_leaves_the_other_walking():
 	c.update_crowd(0.03, c.focus)
 	var who := -1
 	for i in c.count:
-		if c._mate[i] >= 0:
+		# one of the pairs on the street: some still wait for a place
+		if c._mate[i] >= 0 and c._pos[c._mate[i]].distance_to(c.focus) < 500.0:
 			who = i
 			break
 	assert_gt(who, -1)

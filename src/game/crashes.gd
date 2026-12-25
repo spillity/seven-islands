@@ -35,6 +35,7 @@ var max_wrecks := 9
 var carts: Array[LooseCart] = []
 var max_carts := 4
 var adi_down := 0.0              ## seconds until Adi is back on his feet, 0 = up
+var adi_out := false             ## and then only when told
 var _adi: Ragdoll
 var _adi_up := false
 var _eye: Node3D
@@ -86,6 +87,8 @@ func watch(v: Vehicle) -> void:
 ## in its place, or null when it is too heavy, too gently hit, or there are
 ## too many wrecks already (then it is only knocked and dented).
 func _loosen(me: Vehicle, other: Node, closing: float) -> Vehicle:
+	if world.online != null and world.online.owns(other):
+		return world.online.loosen(me, other, closing)
 	var c: RoadTraffic.Car = world.traffic._by_body.get(other)
 	if c != null:
 		var kind := VehicleRoster.drive_kind(c.kind)
@@ -154,6 +157,8 @@ func _take_car(c: RoadTraffic.Car, kind: String) -> Vehicle:
 		w.driver.reset_physics_interpolation()
 	VehicleDamage.clean(c.mesh)
 	c.driver = null
+	if not c.body is AnimatableBody3D or world.traffic._by_body.get(c.body) != c:
+		return v                     # a friend's traffic: Online clears that up
 	c.mesh.mesh = null               # traffic dresses the slot afresh
 	# a body on rails sweeps to its new place, through anything on the way:
 	# untouchable until it is there
@@ -336,7 +341,7 @@ func thumped(body: Object, at: Vector3, dir: Vector3) -> bool:
 
 
 func _is_vehicle(n: Node) -> bool:
-	return n is Vehicle or world.traffic._by_body.has(n) or _goon(n) != null or world.police.is_police(n) \
+	return n is Vehicle or n is NetCar or world.traffic._by_body.has(n) or _goon(n) != null or world.police.is_police(n) \
 		or n.get_parent() is BusService or n.get_parent() is CarChase or n.get_parent() is HailedRide
 
 
@@ -603,13 +608,22 @@ func throw_adi(v: Vehicle) -> void:
 	var vel := v._hit_v * 0.75 + Vector3.UP * 2.2
 	var seat := player.global_transform
 	player.exit_vehicle()
+	_drop_adi(seat, v.global_rotation.y, vel, 4.5)
+	for b in _adi.bones:
+		b.add_collision_exception_with(v)
 	v.topple(v.global_transform.basis.x if randf() < 0.5 else -v.global_transform.basis.x)
+
+
+## Off his feet at `at`, facing `yaw`, moving at `vel`: up again when he lies
+## still, or after `secs`. `out`: he stays down until lift_adi() (Online).
+func _drop_adi(at: Transform3D, yaw: float, vel: Vector3, secs: float, out := false) -> void:
+	var player: Player = world.player
 	if _adi == null:
 		player.body.anim_tree.active = false
 		player.body.skeleton.reset_bone_poses()
 		_adi = Ragdoll.build(player.body)
-	player.global_position = seat.origin + Vector3(0, 0.15, 0)
-	player.body.global_basis = Basis(Vector3.UP, v.global_rotation.y)
+	player.global_position = at.origin + Vector3(0, 0.15, 0)
+	player.body.global_basis = Basis(Vector3.UP, yaw)
 	player.reset_physics_interpolation()
 	player.set_physics_process(false)
 	player.settle()
@@ -617,13 +631,30 @@ func throw_adi(v: Vehicle) -> void:
 	player.collision_mask = 0
 	player.velocity = Vector3.ZERO
 	player.body.anim_tree.active = false
-	for b in _adi.bones:
-		b.add_collision_exception_with(v)
 	_adi.fall(vel, Vector3.UP * 20.0, "Chest")
 	_eye.global_position = player.global_position
 	_eye.reset_physics_interpolation()
-	adi_down = 4.5
+	adi_down = secs
 	_adi_up = false
+	adi_out = out
+
+
+## Knocked over on foot (Online: a friend's bumper, or a friend's bullet).
+func knock_adi(vel: Vector3, out := false) -> void:
+	var player: Player = world.player
+	if is_adi_down():
+		adi_out = adi_out or out
+		return
+	if player.in_vehicle != null:
+		player.exit_vehicle()
+	_drop_adi(player.global_transform, player.body.global_rotation.y, vel, 4.5, out)
+
+
+## On his feet again wherever he has been put.
+func lift_adi() -> void:
+	adi_out = false
+	if _adi != null and is_adi_down():
+		_stand(world.player, false)
 
 
 ## What the camera follows while he is down.
@@ -642,7 +673,8 @@ func _tick_adi(delta: float) -> void:
 	if player.in_vehicle != null or world.cutscene.active:
 		_stand(player, false)         # moved on by a mission, a teleport or a bot
 		return
-	adi_down -= delta
+	if not adi_out:
+		adi_down -= delta
 	if not _adi_up:
 		var hips := _adi.hips_position()
 		var ground := _ground_under(hips)
@@ -650,7 +682,7 @@ func _tick_adi(delta: float) -> void:
 		if hips.y < ground - 3.0 or not hips.is_finite():
 			_stand(player, false)
 			return
-		if _adi.still_time() > 0.5 or adi_down < 1.2:
+		if not adi_out and (_adi.still_time() > 0.5 or adi_down < 1.2):
 			_adi_up = true
 			adi_down = 1.1
 			player.global_position = _clear_spot(Vector3(hips.x, ground + 0.05, hips.z))

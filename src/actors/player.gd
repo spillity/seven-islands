@@ -34,6 +34,8 @@ var _fall := 0.0                ## how fast he was dropping last tick
 var _step := Vector3.ZERO       ## the way onto the kerb he is stepping up; zero when he isn't
 var _step_t := 0.0
 var aiming := false            ## combat: gun up, walk slower facing the crosshair
+var outfit := {}               ## who to look like, before he enters the tree; {} = Adi
+var passenger := false         ## Online: riding along in a friend's vehicle
 
 
 func _ready() -> void:
@@ -50,7 +52,7 @@ func _ready() -> void:
 	cs.position.y = 0.875
 	add_child(cs)
 	# Adi: teal shirt and backpack (art thread)
-	body = Humanoid.create_adi()
+	body = Humanoid.create_adi() if outfit.is_empty() else Humanoid.create(0, outfit)
 	body.set_shadows(true)
 	add_child(body)
 
@@ -66,6 +68,8 @@ func _physics_process(delta: float) -> void:
 		# seated and visible in every vehicle: on the saddle, the auto's front
 		# seat or behind the wheel (right-hand drive)
 		var seat := in_vehicle.seat_transform()
+		if passenger:
+			seat.origin += seat.basis * Companion.seat_offset(in_vehicle)
 		global_transform = Transform3D(seat.basis, seat.origin - seat.basis.y * body.seat_height())
 		return
 	if input.jump:
@@ -220,8 +224,9 @@ func _in_air(delta: float) -> void:
 	j.rise = velocity.y / JUMP
 
 
-func enter(v: Vehicle) -> void:
+func enter(v: Vehicle, beside := false) -> void:
 	in_vehicle = v
+	passenger = beside
 	_jump_t = 0.0
 	_air_t = 0.0
 	if body.jumper().airborne:
@@ -239,9 +244,15 @@ func enter(v: Vehicle) -> void:
 	match v.kind:
 		"motorbike": pose = "ride_bike"
 		"scooter", "auto": pose = "ride"   # the auto has a handlebar too
+	if beside:
+		pose = passenger_pose(v)
 	body.set_state(pose)
 	collision_layer = 0
 	collision_mask = 0
+
+
+static func passenger_pose(v: Vehicle) -> String:
+	return "ride" if v.is_two_wheeler() else "sit"
 
 
 func exit_vehicle() -> void:
@@ -249,10 +260,14 @@ func exit_vehicle() -> void:
 	if taxi == null:
 		return
 	in_vehicle = null
-	taxi.set_occupied(false)
+	if not passenger:
+		taxi.set_occupied(false)
 	body.set_state("loco")
 	# driver's side is the right in India; riders step off to the left
 	var side := taxi.global_transform.basis.x * (1.6 if not taxi.is_two_wheeler() else -0.9)
+	if passenger and not taxi.is_two_wheeler():
+		side = -side
+	passenger = false
 	global_position = taxi.global_position + side + Vector3(0, 0.2, 0)
 	velocity = Vector3.ZERO
 	visible = true

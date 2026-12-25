@@ -35,6 +35,7 @@ var trains: TrainService
 var buses: BusService
 var people: TransitPeople
 var month := 12
+var with_buses := true
 var prompt := ""
 var prompt_label := "BOARD"
 var ride := {}                    ## empty when Adi is not riding
@@ -62,7 +63,7 @@ func setup(game_node: Node, open_month: int, start_clock := 0.0) -> void:
 	buses = BusService.new()
 	add_child(buses)
 	buses.month = month
-	buses.setup(game.traffic if game else null)
+	buses.setup(game.traffic if game else null, 31, with_buses)
 	people = TransitPeople.new()
 	add_child(people)
 	people.setup(buses, trains)

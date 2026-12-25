@@ -17,7 +17,9 @@ var hour := 18.5
 var view := Vector3.ZERO         ## where the camera looks, flat
 var _arriving := 10.0            ## seconds left to fill a street Adi has just been put in
 var _was := Vector3.ZERO         ## focus last tick
+var limit := 9999                ## Online shares the street between friends: only this many are mine
 signal jostled(pos: Vector3)
+signal fell(npc: Npc)            ## about to be replaced by a body that can be hurt
 
 
 func setup(n: int, seed_value: int, focus: Vector3, on_map := false, open_month := 12) -> void:
@@ -97,6 +99,7 @@ func _suit(npc: Npc, map: MapData) -> void:
 
 ## Combat promoted this NPC to a Victim in its place: move it out of sight.
 func retire_npc(npc: Npc) -> void:
+	fell.emit(npc)
 	var was := npc.global_position
 	_respawn(npc, was, RESPAWN_MIN + 15.0)
 	if npc.global_position.distance_squared_to(was) < 1.0:
@@ -118,6 +121,10 @@ func update_npcs(delta: float, focus: Vector3, threats: Array) -> void:
 		view = view.normalized()
 	_arriving = 10.0 if jumped else _arriving - delta
 	for npc in npcs:
+		if npc.get_index() >= limit:
+			if not npc.waiting:
+				npc.wait()
+			continue
 		if npc.waiting:
 			if (Engine.get_physics_frames() + npc.get_index()) % 12 == 0:
 				var fill := _arriving > 0.0 and not Footways.reading(focus)

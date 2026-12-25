@@ -85,6 +85,7 @@ class Car:
 	var asking: Seg               ## the junction curve it is waiting to be let onto
 	var turn_only := false        ## refused only for the traffic crossing: could go
 	var ghost := 0                ## ticks left untouchable after a teleport
+	var gen := 0                  ## goes up when the slot becomes another car (Online)
 	var parked := false           ## no free spot yet: hidden until one opens
 	var stuck := 0.0
 	var blocker: Car              ## the car it is queued behind
@@ -111,6 +112,7 @@ var cars: Array[Car] = []
 var focus := Vector3.ZERO
 var view_dir := Vector3.ZERO      ## camera forward (flat); spawns avoid what's in front
 var obstacles: Array = []         ## [{pos, vel, radius}] the player and parked vehicles
+var limit := 9999                 ## Online shares the traffic between friends: only this many are mine
 var month := 12
 var allow_autos := true           ## old fixed mix only: the roster mix has its own rule
 var hour := 18.5                  ## time of day for the roster mix (golden hour by default)
@@ -126,6 +128,7 @@ var _by_body := {}
 var _junctions := {}              ## node -> cars let onto it
 var _retry := 0.0
 var _next_parked := 0
+var _made := 0                    ## cars in the mix, once setup is done
 var _dead := {}                   ## Vector2i(edge, dir): one-way roads that lead nowhere
 
 
@@ -172,6 +175,7 @@ func setup(n_cars: int, n_buses: int, n_small: int, seed_value: int, start_focus
 		_by_body[c.body] = c
 		c.parked = true
 		_spawn(c, 25.0, false)
+	_made = cars.size()
 
 
 ## Puts a kind's mesh, collision box, cruising speed and driver on a slot.
@@ -337,7 +341,11 @@ func _open_edge(e: int) -> bool:
 ## out of the camera's view where it can. With nowhere free it waits, hidden.
 func _spawn(c: Car, min_r: float, hide := true) -> void:
 	_leave_junction(c)
+	c.gen += 1
 	VehicleDamage.clean(c.mesh)
+	if cars.size() == _made and cars.find(c) >= limit:
+		_park(c, true)
+		return
 	var edges := _map.edges_in_rect(Rect2(focus.x - RADIUS, focus.z - RADIUS, RADIUS * 2.0, RADIUS * 2.0))
 	for attempt in (40 if not edges.is_empty() else 0):
 		var e: int = edges[_rng.randi() % edges.size()]
@@ -635,6 +643,8 @@ func _physics_process(delta: float) -> void:
 			continue
 		if c.at.distance_to(focus) <= RADIUS + 30.0:
 			_drive(c, delta)
+			if limit < _made and cars.find(c) >= limit and _unseen(c, 45.0):
+				_spawn(c, SPAWN_MIN)       # somebody joined: fewer are mine now
 		elif not recycled:
 			recycled = true
 			_spawn(c, SPAWN_MIN)
@@ -1228,6 +1238,7 @@ func rejoin(kind: String, variant: int, xf: Transform3D) -> Car:
 	if lane < 0 or (f.dot(road.dir * dir)) < cos(deg_to_rad(20.0)) or not _clear_at(p, slot, length - 8.0):
 		return null
 	_leave_junction(slot)
+	slot.gen += 1
 	VehicleDamage.clean(slot.mesh)
 	slot.variant = variant
 	slot.mesh.mesh = null

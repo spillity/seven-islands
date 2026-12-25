@@ -9,6 +9,7 @@ extends SceneTree
 var _t := 0.0
 var _seen := 0.0
 var _did := false
+var _who := ""
 var _opens := false
 var _file := ""
 
@@ -24,7 +25,7 @@ func _initialize() -> void:
 
 func _process(delta: float) -> bool:
 	_t += delta
-	if _t > 150.0:
+	if _t > 100.0:
 		print("MENU BAD: time is up")
 		quit(1)
 		return true
@@ -50,12 +51,24 @@ func _process(delta: float) -> bool:
 	if _opens and not FileAccess.file_exists(_file):
 		var f := FileAccess.open(_file, FileAccess.WRITE)
 		f.store_string(online.link.code)
+	# the friend may still be loading the city, so nobody leaves early: the
+	# joiner stays 15 s, and the opener until the joiner has gone
 	if online.friends.is_empty():
+		if _opens and _seen > 10.0:
+			print("MENU OK: room %s, saw %s for %d s" % [online.link.code, _who, _seen])
+			online.link.leave()
+			quit(0)
+			return true
+		if not _opens and _seen > 0.0:
+			print("MENU BAD: lost the opener after %d s" % _seen)
+			quit(1)
+			return true
 		return false
 	_seen += delta
-	if _seen < 8.0:
+	_who = str(online.friends.values().map(func(p: Node) -> String: return p.who))
+	if _opens or _seen < 15.0:
 		return false
-	print("MENU OK: room %s, sees %s" % [online.link.code, online.friends.values().map(func(p: Node) -> String: return p.who)])
+	print("MENU OK: room %s, sees %s" % [online.link.code, _who])
 	online.link.leave()
 	quit(0)
 	return true

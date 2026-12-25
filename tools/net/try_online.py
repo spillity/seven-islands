@@ -40,7 +40,7 @@ for i, r in enumerate(roles):
     if o.start:
         cmd.append("--net-from=" + o.start)
     out = open(os.path.join(tmp, r + ".log"), "w")
-    procs[r] = subprocess.Popen(cmd, env=dict(os.environ, XDG_DATA_HOME=home), stdout=out, stderr=subprocess.STDOUT, start_new_session=True)
+    procs[r] = subprocess.Popen(cmd, env=dict(os.environ, XDG_DATA_HOME=home, HOME=home), stdout=out, stderr=subprocess.STDOUT, start_new_session=True)
     time.sleep(3 if i == 0 else 0.3)
 
 

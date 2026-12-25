@@ -11,7 +11,7 @@ const KEYS := [
 	["E", "Talk, get in, get off"], ["Space", "Jump, handbrake when driving"], ["H", "Horn"],
 	["M", "Map"], ["C", "Take a photo"], ["R", "Radio (driving), reload (on foot)"],
 	["Q", "Take out or put away a gun"], ["Mouse buttons", "Right aims, left fires or punches"],
-	["F7", "Street language"], ["F8", "Blood on or off"],
+	["J K, arrows", "Drum beats"], ["F7", "Street language"], ["F8", "Blood on or off"],
 ]
 ## The real recordings (art/audio/real/CREDITS.md has titles and links).
 const CREDITS := [

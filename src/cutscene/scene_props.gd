@@ -19,7 +19,8 @@ static func make(what: String) -> Node3D:
 	match what:
 		"phone":
 			_box(n, PALM + Vector3(0, -0.02, -0.01), Vector3(0.072, 0.15, 0.010), Color(0.05, 0.05, 0.06), 0.3)
-			_box(n, PALM + Vector3(0, -0.02, -0.0035 + 0.0), Vector3(0.064, 0.138, 0.010), Color(0.55, 0.72, 0.85), 0.2, 0.7)
+			_box(n, PALM + Vector3(0, -0.02, -0.0035), Vector3(0.064, 0.138, 0.010), Color(0.55, 0.72, 0.85), 0.2, 0.7)
+			n.get_child(1).name = "Screen"
 		"chai":      # a cutting glass
 			_rod(n, PALM + Vector3(0, -0.01, -0.02), 0.026, 0.021, 0.075, Color(0.62, 0.34, 0.16), 0.15, Vector3(-90, 0, 0))
 		"corn":      # bhutta

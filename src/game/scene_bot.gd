@@ -113,6 +113,7 @@ func _process(delta: float) -> void:
 			world.chase = null
 		world.heat.clear()
 		world.rhythm.visible = false
+		world.extras.rhythm_closed()
 		world.reel.visible = false
 		# arrive the way the mission has him travel, so ride-along talks are seated
 		var need := str(s.get("need", "any"))

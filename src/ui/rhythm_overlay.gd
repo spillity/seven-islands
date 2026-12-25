@@ -16,6 +16,7 @@ var sounds := ["dhol_dha", "dhol_tin"]
 var title := "Keep the beat"
 var veil := 0.45                 ## how dark the picture behind gets
 var centre := 0.5                ## where the lanes stand, as a share of the width
+var touch := false               ## no keys to name on a phone
 
 
 func _ready() -> void:
@@ -96,6 +97,10 @@ func _draw() -> void:
 		draw_circle(Vector2(lane_x[lane], hit_y), (46 + 10 * _pulse[lane]) * u, Color(cols[lane], 0.35 + 0.4 * _pulse[lane]))
 		draw_arc(Vector2(lane_x[lane], hit_y), 46 * u, 0, TAU, 32, GameHud.CREAM, 3 * u)
 		draw_string(_font, Vector2(lane_x[lane] - tw * 0.5, hit_y + 90 * u), labels[lane], HORIZONTAL_ALIGNMENT_LEFT, -1, int(26 * u), GameHud.CREAM)
+		if not touch:
+			var keys: String = ["J  or  ←", "K  or  →"][lane]
+			var kw := _font.get_string_size(keys, HORIZONTAL_ALIGNMENT_LEFT, -1, int(22 * u)).x
+			draw_string(_font, Vector2(lane_x[lane] - kw * 0.5, hit_y + 122 * u), keys, HORIZONTAL_ALIGNMENT_LEFT, -1, int(22 * u), Color(GameHud.CREAM, 0.75))
 	for n in chart.notes:
 		if n.judged:
 			continue

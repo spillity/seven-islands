@@ -160,7 +160,7 @@ func _update_prompt(p: Vector3) -> void:
 			prompt = "E  ·  %s: when's the next bus?" % st.name
 			prompt_label = "ASK"
 		return
-	var pl := net.nearest_platform(p)
+	var pl := platform_at(p)
 	if not pl.is_empty():
 		var hit := _train_here(pl)
 		if not hit.is_empty():
@@ -169,6 +169,13 @@ func _update_prompt(p: Vector3) -> void:
 		else:
 			prompt = "E  ·  %s: next train?" % pl.station.name
 			prompt_label = "ASK"
+
+
+## The platform under Adi's feet, or {} from the street below it.
+func platform_at(p: Vector3) -> Dictionary:
+	if p.y < TransitWorld.PLAT_Y - 0.4:
+		return {}
+	return net.nearest_platform(p)
 
 
 ## A train standing at this platform side, ready to board:
@@ -211,7 +218,7 @@ func try_interact() -> bool:
 	if si >= 0:
 		_at_stop(si)
 		return true
-	var pl := net.nearest_platform(p)
+	var pl := platform_at(p)
 	if not pl.is_empty():
 		_at_platform(pl)
 		return true
@@ -288,6 +295,8 @@ func _at_platform(pl: Dictionary) -> void:
 				if nc[0] == INF:
 					continue
 				var to: String = l.stations[l.stations.size() - 1].name if dir > 0 else l.stations[0].name
+				if to == st.name:
+					continue          # it ends here: nothing to catch
 				msg.append("%s to %s in %s" % [l.name, to, "a minute" if nc[0] < 70.0 else "%d min" % ceili(nc[0] / 60.0)])
 		_toast("%s  ·  %s" % [st.name, ";  ".join(msg) if not msg.is_empty() else "trains leave from the other platform"], 4.5)
 		return

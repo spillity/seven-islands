@@ -348,7 +348,7 @@ static func sona_lane_switch() -> Dictionary:
 				["Jeweller", "Wait, wait. The best pieces I keep at the back. One minute."],
 				["Adi", "(He's turned around. The velvet box is right there. My hand is sweating like it's doing a ZipZap surge shift.)"],
 			]},
-			{"type": "sneak", "who": "Jeweller", "item": "velvet", "pos": shop, "seconds": 5.0, "nerve": 0.35, "text": "Hold SPACE to reach for the box. Let go before he turns round", "fail": "\"Beta, why is your hand in my counter?\" You drop a coin and look for it. Try again."},
+			{"type": "sneak", "who": "Jeweller", "item": "velvet", "shop": "सोना चांदी · SONA JEWELLERS", "pos": shop, "seconds": 5.0, "nerve": 0.35, "text": "Hold SPACE to reach for the box. Let go before he turns round", "fail": "\"Beta, why is your hand in my counter?\" You drop a coin and look for it. Try again."},
 			{"type": "talk", "speaker": "Jeweller", "lines": [
 				["Adi", "(Swap. Done. Oh god. Done.)"],
 				["Jeweller", "Here! Twenty-two carat, look at the shine. Beta? Why are you standing up?"],

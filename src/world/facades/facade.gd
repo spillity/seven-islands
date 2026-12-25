@@ -371,7 +371,10 @@ func arcade(x0: float, x1: float, y0: float, y1: float, n: int, pier: float, z: 
 	b.tile(tile, Vector2(1.6, 1.6))
 	for i in n + 1:
 		var px := clampf(x0 + i * step, x0 + pier * 0.25, x1 - pier * 0.25)
-		b.box(Vector3(px, (y0 + spring) * 0.5, z - 0.25), Vector3(pier if i > 0 and i < n else pier * 0.5, spring - y0, 0.5), col)
+		var shaft := Vector3(pier if i > 0 and i < n else pier * 0.5, spring - y0, 0.5)
+		b.box(Vector3(px, (y0 + spring) * 0.5, z - 0.25), shaft, col)
+		# only the camera minds them, so that it never films from behind one
+		bd.shades.append([Transform3D(Basis.IDENTITY, Vector3(px, (y0 + spring) * 0.5, z - 0.25)), shaft])
 	for i in n:
 		var cx := x0 + (i + 0.5) * step
 		var prev := Vector3(cx - r, spring, z)

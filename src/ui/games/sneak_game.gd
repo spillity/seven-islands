@@ -35,6 +35,8 @@ func _begin() -> void:
 		stage.box(Vector3(-0.35, 0.22, 0.95), Vector3(0.6, 0.44, 0.5), Color(0.42, 0.28, 0.17))
 	stage.box(Vector3(0, 0.45, 0.0), Vector3(2.6, 0.9, 0.62), Color(0.36, 0.21, 0.13))
 	stage.box(Vector3(0, 0.915, 0.0), Vector3(2.7, 0.03, 0.70), Color(0.55, 0.36, 0.21), null, 0.4)
+	if step.has("shop"):
+		_shopfront(str(step.shop))
 	_item = Node3D.new()
 	stage.add_child(_item)
 	_item_at = Vector3(0.22, 0.93, 0.10)
@@ -64,6 +66,31 @@ func _begin() -> void:
 	stage.look(Vector3(0.12, 1.58, -1.25), Vector3(-0.02, 1.12, 0.35), 56.0)
 	_eye(Eye.AWAY)
 	_pose()
+
+
+## The back wall of the shop he is standing in: the board, and shelves of
+## gold on red cloth. Without it the counter stands in the open street.
+func _shopfront(sign_text: String) -> void:
+	var wood := Color(0.30, 0.17, 0.10)
+	stage.box(Vector3(0, 1.5, 1.06), Vector3(4.4, 3.0, 0.1), Color(0.52, 0.10, 0.12), null, 0.9)
+	for x: float in [-2.25, 2.25]:
+		stage.box(Vector3(x, 1.5, 0.66), Vector3(0.12, 3.0, 0.7), wood)
+	stage.box(Vector3(-1.1, 1.72, 0.99), Vector3(1.4, 0.46, 0.08), Color(0.12, 0.06, 0.04))
+	var l := Label3D.new()
+	l.font = UiFonts.main()
+	l.text = sign_text.replace(" · ", "\n")
+	l.font_size = 64
+	l.pixel_size = 0.0022
+	l.modulate = Color(1.0, 0.80, 0.30)
+	l.position = Vector3(-1.1, 1.72, 0.94)
+	l.rotation.y = PI
+	stage.add_child(l)
+	for row in 3:
+		var y := 0.74 + row * 0.3
+		stage.box(Vector3(0, y, 0.96), Vector3(4.0, 0.04, 0.12), wood)
+		for i in 15:
+			var x := -1.75 + i * 0.25
+			stage.ball(Vector3(x, y + 0.09, 0.96), Vector3(0.11, 0.13 if (i + row) % 3 == 0 else 0.08, 0.04), Color(1.0, 0.76, 0.24), null, 0.25)
 
 
 func _eye(to: Eye) -> void:

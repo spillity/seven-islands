@@ -134,6 +134,11 @@ func tick(delta: float) -> void:
 		return
 	if mount:
 		_follow_mount()
+	if _props.has("r"):
+		# at the ear the lit screen is against the face, not shining at us
+		var screen: Node = _props.r.find_child("Screen", true, false)
+		if screen:
+			screen.visible = act.pose != "call"
 	var turn_to = _point(face_to)
 	var speed := 0.0
 	if walking():

@@ -63,6 +63,13 @@ func test_room_codes_and_addresses() -> void:
 	assert_eq(NetLink.url_for("a b/c"), "")
 
 
+func test_a_link_can_name_the_room() -> void:
+	assert_eq(TitleScreen.code_in("?room=qwert"), "QWERT")
+	assert_eq(TitleScreen.code_in("?a=1&room=QWERT"), "QWERT")
+	assert_eq(TitleScreen.code_in("?room=<b>"), "")
+	assert_eq(TitleScreen.code_in(""), "")
+
+
 func _link(port: int, who: String) -> NetLink:
 	var l := NetLink.new()
 	add_child(l)

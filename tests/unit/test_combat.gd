@@ -34,11 +34,11 @@ func test_damage_falls_off_with_range_and_heads_hurt_more():
 func test_every_gun_is_complete_and_has_its_sound():
 	for id in WeaponDefs.ORDER:
 		var g := WeaponDefs.get_def(id)
-		for k in ["name", "damage", "pellets", "spread", "mag", "rpm", "reload", "range", "falloff", "push", "loud", "sfx", "hold"]:
+		for k in ["name", "damage", "pellets", "spread", "mag", "rpm", "reload", "range", "falloff", "bloom", "bloom_max", "slot", "move", "zoom", "recoil", "price", "push", "loud", "sfx", "hold"]:
 			assert_true(g.has(k), "%s has %s" % [id, k])
 		assert_true(ResourceLoader.exists("res://art/audio/sfx/%s.ogg" % g.sfx), "%s sound exists" % id)
 		assert_gt(GunMesh.get_mesh(id).get_faces().size(), 30, "%s has a mesh" % id)
-	for s in ["gun_click", "gun_reload", "gun_draw", "bullet_hit_body", "bullet_hit_wall", "bullet_whiz", "glass_break"]:
+	for s in ["blast", "ui_hit_tick", "ui_hit_head", "ui_hit_kill", "gun_click", "gun_reload", "gun_draw", "bullet_hit_body", "bullet_hit_wall", "bullet_whiz", "glass_break"]:
 		assert_true(ResourceLoader.exists("res://art/audio/sfx/%s.ogg" % s), s)
 
 
@@ -93,8 +93,119 @@ func test_katta_misfires_about_one_in_twelve_and_cycle_holsters():
 	assert_between(rate, 0.05, 0.12, "misfire rate %.3f" % rate)
 	a.give("pistol")
 	a.draw("katta")
-	assert_eq(a.cycle(), "pistol")
-	assert_eq(a.cycle(), "", "past the last gun it goes back in the bag")
+	assert_eq(a.step(1), "pistol")
+	assert_eq(a.step(1), "katta", "round and round")
+	assert_eq(a.toggle(), "", "Q puts it away")
+	assert_eq(a.toggle(), "katta", "and takes the same one out again")
+
+
+func test_number_keys_pick_by_kind():
+	var a := Arsenal.new()
+	for g in ["pistol", "revolver", "sarkari", "rocket", "ladi"]:
+		a.give(g)
+	assert_eq(a.pick_slot(4), "sarkari")
+	assert_eq(a.pick_slot(1), "revolver")
+	assert_eq(a.pick_slot(1), "pistol", "the same key again: the next of that kind")
+	assert_eq(a.pick_slot(1), "revolver")
+	assert_eq(a.pick_slot(5), "", "nothing there")
+	assert_eq(a.current, "revolver", "and the gun in hand stays")
+
+
+func test_changing_guns_beats_waiting():
+	var a := Arsenal.new()
+	var rng := RandomNumberGenerator.new()
+	a.give("doorbeen")
+	a.give("dhamaka")
+	a.draw("doorbeen")
+	a.tick(0.2)
+	assert_eq(a.pull(rng), "fired")
+	a.tick(0.1)
+	assert_eq(a.pull(rng), "", "still working the bolt")
+	a.draw("dhamaka")
+	a.tick(0.2)
+	assert_eq(a.pull(rng), "fired", "the other gun is ready at once")
+	a.draw("doorbeen")
+	a.tick(0.2)
+	assert_eq(a.pull(rng), "", "swapping back does not skip the bolt")
+	a.tick(1.0)
+	assert_eq(a.pull(rng), "fired")
+
+
+func test_rate_of_fire_does_not_hang_on_the_frame_rate():
+	for fps in [25.0, 60.0, 144.0]:
+		var a := Arsenal.new()
+		var rng := RandomNumberGenerator.new()
+		a.endless = true
+		a.give("machhar", 0)
+		a.clip["machhar"] = 9999
+		a.draw("machhar")
+		a.tick(0.5)
+		var n := 0
+		for i in int(fps * 4.0):
+			if a.pull(rng) == "fired":
+				n += 1
+			a.tick(1.0 / fps)
+		assert_between(n, 56, 62, "15 a second at %d fps: %d in 4 s" % [int(fps), n])
+
+
+func test_spin_up_burst_and_endless():
+	var a := Arsenal.new()
+	var rng := RandomNumberGenerator.new()
+	a.give("ladi")
+	a.draw("ladi")
+	a.tick(0.2)
+	assert_eq(a.pull(rng), "", "has to spin up")
+	for i in 30:
+		a.tick(1.0 / 60.0, true)
+	assert_eq(a.pull(rng), "fired")
+	a.give("teen_patti", 0)
+	a.draw("teen_patti")
+	a.tick(0.2)
+	assert_eq(a.pull(rng), "fired")
+	assert_true(a.spend() and a.spend())
+	assert_eq(a.rounds(), 21, "three cards")
+	assert_false(a.can_reload(), "none in the bag")
+	a.endless = true
+	assert_true(a.reload(), "Online there are always more")
+	a.tick(3.0)
+	assert_eq(a.rounds(), 24)
+	assert_eq(a.reserve(), 0)
+
+
+func test_every_gun_has_a_key_a_picture_and_a_word_on_the_wire():
+	for id: String in WeaponDefs.ORDER:
+		var g := WeaponDefs.get_def(id)
+		assert_between(int(g.slot), 1, WeaponDefs.SLOTS.size() - 1)
+		assert_true(NetPack.GUNS.has(id), id)
+		assert_gt((GunMesh.picture(id)[0] as PackedVector2Array).size(), 60, id)
+		var tip := GunMesh.muzzle(id).z
+		assert_almost_eq(GunMesh.get_mesh(id).get_aabb().position.z, tip, 0.03, "%s: the flash is at the end of the barrel" % id)
+	assert_eq(NetPack.GUNS.slice(0, 6), ["", "katta", "revolver", "pistol", "donali", "fist"], "old numbers stay")
+	for id: String in Online.GUNS:
+		assert_true(WeaponDefs.GUNS.has(id), id)
+
+
+func test_guns_point_where_he_looks_and_legs_go_their_own_way():
+	for id: String in ["pistol", "sarkari", "ladi", "rocket"]:
+		var h := Humanoid.create_adi()
+		add_child_autofree(h)
+		h.set_aim(GunMesh.hold(id))
+		var gun := GunMesh.attach(h, id)
+		for way: Vector3 in [Vector3.ZERO, Vector3(5, 0, 0), Vector3(-5, 0, 0), Vector3(0, 0, 5), Vector3(4, 0, 4)]:
+			for i in 30:
+				h.aim_along(0.0, 0.0, way, 1.0 / 60.0)
+				await wait_process_frames(1)
+			var ahead: Vector3 = -(gun.get_child(0) as Node3D).global_basis.z.normalized()
+			assert_lt(rad_to_deg(ahead.angle_to(Vector3.FORWARD)), 14.0, "%s running %s points %s" % [id, way, ahead])
+
+
+func test_a_blast_hurts_less_further_off():
+	assert_gt(WeaponDefs.damage("rocket", 0.5), 90.0)
+	assert_lt(WeaponDefs.damage("rocket", 5.0), 40.0)
+	assert_eq(WeaponDefs.damage("rocket", 6.0), 0.0)
+	assert_eq(WeaponDefs.reach("rocket"), 120.0)
+	assert_gt(Combat._shove(Vector3.ZERO, Vector3(3, 0, 0)).y, 0.2, "always a little up")
+	assert_gt(Combat._shove(Vector3.ZERO, Vector3(0, 0.9, 0)).y, 0.99, "under his feet: straight up")
 
 
 func test_gun_crimes_reach_five_and_cant_be_bribed():

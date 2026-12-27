@@ -26,6 +26,7 @@ const PLAIN := [
 	{"transparency": 1, "shading_mode": 0, "billboard_mode": 1, "blend_mode": 1},
 	{"transparency": 1, "shading_mode": 0, "billboard_mode": 2, "disable_receive_shadows": true},
 	{"transparency": 1, "shading_mode": 0, "billboard_mode": 3, "vertex_color_use_as_albedo": true},
+	{"transparency": 1, "shading_mode": 0, "blend_mode": 1, "cull_mode": 2, "vertex_color_use_as_albedo": true},
 	{"shading_mode": 0},
 	{"shading_mode": 0, "vertex_color_use_as_albedo": true},
 	{"shading_mode": 0, "vertex_color_use_as_albedo": true, "vertex_color_is_srgb": true},

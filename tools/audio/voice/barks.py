@@ -1,4 +1,4 @@
-"""NPC bark lines: short street reactions, hawker calls and cop lines.
+"""NPC bark lines: short street reactions and cop lines.
 
 Each bark is (text, level). level 0 = clean, 1 = mild (साला, अबे), 2 = full
 street swearing. The game's language filter (Clean / Mild / Full) plays only
@@ -13,7 +13,6 @@ GROUPS = {
     "male": ["street_m1", "street_m2", "street_m3"],
     "driver": ["driver_m1", "driver_m2"],
     "cop": ["cop_m1"],
-    "hawker": ["hawker_m1", "hawker_m2"],
     "auntie": ["auntie_f1"],
 }
 
@@ -145,23 +144,6 @@ BARKS = {
         ("चलो, चाय-पानी हो जाए।", 0),
         ("ठीक है, आज के लिए जा।", 0),
         ("अगली बार सीधा थाने।", 0),
-    ]),
-    # hawkers call out near stalls
-    "hawker": ("hawker", [
-        ("चाय! गरम चाय!", 0),
-        ("वडा पाव! गरमा गरम वडा पाव!", 0),
-        ("भुट्टा! भुट्टा ले लो!", 0),
-        ("नींबू पानी, ठंडा ठंडा!", 0),
-        ("दस का दो, दस का दो!", 0),
-        ("कांदा भजी, ताज़ा ताज़ा!", 0),
-        ("पेपर! आज का पेपर!", 0),
-        ("छत्री, छत्री! बारिश आ रही है!", 0),
-        ("ए बर्फ़ गोला! काला खट्टा!", 0),
-        ("भाजी घ्या भाजी! ताजी भाजी!", 0),
-        ("पाव वाला, पाव!", 0),
-        ("चना जोर गरम!", 0),
-        ("सौ का तीन, सौ का तीन! खाली पीली मत देखो, ले लो!", 0),
-        ("मच्छी घे, ताजी मच्छी! बोंबील, सुरमई!", 0),
     ]),
     # aunties and elders comment as Adi passes
     "auntie": ("auntie", [

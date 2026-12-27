@@ -17,6 +17,7 @@ ap.add_argument("--port", type=int, default=8123)
 ap.add_argument("--start", default="", help="begin this many seconds into the bots' plan")
 ap.add_argument("--ride", type=int, nargs="?", const=1, default=0, help="the other plan: this many ride about, one more shoots at the first")
 ap.add_argument("--stall", default="", help="ROLE:EVERY,SECONDS: that copy freezes again and again, like a browser loading streets")
+ap.add_argument("--gun", default="pistol", help="what the shooter fires, a name from weapon_defs.gd")
 ap.add_argument("--godot", default="godot")
 o = ap.parse_args()
 
@@ -34,7 +35,7 @@ for i, r in enumerate(roles):
     else:
         cmd.append("--headless")
     where = "--online-join=" + (o.url or "127.0.0.1:%d" % o.port) if o.url or i else "--online-host=%d" % o.port
-    cmd += ["--", where, "--name=" + r, "--look=%d" % i, "--net-bot=%s,%d" % (r, len(roles)), "--net-log=" + os.path.join(tmp, r + ".jsonl")]
+    cmd += ["--", where, "--name=" + r, "--look=%d" % i, "--net-bot=%s,%d" % (r, len(roles)), "--net-gun=" + o.gun, "--net-log=" + os.path.join(tmp, r + ".jsonl")]
     if draws:
         cmd += ["--shots-out=" + os.path.abspath(o.shots.split(":", 1)[1]), "--quality=low"]
     if o.lag:

@@ -15,8 +15,10 @@ const BIKE := {"length": 3.9, "height": 1.45, "side": 0.0, "pitch": -0.1}
 const AUTO := {"length": 4.7, "height": 1.75, "side": 0.0, "pitch": -0.13}
 const TALL := {"length": 7.2, "height": 2.7, "side": 0.0, "pitch": -0.2}
 const BUS := {"length": 9.5, "height": 4.0, "side": 0.0, "pitch": -0.17}
-const AIM := {"length": 1.25, "height": 1.58, "side": 0.62, "pitch": -0.05}   ## gun up, over the right shoulder
-const AIM_FOV := 42.0
+const ARMED := {"length": 2.0, "height": 1.62, "side": 0.68, "pitch": -0.05}   ## a gun out: he stays clear of the crosshair
+const AIM := {"length": 1.3, "height": 1.6, "side": 0.62, "pitch": -0.05}      ## right mouse button: closer, zoomed in
+const SCOPE := {"length": 0.0, "height": 1.62, "side": 0.1, "pitch": 0.0}      ## through a telescope
+const ARMED_FOV := 60.0
 const FOV := 56.0
 const LEAVES_CLEAR := 9.0        ## metres of leaves that thin out round the crosshair
 const FOV_FAST := 75.0           ## widens with speed so it feels fast
@@ -30,10 +32,10 @@ var lean := 0.0                  ## of the bike being ridden: the view tips a li
 var speed_t := 0.0               ## 0..1 of the vehicle's top speed
 var shake := 0.0                ## 0..1, decays; set by crashes
 var mode := "shoulder"
-var aiming := false              ## combat: gun raised, zoomed over the shoulder
+var aiming := false              ## combat: gun out, over the shoulder
+var zoom := 0.0                  ## combat: field of view of the zoom held, 0 = none
 var shoulder := 1.0              ## 1 right shoulder, -1 left (swap button)
 var big := 1.0                   ## stands back and up for a giant (Online cheats)
-var kick := 0.0                  ## recoil, radians of pitch to climb this frame
 var yaw := 0.0
 var pitch := -0.12
 var camera: Camera3D
@@ -45,6 +47,8 @@ var _side := 0.6
 var _manual_t := 0.0
 var _clear := 0.0
 var _buzz := 0.0
+var _recoil := Vector2.ZERO      ## yaw, pitch the gun has thrown the view off by
+var _throw := Vector2.ZERO       ## and what is still to come
 
 
 func _ready() -> void:
@@ -82,13 +86,13 @@ func update_camera(delta: float, look: Vector2) -> void:
 		return
 	var p := _profile()
 	var going := clampf(absf((target as Vehicle).speed()) / FAST, 0.0, 1.0) if in_car and target is Vehicle else 0.0
-	var want_fov := lerpf(FOV, FOV_FAST, going * going * (3.0 - 2.0 * going)) if in_car else (AIM_FOV if aiming else FOV)
-	camera.fov = lerpf(camera.fov, want_fov, 1.0 - exp(-(9.0 if aiming else 3.0) * delta))
+	var want_fov := lerpf(FOV, FOV_FAST, going * going * (3.0 - 2.0 * going)) if in_car else (zoom if zooming() else (ARMED_FOV if aiming else FOV))
+	camera.fov = lerpf(camera.fov, want_fov, 1.0 - exp(-(18.0 if aiming else 3.0) * delta))
 	var clear := move_toward(_clear, LEAVES_CLEAR if aiming and not in_car else 0.0, delta * 40.0)
 	if clear != _clear:
 		_clear = clear
 		RenderingServer.global_shader_parameter_set("leaf_clear", clear)
-	var rate := 10.0 if aiming else 4.0
+	var rate := 16.0 if aiming else 4.0
 	var v := target as Vehicle if in_car else null
 	# at speed it hangs back; pulling away stretches it and braking closes it up
 	var reach: float = p.length * big
@@ -99,9 +103,14 @@ func update_camera(delta: float, look: Vector2) -> void:
 	_side = lerpf(_side, p.side, 1.0 - exp(-rate * delta))
 	if look.length_squared() > 0.0:
 		_manual_t = 1.5
+	if zooming():                    # a hand's width of mouse is as many pixels as without
+		look *= camera.fov / ARMED_FOV
 	yaw -= look.x
-	pitch = clampf(pitch - look.y + kick, -1.0, 0.45)
-	kick = 0.0
+	pitch = clampf(pitch - look.y, -1.0, 1.1 if aiming else 0.45)
+	# the view jumps when the gun fires and comes back by itself
+	var now := _throw * (1.0 - exp(-45.0 * delta))
+	_throw -= now
+	_recoil = (_recoil + now) * exp(-9.0 * delta)
 	_manual_t -= delta
 	if in_car and _manual_t <= 0.0:
 		# swing behind the car when the player is not steering the camera
@@ -115,8 +124,8 @@ func update_camera(delta: float, look: Vector2) -> void:
 	if mode == "raised" and _manual_t <= 0.0:
 		pitch = lerpf(pitch, p.pitch, 1.0 - exp(-2.0 * delta))
 	var follow := target.get_global_transform_interpolated().origin + Vector3(0, _height, 0)
-	global_position = global_position.lerp(follow, 1.0 - exp(-(20.0 if in_car else 12.0) * delta)) if global_position.distance_to(follow) < 8.0 else follow
-	_pivot.basis = Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch)
+	global_position = global_position.lerp(follow, 1.0 - exp(-(20.0 if in_car else (30.0 if aiming else 12.0)) * delta)) if global_position.distance_to(follow) < 8.0 else follow
+	_pivot.basis = Basis(Vector3.UP, yaw + _recoil.x) * Basis(Vector3.RIGHT, pitch + _recoil.y)
 	arm.position = Vector3(_side, 0, 0)
 	arm.spring_length = _len
 	shake = maxf(0.0, shake - delta * 1.8)
@@ -146,9 +155,23 @@ func bump(strength: float) -> void:
 	shake = clampf(maxf(shake, strength / 12.0), 0.0, 1.0)
 
 
+## A shot: the view jumps up `deg` degrees, and a little to one side.
+func recoil(deg: float) -> void:
+	_throw += Vector2(randf_range(-0.3, 0.3), 1.0) * deg_to_rad(deg)
+	_throw.y = minf(_throw.y, deg_to_rad(9.0) - _recoil.y)
+
+
+func zooming() -> bool:
+	return zoom > 0.0 and aiming and not in_car
+
+
+func scoped() -> bool:
+	return zooming() and zoom < WeaponDefs.SCOPED
+
+
 func _profile() -> Dictionary:
 	if aiming and not in_car:
-		var a := AIM.duplicate()
+		var a := (SCOPE if scoped() else (AIM if zooming() else ARMED)).duplicate()
 		a.side *= shoulder
 		return a
 	if mode == "raised":

@@ -16,6 +16,7 @@ ap.add_argument("--url", default="", help="a room server that is already running
 ap.add_argument("--port", type=int, default=8123)
 ap.add_argument("--start", default="", help="begin this many seconds into the bots' plan")
 ap.add_argument("--ride", type=int, nargs="?", const=1, default=0, help="the other plan: this many ride about, one more shoots at the first")
+ap.add_argument("--match", default="", help="cricket or football: this many --players (names do not matter) play one match to the end")
 ap.add_argument("--stall", default="", help="ROLE:EVERY,SECONDS: that copy freezes again and again, like a browser loading streets")
 ap.add_argument("--godot", default="godot")
 o = ap.parse_args()
@@ -23,6 +24,8 @@ o = ap.parse_args()
 root = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 tmp = tempfile.mkdtemp(prefix="online_")
 roles = ["gunner", "biker"] + ["biker%d" % i for i in range(2, o.ride + 1)] if o.ride else o.players.split(",")
+if o.match:
+    roles = [{"cricket": "cricketer", "football": "footballer"}[o.match] + (str(i) if i else "") for i in range(len(roles))]
 procs = {}
 for i, r in enumerate(roles):
     home = os.path.join(tmp, "home_" + r)
@@ -66,7 +69,7 @@ def rows(r):
         return []
 
 
-end = time.time() + 330
+end = time.time() + (800 if o.match else 330)
 killed = ""
 while time.time() < end and any(p.poll() is None for r, p in procs.items() if r != killed):
     time.sleep(0.5)
@@ -153,6 +156,11 @@ for me in roles:
         else:
             bad.append("%s never saw %s" % (me, you))
 
+if o.match:
+    ends = {r: [x["note"].split(" umpire")[0] for x in data[r] if x.get("note", "").startswith("score")][-1:] for r in roles if r != killed}
+    print("final word on each computer:", ends)
+    if len({str(e) for e in ends.values()}) != 1 or not all(ends.values()):
+        bad.append("they do not agree on the score")
 if o.ride:
     shots = [n for _, n in [(0, x["note"]) for x in data["gunner"] if "note" in x] if n.startswith("fire")]
     ns = [re.match(r"fire (\d+) hits (\d+) (.*?) (\d+) m/s", n).groups() for n in shots]

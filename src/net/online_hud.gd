@@ -49,14 +49,17 @@ func _draw() -> void:
 	var vs := get_viewport_rect().size
 	var u := minf(vs.x / 1280.0, vs.y / 720.0)
 	_names(u)
-	_score(u)
+	if online.games.mine() == null:
+		_score(u)
 	for i in _lines.size():
 		var l: Array = _lines[i]
 		_text(Vector2(18, 0) * u + Vector2(0, vs.y * 0.5 + i * 28 * u), l[0], int(19 * u), Color(l[2], clampf(l[1], 0.0, 1.0)))
 
 
 func _names(u: float) -> void:
-	var cam: Camera3D = online.world.cam.camera
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
 	for id: int in online.friends:
 		var f: NetPlayer = online.friends[id]
 		if not f.visible:

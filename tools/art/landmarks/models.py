@@ -791,7 +791,8 @@ def stadium_gate(a, b, n, k, wide=5.0, high=3.6):
         m().face([p(u0, 1, 0), p(u1, 1, 0), p(u1, 1, 22), p(u0, 1, 22)], "concrete")
         m().face([p(u0, 0.78, 0), p(u0, 0.78, 1), p(u1, 0.78, 1), p(u1, 0.78, 0)], "white")
     m().face([p(g0, mouth, high), p(g1, mouth, high), p(g1, 1, 16), p(g0, 1, 16)][::-1], seat)
-    m().face([p(g0, 1, high), p(g1, 1, high), p(g1, 1, 22), p(g0, 1, 22)], "blue")
+    m().face([p(g0, 1, high), p(g1, 1, high), p(g1, 1, high + 2.6), p(g0, 1, high + 2.6)], "blue")
+    m().face([p(g0, 1, high + 2.6), p(g1, 1, high + 2.6), p(g1, 1, 22), p(g0, 1, 22)], "concrete")
     side = lambda u: [p(u, 1, 0), p(u, 1, high), p(u, mouth, high), p(u, 0.78, 1), p(u, 0.78, 0)]
     m().face(side(g0), "white")
     m().face(side(g1)[::-1], "white")

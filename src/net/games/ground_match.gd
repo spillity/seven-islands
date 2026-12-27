@@ -70,6 +70,8 @@ var _own_act := [0, -99.0]
 var _was_in := -1
 var _rng := RandomNumberGenerator.new()
 var _grounded := false
+var lowest := -INF                 ## m: turf that is drawn above what the feet feel
+var paint_y := 0.035               ## rings and shadows, above whatever is painted there
 var _heard := 0.0                  ## when the umpire last said how things stand
 
 
@@ -398,6 +400,7 @@ func _came_in(i: int) -> void:
 	if player.in_vehicle:
 		player.exit_vehicle()
 	world.combat.arsenal.holster()
+	world.hud.clear_toasts()
 	var at: Vector3 = stand(i).get("pos", places[i].pos)
 	world._teleport(global_transform * (at + Vector3(0, 0.3, 0)))
 	settle_height()
@@ -423,7 +426,7 @@ func settle_height() -> void:
 		return
 	var y := Footing.height(get_world_3d().direct_space_state, global_position)
 	if y != global_position.y:
-		global_position.y = y
+		global_position.y = maxf(y, lowest)
 	_grounded = true
 
 
@@ -643,7 +646,7 @@ func frame(delta: float) -> void:
 	var v := ball_vel(age())
 	if Vector2(v.x, v.z).length() > 0.3:
 		ball.rotate(Vector3(v.z, 0, -v.x).normalized(), minf(v.length() * delta / 0.12, 1.2))
-	_shadow.position = Vector3(now.x, 0.03, now.z)
+	_shadow.position = Vector3(now.x, paint_y - 0.005, now.z)
 	var s := 1.0 + clampf(now.y * 0.12, 0.0, 1.6)
 	_shadow.scale = Vector3(s, 1, s)
 	for i in PLACES:
@@ -651,7 +654,7 @@ func frame(delta: float) -> void:
 			var b := body_of(i)
 			if b != null:
 				var p := to_ground(b.get_global_transform_interpolated().origin)
-				places[i].ring.position = Vector3(p.x, 0.035, p.z)
+				places[i].ring.position = Vector3(p.x, paint_y, p.z)
 	if near:
 		_show(delta)
 

@@ -32,6 +32,7 @@ signal friend_down(id: int, by: int)
 var world: Node
 var link: NetLink
 var hud: OnlineHud
+var games: GroundGames             ## cricket and football (src/net/games/)
 var friends := {}                  ## id -> NetPlayer
 var rides := {}                    ## Vector2i(owner, id) -> Ride
 var cars := {}                     ## Vector3i(owner, slot, gen) -> NetCar
@@ -101,6 +102,9 @@ func setup(w: Node, on: NetLink, ui: CanvasLayer) -> void:
 	link.broken.connect(func() -> void: hud.say("Lost the line. Trying again..."))
 	link.refused.connect(func(why: String) -> void: ended.emit(why))
 	world.npcs.fell.connect(_on_fell)
+	games = GroundGames.new()
+	add_child(games)
+	games.setup(self)
 	for g: String in GUNS:
 		world.combat.arsenal.give(g, 60)
 	world.combat.arsenal.holster()
@@ -138,6 +142,7 @@ func _on_left(id: int, quietly := false) -> void:
 		world.player.exit_vehicle()
 	f.queue_free()
 	friends.erase(id)
+	games.gone(id)
 	for k: Vector2i in rides.keys():
 		if k.x == id:
 			_drop_ride(k)
@@ -345,6 +350,7 @@ func _physics_process(delta: float) -> void:
 	_joined_t += delta
 	_hit_t += delta
 	safe = maxf(0.0, safe - delta)
+	_keep_time()
 	_follow(delta)
 	_tick_dead(delta)
 	_join_friends()
@@ -355,6 +361,15 @@ func _physics_process(delta: float) -> void:
 		_send()
 	world.hud.givers = friends.values().filter(func(f: NetPlayer) -> bool: return f.visible).map(
 		func(f: NetPlayer) -> Dictionary: return {"pos": f.here(), "title": f.who, "colour": colour(f.id)})
+	world.hud.givers.append_array(games.pins())
+
+
+## The hour and the trains go by the room's clock, also after this copy froze
+## for a while. Not while somebody rides: the train would jump under them.
+func _keep_time() -> void:
+	world.weather.light.clock = link.room_age
+	if not world.transit.riding() and absf(world.transit.trains.clock - 3600.0 - link.room_age) > 0.25:
+		world.transit.trains.clock = 3600.0 + link.room_age
 
 
 func _follow(delta: float) -> void:
@@ -423,7 +438,7 @@ func add_threats(out: Array) -> void:
 
 ## Newcomers appear beside a friend, wherever the friends have got to.
 func _join_friends() -> void:
-	if _found or _joined_t > 6.0 or friends.is_empty():
+	if _found or _joined_t > 6.0 or friends.is_empty() or games.mine() != null:
 		return
 	for id: int in friends:
 		var f: NetPlayer = friends[id]
@@ -438,6 +453,7 @@ func _join_friends() -> void:
 func go_to(id: int) -> void:
 	if not friends.has(id) or dead > 0.0:
 		return
+	games.leave()
 	var f: NetPlayer = friends[id]
 	if world.player.in_vehicle:
 		world.player.exit_vehicle()
@@ -692,6 +708,9 @@ func _send() -> void:
 	var data := w.bytes()
 	data.append_array(_out.bytes())
 	_out = NetPack.Writer.new()
+	var last := NetPack.Writer.new()     # last: a copy too old to know them stops reading here
+	games.say_all(last)
+	data.append_array(last.bytes())
 	link.send(data)
 
 
@@ -817,6 +836,8 @@ func _got(from: int, data: PackedByteArray) -> void:
 			NetPack.CLAIM: _hear_claim(r, f)
 			NetPack.DENY: _hear_deny(r, f)
 			NetPack.DENT: _hear_dent(r, f)
+			NetPack.GAME: games.hear(r, f, t)
+			NetPack.GAME_ASK: games.hear_ask(r, f)
 			_: return
 
 

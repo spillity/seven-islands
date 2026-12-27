@@ -16,6 +16,7 @@ const AUTO := {"length": 4.7, "height": 1.75, "side": 0.0, "pitch": -0.13}
 const TALL := {"length": 7.2, "height": 2.7, "side": 0.0, "pitch": -0.2}
 const BUS := {"length": 9.5, "height": 4.0, "side": 0.0, "pitch": -0.17}
 const AIM := {"length": 1.25, "height": 1.58, "side": 0.62, "pitch": -0.05}   ## gun up, over the right shoulder
+const SPORT := {"length": 5.4, "height": 2.2, "side": 0.0, "pitch": -0.17}
 const AIM_FOV := 42.0
 const FOV := 56.0
 const LEAVES_CLEAR := 9.0        ## metres of leaves that thin out round the crosshair
@@ -30,6 +31,7 @@ var lean := 0.0                  ## of the bike being ridden: the view tips a li
 var speed_t := 0.0               ## 0..1 of the vehicle's top speed
 var shake := 0.0                ## 0..1, decays; set by crashes
 var mode := "shoulder"
+var sport := false               ## in a match: further back, to see the ground
 var aiming := false              ## combat: gun raised, zoomed over the shoulder
 var shoulder := 1.0              ## 1 right shoulder, -1 left (swap button)
 var kick := 0.0                  ## recoil, radians of pitch to climb this frame
@@ -160,6 +162,8 @@ func _profile() -> Dictionary:
 			"tall": return TALL
 			"bus": return BUS
 		return CAR
+	if sport:
+		return SPORT
 	return FOOT
 
 

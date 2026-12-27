@@ -34,6 +34,7 @@ const KINDS := {
 	"delivery": [Color(0.25, 0.8, 0.76), "Z"],
 	"moment": [Color(0.95, 0.42, 0.55), "?"],
 	"friend": [Color(0.4, 0.68, 1.0), ""],
+	"ground": [Color(0.55, 0.85, 0.35), "G"],
 }
 const NAMES := {"mill": "Mill District", "girgaon": "Girgaon & Marine Drive", "fort": "Market & Fort", "colaba": "Colaba"}
 const MONTHS := {6: "June", 7: "July", 8: "August", 9: "September"}
@@ -241,13 +242,17 @@ func legend() -> Array:
 		out.append(_row("objective", "Current objective", "objective", objective_pos))
 	if online:
 		out.append({"head": "FRIENDS"})
-		if givers.is_empty():
+		var mates: Array = givers.filter(func(g): return g.get("kind", "") != "ground")
+		if mates.is_empty():
 			out.append({"note": "Nobody else here yet"})
-		for i in givers.size():
-			var g: Dictionary = givers[i]
+		for i in mates.size():
+			var g: Dictionary = mates[i]
 			var row := _row("friend:%s:%d" % [g.title, i], str(g.title), "friend", g.pos)
 			row.colour = g.get("colour", KINDS.friend[0])
 			out.append(row)
+		out.append({"head": "PLAY"})
+		for g in givers.filter(func(g): return g.get("kind", "") == "ground"):
+			out.append(_row("ground:" + str(g.title), str(g.title), "ground", g.pos))
 	else:
 		for group in [["MISSIONS", ["mission"]], ["RACES AND DRIFTS", ["job_race", "job_drift"]], ["ON THE SIDE", ["delivery", "moment"]]]:
 			var rows: Array = givers.filter(func(g): return g.get("kind", "mission") in group[1])
@@ -392,7 +397,7 @@ func _draw() -> void:
 			GameHud.draw_booth(self, _to_screen(Vector2(bp.x, bp.z)), 10 * u, _font)
 	for g in givers:
 		var gp := _to_screen(Vector2(g.pos.x, g.pos.z))
-		var kind := "friend" if online else str(g.get("kind", "mission"))
+		var kind := str(g.get("kind", "friend" if online else "mission"))
 		_draw_icon(gp, kind, 11 * u, g.get("colour", KINDS.get(kind, KINDS.mission)[0]))
 		if online:
 			_text(gp + Vector2(0, -18 * u), str(g.get("title", "")), int(16 * u), CREAM)

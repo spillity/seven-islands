@@ -1,0 +1,250 @@
+class_name GroundGames
+extends Node
+## Cricket in the stadium and football on the ground behind it, for whoever is
+## in the room (ONLINE.md). Holds the two matches, and is the only thing the
+## rest of the game talks to about them.
+
+const CRICKET := 1
+const FOOTBALL := 2
+## Where each is played. Cricket bowls along the stadium's long strip with the
+## sun behind the batter's camera.
+const AT := {CRICKET: [Vector3(1495.54, 0.09, 5043.6), -1.5416 + PI], FOOTBALL: [Vector3(1489.0, 0.09, 4922.0), 0.217]}
+const NEAR := {CRICKET: 40.0, FOOTBALL: 27.0}      ## m from the middle where E begins a game
+const AWAY := 95.0                 ## m: further off than this somebody has left
+const PIN := Color(0.55, 0.85, 0.35)
+const INVITE_FOR := 25.0
+
+var online: Online
+var world: Node
+var matches := {}                  ## kind -> GroundMatch
+var _sets := {}
+var _cam: Camera3D
+var _hud: MatchHud
+var _invite := 0                   ## the kind of game I was last asked to
+var _invite_t := 0.0
+var _j_was := false
+
+
+func setup(o: Online) -> void:
+	online = o
+	world = o.world
+	name = "GroundGames"
+	process_physics_priority = 12      # after the player has moved
+	for kind: int in AT:
+		var m: GroundMatch = CricketMatch.new() if kind == CRICKET else FootballMatch.new()
+		var xf := Transform3D(Basis(Vector3.UP, AT[kind][1]), AT[kind][0])
+		var mat := StandardMaterial3D.new()
+		if kind == CRICKET:                 # a tennis ball
+			mat.albedo_color = Color(0.80, 0.93, 0.22)
+			mat.emission_enabled = true
+			mat.emission = Color(0.35, 0.42, 0.06)
+		else:
+			mat.albedo_texture = GroundSet.football_skin()
+		mat.roughness = 0.8
+		matches[kind] = m
+		m.name = "Cricket" if kind == CRICKET else "Football"
+		world.add_child(m)
+		m.set_up(self, kind, xf, 0.075 if kind == CRICKET else 0.13, mat)
+		m._begin()
+		var s := GroundSet.new()
+		s.setup("cricket" if kind == CRICKET else "football")
+		m.add_child(s)
+		_sets[kind] = s
+	_cam = Camera3D.new()
+	_cam.name = "MatchCamera"
+	_cam.near = 0.15
+	_cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	world.add_child(_cam)
+	_hud = MatchHud.new()
+	_hud.games = self
+	online.hud.get_parent().add_child(_hud)
+
+
+func ground_set(kind: int) -> GroundSet:
+	return _sets[kind]
+
+
+## The match I play in, or null.
+func mine() -> GroundMatch:
+	for m: GroundMatch in matches.values():
+		if m.my_place() >= 0:
+			return m
+	return null
+
+
+## A match I stand beside without playing.
+func watching() -> GroundMatch:
+	for k: int in matches:
+		if matches[k].on() and world._focus().distance_to(AT[k][0]) < 60.0:
+			return matches[k]
+	return null
+
+
+func until_start(m: GroundMatch) -> float:
+	return maxf((12.0 if not online.friends.is_empty() else 5.0) - (m.age() - m.phase_t), 0.0)
+
+
+# ------------------------------------------------------------------ every tick
+
+func _physics_process(delta: float) -> void:
+	for k: int in matches:
+		var m: GroundMatch = matches[k]
+		m.tick(delta)
+		if m.my_place() >= 0 and m._was_in >= 0 and world._focus().distance_to(AT[k][0]) > AWAY:
+			m.leave()
+
+
+func _process(delta: float) -> void:
+	_invite_t -= delta
+	for k: int in matches:
+		_sets[k].visible = world._focus().distance_to(AT[k][0]) < 260.0
+		matches[k].frame(delta)
+	var j := Input.is_physical_key_pressed(KEY_J)
+	if j and not _j_was and _invite_t > 0.0 and mine() == null:
+		join(_invite)
+	_j_was = j
+
+
+func join(kind: int) -> void:
+	if online.dead > 0.0 or world.crashes.is_adi_down():
+		return
+	var now := mine()
+	if now != null and now.kind != kind:
+		now.leave()
+	_invite_t = 0.0
+	(matches[kind] as GroundMatch).start_or_join()
+
+
+func leave() -> void:
+	if mine() != null:
+		mine().leave()
+
+
+## Somebody has begun a game, and I may be anywhere in the city.
+func invited(m: GroundMatch) -> void:
+	_invite = m.kind
+	_invite_t = INVITE_FOR
+	online.hud.say("%s is getting up a game: %s. Press J to join." % [online.link.name_of(m.opened_by), m.title.to_lower()], PIN)
+
+
+## My keys, before anything else in the game sees them. True while I play.
+func take_input(delta: float, inp: PlayerInput, busy: bool) -> bool:
+	var m := mine()
+	if m == null or m._was_in < 0:
+		return false
+	if m.phase == GroundMatch.GATHER:
+		if inp.interact and not busy and m.age() - m.phase_t > 0.5:
+			m.start_or_join()
+	elif not busy:
+		m._play(delta, inp)
+	inp.interact = false
+	inp.talk = false
+	inp.fire = false
+	inp.fire_pressed = false
+	inp.aim = false
+	inp.cycle_gun = false
+	if world.player.held:
+		inp.jump = false
+	return true
+
+
+## True if the match has its own camera at the moment.
+func camera(delta: float) -> bool:
+	var m := mine()
+	var e := m.eye(delta) if m != null and m._was_in >= 0 else {}
+	if e.is_empty():
+		drop_camera()
+		return false
+	var at := m.global_transform * (e.at as Vector3)
+	var to := m.global_transform * (e.to as Vector3)
+	var want := Transform3D(Basis.looking_at(to - at, Vector3.UP), at)
+	var k := 1.0 - exp(-7.0 * delta)
+	if not _cam.current:
+		_cam.far = world.cam.camera.far
+		_cam.global_transform = want
+		_cam.fov = e.fov
+		_cam.current = true
+	else:
+		_cam.global_transform = Transform3D(want.basis, _cam.global_position.lerp(at, k)) if _cam.global_position.distance_to(at) < 12.0 else want
+		_cam.fov = lerpf(_cam.fov, e.fov, k)
+	var f := -_cam.global_basis.z
+	world.cam.yaw = atan2(-f.x, -f.z)       # and mine looks the same way when I get it back
+	return true
+
+
+func drop_camera() -> void:
+	if _cam != null and _cam.current:
+		world.cam.camera.current = true
+		world.cam.snap()
+
+
+## What E would do here, for the line on the screen.
+func near_ground(p: Vector3) -> int:
+	for k: int in AT:
+		if p.distance_to(AT[k][0]) < NEAR[k]:
+			return k
+	return 0
+
+
+func prompt(p: Vector3) -> String:
+	if mine() != null:
+		return ""
+	var k := near_ground(p)
+	if k == 0:
+		return ""
+	var m: GroundMatch = matches[k]
+	return "E  ·  Join the %s" % m.title.to_lower() if m.on() else "E  ·  Play %s" % m.title.to_lower()
+
+
+func interact(p: Vector3) -> bool:
+	var k := near_ground(p)
+	if k == 0 or mine() != null:
+		return false
+	join(k)
+	return true
+
+
+func pins() -> Array:
+	var out: Array = []
+	for k: int in AT:
+		out.append({"pos": AT[k][0], "title": matches[k].title, "kind": "ground", "colour": PIN})
+	return out
+
+
+# ------------------------------------------------------------------ on the line
+
+func gone(id: int) -> void:
+	for m: GroundMatch in matches.values():
+		m.gone(id)
+
+
+func say_all(w: NetPack.Writer) -> void:
+	for m: GroundMatch in matches.values():
+		if m.ruling():
+			say(m, w)
+
+
+func say(m: GroundMatch, w: NetPack.Writer) -> void:
+	var own := NetPack.Writer.new()
+	m.write(own)
+	w.u8(NetPack.GAME)
+	w.u8(m.kind)
+	w.chunk(own.bytes())
+
+
+func hear(r: NetPack.Reader, f: NetPlayer, t: float) -> void:
+	var kind := r.u8()
+	var own := r.chunk()
+	if not r.bad and matches.has(kind):
+		matches[kind].hear(own, f, t)
+
+
+func hear_ask(r: NetPack.Reader, f: NetPlayer) -> void:
+	var kind := r.u8()
+	var op := r.u8()
+	var a := Vector3(r.f32(), r.f32(), r.f32())
+	var b := Vector3(r.f32(), r.f32(), r.f32())
+	var t := r.u32() / 1000.0
+	var n := r.u8()
+	if not r.bad and matches.has(kind) and matches[kind].ruling():
+		matches[kind]._op(f.id, op, a, b, t, n)

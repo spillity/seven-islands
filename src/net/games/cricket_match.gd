@@ -58,6 +58,7 @@ var _hit_t := 0.0
 var _chase_t := 0.0
 var _chaser := -1
 var _judged := false
+var _rope_t := INF                 ## when this hit reaches the rope
 ## what is on my screen
 var _aim := Vector2(0.12, -3.4)    ## where I mean to pitch it: x, z
 var _pull := -1.0                  ## how long I have held the button, bowling
@@ -82,13 +83,15 @@ static func bat() -> MeshInstance3D:
 	m.box(Vector3(0, -0.44, -0.0235), Vector3(0.085, 0.12, 0.002), Color(0.80, 0.16, 0.12))
 	var mi := MeshInstance3D.new()
 	mi.name = "Bat"
-	mi.mesh = m.build(GunMesh.material())
+	mi.mesh = m.build(GroundSet.paint())
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return mi
 
 
 func _ready() -> void:
 	title = "Gully cricket"
+	lowest = 0.055
+	paint_y = 0.055
 	_spot = flat_disc(0.30, Color(1.0, 0.86, 0.3, 0.9), 0.20)
 	_spot2 = flat_disc(0.13, Color(1.0, 0.86, 0.3, 0.7))
 	add_child(_spot)
@@ -96,7 +99,7 @@ func _ready() -> void:
 
 
 func _ball_rules() -> Dictionary:
-	return {"radius": 0.07, "bounce": 0.6, "drag": 4.5, "grip": 0.88}
+	return {"radius": 0.07, "bounce": 0.6, "drag": 6.5, "grip": 0.88}
 
 
 func _begin() -> void:
@@ -255,7 +258,7 @@ static func strike(b: BallFlight, t: float, aim: float, loft: bool, luck: float,
 	elif loft:
 		v = Vector3(0, 6.2 + q * 3.4, 9.0 + q * 10.5)
 	else:
-		v = Vector3(0, 1.0 + (1.0 - q) * 4.0, 9.0 + q * 13.5)
+		v = Vector3(0, 1.0 + (1.0 - q) * 4.0, 8.0 + q * 12.5)
 	v = v.rotated(Vector3.UP, -deg_to_rad(way)) * (1.0 + luck * 0.05)
 	at.y = maxf(at.y, 0.2)
 	return {"q": q, "late": late, "flight": BallFlight.make(maxf(meets, t), at, v, rules)}
@@ -479,10 +482,9 @@ func _rule_play(t: float) -> void:
 		more = false
 	if holder == NOBODY and _throw_t == 0.0:
 		if not _judged:
-			var over := flight.when(func(p: Vector3) -> bool: return Vector2(p.x, p.z).length() > ROPE)
-			_plan["rope"] = over
+			_rope_t = flight.when(func(p: Vector3) -> bool: return Vector2(p.x, p.z).length() > ROPE)
 			_judged = true
-		if t >= float(_plan.get("rope", INF)):
+		if t >= _rope_t:
 			var six := t - _hit_t < flight.first_bounce
 			run_t = 0.0
 			runs = 0
@@ -537,7 +539,7 @@ func _worth_running(t: float) -> bool:
 		return true
 	var at := flight.at(got[1])
 	var back: float = got[1] - t + 0.45 + minf(at.distance_to(Vector3(0, 0, STUMPS)), at.distance_to(Vector3(0, 0, -STUMPS))) / 18.0
-	return back > RUN_T * (1.08 if runs == 0 else 1.2) and runs < 3
+	return back > RUN_T * (1.14 if runs == 0 else 1.28) and runs < 3
 
 
 ## Catching it and picking it up.
@@ -796,12 +798,12 @@ func _show(_delta: float) -> void:
 	_spot.visible = bowling or facing_it
 	_spot2.visible = bowling
 	if bowling:
-		_spot.position = Vector3(_aim.x, 0.06, _aim.y)
+		_spot.position = Vector3(_aim.x, 0.07, _aim.y)
 		var x := lerpf(0.5, _aim.x, (7.2 + STUMPS) / (7.2 - _aim.y))
-		_spot2.position = Vector3(x, 0.06, -STUMPS + 0.3)
+		_spot2.position = Vector3(x, 0.07, -STUMPS + 0.3)
 	elif facing_it:
 		var p := flight.at(flight.t0 + flight.first_bounce)
-		_spot.position = Vector3(p.x, 0.06, p.z)
+		_spot.position = Vector3(p.x, 0.07, p.z)
 
 
 # ------------------------------------------------------------------ my turn
@@ -882,7 +884,7 @@ func eye(delta: float) -> Dictionary:
 		var want := Vector3(0, 0.7, 5.0)
 		if hit and phase in [PLAY, CALL]:
 			want = b + Vector3(0, 0.5, 0)
-			at = Vector3(-0.15, 3.0, -12.0)
+			at = Vector3(-0.15, 4.8, -15.0)
 		_eye_to = _eye_to.lerp(want, 1.0 - exp(-7.0 * delta)) if _eye_to.distance_to(want) < 80.0 else want
 		if _eye_to.distance_to(at) < 3.0:
 			_eye_to = at + (_eye_to - at).normalized() * 3.0
@@ -902,7 +904,7 @@ func paint(h: Control, u: float) -> void:
 	var vs: Vector2 = h.get_viewport_rect().size
 	if phase == GATHER:
 		return
-	var o := balls[batting]
+	var o: int = balls[batting]
 	var line := "%s  %d/%d    %d.%d overs" % [TEAMS[batting], score[batting], wkts[batting], o / 6, o % 6]
 	var under := ""
 	if innings == 1 and winner < 0:
@@ -929,7 +931,7 @@ func paint(h: Control, u: float) -> void:
 		return
 	if age() - _said_t < 1.1:
 		h.mid(_said, u, Color(0.6, 0.95, 0.6) if _said.begins_with("PERFECT") else Color(1.0, 0.8, 0.45))
-	var t := h.touch
+	var t: bool = h.touch
 	if me == striker:
 		if phase in [SETUP, READY, RUNUP] or phase == PLAY and not hit:
 			h.keys([["FIRE" if t else "Left mouse", "Hit along the ground"], ["JUMP" if t else "Space", "Hit it in the air"], ["Stick" if t else "A  D  S", "Aim left, right, behind"]], u)

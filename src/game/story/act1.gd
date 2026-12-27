@@ -12,7 +12,7 @@ static func missions() -> Array[Dictionary]:
 static func pillion_promise() -> Dictionary:
 	var scooter_spot: Vector3 = Places.lane_near(MissionDefs.at("adi_chawl"))[0] + Vector3(0, MissionDefs.Y, 0)
 	return {
-		"id": "a1_juhi", "title": "Pillion Promise", "strand": "Extra", "type": "Ride",
+		"id": "a1_juhi", "light": "dusk", "title": "Pillion Promise", "strand": "Extra", "type": "Ride",
 		"giver": "Juhi", "start": MissionDefs.at("adi_chawl", 10.0, 6.0), "reward": 150, "companion": "Juhi",
 		"month": 6, "requires": ["home_1"],
 		"steps": [
@@ -154,7 +154,7 @@ static func khatakhat() -> Dictionary:
 static func sea_curve_night() -> Dictionary:
 	var curve := MissionDefs.at("sea_curve")
 	return {
-		"id": "a1_seacurve", "title": "Sea Curve Night", "strand": "Home", "type": "Chase",
+		"id": "a1_seacurve", "light": "dusk", "title": "Sea Curve Night", "strand": "Home", "type": "Chase",
 		"giver": "Tanvi", "start": MissionDefs.at("tanvi", 3.0, 0.0), "reward": 1500,
 		"month": 6, "requires": ["a1_debt"], "advance_month": 7,
 		"steps": [

@@ -87,7 +87,7 @@ static func monsoon_surge() -> Dictionary:
 	var drop1 := MissionDefs.at("oval_maidan", 10.0, -15.0)
 	var drop2 := MissionDefs.at("nariman_point", -12.0, 0.0)
 	return {
-		"id": "a2_monsoon", "weather": {"rain": 1.0}, "title": "Monsoon Surge", "strand": "Rider", "type": "Run",
+		"id": "a2_monsoon", "light": "dusk", "weather": {"rain": 1.0}, "title": "Monsoon Surge", "strand": "Rider", "type": "Run",
 		"giver": "ZipZap", "start": hub, "reward": 380,
 		"month": 7, "requires": ["a2_pinto"],
 		"steps": [

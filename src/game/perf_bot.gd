@@ -21,6 +21,7 @@ var _hidden: Array[Node3D] = []
 var _env: Environment
 var _stopped := []
 var stops := false
+var hours := false                ## `--perf-bot=light`: the afternoon against dusk
 var _list := []
 
 
@@ -28,10 +29,12 @@ func _init(g: Node) -> void:
 	game = g
 	name = "PerfBot"
 	stops = OS.get_cmdline_user_args().has("--perf-bot=stop")
+	hours = OS.get_cmdline_user_args().has("--perf-bot=light")
 	process_mode = Node.PROCESS_MODE_ALWAYS
 
 
 func _ready() -> void:
+	game.cfg.auto_picture = false          # it would trade the picture away while we measure
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_env = (game.get_node("WorldEnvironment") as WorldEnvironment).environment
@@ -64,6 +67,12 @@ func _next_spot() -> void:
 ## the world at a time instead, to see what the moving costs.
 func _cases() -> Array:
 	var vp := get_viewport()
+	if hours:
+		var each := []
+		for i in 3:
+			each.append(["dusk", func() -> void: game.weather.light.ask("dusk", true)])
+			each.append(["light changing", func() -> void: game.weather.light.ask("dusk")])
+		return each
 	if stops:
 		var out := []
 		for n in game.get_children():
@@ -123,6 +132,8 @@ func _put_back() -> void:
 		n.visible = true
 	_hidden.clear()
 	_env.glow_enabled = true
+	if hours:
+		game.weather.light.ask("day", true)
 	game.hud.visible = true
 	WorldMaterials.world().set_shader_parameter("window_depth", null)
 	game.sun.shadow_enabled = true
@@ -174,14 +185,16 @@ func _begin() -> void:
 ## Everything is timed once more before each case, because the street changes.
 func _report() -> void:
 	var ms := 0.0
+	var worst := 0.0
 	for m in _ms:
 		ms += m / _ms.size()
+		worst = maxf(worst, m)
 	if _plain:
 		_full = ms
 		return
 	if _case == 0:
 		var p: Vector3 = game.player.global_position
 		print("PERF at %s" % MapData.get_map().area_id(p.x, p.z))
-	print("PERF   %-24s %6.1f ms, %6.1f with everything on, %+5.1f ms  %d draws, %dk triangles" % [_list[_case][0], ms, _full, ms - _full,
+	print("PERF   %-24s %6.1f ms, %6.1f with everything on, %+5.1f ms  %d draws, %dk triangles, worst %.1f ms" % [_list[_case][0], ms, _full, ms - _full,
 		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
-		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000])
+		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000, worst])

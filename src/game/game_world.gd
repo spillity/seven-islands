@@ -167,6 +167,7 @@ func _ready() -> void:
 	sun = Lighting.golden_hour(self, cfg)
 	BlockStreamer.use_real_map()
 	Footways.load_baked()
+	Navigator.prepare()
 
 	var link := NetLink.current
 	state = null if new_game or link != null else StoryState.load_from()

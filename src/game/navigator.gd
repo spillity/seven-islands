@@ -14,10 +14,16 @@ const HOP_COST := 3.0            ## a metre across open ground, in road metres
 const GAP_M := 40.0              ## breaks in the street data this short are joined
 const GAP_DETOUR_M := 160.0      ## ...when going round them is longer than this
 const GAP_COST := 1.3
+const CAR_HALF := 1.2            ## m: a way across open ground has to fit a car
+const WALL_COST := 400.0         ## road metres: a hop that would go through a building
 
 static var _gap_links := {}      ## node -> [[other node, metres]]
 static var _gap_map: MapData
+static var _shut := {}          ## edges that run into a landmark's walls
+static var _shut_map: MapData
 var path := PackedVector2Array() ## from Adi to the target; empty = no route
+var _plan := PackedVector2Array() ## the route as planned; path is what is left of it
+var _leg := 0                    ## the piece of the plan he is on
 var _target := Vector2.INF
 var _driving := false
 var _month := 0
@@ -26,6 +32,7 @@ var _wait := 0.0
 
 func clear() -> void:
 	path = PackedVector2Array()
+	_plan = PackedVector2Array()
 	_target = Vector2.INF
 
 
@@ -43,7 +50,14 @@ func update(pos: Vector3, target: Vector3, driving: bool, month: int, delta: flo
 		_driving = driving
 		_month = month
 		_wait = COOLDOWN
-		path = find(MapData.get_map(), pos, target, month, driving)
+		follow(find(MapData.get_map(), pos, target, month, driving))
+
+
+## Take up a freshly planned route.
+func follow(route: PackedVector2Array) -> void:
+	path = route
+	_plan = route.duplicate()
+	_leg = 0
 
 
 ## Metres left along the line.
@@ -66,26 +80,28 @@ func ahead(dist: float) -> Vector3:
 	return Vector3(last.x, 0, last.y)
 
 
-## Drop what is behind p and start the line at p. Returns how far p is from it.
+## Drop what is behind p and start the line at p. Returns how far p is from the
+## planned route. It measures against the plan, not the line: the line starts
+## wherever Adi last was, so it would follow him off the road and never notice.
 func _trim(p: Vector2) -> float:
-	if path.size() < 2:
+	if _plan.size() < 2:
 		return 0.0
-	# path[0] is where Adi was last frame; only look a little way down the
-	# line, so a route that doubles back is not cut short
+	# only look a little way down the route, so one that doubles back is not
+	# cut short
 	var best := INF
-	var best_i := 0
 	var walked := 0.0
-	for i in path.size() - 1:
-		var c := Geometry2D.get_closest_point_to_segment(p, path[i], path[i + 1])
+	var i := _leg
+	var next := _leg + 1         # always looked at, however long this piece is
+	while i < _plan.size() - 1 and (walked <= 80.0 or i <= next):
+		var c := Geometry2D.get_closest_point_to_segment(p, _plan[i], _plan[i + 1])
 		var d := p.distance_to(c)
-		if d < best:
+		if d <= best:            # at a corner, the piece after it
 			best = d
-			best_i = i
-		walked += path[i].distance_to(path[i + 1])
-		if walked > 80.0:
-			break
+			_leg = i
+		walked += _plan[i].distance_to(_plan[i + 1])
+		i += 1
 	var rest := PackedVector2Array([p])
-	rest.append_array(path.slice(best_i + 1))
+	rest.append_array(_plan.slice(_leg + 1))
 	path = rest
 	return best
 
@@ -175,17 +191,24 @@ static func _within(map: MapData, from: int, limit: float) -> Dictionary:
 	return g
 
 
-static func _open_ground(map: MapData, a: Vector2, b: Vector2) -> bool:
-	var steps := int(a.distance_to(b) / 2.0) + 1
+## Is the straight way from a to b clear of the sea, rails, landmarks,
+## buildings and their garden walls, `half` metres to each side of it?
+static func _open_ground(map: MapData, a: Vector2, b: Vector2, half := CAR_HALF) -> bool:
+	var steps := int(a.distance_to(b) / 1.5) + 1
+	var side := (b - a).normalized().orthogonal() * half
 	for i in steps + 1:
-		var g := map.ground_at(lerpf(a.x, b.x, float(i) / steps), lerpf(a.y, b.y, float(i) / steps))
+		var q := a.lerp(b, float(i) / steps)
+		var g := map.ground_at(q.x, q.y)
 		if g == MapData.G.SEA or g == MapData.G.WATER or g == MapData.G.RAIL:
+			return false
+		if g != MapData.G.ROAD and Landmarks.clears_point(q.x, q.y):
 			return false
 	# then the buildings near enough to stand in the way
 	var mid := (a + b) * 0.5
 	var reach := a.distance_to(b) * 0.5 + 30.0
 	var lo := Vector2i(floori((mid.x - reach) / MapData.CELL), floori((mid.y - reach) / MapData.CELL))
 	var hi := Vector2i(floori((mid.x + reach) / MapData.CELL), floori((mid.y + reach) / MapData.CELL))
+	var lines: Array = [0.0] if half <= 0.0 else [0.0, -1.0, 1.0]
 	for cx in range(lo.x, hi.x + 1):
 		for cz in range(lo.y, hi.y + 1):
 			for bi: int in map._cell_buildings.get(Vector2i(cx, cz), []):
@@ -193,15 +216,50 @@ static func _open_ground(map: MapData, a: Vector2, b: Vector2) -> bool:
 				var at := Vector2(row[0], row[1])
 				if at.distance_squared_to(mid) > reach * reach:
 					continue
+				# front centre, yaw, width, depth; [8] is how far the yard wall stands out
 				var yaw: float = row[2]
 				var along := Vector2(cos(yaw), -sin(yaw))
 				var out := Vector2(sin(yaw), cos(yaw))
-				for i in steps + 1:
-					var d := a.lerp(b, float(i) / steps) - at
-					var lz := d.dot(out)
-					if absf(d.dot(along)) < row[3] * 0.5 and lz < 0.0 and lz > -row[4]:
-						return false
+				var wide: float = row[3] * 0.5
+				var back: float = -row[4]
+				var front: float = row[8] if float(row[8]) >= 1.2 else 0.0
+				for k: float in lines:
+					var from := a + side * k - at
+					var go := b - a
+					for i in steps + 1:
+						var d := from + go * (float(i) / steps)
+						var lz := d.dot(out)
+						if lz < front and lz > back and absf(d.dot(along)) < wide:
+							return false
 	return true
+
+
+## A few streets in the real data run on into a landmark (the forecourt road
+## of the Terminus). The building stands there, so no route goes that way.
+static func shut_edges(map: MapData) -> Dictionary:
+	if _shut_map == map:
+		return _shut
+	_shut_map = map
+	_shut = {}
+	for site in Landmarks.placed():
+		if site.placement == "skyline":
+			continue
+		var stands := Transform3D(Basis(Vector3.UP, float(site.yaw)), Vector3(site.x, 0, site.z))
+		for b: Array in Landmarks.info(site.id).get("solids", []):
+			# kerbs and floors are driven over, arches and roofs under
+			if float(b[1][1]) < 0.5 or float(b[0][1]) - float(b[1][1]) * 0.5 > 2.5:
+				continue
+			var box := stands * Transform3D(Basis(Vector3.UP, float(b[2])), Vector3(b[0][0], 0, b[0][2]))
+			var half := Vector2(b[1][0], b[1][2]) * 0.5
+			var r := half.length()
+			var into := box.affine_inverse()
+			for e in map.edges_in_rect(Rect2(box.origin.x - r, box.origin.z - r, r * 2.0, r * 2.0)):
+				for i in int(map.e_len[e] / 2.0) + 1:
+					var q: Vector3 = into * map.edge_point(e, i * 2.0)
+					if absf(q.x) < half.x - 1.0 and absf(q.z) < half.y - 1.0:
+						_shut[e] = true
+						break
+	return _shut
 
 
 ## The roads someone at `p` could mean: the nearest one and any other close
@@ -214,6 +272,8 @@ static func _roads_near(map: MapData, p: Vector2) -> Array:
 	var r: float = near.dist + NEAR_M
 	var out: Array = []
 	for e in map.edges_in_rect(Rect2(p.x - r, p.y - r, r * 2.0, r * 2.0)):
+		if shut_edges(map).has(e):
+			continue
 		var pts := map.e_pts[e]
 		var best := {}
 		var best_d := r
@@ -224,6 +284,9 @@ static func _roads_near(map: MapData, p: Vector2) -> Array:
 				best_d = d
 				best = {"e": e, "s": map.e_cum[e][k] + pts[k].distance_to(c), "pos": c, "hop": d}
 		if not best.is_empty():
+			# getting to it through a building is no way to get there
+			var wall: bool = best.hop > 4.0 and not _open_ground(map, p, best.pos, 0.0)
+			best["toll"] = best.hop * HOP_COST + (WALL_COST if wall else 0.0)
 			out.append(best)
 	return out
 
@@ -250,12 +313,12 @@ static func _search(map: MapData, from: Vector3, to: Vector3, month: int, one_wa
 		if not one_way or not map.e_oneway[e]:
 			ends.append([map.e_b[e], map.e_len[e] - t.s])
 		for end in ends:
-			var cost: float = end[1] + t.hop * HOP_COST
+			var cost: float = end[1] + t.toll
 			if not into.has(end[0]) or cost < into[end[0]][0]:
 				into[end[0]] = [cost, t]
 		for s: Dictionary in starts:
 			if s.e == e and (not one_way or not map.e_oneway[e] or t.s >= s.s):
-				var cost: float = absf(t.s - s.s) + (s.hop + t.hop) * HOP_COST
+				var cost: float = absf(t.s - s.s) + s.toll + t.toll
 				if cost < goal_g:
 					goal_g = cost
 					direct = {"e": e, "s0": s.s, "s1": t.s}
@@ -271,13 +334,14 @@ static func _search(map: MapData, from: Vector3, to: Vector3, month: int, one_wa
 			ends.append([map.e_a[e], s.s])
 		for end in ends:
 			var n: int = end[0]
-			var cost: float = end[1] + s.hop * HOP_COST
+			var cost: float = end[1] + s.toll
 			if g.has(n) and g[n] <= cost:
 				continue
 			g[n] = cost
 			came[n] = [-1, s]
 			MapData._heap_push(heap, [cost + map.node_pos[n].distance_to(tp), n])
 	var links := gap_links(map)
+	var shut := shut_edges(map)
 	var near := -1
 	var near_d := INF
 	var done := {}
@@ -301,7 +365,7 @@ static func _search(map: MapData, from: Vector3, to: Vector3, month: int, one_wa
 			MapData._heap_push(heap, [goal_g, GOAL])
 		for e: int in map.node_edges[n]:
 			var forward := map.e_a[e] == n
-			if one_way and map.e_oneway[e] and not forward:
+			if shut.has(e) or (one_way and map.e_oneway[e] and not forward):
 				continue
 			var m := map.e_b[e] if forward else map.e_a[e]
 			var gm := gn + map.e_len[e]

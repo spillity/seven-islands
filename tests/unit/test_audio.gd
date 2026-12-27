@@ -45,7 +45,7 @@ func test_barks_respect_language_filter():
 	var f := FileAccess.open("res://data/audio/barks.json", FileAccess.READ)
 	assert_not_null(f)
 	var d: Dictionary = JSON.parse_string(f.get_as_text())
-	assert_true(d.has("near_miss") and d.has("hawker") and d.has("cop_chase"))
+	assert_true(d.has("near_miss") and d.has("cop_chase"))
 	var full := 0
 	for e in d.near_miss:
 		full += 1 if int(e.level) == 2 else 0
@@ -126,3 +126,33 @@ func test_people_get_angrier_the_more_they_are_provoked():
 	assert_lt(a.rage, 1.3, "tempers cool down")
 	a.rage = 0.0
 	a.swear_level = keep
+
+
+func test_street_voices_are_there_for_every_area_and_do_not_repeat_soon():
+	var a := _audio()
+	var areas: Dictionary = MapData.get_map().areas
+	for id in areas.ids:
+		assert_true(a.AREA_CALLS.has(id), "voices for " + str(id))
+	var places: Array = a.AREA_CALLS.values() + a.BED_CALLS.values()
+	for place in places:
+		for n in a.CALLS_A_PLACE:
+			assert_not_null(a.stream("call_%s_%d" % [place, n + 1]), "call_%s_%d" % [place, n + 1])
+	a._call_bags.clear()
+	a._call_rest.clear()
+	var heard := {}
+	for i in a.CALLS_A_PLACE:
+		var id: String = a.next_call("market")
+		assert_false(heard.has(id), "repeat: " + id)
+		heard[id] = true
+	assert_eq(a.next_call("market"), "", "all resting: quiet, not a repeat")
+	a._call_rest.clear()
+	assert_ne(a.next_call("market"), "")
+	a._call_rest.clear()
+	a._call_bags.clear()
+
+
+func test_every_second_street_take_loops():
+	var a := _audio()
+	for bed in a.BEDS_WITH_B:
+		assert_true((a.stream(bed + "_b") as AudioStreamOggVorbis).loop, bed)
+	assert_true((a.stream("bed_causeway") as AudioStreamOggVorbis).loop)

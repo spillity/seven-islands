@@ -42,9 +42,9 @@ var _filling: Array = []           ## [{b, node, parts: Array[Node], t0}]
 
 ## With no baked cells a browser builds them a few milliseconds per frame.
 var sliced := OS.has_feature("web")
-const SLICE_USEC := 8000
+const SLICE_USEC := 5000           ## a frame also has the game to run
 const SLICE_URGENT_USEC := 14000   ## while a street this close is still missing
-const URGENT_M := 100.0
+const URGENT_M := 50.0             ## less than REACH_M, or every build is urgent
 const SOLID_M := 45.0              ## settle() waits for the ground this far round
 ## A browser builds only the streets whose square comes this close (four blocks,
 ## not nine) and keeps them to KEEP_M; past that the plain shapes stand in.

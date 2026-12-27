@@ -800,8 +800,6 @@ func _close_street() -> bool:
 		jeep.reset_physics_interpolation()
 		b.bodies.append(jeep)
 	block = b
-	if OS.get_cmdline_user_args().has("--cops-trace"):
-		print("BLOCK up at %.0f m, road %.1f m, gap %.1f m off" % [_flat(b.at, target), w, open_at])
 	var active := units.filter(func(u: Unit) -> bool: return not u.leaving and u != _cutter)
 	if active.size() > 1:
 		active.sort_custom(func(a: Unit, c: Unit) -> bool: return _flat(a.body.global_position, target) < _flat(c.body.global_position, target))

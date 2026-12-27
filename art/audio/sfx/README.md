@@ -33,6 +33,8 @@ Base rpm is the rpm the loop was rendered at. Pitch scale = rpm / base.
 
 | file | engine | base rpm |
 |---|---|---|
+| engine_*_high / _over | the same engines near and past the red line (`tools/audio/sfx/gen_speed.py`) | |
+| wind_rush, tyre_roll | air and tyres, louder with speed (`gen_speed.py`) | |
 | engine_scooter_idle / _drive | 110cc 4-stroke single, CVT belt whine | 1500 / 5400 |
 | engine_bike_idle / _drive | 100cc commuter single ("Daudh 100") | 1250 / 4800 |
 | engine_heavy_idle / _drive | 350cc long-stroke single thump ("Garjana 350"), tappet tick | 780 / 2600 |

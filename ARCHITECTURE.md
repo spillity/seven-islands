@@ -293,15 +293,19 @@ tests of a particular model.
 
 - Cars and autos move by `TyreModel`: two axles whose tyres share one budget of
   grip between turning, braking and pulling, solved six times a tick. Running
-  wide, a light tail under braking and slides come out of it; there is no
-  separate slide mode. Small modern cars pull with the front wheels
+  wide, a light tail under braking and ordinary slides come out of it. Small modern cars pull with the front wheels
   (`FRONT_DRIVE` in the profile tool), old taxis and trucks push with the back.
 - Two-wheelers turn by leaning: steering sets a lean the bike falls into, the
   lean sets the turn (`Vehicle._ride`). Riders and drivers sit in the leaning,
   rolling shell (`seat_transform`).
 - Space locks the back wheels. On its own it slows a car about a third as hard
-  as the pedal and runs straight; with steering the tail comes round, and
-  letting go catches it. On two wheels the back tyre skids and steps out.
+  as the pedal and runs straight. With steering above 5.5 m/s it is a held
+  drift (`DriftHold`): the tail swings out to the profile's `drift_angle` and
+  stays there, steering the other way swings it over, letting go catches it.
+  It exists because gas, steering and Space together used to spin cars round.
+  On two wheels the back tyre skids and steps out.
+- Grip and brakes are above life on purpose (`GRIP`, `BRAKES` in the profile
+  tool). The pause menu's Steering setting scales the lock.
 - Full lock is as much as the tyres can use at that speed. A key press goes
   most of the way at once and eases in the rest (`ramp_steer`), so a tap nudges.
 - Off the throttle every vehicle slows by itself (`coast`).
@@ -535,6 +539,25 @@ and the flood are one sheet of water. Missions ask for it with `weather`;
 outside them July and August have showers. The rain sound and wet footsteps
 read `weather.rain`.
 
+## Taking, scoring and side jobs (Dec 27 2026)
+
+- `GettingIn` walks Adi to the door, pulls the driver out and seats him; E
+  takes, T talks. Missions and Online swap at once.
+- `GameWorld.hit_stop()` freezes the world for a few hundredths of a second.
+  Under `Combat.KNOCK_SPEED` people stagger (`Victim.reel`), above it they fall.
+- `MissionScore`: a star for finishing, one for no failed step, one for being
+  quick on the road (`goto` and `run` steps only). Kept in
+  `StoryState.records`; the pause menu lists missions and plays them again for
+  stars only. Every failed go at a timed step adds 15% time, up to 45%.
+- `StreetJobs`: races (`race` steps, against a `CarChase` with `pace`) and
+  drift trials (`drift` steps). Race times follow the top speed of what Adi
+  came on. Add one with a line in `JOBS`; pick the seed so that
+  `Places.street_route` has no U-turn.
+- `Chaos` is the street score: slides (`DriftMeter`), close passes, air,
+  losing the police. A crash banks it. `SmallTasks` are the three rolling ones.
+- `AutoPicture` steps the graphics preset by measured frame rate while
+  Graphics is on Auto.
+
 ## The police (Dec 23 2026)
 
 - `Heat` (`src/game/heat.gd`, no nodes) holds the level and what the police
@@ -554,6 +577,11 @@ read `weather.rain`.
 - Jeeps and Pinto's cars drive along the streets (`_plan_streets`), slow for
   bends, and never pass through a vehicle (`RoadTraffic.may_move`): they scrape
   past, back up, or, when stuck out of sight, come round another way.
+- From level 2 the jeep furthest behind goes round to the front (`_cutter`,
+  `ahead()`), from level 3 a street 135 m on is closed by two jeeps with a
+  3.6 m gap (`Block`). One jeep fewer chases meanwhile, and getting through
+  tires the rest. `radio` says what they are up to; the lines are the
+  `cop_radio_*` barks.
 - `PoliceBooths`: roadside chowkis that take half the usual chai-paani.
 - Checks: `-- --new-game --cops-bot [--cops-levels=3 --cops-ways=taxi,foot
   --cops-runs=N --cops-trace]` drives away with no tricks and reports how

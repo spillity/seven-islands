@@ -164,3 +164,31 @@ func test_a_finished_small_task_pays_and_is_replaced() -> void:
 	for k: String in SmallTasks.KINDS:
 		for level in 3:
 			assert_false(SmallTasks.text({"kind": k, "level": level, "now": 0.0}).contains("%"), k)
+
+
+func test_the_police_find_the_street_ahead_and_leave_a_gap() -> void:
+	var p := PoliceChase.new()
+	add_child_autofree(p)
+	var map := MapData.get_map()
+	var closed := 0
+	for id in ["sea_curve", "grant_road", "kalbadevi", "fort_fountain", "tapri"]:
+		var lane := Places.lane_near(Places.pos(id))
+		p.target = lane[0]
+		p._last_dir = lane[1]
+		p.view_dir = -(lane[1] as Vector3)
+		var on := p.ahead(100.0)
+		if on.is_empty():
+			continue
+		assert_between(PoliceChase._flat(on.pos, p.target), 20.0, 101.0, id)
+		if not p._close_street():
+			continue
+		closed += 1
+		assert_gt(p.block.bodies.size(), 0)
+		for b in p.block.bodies:
+			var to := (p.block.gap - b.global_position) * Vector3(1, 0, 1)
+			var right := p.block.dir.cross(Vector3.UP).normalized()
+			assert_gt(absf(to.dot(right)), 2.6, id + ": a car fits through")
+		var r := map.nearest_road(p.block.gap, 10.0)
+		assert_lt(float(r.dist), map.e_w[r.e] * 0.5, id + ": and the gap is on the road")
+		p.open_street()
+	assert_gt(closed, 0)

@@ -47,6 +47,17 @@ var _aside := {}                   ## a talk step played before the next one (a 
 var _escape_t := 0.0
 var _fight_shown := -1
 
+var score := MissionScore.new()
+var tries := 0                     ## times the step going on now has been failed
+var gate := 0                      ## race step: the next one to drive through
+var count_in := 0.0                ## race and drift steps: seconds until GO
+var points := 0.0                  ## drift step
+var ahead := true                  ## race step: in front of the rival (set by the world)
+var _leg_new := false
+
+const TRY_SPARE := 0.15            ## more time for every failed go at a step
+const TRY_SPARE_MAX := 0.45
+
 signal said(line: Array)           ## a line spoken while playing goes on (stall sights)
 
 
@@ -61,6 +72,9 @@ func start(m: Dictionary) -> void:
 	suspicion = 0.0
 	_talk_from = -1
 	_aside = {}
+	score = MissionScore.new()
+	tries = 0
+	count_in = 0.0
 	_next()
 
 
@@ -97,6 +111,11 @@ func _step_on(s: Dictionary) -> bool:
 func _next() -> void:
 	_aside = {}
 	step_index += 1
+	_leg_new = true
+	if _retrying:
+		_retrying = false
+	else:
+		tries = 0
 	while step_index < mission.steps.size() and not _step_on(mission.steps[step_index]):
 		step_index += 1
 	if step_index >= mission.steps.size():
@@ -126,8 +145,16 @@ func _next() -> void:
 			_trail_t = 0.0
 			_still = 0.0
 		"run":
-			time_left = s.time
+			time_left = s.time * spare()
 			timer_changed.emit(time_left)
+		"race":
+			gate = 0
+			count_in = 3.0
+			time_left = 0.0
+		"drift":
+			points = 0.0
+			count_in = 3.0
+			time_left = s.time
 		"chase":
 			chase_at_end = false
 			chase_pos = s.path[0]
@@ -152,9 +179,18 @@ func _next() -> void:
 	_emit_objective()
 
 
+## A step that keeps going wrong gets easier: more seconds on the clock.
+func spare() -> float:
+	return 1.0 + minf(tries * TRY_SPARE, TRY_SPARE_MAX)
+
+
 func _emit_objective() -> void:
 	var s := step()
 	match s.type:
+		"race":
+			objective.emit("%s  %d/%d" % [s.text, gate, s.gates.size()], s.gates[gate], true)
+		"drift":
+			objective.emit(_drift_text(), s.pos, false)
 		"goto", "run":
 			objective.emit(s.text, s.pos, true)
 		"chase", "tail":
@@ -219,7 +255,17 @@ func tick(delta: float, focus: Vector3, vehicle_kind: String) -> void:
 	if state != State.RUNNING:
 		return
 	var s := step()
+	if MissionScore.timed(s.type):
+		if _leg_new and tries == 0:
+			score.leg(s, focus)
+		if count_in <= 0.0:
+			score.clock += delta
+	_leg_new = false
 	match s.type:
+		"race":
+			_tick_race(delta, focus, vehicle_kind)
+		"drift":
+			_tick_drift(delta, focus, vehicle_kind)
 		"goto", "run":
 			if s.type == "run":
 				if not (gate_shut and s.get("gate_holds_clock", false)):
@@ -259,6 +305,71 @@ func tick(delta: float, focus: Vector3, vehicle_kind: String) -> void:
 			if was != _fight_shown:
 				_fight_shown = was
 				_emit_objective()
+
+
+const BACK_ON := 12.0               ## seconds to get back on after a fall
+
+## Thrown off or got out: there is a moment to pick the bike up again.
+func _walked_off(delta: float, vehicle_kind: String, reason: String) -> bool:
+	_on_foot = _on_foot + delta if vehicle_kind == "" else 0.0
+	if _on_foot > BACK_ON:
+		_on_foot = 0.0
+		_fail(reason)
+		return true
+	return false
+
+
+## From one gate to the next, against the rival and the clock.
+func _tick_race(delta: float, focus: Vector3, vehicle_kind: String) -> void:
+	var s := step()
+	if count_in > 0.0:
+		count_in -= delta
+		return
+	if _walked_off(delta, vehicle_kind, "You got out. The race goes on without you."):
+		return
+	time_left += delta
+	timer_changed.emit(time_left)
+	if time_left > float(s.times[2]):
+		_fail("Everybody has gone home.")
+	elif _flat_dist(focus, s.gates[gate]) < float(s.get("radius", 13.0)):
+		gate += 1
+		if gate < s.gates.size():
+			_emit_objective()
+			return
+		score.fixed = 3 if time_left <= float(s.times[0]) else (2 if ahead or time_left <= float(s.times[1]) else 1)
+		_next()
+
+
+## Points for sliding, inside a circle and before the time is up.
+func _tick_drift(delta: float, focus: Vector3, vehicle_kind: String) -> void:
+	var s := step()
+	if count_in > 0.0:
+		count_in -= delta
+		return
+	if _walked_off(delta, vehicle_kind, "No wheels, no drift."):
+		return
+	time_left -= delta
+	timer_changed.emit(maxf(time_left, 0.0))
+	var out := _flat_dist(focus, s.pos) > float(s.radius)
+	objective.emit("Too far away. Points only count near the marker." if out else _drift_text(), s.pos, out)
+	if time_left > 0.0:
+		return
+	var n := drift_stars()
+	if n == 0:
+		_fail("%d points. You need %d." % [int(points), s.points[0]])
+		return
+	score.fixed = n
+	_next()
+
+
+func drift_stars() -> int:
+	return step().points.filter(func(p: int) -> bool: return points >= p).size()
+
+
+func _drift_text() -> String:
+	var s := step()
+	var n := drift_stars()
+	return "%s  %d points%s" % [s.text, int(points), ", %d for %s" % [s.points[n], ["one star", "two stars", "three stars"][n]] if n < 3 else ", three stars!"]
 
 
 ## A car can't be grabbed: stay on his tail until his nerve goes.
@@ -458,6 +569,7 @@ func talk_done(choice := -1) -> void:
 ## first question, everything else from the step itself.
 func retry() -> void:
 	state = State.RUNNING
+	_retrying = true
 	_aside = {}
 	if _talk_from >= 0 and mission.steps[step_index].type == "talk":
 		step_index = _talk_from
@@ -502,8 +614,14 @@ func rhythm_done(score: float) -> void:
 		_fail(step().get("fail", "The troupe lost the beat. Bhau sighs."))
 
 
+var _retrying := false
+var _on_foot := 0.0
+
+
 func _fail(reason: String) -> void:
 	state = State.FAILED
+	tries += 1
+	score.fails += 1
 	failed.emit(mission.duplicate(), reason)
 
 

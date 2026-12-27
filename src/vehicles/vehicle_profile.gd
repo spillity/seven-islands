@@ -61,6 +61,11 @@ extends Resource
 @export var ride_height := -1.0        ## body mesh this far below the rigid body; < 0 = the old table
 
 
+## What sort of vehicle it is, also for the oldest ones that never got a role.
+func role_name() -> String:
+	return role if role != "" else String({"motorbike": "bike", "hatch": "car", "team_bus": "bus"}.get(kind, kind))
+
+
 static var _cache := {}
 
 

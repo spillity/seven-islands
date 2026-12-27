@@ -21,6 +21,8 @@ var vehicle_pos := Vector3.ZERO
 var vehicle_yaw := 0.0
 var deliveries := 0
 var for_keeps := true              ## false: Online, which never touches the story's save
+var records := {}                  ## mission or street job -> {stars, time, points} (MissionScore.keep)
+var small_jobs := {}               ## the three small tasks going on (SmallTasks.to_dict())
 var guns := {}                     ## Arsenal.to_dict(): guns owned, rounds (src/combat/)
 
 
@@ -47,6 +49,7 @@ func to_dict() -> Dictionary:
 	return {
 		"version": VERSION, "map": MAP_ID, "money": money, "day": day, "completed": completed.duplicate(),
 		"flags": flags.duplicate(), "reputation": reputation.duplicate(), "deliveries": deliveries, "guns": guns.duplicate(true),
+		"records": records.duplicate(true), "small_jobs": small_jobs.duplicate(true),
 		"player_pos": [player_pos.x, player_pos.y, player_pos.z],
 		"vehicle": {"kind": vehicle_kind, "pos": [vehicle_pos.x, vehicle_pos.y, vehicle_pos.z], "yaw": vehicle_yaw},
 	}
@@ -62,6 +65,8 @@ static func from_dict(d: Dictionary) -> StoryState:
 	s.reputation = d.get("reputation", {})
 	s.deliveries = int(d.get("deliveries", 0))
 	s.guns = d.get("guns", {})
+	s.records = d.get("records", {})
+	s.small_jobs = d.get("small_jobs", {})
 	var v: Dictionary = d.get("vehicle", {})
 	s.vehicle_kind = str(v.get("kind", "scooter"))
 	# positions from another map (the old grid) mean nothing here: keep the

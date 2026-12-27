@@ -79,6 +79,8 @@ var companion: Companion           ## someone riding along for this mission
 var reel: ReelOverlay
 var bot: StoryBot
 var moments: MomentDirector          ## one-minute surprises between missions
+var jobs: StreetJobs               ## races and drift trials
+var chaos: Chaos                    ## street score and small tasks
 var extras: StoryPlay                ## banter, loads, tails, goon cars, hands-on games, parades
 var autoplay := false
 var story_mode := false            ## --story: the bot plays the whole story, across month reloads
@@ -292,6 +294,7 @@ func _ready() -> void:
 	pause_menu.quality_changed.connect(_on_window_resized)
 	pause_menu.restart_chosen.connect(restart_mission)
 	pause_menu.leave_chosen.connect(leave_mission)
+	pause_menu.replay_chosen.connect(replay_mission)
 	pause_menu.quit_chosen.connect(func() -> void:
 		save_game()
 		if OS.has_feature("web"):      # a browser tab cannot be quit from inside
@@ -326,6 +329,17 @@ func _ready() -> void:
 	reel = ReelOverlay.new()
 	ui.add_child(reel)
 	reel.finished.connect(_on_reel_finished)
+	jobs = StreetJobs.new()
+	jobs.world = self
+	add_child(jobs)
+	chaos = Chaos.new()
+	chaos.world = self
+	chaos.enabled = not autoplay
+	chaos.tasks.enabled = link == null and not autoplay
+	chaos.tasks.from_dict(state.small_jobs)
+	chaos.tasks.done.connect(_on_task_done)
+	chaos.banked.connect(_on_combo)
+	add_child(chaos)
 	extras = StoryPlay.new()
 	add_child(extras)
 	extras.setup(self, ui)
@@ -610,6 +624,10 @@ func _refresh_givers() -> void:
 		if state.is_done("home_1"):
 			_add_giver_marker("zipzap", MissionDefs.zipzap_delivery(0).start + Vector3(0, 0, 8), GameHud.TEAL)
 			list.append({"pos": MissionDefs.zipzap_delivery(0).start, "title": "ZipZap"})
+		for j in StreetJobs.open_now(state):
+			var at := Places.pos(j.at)
+			_add_giver_marker(j.id, at, StreetJobs.COLOR)
+			list.append({"pos": at, "title": "%s %s" % [j.title, "(%d of 3)" % int(state.records[j.id].stars) if state.records.has(j.id) else ""]})
 	if moments:
 		moments.mark()
 	hud.givers = list
@@ -630,13 +648,15 @@ func _nearest_giver(pos: Vector3) -> String:
 		if d < best_d:
 			best_d = d
 			best = id
-	return best if best_d <= GIVER_RANGE else ""
+	return best if best_d <= (GIVER_RANGE * 2.0 if best.begins_with("job_") else GIVER_RANGE) else ""
 
 
 func nearest_giver_any(pos: Vector3) -> Dictionary:
 	var best := {}
 	var best_d := INF
-	for id in giver_markers:
+	for id: String in giver_markers:
+		if id.begins_with("job_"):
+			continue                   # the arrow is for the story
 		var d := MissionRunner._flat_dist(pos, giver_markers[id].global_position)
 		if d < best_d:
 			best_d = d
@@ -648,6 +668,12 @@ func start_mission(id: String) -> void:
 	var m: Dictionary
 	if id == "moment":
 		m = moments.take()
+	elif id.begins_with("job_"):
+		var why := StreetJobs.refuses(id, player.in_vehicle)
+		if why != "":
+			hud.toast("%s: %s." % [StreetJobs.entry(id).title, why], 3.0)
+			return
+		m = StreetJobs.mission(id, player.in_vehicle.profile.top_speed, state.month())
 	elif id == "zipzap":
 		_zipzap_seed += 1
 		m = MissionDefs.zipzap_delivery(_zipzap_seed + state.deliveries * 7)
@@ -662,6 +688,9 @@ func start_mission_data(m: Dictionary) -> void:
 		giver_markers[k].queue_free()
 	giver_markers.clear()
 	hud.toast(m.title, 2.5)
+	hud.result = {}
+	if m.get("job", false):
+		jobs.line_up(m)
 	_begin = _mark_place()
 	_checkpoint = _begin
 	runner.global_flags = state.flags
@@ -750,7 +779,8 @@ func _on_step_started(s: Dictionary) -> void:
 	if s.type not in ["talk", "cutscene"]:
 		_dress_set(open_ground(runner.mission.start, 13.0))
 	extras.on_step(s)
-	hud.timer = -1.0 if s.type != "run" else s.time
+	jobs.on_step(s)
+	hud.timer = runner.time_left if s.type in ["run", "drift"] else -1.0
 	touch.snap_mode = s.type == "snap"
 	touch.queue_redraw()
 	if s.type == "goto" and runner.mission.has("companion"):
@@ -1057,28 +1087,38 @@ func _on_rhythm_finished(score: float) -> void:
 
 
 func _on_mission_completed(m: Dictionary) -> void:
-	for f in runner.flags:
-		state.flags[f] = true
-	for f in m.get("sets", []):
-		state.flags[f] = true
-	for r in runner.reps:
-		state.add_rep(r, 1)
+	var stars := runner.score.stars()
+	var before := int(state.records.get(m.id, {}).get("stars", 0))
+	var again: bool = m.get("replay", false)
 	var reward: int = m.get("reward", 0)
-	if m.has("moment"):
-		state.flags["moment_" + m.moment] = true
-		state.money += reward
-	elif m.get("side", false):
-		state.deliveries += 1
-		state.money += reward
+	if again:
+		reward = 0
+		state.money += _paid_in_mission      # it was only for old times' sake
 	else:
-		state.complete(m.id, reward)
+		for f in runner.flags:
+			state.flags[f] = true
+		for f in m.get("sets", []):
+			state.flags[f] = true
+		for r in runner.reps:
+			state.add_rep(r, 1)
+		if m.has("moment"):
+			state.flags["moment_" + m.moment] = true
+			state.money += reward
+		elif m.get("job", false):
+			reward = StreetJobs.pay(m, before, stars)
+			state.money += reward
+		elif m.get("side", false):
+			state.deliveries += 1
+			state.money += reward
+		else:
+			state.complete(m.id, reward)
 	_paid_in_mission = 0
 	if _owed > 0:
 		var take := mini(_owed, state.money)
 		state.money -= take
 		reward -= take
 		_owed = 0
-	hud.toast("%s  complete   +₹%d" % [m.title, reward], 4.0)
+	_show_result(m, stars, reward)
 	hud.objective_text = ""
 	hud.has_objective = false
 	hud.timer = -1.0
@@ -1086,17 +1126,18 @@ func _on_mission_completed(m: Dictionary) -> void:
 	touch.snap_mode = false
 	_drop_chase()
 	_drop_companion()
+	jobs.clear()
 	extras.clear()
 	_strike_set()
-	if m.has("redo"):
+	if m.has("redo") and not again:
 		state.flags[m.redo] = true
 	runner.abort()
 	combat.clear_targets()
 	combat.end_fight(false)
 	combat.refresh_story()
-	if m.get("final", false):
+	if m.get("final", false) and not again:
 		_show_credits()
-	var nm := int(m.get("advance_month", 0))
+	var nm := 0 if again else int(m.get("advance_month", 0))
 	if nm > state.month():
 		state.day = maxi(state.day, (nm - MapLayout.START_MONTH) * StoryState.DAYS_PER_MONTH + 1)
 		save_game()
@@ -1104,6 +1145,35 @@ func _on_mission_completed(m: Dictionary) -> void:
 		return
 	_refresh_givers()
 	save_game()
+
+
+## The card at the end: stars, time and what would have made it better.
+## Deliveries and Moments come by all day and get the short line instead.
+func _show_result(m: Dictionary, stars: int, reward: int) -> void:
+	if m.has("moment") or m.get("side", false) and not m.get("job", false):
+		hud.toast("%s  complete   +₹%d" % [m.title, reward], 4.0)
+		return
+	var last: Dictionary = m.steps[-1]
+	var notes := runner.score.notes()
+	var time := runner.score.clock
+	var points := 0
+	if last.type == "race":
+		time = runner.time_left
+		notes.append("%s  ·  %s" % [MissionScore.clock_text(time), "you beat him" if runner.ahead else "he got there first"])
+		if stars < 3:
+			notes.append("Three stars under %s" % MissionScore.clock_text(last.times[0]))
+	elif last.type == "drift":
+		points = int(runner.points)
+		time = 0.0
+		notes.append("%d points" % points)
+		if stars < 3:
+			notes.append("Three stars from %d" % last.points[2])
+	var best := MissionScore.keep(state.records, m.id, stars, time, points)
+	if best:
+		notes.append("New best!")
+	elif state.records[m.id].has("time") and last.type == "race":
+		notes.append("Best %s" % MissionScore.clock_text(state.records[m.id].time))
+	hud.result = {"title": m.title, "stars": stars, "notes": notes, "pay": reward, "t": 5.0}
 
 
 const MONTHS := {6: "June", 7: "July", 8: "August", 9: "September"}
@@ -1149,13 +1219,17 @@ func _on_mission_failed(m: Dictionary, reason: String) -> void:
 		hud.big_sub = reason
 		hud.big_t = 4.0
 		return
-	hud.toast("Mission failed: " + reason, 4.0)
+	hud.toast(reason + ("  A little more time now." if runner.step_type() == "run" and runner.spare() > 1.0 else "  Again!"), 3.0)
 	hud.timer = -1.0
 	_drop_chase()
 	# put Adi back where the failed step makes sense, then retry that step
 	var s := runner.step()
 	if _woke_elsewhere or s.type in ["talk", "cutscene"]:
 		pass
+	elif s.type == "race":
+		if player.in_vehicle == null:
+			_go_back(_checkpoint)
+		jobs.line_up(runner.mission)
 	elif s.type in ["chase", "tail"]:
 		var start: Vector3 = s.path[0]
 		if s.has("car") and player.in_vehicle:
@@ -1229,6 +1303,16 @@ func restart_mission() -> void:
 	start_mission_data(m)
 
 
+## Pause menu: a finished mission once more, for its stars.
+func replay_mission(id: String) -> void:
+	var m := MissionDefs.by_id(id)
+	if m.is_empty() or runner.is_running() or heat.level > 0:
+		return
+	m["replay"] = true
+	_teleport(m.start + Vector3(0, 0.2, 0))
+	start_mission_data(m)
+
+
 ## Pause menu: give the running mission up; its giver is back on the street.
 func leave_mission() -> void:
 	if runner.mission.is_empty():
@@ -1268,6 +1352,7 @@ func _on_vehicle_crashed(strength: float, other: Node, v: Vehicle) -> void:
 	if strength > 5.0:
 		hit_stop(clampf(strength * 0.006, 0.03, 0.08))
 	runner.jolt(strength)
+	chaos.crashed(strength)
 	if police.is_police(other) and _rammed_them(v, other):
 		commit_crime(2)
 		hud.toast("तेरी तो! You rammed the police.", 2.5)
@@ -1384,6 +1469,7 @@ func save_game() -> void:
 		state.player_pos = here
 	if combat:
 		state.guns = combat.arsenal.to_dict()
+	state.small_jobs = chaos.tasks.to_dict()
 	var sc := _vehicle_of("scooter")
 	if sc:
 		state.vehicle_pos = sc.global_position
@@ -1404,6 +1490,7 @@ func _process(delta: float) -> void:
 	_update_navigation(delta)
 	_update_map_screen(delta)
 	var busy: bool = getting_in.active() or dialogue.is_open() or rhythm.visible or reel.active or map_screen.visible or cutscene.active or extras.busy() \
+		or runner.is_running() and runner.count_in > 0.0 \
 		or online != null and (pause_menu.visible or online.dead > 0.0)
 	if busy:
 		input.move = Vector2.ZERO
@@ -1499,6 +1586,7 @@ func _process(delta: float) -> void:
 		runner.heat_level = heat.level
 		runner.gate_shut = transit.gate_shut_near(focus)
 		extras.feed(focus)
+		jobs.tick(focus)
 		runner.tick(delta, focus, player.in_vehicle.kind if driving else "")
 	elif _meter_obj:
 		hud.has_objective = true
@@ -1509,6 +1597,9 @@ func _process(delta: float) -> void:
 		if not g.is_empty():
 			hud.objective_pos = g.pos
 	_update_hud(driving, focus)
+	hud.combo = {} if not chaos.active() and not chaos.drift.sliding else {"points": chaos.total() + int(chaos.drift.points), "mult": chaos.mult,
+		"left": chaos.left / Chaos.HOLD, "last": "Drift  %d" % int(chaos.drift.points) if chaos.drift.points > 30.0 else chaos.last}
+	hud.count_in = runner.count_in if runner.is_running() else 0.0
 	input.clear_edges()
 	_web_save_t += delta
 	if _web_save_t > (WEB_AUTOSAVE_EVERY if OS.has_feature("web") else AUTOSAVE_EVERY) and _autosave_ok():
@@ -1771,6 +1862,7 @@ func take_over(c: RoadTraffic.Car, u: PoliceChase.Unit) -> Vehicle:
 
 
 func stole(v: Vehicle) -> void:
+	chaos.tasks.count("take")
 	v.stolen = true
 	commit_crime(1)
 	heat.stolen(v.get_instance_id(), v.label().to_lower())
@@ -2324,6 +2416,7 @@ func _drop_mission(reason: String) -> void:
 	_paid_in_mission = 0
 	_owed = 0
 	runner.abort()
+	jobs.clear()
 	extras.clear()
 	_strike_set()
 	combat.end_fight(false)
@@ -2385,8 +2478,10 @@ func _update_hud(driving: bool, focus: Vector3) -> void:
 	if not dialogue.is_open() and not rhythm.visible and not getting_in.active():
 		var gid := _nearest_giver(focus) if not runner.is_running() else ""
 		if gid != "":
-			var title: String = "ZipZap orders" if gid == "zipzap" else (str(moments.offer.title) if gid == "moment" else str(MissionDefs.by_id(gid).title))
+			var title: String = "ZipZap orders" if gid == "zipzap" else (str(moments.offer.title) if gid == "moment" else str((StreetJobs.entry(gid) if gid.begins_with("job_") else MissionDefs.by_id(gid)).title))
 			prompt = "E  ·  Start: " + title
+			if gid.begins_with("job_") and StreetJobs.refuses(gid, player.in_vehicle) != "":
+				prompt = "%s  ·  %s" % [title, StreetJobs.refuses(gid, player.in_vehicle)]
 			can = true
 			label = "START"
 		elif booth_ready(focus) and (_booth_blocked() == "" or not driving and nearest_vehicle(player.global_position) == null):
@@ -2475,8 +2570,50 @@ func _autosave_ok() -> bool:
 		and not cutscene.active
 
 
+## Finished missions and the street jobs, for the pause menu:
+## [{id, title, stars, best}].
+func _mission_log() -> Array:
+	var out := []
+	for id in state.completed:
+		var m := MissionDefs.by_id(id)
+		if not m.is_empty():
+			out.append(_log_line(id, m.title))
+	for j in StreetJobs.open_now(state):
+		var line := _log_line(j.id, j.title)
+		line["job"] = true
+		out.append(line)
+	return out
+
+
+func _log_line(id: String, title: String) -> Dictionary:
+	var r: Dictionary = state.records.get(id, {})
+	var best := ""
+	if r.has("points"):
+		best = "%d points" % r.points
+	elif r.has("time"):
+		best = MissionScore.clock_text(r.time)
+	return {"id": id, "title": title, "stars": int(r.get("stars", 0)), "best": best}
+
+
+func _on_combo(points: int) -> void:
+	var s := Chaos.shout_for(points)
+	if s.is_empty():
+		return
+	hud.toast("%s  %d points" % [s[1], points], 2.0)
+	if s[2] and has_node("/root/Audio"):
+		get_node("/root/Audio").bark("cheer", _focus() + Vector3(0, 1.6, 0) + cam.global_basis.x * 4.0, 4.0)
+	MissionScore.keep(state.records, "combo", 0, 0.0, points)
+
+
+func _on_task_done(text: String, pay: int, next: String) -> void:
+	state.money += pay
+	hud.toast("%s: done, +₹%d.  Next: %s" % [text, pay, next], 4.5)
+
+
 func _open_pause() -> void:
 	pause_menu.mission = str(runner.mission.get("title", ""))
+	pause_menu.missions = _mission_log()
+	pause_menu.tasks = chaos.tasks.slots if chaos.tasks.enabled else []
 	pause_menu.can_restart = not runner.mission.has("moment")
 	pause_menu.open()
 

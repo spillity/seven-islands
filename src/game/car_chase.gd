@@ -15,6 +15,10 @@ const BURSTS := 3
 const TIRE_AFTER := 45.0       ## seconds of driving before he starts to crack
 const TIRED := 9.0
 
+var car := CAR
+var who := "Builder's son"     ## who sits in it (SceneCast); "" = a driver off the street
+var pace := 0.0                ## m/s: a race, driven at this speed with no bursts or nerves
+var lead := 0.0                ## race: metres he is in front of Adi
 var path: Array = []
 var target: Node3D             ## Adi (or what he is driving)
 var speed := 0.0
@@ -48,7 +52,7 @@ func _ready() -> void:
 	_body.sync_to_physics = false
 	_body.collision_layer = 2
 	_body.collision_mask = 0
-	var size := VehicleMeshes.size_of(CAR)
+	var size := VehicleMeshes.size_of(car)
 	var cs := CollisionShape3D.new()
 	var box := BoxShape3D.new()
 	box.size = size
@@ -57,16 +61,26 @@ func _ready() -> void:
 	_body.add_child(cs)
 	RoadTraffic.join_rail(_body, size)
 	var mesh := MeshInstance3D.new()
-	mesh.mesh = VehicleMeshes.get_mesh(CAR, VehicleMeshes.GETAWAY_RED)
+	mesh.mesh = VehicleMeshes.get_mesh(car, VehicleMeshes.GETAWAY_RED if car == CAR else 1)
 	_body.add_child(mesh)
-	var h := SceneCast.create("Builder's son")
-	var seat := RoadTraffic.driver_seat(CAR)
+	var h := SceneCast.create(who) if who != "" else Humanoid.create(7)
+	var seat := RoadTraffic.driver_seat(car)
 	h.position = Vector3(seat.x, seat.y - h.seat_height(), seat.z)
-	h.set_state("drive")
+	h.set_state(RoadTraffic.driver_pose(car))
 	driver = h
 	_body.add_child(h)
 	add_child(_body)
 	_place()
+
+
+## Where on the route he waits for the start, and how far to the right.
+func begin_at(s: float, off: float) -> void:
+	_s = s
+	_off = off
+
+
+func along() -> float:
+	return _s
 
 
 func length() -> float:
@@ -95,19 +109,26 @@ func stop() -> void:
 func wanted_speed() -> float:
 	if stopped or finished:
 		return 0.0
+	if pace > 0.0:
+		# he eases off when far in front and tries harder from behind
+		return pace * clampf(1.12 - lead / 200.0, 0.8, 1.3) * _for_corner()
 	if gap > 90.0:
 		return 4.0             # boxed in behind a bus: Adi's chance to catch up
 	if gap > 50.0:
 		return 9.0
 	var v := BURST if _burst > 0.0 else lerpf(CRUISE, TIRED, clampf((_t - TIRE_AFTER) / 30.0, 0.0, 1.0))
-	# brake for corners
+	return v * _for_corner()
+
+
+## Slower into a bend.
+func _for_corner() -> float:
 	var a := point_at(_s + 2.0) - point_at(_s)
 	var b := point_at(_s + 16.0) - point_at(_s + 12.0)
 	a.y = 0.0
 	b.y = 0.0
 	if a.length() > 0.1 and b.length() > 0.1:
-		v *= lerpf(1.0, 0.55, clampf(a.angle_to(b) / 1.3, 0.0, 1.0))
-	return v
+		return lerpf(1.0, 0.55, clampf(a.angle_to(b) / 1.3, 0.0, 1.0))
+	return 1.0
 
 
 func _physics_process(delta: float) -> void:
@@ -116,7 +137,7 @@ func _physics_process(delta: float) -> void:
 	if target:
 		gap = Vector2(target.global_position.x - global_position.x, target.global_position.z - global_position.z).length()
 	_wait += delta
-	if not player_ready and _wait < WAIT_MAX:
+	if not player_ready and (_wait < WAIT_MAX or pace > 0.0):
 		return
 	_t += delta
 	_burst -= delta

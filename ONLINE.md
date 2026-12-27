@@ -56,8 +56,33 @@ ignores them.
 | NAACHO | everybody drops their guns and dances for 5 s | 60 s |
 
 Whoever was just picked cannot be picked again for 30 s, unless somebody else
-is picked first. A race or a match can switch the codes off:
-`online.cheats.off = "Not during a match."`, and "" to switch them on again.
+is picked first. The codes leave
+matches alone: no box while you play, nobody in a match can be picked, and
+NAACHO passes them by. A race can switch them off altogether:
+`online.cheats.off = "Not during a race."`, and "" to switch them on again.
+
+## Cricket and football
+
+Gully cricket in Sagar Stadium and four-a-side football on the ground behind it
+(`src/net/games/`). Eight places each: friends take them as they join, computer
+players have the rest. E at the ground, the pause menu, or J after a friend's
+call begins or joins a match; joining takes you there.
+
+- `GroundGames` hangs in `Online`, holds both matches and is all the rest of
+  the game talks to: my keys (`take_input`), my camera, the pins, the packets.
+- `GroundMatch` is what both have in common. Whoever began the match is its
+  *umpire*: their computer runs the computer players and the score and says how
+  things stand with every packet (`GAME`, about 250 bytes). The others ask it
+  for things (`GAME_ASK`). If the umpire leaves or goes quiet for long, the
+  friend with the lowest number carries on from the last word.
+- A ball is a `BallFlight`: how it set off, from which every computer works out
+  the same path on the room's clock. Bat on ball is judged on the batter's own
+  computer, a kick on the kicker's, so a slow line does not spoil the timing.
+- `SportPose` plays the moves (bat, bowl, dive) on top of anybody's skeleton,
+  `GroundSet` is the stumps, lines, goals and boards.
+
+Both chunks go last in a packet and carry their own length, so `PROTO` stayed
+the same: a copy from before them reads everything else as usual.
 
 ## Adding an activity
 
@@ -91,6 +116,10 @@ decide what happened to that player.
 * By hand: `godot --path . -- --online-host --name=A` and
   `godot --path . -- --online-join=127.0.0.1 --name=B`.
 * The internet server on this computer: `cd tools/net/worker && npx wrangler dev`.
+
+`tools/net/try_online.py --match cricket --players a,b,c` (or `football`) has that
+many copies play one whole match, 5 to 8 minutes, and checks they agree on the
+score. `tests/unit/test_ground_games.gd` plays whole matches in seconds.
 
 ## The internet server
 

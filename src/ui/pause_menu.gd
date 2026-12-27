@@ -11,7 +11,7 @@ const KEYS := [
 	["E, T", "Get in or take it, talk to a driver"], ["Space", "Jump. Driving: turn and hold to drift"], ["H", "Horn"],
 	["M", "Map"], ["C", "Take a photo"], ["R", "Radio (driving), reload (on foot)"],
 	["1 to 6, wheel", "Pick a gun"], ["Q", "Gun away or out. Hold: all guns"], ["Mouse buttons", "Left fires or punches, right zooms"],
-	["J K, arrows", "Drum beats"], ["F7", "Street language"], ["F8", "Blood on or off"],
+	["J K, arrows", "Drum beats"], ["J", "Online: join a friend's match"], ["F7", "Street language"], ["F8", "Blood on or off"],
 ]
 ## The real recordings (art/audio/real/CREDITS.md has titles and links).
 const CREDITS := [
@@ -79,6 +79,10 @@ func ids() -> Array[String]:
 	if online:
 		if not online.friends.is_empty():
 			out.append("friend")
+		if online.games.mine() != null:
+			out.append("stop_match")
+		else:
+			out.append_array(["cricket", "football"])
 		out.append_array(["graphics", "steering", "screen", "room", "credits"])
 		return out
 	if mission != "":
@@ -92,7 +96,7 @@ func ids() -> Array[String]:
 
 
 func items() -> Array[String]:
-	var labels := {"friend": "Go to " + _friend_name(), "room": "Leave the room", "resume": "Resume", "restart": "Restart mission", "missions": "Missions  ·  %d of %d stars" % [stars(), missions.size() * 3], "leave": "Quit mission",
+	var labels := {"friend": "Go to " + _friend_name(), "room": "Leave the room", "cricket": _game_name(GroundGames.CRICKET), "football": _game_name(GroundGames.FOOTBALL), "stop_match": "Leave the match", "resume": "Resume", "restart": "Restart mission", "missions": "Missions  ·  %d of %d stars" % [stars(), missions.size() * 3], "leave": "Quit mission",
 		"graphics": "Graphics: " + cfg.graphics_label(), "steering": "Steering: " + str(cfg.steering).capitalize(),
 		"screen": "Full screen: " + ("On" if cfg.fullscreen else "Off"),
 		"quit": "Save" if OS.has_feature("web") else "Save and quit", "credits": "Controls" if _credits else "Credits"}
@@ -111,6 +115,15 @@ func choose(i: int) -> void:
 			close()
 			online.go_to(ids_now[_friend % ids_now.size()])
 			_friend += 1
+		"cricket":
+			close()
+			online.games.join(GroundGames.CRICKET)
+		"football":
+			close()
+			online.games.join(GroundGames.FOOTBALL)
+		"stop_match":
+			close()
+			online.games.leave()
 		"room":
 			close()
 			room_left.emit()
@@ -225,6 +238,13 @@ func _friend_name() -> String:
 	return (all[_friend % all.size()] as NetPlayer).who
 
 
+func _game_name(kind: int) -> String:
+	if online == null:
+		return ""
+	var m: GroundMatch = online.games.matches[kind]
+	return ("Join the %s" if m.on() else "Play %s") % m.title.to_lower()
+
+
 static var window_set := false     ## done once, when the program starts
 
 
@@ -270,7 +290,8 @@ func _u() -> float:
 func _rect(i: int) -> Rect2:
 	var u := _u()
 	var s := get_viewport_rect().size
-	return Rect2(Vector2(s.x * 0.5 - 520 * u, s.y * 0.5 + (-110 + i * 56) * u), Vector2(380, 48) * u)
+	var step := 56.0 if ids().size() <= 8 else 49.0      # Online has the most rows
+	return Rect2(Vector2(s.x * 0.5 - 520 * u, s.y * 0.5 + (-110 + i * step) * u), Vector2(380, step - 6.0) * u)
 
 
 func _draw() -> void:

@@ -42,7 +42,7 @@ func targets() -> Array:
 
 func _can_open() -> bool:
 	var w: Node = cheats.world
-	return not w.pause_menu.visible and not w.map_screen.visible and not get_tree().paused
+	return not cheats.playing(cheats.online.link.id) and not w.pause_menu.visible and not w.map_screen.visible and not get_tree().paused
 
 
 func _input(event: InputEvent) -> void:
@@ -126,7 +126,8 @@ func _draw() -> void:
 	var u := minf(vs.x / 1280.0, vs.y / 720.0)
 	_droppings(vs, u)
 	if not open:
-		_text(Vector2(18 * u, vs.y - 16 * u), "Enter  ·  cheat codes", int(15 * u), Color(GameHud.CREAM, 0.55))
+		if not cheats.playing(cheats.online.link.id):
+			_text(Vector2(18 * u, vs.y - 16 * u), "Enter  ·  cheat codes", int(15 * u), Color(GameHud.CREAM, 0.55))
 		return
 	var rows := targets().size() if picking >= 0 else Cheats.CODES.size()
 	var r := Rect2(Vector2(vs.x * 0.5 - 300 * u, vs.y * 0.22), Vector2(600, 104 + rows * 32) * u)

@@ -67,11 +67,16 @@ func typing() -> bool:
 
 
 func dancing() -> bool:
-	return dance_t > 0.0
+	return dance_t > 0.0 and not playing(_me())
 
 
 func _me() -> int:
 	return online.link.id
+
+
+## In cricket or football: codes leave them alone.
+func playing(id: int) -> bool:
+	return online.games != null and online.games.matches.values().any(func(m: GroundMatch) -> bool: return m.place_of(id) >= 0)
 
 
 # ------------------------------------------------------------------ casting
@@ -82,6 +87,8 @@ func why_not(code: int, on := 0) -> String:
 		return off
 	if online.dead > 0.0:
 		return "Not while you are down."
+	if playing(_me()):
+		return "Not during a match."
 	if wait[code] > 0.0:
 		return "%s again in %d s." % [CODES[code].word, ceili(wait[code])]
 	if code == VADAPAV and (world.player.in_vehicle != null or world.crashes.is_adi_down()):
@@ -93,6 +100,8 @@ func why_not(code: int, on := 0) -> String:
 			var f: NetPlayer = online.friends.get(on)
 			if f == null or not f.visible:
 				return "They are not here yet."
+			if playing(on):
+				return "%s is in a match." % f.who
 			if on == last_hit and last_hit_t < SPARED:
 				return "%s was just picked on. Give them %d s." % [f.who, ceili(SPARED - last_hit_t)]
 	return ""
@@ -186,6 +195,9 @@ func _physics_process(delta: float) -> void:
 	for i in wait.size():
 		wait[i] = maxf(0.0, wait[i] - delta)
 	last_hit_t += delta
+	if playing(_me()):
+		shrink()
+		crows_t = 0.0
 	_tick_strikes(delta)
 	_tick_slippers(delta)
 	_tick_crows(delta)
@@ -297,7 +309,7 @@ func _blow(s: Dictionary) -> void:
 	var away := Vector2(me.x - at.x, me.z - at.z).length()
 	if away < 60.0:
 		world.cam.bump(clampf(14.0 - away * 0.2, 2.0, 14.0))
-	if s.on == _me() and away < BLAST_R and absf(me.y - at.y) < 12.0 and online.dead <= 0.0 and online.safe <= 0.0:
+	if s.on == _me() and not playing(_me()) and away < BLAST_R and absf(me.y - at.y) < 12.0 and online.dead <= 0.0 and online.safe <= 0.0:
 		var push := Vector3(me.x - at.x, 0, me.z - at.z).normalized() * 9.0 + Vector3.UP * 8.0
 		_tell_landed(UPARSE, s.by)
 		online.hurt_by(s.by, 1000.0, "", push)
@@ -337,7 +349,7 @@ func _tick_slippers(delta: float) -> void:
 		s.t += delta
 		var node: Node3D = s.node
 		var at := _where(s.on)
-		if s.t > SLIPPER_LIFE or at == Vector3.INF:
+		if s.t > SLIPPER_LIFE or at == Vector3.INF or playing(s.on):
 			node.queue_free()
 			_slippers.erase(s)
 			continue
@@ -509,13 +521,15 @@ func _tick_dance(delta: float) -> void:
 	var over := dance_t <= 0.0
 	var t := DANCE_FOR - dance_t
 	var me: Player = world.player
-	world.combat.arsenal.holster()
-	if me.in_vehicle == null and not world.crashes.is_adi_down() and online.dead <= 0.0:
+	var mine := not playing(_me())
+	if mine:
+		world.combat.arsenal.holster()
+	if mine and me.in_vehicle == null and not world.crashes.is_adi_down() and online.dead <= 0.0:
 		_dance(me.body, t, over)
 		if not over:
 			me.body.rotate_y(delta * (7.0 if fmod(t, 2.5) > 1.7 else 0.0))
 	for f: NetPlayer in online.friends.values():
-		var on := not over and f.ride == null and not f.is_down()
+		var on := not over and f.ride == null and not f.is_down() and not playing(f.id)
 		if on or f.dancing:
 			f.dancing = on
 			_dance(f.body, t + f.id * 0.3, not on)

@@ -15,6 +15,7 @@ const BIKE := {"length": 3.9, "height": 1.45, "side": 0.0, "pitch": -0.1}
 const AUTO := {"length": 4.7, "height": 1.75, "side": 0.0, "pitch": -0.13}
 const TALL := {"length": 7.2, "height": 2.7, "side": 0.0, "pitch": -0.2}
 const BUS := {"length": 9.5, "height": 4.0, "side": 0.0, "pitch": -0.17}
+const SPORT := {"length": 5.4, "height": 2.2, "side": 0.0, "pitch": -0.17}
 const ARMED := {"length": 2.0, "height": 1.62, "side": 0.68, "pitch": -0.05}   ## a gun out: he stays clear of the crosshair
 const AIM := {"length": 1.3, "height": 1.6, "side": 0.62, "pitch": -0.05}      ## right mouse button: closer, zoomed in
 const SCOPE := {"length": 0.0, "height": 1.62, "side": 0.1, "pitch": 0.0}      ## through a telescope
@@ -32,6 +33,7 @@ var lean := 0.0                  ## of the bike being ridden: the view tips a li
 var speed_t := 0.0               ## 0..1 of the vehicle's top speed
 var shake := 0.0                ## 0..1, decays; set by crashes
 var mode := "shoulder"
+var sport := false               ## in a match: further back, to see the ground
 var aiming := false              ## combat: gun out, over the shoulder
 var zoom := 0.0                  ## combat: field of view of the zoom held, 0 = none
 var shoulder := 1.0              ## 1 right shoulder, -1 left (swap button)
@@ -184,6 +186,8 @@ func _profile() -> Dictionary:
 			"tall": return TALL
 			"bus": return BUS
 		return CAR
+	if sport:
+		return SPORT
 	return FOOT
 
 

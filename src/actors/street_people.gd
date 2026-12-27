@@ -33,6 +33,8 @@ const KINDS := {
 	"talk_m": ["male_thin.lad", "talk", ""],
 	"talk_f": ["female_heavy.salwar", "talk", ""],
 	"sit_m": ["male.local", "sit", ""],
+	"fish_sit": ["male_old.topi", "fish_sit", ""],
+	"fish_stand": ["male_thin.lad", "fish_stand", ""],
 	"sit_old": ["male_old.topi", "sit", ""],
 	"sit_f": ["female.salwar", "sit", ""],
 	"sit_phone": ["male_thin.lad", "sit_phone", "phone"],
@@ -109,6 +111,21 @@ static func pose(name: String) -> Dictionary:
 			return Humanoid._wave(0.8)
 		"talk":
 			return Humanoid._talk(1.0)
+		"fish_sit":
+			var p := Humanoid._sit(0.4)
+			p["R_UpperArm"] = q.call(34.0, 0.0, -10.0)
+			p["R_LowerArm"] = q.call(62.0, 0.0, -20.0)
+			p["L_UpperArm"] = q.call(30.0, 0.0, 10.0)
+			p["L_LowerArm"] = q.call(66.0, 0.0, 30.0)
+			return p
+		"fish_stand":
+			var p := Humanoid._idle(0.6)
+			p["R_UpperArm"] = q.call(40.0, 0.0, -10.0)
+			p["R_LowerArm"] = q.call(55.0, 0.0, -18.0)
+			p["L_UpperArm"] = q.call(34.0, 0.0, 10.0)
+			p["L_LowerArm"] = q.call(60.0, 0.0, 30.0)
+			p["Head"] = q.call(10.0)
+			return p
 		"sit":
 			return Humanoid._sit(0.4)
 		"sit_phone":

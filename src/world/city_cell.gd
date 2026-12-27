@@ -27,12 +27,16 @@ const SKYLINE_STYLES := ["twin_towers", "ribbed_tower"]   ## seen from across th
 const LIFE_PER_BUILDING := 5    ## most baked people one building gets
 const LIFE_PER_CELL := 124     ## most baked people on the buildings of one cell
 const COAST_ROWS := 8          ## pixel rows of coast between two pauses of a sliced build
+const SHELF := 20              ## ground class: promenade pixel on the sea, drawn low
+const SHELF_Y := -0.7
+const SHORE_LAYER := 32        ## the layer of invisible walls: bodies only, not the camera
 
 static var _ground_style := {
 	MapData.G.LAND: ["dust", 3.0, Color(0.74, 0.68, 0.62)], MapData.G.ROAD: ["dust", 3.0, Color(0.74, 0.68, 0.62)],
 	MapData.G.WALK: ["dust", 3.0, Color(0.74, 0.68, 0.62)], MapData.G.SAND: ["sand", 3.0, Color(1, 1, 1)],
 	MapData.G.GRASS: ["grass", 4.0, Color(1, 1, 1)], MapData.G.PITCH: ["grass", 4.0, Color(1.05, 1.0, 0.85)],
 	MapData.G.RAIL: ["ballast", 2.0, Color(1, 1, 1)], MapData.G.PROM: ["dust", 3.0, Color(0.74, 0.68, 0.62)],
+	SHELF: ["stone", 2.0, Color(0.66, 0.62, 0.56)],
 }
 
 
@@ -102,6 +106,7 @@ static func _build(c: Vector2i, world_seed: int, job: Job) -> void:
 	var faces := PackedVector3Array()      ## collision triangles: ground, footpaths
 	var solids: Array = []                 ## [Transform3D, size] collision boxes
 	var walls: Array = []                  ## sea wall [point, toward sea], for StreetLife
+	var shore: Array = []                  ## invisible walls along the water's edge
 	var busy: Array[Vector3] = []          ## lamps and trees, kept clear of clutter
 	var life: Array[MeshBuilder] = []      ## baked people per quadrant
 	var street: Array[MeshBuilder] = []    ## street boards per quadrant (StreetTiles)
@@ -114,7 +119,7 @@ static func _build(c: Vector2i, world_seed: int, job: Job) -> void:
 	for j0 in range(0, rows, COAST_ROWS):
 		if job.due():
 			await job.resumed
-		_coast(map, o, cls, j0, mini(j0 + COAST_ROWS, rows), ground, props, solids, rng, walls)
+		_coast(map, o, cls, j0, mini(j0 + COAST_ROWS, rows), ground, props, solids, rng, walls, shore)
 	ground.tile()
 	if job.due():
 		await job.resumed
@@ -134,6 +139,15 @@ static func _build(c: Vector2i, world_seed: int, job: Job) -> void:
 	var t_props := _tri_sum(props) + _tri_sum(cuts) + ground.triangle_count()
 	for sg: Array in prom:
 		walls.append([(sg[0] + sg[1]) * 0.5, sg[2]])
+	for gap: Array in _sea_curve_gaps(map, c, o):
+		prom.append(gap)
+		# level ground up to the wall, over the steps of the shelf behind it
+		var back: Vector3 = gap[2] * -4.5
+		var lift := Vector3(0, 0.02, 0)
+		var st: Array = _ground_style[MapData.G.LAND]
+		ground.tile(st[0], Vector2(st[1], st[1]))
+		_flat(ground, [gap[0] + lift, gap[1] + lift, gap[1] + back + lift, gap[0] + back + lift], st[2])
+		ground.tile()
 	var on_wall := SeaFront.build(prom, o, props, life, solids)
 	if job.due():
 		await job.resumed
@@ -233,6 +247,8 @@ static func _build(c: Vector2i, world_seed: int, job: Job) -> void:
 	if job.due():
 		await job.resumed
 	_add_collision(root, faces, solids)
+	if not shore.is_empty():
+		_add_collision(root, PackedVector3Array(), shore, "Shore", SHORE_LAYER)
 	if not shades.is_empty():
 		_add_collision(root, PackedVector3Array(), shades, "Shades", SHADE_LAYER)
 	root.set_meta("buildings", count)
@@ -345,7 +361,7 @@ static func _ground_flats(map: MapData, o: Vector3, m: MeshBuilder, faces: Packe
 			var v := MapData.G.SEA
 			if gx >= 0 and gz >= 0 and gx < map.gw and gz < map.gh:
 				v = map.ground[gz * map.gw + gx]
-			cls[j * (n + 2) + i] = _group(v)
+			cls[j * (n + 2) + i] = SHELF if _is_shelf(map, gx, gz, _group(v)) else _group(v)
 	# rectangles: merge runs of one class row by row
 	var open := {}     ## key "x0,x1,class" -> [z0]
 	for j in n + 1:
@@ -370,12 +386,45 @@ static func _ground_flats(map: MapData, o: Vector3, m: MeshBuilder, faces: Packe
 	return cls
 
 
+## A promenade (or Sea Curve) pixel touching the sea where there is a sea wall. The wall
+## follows the road's curve, so these 2 m squares stuck out past it as a row
+## of teeth over the water. Drawn low they read as the rock shelf under it.
+static func _is_shelf(map: MapData, gx: int, gz: int, v: int) -> bool:
+	if v != MapData.G.PROM and v != MapData.G.LAND:
+		return false
+	for dz in range(-1, 2):
+		for dx in range(-1, 2):
+			var x := gx + dx
+			var z := gz + dz
+			if x < 0 or z < 0 or x >= map.gw or z >= map.gh:
+				continue
+			var beside := map.ground[z * map.gw + x]
+			if beside == MapData.G.SEA or beside == MapData.G.WATER:
+				var p := Vector2(gx + 0.5, gz + 0.5) * map.res
+				if _near_sea_curve(p):
+					return true
+				return v == MapData.G.PROM and bool(Areas.at(p.x, p.y).sea_wall)
+	return false
+
+
+static func _near_sea_curve(p: Vector2) -> bool:
+	var path: Array = Landmarks.site("sea_curve").get("path", [])
+	for i in path.size() - 1:
+		var a := Vector2(path[i][0], path[i][1])
+		var b := Vector2(path[i + 1][0], path[i + 1][1])
+		if Geometry2D.get_closest_point_to_segment(p, a, b).distance_squared_to(p) < 49.0:
+			return true
+	return false
+
+
 ## Coast faces for pixel rows j0 to j1: wherever land meets sea between two pixels.
-static func _coast(map: MapData, o: Vector3, cls: PackedByteArray, j0: int, j1: int, m: MeshBuilder, props: Array[MeshBuilder], solids: Array, rng: RandomNumberGenerator, walls: Variant) -> void:
+## `shore`, if given, gets an invisible wall along the same edges.
+static func _coast(map: MapData, o: Vector3, cls: PackedByteArray, j0: int, j1: int, m: MeshBuilder, props: Array[MeshBuilder], solids: Array, rng: RandomNumberGenerator, walls: Variant, shore: Variant = null) -> void:
 	var r := map.res
 	var n := int(C / r)
 	var gx0 := int(o.x / r)
 	var gz0 := int(o.z / r)
+	var runs := {}     ## [side, line] -> pixels along it with water beyond
 	m.tile("stone", Vector2(2, 2))
 	for j in range(j0, j1):
 		for i in n:
@@ -387,7 +436,9 @@ static func _coast(map: MapData, o: Vector3, cls: PackedByteArray, j0: int, j1: 
 			for side in 4:
 				var ni: int = i + [1, -1, 0, 0][side]
 				var nj: int = j + [0, 0, 1, -1][side]
-				if cls[(nj + 1) * (n + 2) + ni + 1] != MapData.G.SEA:
+				var beyond := cls[(nj + 1) * (n + 2) + ni + 1]
+				var riser := beyond == SHELF and v != SHELF
+				if beyond != MapData.G.SEA and not riser:
 					continue
 				var a: Vector3
 				var b: Vector3
@@ -396,15 +447,22 @@ static func _coast(map: MapData, o: Vector3, cls: PackedByteArray, j0: int, j1: 
 					1: a = Vector3(x0, 0, z0 + r); b = Vector3(x0, 0, z0)
 					2: a = Vector3(x0 + r, 0, z0 + r); b = Vector3(x0, 0, z0 + r)
 					3: a = Vector3(x0, 0, z0); b = Vector3(x0 + r, 0, z0)
-				_wall(m, a, b, -SKIRT, 0.0, Color(0.62, 0.58, 0.52))
+				if riser:
+					_wall(m, a, b, SHELF_Y, 0.0, Color(0.62, 0.58, 0.52))
+					continue
+				_wall(m, a, b, -SKIRT, SHELF_Y if v == SHELF else 0.0, Color(0.62, 0.58, 0.52))
+				var line := Vector2i(side, i if side < 2 else j)
+				if not runs.has(line):
+					runs[line] = []
+				runs[line].append(j if side < 2 else i)
 				var mid := (a + b) * 0.5
-				if v == MapData.G.PROM or v == MapData.G.LAND:
+				if v == MapData.G.PROM or v == MapData.G.LAND or v == SHELF:
 					# parapet on the promenade, rocks and tetrapods below it
 					var dir := (b - a).normalized()
 					var out := Vector3(dir.z, 0, -dir.x)     # toward the sea
 					var bas := Basis.looking_at(dir, Vector3.UP)
 					var q := _quad_of(mid)
-					if v == MapData.G.PROM and bool(Areas.at(mid.x + o.x, mid.z + o.z).sea_wall):
+					if v == SHELF or (v == MapData.G.PROM and bool(Areas.at(mid.x + o.x, mid.z + o.z).sea_wall)):
 						continue      # SeaFront builds the parapet along the road's curve
 					props[q].tile("stone", Vector2(1.5, 1.5))
 					props[q].box(mid + Vector3(0, 0.45, 0) - out * 0.3, Vector3(0.5, 0.9, r + 0.02), Color(0.78, 0.74, 0.66), bas)
@@ -420,6 +478,30 @@ static func _coast(map: MapData, o: Vector3, cls: PackedByteArray, j0: int, j1: 
 						props[q].tile("stone", Vector2(1, 1))
 						props[q].box(tp, Vector3(1.3, 1.1, 1.3), Color(0.70, 0.68, 0.63), Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, rng.randf() * 0.6))
 						props[q].tile()
+	if shore != null:
+		_shore_walls(runs, r, shore)
+
+
+## One invisible box per unbroken run of water's edge, 4 m high: the sea is
+## not somewhere Adi or anything he drives can go, on a beach as at a wall.
+static func _shore_walls(runs: Dictionary, r: float, shore: Array) -> void:
+	for line: Vector2i in runs:
+		var at: Array = runs[line]
+		at.sort()
+		var from: int = at[0]
+		for k in at.size():
+			if k + 1 < at.size() and int(at[k + 1]) == int(at[k]) + 1:
+				continue
+			var mid := (from + int(at[k]) + 1) * 0.5 * r
+			var len := (int(at[k]) - from + 1) * r + 0.3
+			# sides 0..3: the edge at +x, -x, +z, -z of its pixel
+			var edge := (line.y + (1 if line.x == 0 or line.x == 2 else 0)) * r
+			if line.x < 2:
+				shore.append([Transform3D(Basis.IDENTITY, Vector3(edge, 1.0, mid)), Vector3(0.3, 6.0, len)])
+			else:
+				shore.append([Transform3D(Basis.IDENTITY, Vector3(mid, 1.0, edge)), Vector3(len, 6.0, 0.3)])
+			if k + 1 < at.size():
+				from = at[k + 1]
 
 
 static func _group(v: int) -> int:
@@ -437,7 +519,7 @@ static func _ground_rect(m: MeshBuilder, faces: PackedVector3Array, x0: float, z
 	var st: Array = _ground_style.get(v, _ground_style[MapData.G.LAND])
 	m.tile(st[0], Vector2(st[1], st[1]))
 	var col: Color = st[2]
-	m.quad(x0, z0, x1, z1, 0.0, col)
+	m.quad(x0, z0, x1, z1, SHELF_Y if v == SHELF else 0.0, col)   # the collision below stays flat
 	m.tile()
 	faces.append_array([Vector3(x0, 0, z0), Vector3(x1, 0, z0), Vector3(x1, 0, z1),
 		Vector3(x0, 0, z0), Vector3(x1, 0, z1), Vector3(x0, 0, z1)])
@@ -899,6 +981,42 @@ static func _prom_width(map: MapData, e: int, s: float, side: float, half: float
 		least = minf(least, w)
 	# the end of the promenade: do not average a wide and a narrow stretch
 	return least if least <= MapData.FOOT + 0.3 else minf(sum / 9.0, least + 1.2)
+
+
+## Stretches of the Sea Curve where grass or a plot lies between the road and
+## the water, so the road's promenade never reaches the edge to carry the sea
+## wall: take the wall there from the sea front's own smooth line instead.
+static func _sea_curve_gaps(map: MapData, c: Vector2i, o: Vector3) -> Array:
+	var out: Array = []
+	var path: Array = Landmarks.site("sea_curve").get("path", [])
+	for i in path.size() - 1:
+		var a := Vector2(path[i][0], path[i][1])
+		var b := Vector2(path[i + 1][0], path[i + 1][1])
+		var mid := (a + b) * 0.5
+		if Vector2i(floori(mid.x / C), floori(mid.y / C)) != c or _on_promenade(map, mid):
+			continue
+		var ends: Array[Vector3] = []
+		var sea := Vector3.ZERO
+		for k in 2:
+			var row: Array = path[i + k]
+			var to_sea := Basis(Vector3.UP, float(row[2])).z
+			var p := Vector3(row[0], 0, row[1])
+			var d := 0.0
+			while d < 12.0 and map.is_land_at(p + to_sea * d):
+				d += 0.5
+			ends.append(p + to_sea * (d - 1.2) - o)
+			sea += to_sea
+		out.append([ends[0], ends[1], sea.normalized()])
+	return out
+
+
+## Does the nearest road's footpath run out to the water at this point?
+static func _on_promenade(map: MapData, p: Vector2) -> bool:
+	var r := map.nearest_road(Vector3(p.x, 0, p.y), 60.0)
+	if r.is_empty():
+		return false
+	var side := Vector3(p.x - r.pos.x, 0, p.y - r.pos.z).normalized()
+	return _walk_width(map, r.pos, side, map.e_w[r.e] * 0.5, 0) > MapData.FOOT + 0.6
 
 
 ## Footpath width at a point: FOOT, or out to just short of the sea where a

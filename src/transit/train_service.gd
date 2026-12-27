@@ -24,6 +24,7 @@ const LAYOVER := 50.0
 const HEADWAY := 240.0
 const POOL := 8
 const NEAR := 750.0
+const HAZY := 250.0              ## m, further off than this nobody sees a train skip a frame
 const GATE_WARN := 230.0              ## barriers drop when a train is this close
 const CROSSOVER := 70.0               ## metres after the terminus to change track
 
@@ -348,6 +349,9 @@ func train_body(li: int, k: int) -> Train:
 
 const LOOK_EVERY := 0.5               ## seconds between looks through the whole timetable
 const LOOK_SPARE := 60.0              ## m a train and Adi may come closer meanwhile
+var _hazy := false                    ## nobody is near any train
+var _frame := 0
+var _placed_from := Vector3(INF, 0, INF)
 var _maybe: Array = []                ## trains near enough to matter until the next look
 var _looked_at := -INF
 var _looked_from := Vector3(INF, 0, INF)
@@ -377,9 +381,16 @@ func update(delta: float, new_focus: Vector3) -> void:
 		for li in profiles.size():
 			for k in active_k(li):
 				_consider(li, k, NEAR + LOOK_SPARE, _maybe)
+	# far off in the haze they are moved every third frame, straight to where
+	# the timetable has them; close by, every frame
+	_frame += 1
+	if _hazy and _frame % 3 != 0 and focus.distance_squared_to(_placed_from) < 100.0:
+		return
+	_placed_from = focus
 	for m: Array in _maybe:
 		_consider(m[1], m[2], NEAR, want)
 	want.sort_custom(func(a, b): return a[0] < b[0])
+	_hazy = want.is_empty() or want[0][0] > HAZY
 	want = want.slice(0, POOL)
 	for tr in trains:
 		tr.used = false

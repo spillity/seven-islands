@@ -166,6 +166,7 @@ func _ready() -> void:
 	vp.use_occlusion_culling = cfg.occlusion
 	sun = Lighting.golden_hour(self, cfg)
 	BlockStreamer.use_real_map()
+	Footways.load_baked()
 
 	var link := NetLink.current
 	state = null if new_game or link != null else StoryState.load_from()

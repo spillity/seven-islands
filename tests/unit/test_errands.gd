@@ -244,3 +244,20 @@ func test_crowd_styles_fit_the_shader():
 	for b: String in Crowd.BODIES:
 		assert_lt(Crowd.styles_of(b).size(), 32, "the shader packs two rows as a + 32 b")
 	assert_lt(Gait.PROPS.size(), 16)
+
+
+func test_the_footpaths_file_matches_the_map() -> void:
+	Footways.reset()
+	assert_true(Footways.load_baked(), "run tools/bake_footpaths.gd")
+	var ok := Footways._ok.duplicate()
+	var room := Footways._room.duplicate()
+	var span := Footways._span.duplicate()
+	Footways.reset()
+	var edges := MapData.get_map().e_len.size()
+	assert_eq(ok.size(), edges * 2)
+	for e in range(3, edges, 97):
+		for side: float in [1.0, -1.0]:
+			var k := Footways.key(e, side)
+			assert_eq(Footways.ok(e, side), ok[k], "path %d fit to walk" % k)
+			assert_eq(Footways._room.get(k), room.get(k), "room along path %d" % k)
+			assert_eq(Footways._span.get(k), span.get(k), "ends of path %d" % k)

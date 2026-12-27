@@ -346,21 +346,39 @@ func train_body(li: int, k: int) -> Train:
 	return null
 
 
+const LOOK_EVERY := 0.5               ## seconds between looks through the whole timetable
+const LOOK_SPARE := 60.0              ## m a train and Adi may come closer meanwhile
+var _maybe: Array = []                ## trains near enough to matter until the next look
+var _looked_at := -INF
+var _looked_from := Vector3(INF, 0, INF)
+
+
+## Adds [distance, line, k, state] to `out` if that train is out within `r`.
+func _consider(li: int, k: int, r: float, out: Array) -> void:
+	var st := state(li, k)
+	if not st.active:
+		return
+	var l := profiles[li].line
+	var mid := l.point(clampf(float(st.front) - float(st.dir) * TRAIN_LEN * 0.5, 0.0, l.length))
+	var d := Vector2(mid.x - focus.x, mid.z - focus.z).length()
+	if d < r and _map_open(mid):
+		out.append([d, li, k, st])
+
+
 func update(delta: float, new_focus: Vector3) -> void:
 	clock += delta
 	focus = new_focus
 	# which trains need bodies: active and near, nearest first
 	var want: Array = []
-	for li in profiles.size():
-		var l := profiles[li].line
-		for k in active_k(li):
-			var st := state(li, k)
-			if not st.active:
-				continue
-			var mid := l.point(clampf(float(st.front) - float(st.dir) * TRAIN_LEN * 0.5, 0.0, l.length))
-			var d := Vector2(mid.x - focus.x, mid.z - focus.z).length()
-			if d < NEAR and _map_open(mid):
-				want.append([d, li, k, st])
+	if absf(clock - _looked_at) > LOOK_EVERY or focus.distance_squared_to(_looked_from) > 1600.0:
+		_looked_at = clock
+		_looked_from = focus
+		_maybe.clear()
+		for li in profiles.size():
+			for k in active_k(li):
+				_consider(li, k, NEAR + LOOK_SPARE, _maybe)
+	for m: Array in _maybe:
+		_consider(m[1], m[2], NEAR, want)
 	want.sort_custom(func(a, b): return a[0] < b[0])
 	want = want.slice(0, POOL)
 	for tr in trains:

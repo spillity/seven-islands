@@ -324,18 +324,40 @@ func in_building(p: Vector3, pad := 0.4) -> bool:
 
 
 ## Garden walls that reach within `r` of p, for in_yard: [building row, ..].
-func yards_near(p: Vector3, r := 6.0) -> Array:
-	var c := Vector2i(floori(p.x / CELL), floori(p.z / CELL))
+func yards_near(p: Vector3, r := YARD_R) -> Array:
 	var out := []
+	for b: Array in _yards_at(p, r):
+		var q := Vector2(p.x - b[0], p.z - b[1]).rotated(b[2])
+		if absf(q.x) < b[3] * 0.5 + r and q.y > -r and q.y < b[8] + r:
+			out.append(b)
+	return out
+
+
+const YARD_R := 6.0
+var _yard_plots := {}             ## PLOT square -> building rows whose yard comes within YARD_R of it
+
+
+## The rows worth a closer look for yards_near: going through every house of
+## nine cells each time cost a tenth of a millisecond.
+func _yards_at(p: Vector3, r: float) -> Array:
+	var k := Vector2i(floori(p.x / PLOT), floori(p.z / PLOT))
+	if r <= YARD_R and _yard_plots.has(k):
+		return _yard_plots[k]
+	var out := []
+	var mid := (Vector2(k) + Vector2(0.5, 0.5)) * PLOT
+	var c := Vector2i(floori(p.x / CELL), floori(p.z / CELL))
+	var reach := PLOT * 0.7072 + maxf(r, YARD_R)
 	for dx in range(-1, 2):
 		for dz in range(-1, 2):
 			for i in buildings_in_cell(c + Vector2i(dx, dz)):
 				var b: Array = buildings[i]
 				if float(b[8]) < 1.2:
 					continue
-				var q := Vector2(p.x - b[0], p.z - b[1]).rotated(b[2])
-				if absf(q.x) < b[3] * 0.5 + r and q.y > -r and q.y < b[8] + r:
+				var q := Vector2(mid.x - b[0], mid.y - b[1]).rotated(b[2])
+				if absf(q.x) < b[3] * 0.5 + reach and q.y > -reach and q.y < b[8] + reach:
 					out.append(b)
+	if r <= YARD_R:
+		_yard_plots[k] = out
 	return out
 
 

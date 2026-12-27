@@ -15,7 +15,8 @@ const STANDING := 0.92               ## share who just stand: at a stall, a shop
 const STANDING_GRID := 0.13          ## the same on the bench's grid, which has nowhere to stand
 const BEHIND_M := 80.0               ## standing people Adi has left this far behind move on ahead
 const PAIRS := 0.5                   ## share who walk with the person before them
-const FAR_M := 65.0                  ## beyond this, move every other frame
+const FAR_M := 65.0                  ## beyond this, move every other frame or less
+const CLOSE_M := 15.0               ## nearer than this everybody moves every frame
 const RADIUS := 150.0
 const MAP_R := 125.0                 ## the same on the real map, where the street near Adi matters most
 const UNSEEN_M := 85.0              ## people may appear this far off in plain view
@@ -66,7 +67,9 @@ var _pause := PackedFloat32Array()   ## > 0 walking until a stop, < 0 stopped
 var _lead := PackedInt32Array()      ## who they walk with (-1 nobody)
 var _mate := PackedInt32Array()      ## who walks with them
 var _tick := 0
-var _skipped := 0.0
+var _owed := PackedFloat32Array()     ## seconds since each was last moved on, see _turn
+var _put := PackedInt32Array()        ## where in which MultiMesh that was
+var _new := PackedByteArray()         ## 1: moved since it was last handed to its MultiMesh
 # what each walker is up to
 var _job := PackedByteArray()
 var _still := PackedByteArray()      ## 1 = stands at one spot until driven off it
@@ -277,6 +280,7 @@ func _xf(i: int, xf: Transform3D) -> void:
 			xf.origin.y = -50.0
 			break
 	_xfs[i] = xf
+	_new[i] = 1
 
 
 ## The number of walker i's look among the MultiMeshes.
@@ -302,8 +306,13 @@ func _flush() -> void:
 		var mm := _far[k] if set_i == 1 else _mms[k]
 		var slot := used[k * 2 + set_i]
 		used[k * 2 + set_i] = slot + 1
-		mm.set_instance_transform(slot, _xfs[i].scaled_local(Vector3.ONE * _size[i]))
 		var own: PackedInt32Array = _owner[mm]
+		var place := (k * 2 + set_i) * 4096 + slot
+		if _put[i] == place and own[slot] == i and _new[i] == 0 and _dirty[i] == 0:
+			continue                          # as the graphics card has them already
+		_put[i] = place
+		_new[i] = 0
+		mm.set_instance_transform(slot, _xfs[i].scaled_local(Vector3.ONE * _size[i]))
 		if own[slot] != i or _dirty[i] == 1:
 			_dirty[i] = 0
 			own[slot] = i
@@ -403,9 +412,10 @@ func setup(n: int, seed_value: int, start_focus: Vector3, on_map := false, open_
 	_speed.resize(n)
 	_side.resize(n)
 	for a in [_pos, _vel, _yaw, _fresh, _size, _phase, _walk, _stand, _from, _to, _blend, _outfit, _pause, _lead, _mate, _dodge, _panic, _job, _still, _goal,
-			_t, _next, _act, _hop, _via, _hop_dir, _shove, _react_t, _react_row, _calm, _dirty, _gy, _across]:
+			_t, _next, _act, _hop, _via, _hop_dir, _shove, _react_t, _react_row, _calm, _dirty, _gy, _across, _owed, _new, _put]:
 		a.resize(n)
 	_act.fill(-1)
+	_put.fill(-1)
 	_via.fill(Vector3.INF)
 	_react_row.fill(-1)
 	_gy.fill(-10.0)
@@ -1065,11 +1075,27 @@ func _keep_left(i: int) -> void:
 		_side[i] = absf(_side[i]) * signf(_speed[i]) * _ws[i]
 
 
-## Seconds to move this walker on by: far ones go every other frame.
+## Seconds to move this walker on by. Close ones go every frame; far ones,
+## those at the camera's back and those just standing every second or fourth,
+## always by the full time that has passed.
 func _turn(i: int, delta: float) -> float:
-	if _fresh[i] == 1 or _pos[i].distance_squared_to(focus) < FAR_M * FAR_M:
-		return delta
-	return delta + _skipped if (i + _tick) % 2 == 0 else 0.0
+	_owed[i] += delta
+	if _fresh[i] == 0:
+		var off := _pos[i] - focus
+		var m2 := off.length_squared()
+		var every := 1
+		if m2 > CLOSE_M * CLOSE_M:
+			if off.dot(_view) < 0.0:
+				every = 4
+			elif m2 > FAR_M * FAR_M:
+				every = 4 if _job[i] == Job.DO else 2
+			elif _job[i] == Job.DO and _blend[i] >= 1.0:
+				every = 2
+		if (i + _tick) % every != 0:
+			return 0.0
+	var dt := _owed[i]
+	_owed[i] = 0.0
+	return dt
 
 
 ## Speed along the path this frame: their pace, a hurry when scared, nothing
@@ -1322,7 +1348,6 @@ func update_crowd(delta: float, new_focus: Vector3) -> void:
 	_tick += 1
 	if use_map:
 		_update_map(delta)
-		_skipped = delta
 		_flush()
 		return
 	var loop_len := CityLayout.lot_loop_length()

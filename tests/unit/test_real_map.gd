@@ -255,3 +255,26 @@ func test_railway_can_be_crossed_at_girgaon():
 		if not r.is_empty():
 			best = minf(best, map.route_length(r))
 	assert_lt(best, 1200.0, "Girgaon to the beach over the Charni Road bridges")
+
+
+func test_yard_lookup_finds_the_same_yards_as_going_through_every_house():
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var wrong := 0
+	var found := 0
+	for n in 400:
+		var row: Array = map.buildings[rng.randi() % map.buildings.size()]
+		var p := Vector3(row[0] + rng.randf_range(-15, 15), 0, row[1] + rng.randf_range(-15, 15))
+		var c := Vector2i(floori(p.x / MapData.CELL), floori(p.z / MapData.CELL))
+		var slow := []
+		for dx in range(-1, 2):
+			for dz in range(-1, 2):
+				for i in map.buildings_in_cell(c + Vector2i(dx, dz)):
+					var b: Array = map.buildings[i]
+					var q := Vector2(p.x - b[0], p.z - b[1]).rotated(b[2])
+					if float(b[8]) >= 1.2 and absf(q.x) < b[3] * 0.5 + 6.0 and q.y > -6.0 and q.y < b[8] + 6.0:
+						slow.append(b)
+		found += slow.size()
+		wrong += int(slow != map.yards_near(p))
+	assert_eq(wrong, 0)
+	assert_gt(found, 20, "there were yards to find")

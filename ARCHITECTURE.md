@@ -596,3 +596,15 @@ car paint and glass read the global shader parameter `sky_day`.
   --cops-runs=N --cops-trace]` drives away with no tricks and reports how
   often it gets away; `--cops-bot --cops-tricks [--cops-only=booth,crowd]
   [--shots-out=DIR]` tries every way out once.
+
+## What a frame costs in the browser
+
+Measured on an M4 Air next to Bhaukal, a three.js game: its frame takes 3 ms of
+processor time, ours took 10 while driving and 3 with the tree paused, so game
+code is the limit there, not drawing. What keeps it down:
+
+- Work out of sight is done less often, always by the full time that has passed:
+  walkers (`Crowd._turn`), buses (`BusService.update`), poses (`PeopleRate`).
+- Trains are looked up in the timetable twice a second (`TrainService._maybe`).
+- `Crowd._flush` leaves alone whoever has not moved.
+- `MapData.yards_near` and `in_building` look in small squares, not whole cells.

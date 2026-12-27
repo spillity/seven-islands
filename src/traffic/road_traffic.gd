@@ -943,9 +943,14 @@ func _unseen(c: Car, near: float) -> bool:
 func _blocking(c: Car, was: Transform2D) -> Car:
 	var at := Vector2(c.at.x, c.at.z)
 	var f := _flat(c.fwd)
+	var size := c.shape.size
 	for list: Array[Car] in [cars, _rails]:
 		for o in list:
-			if o != c and not o.parked and _meets_more(at, f, was, c.shape.size, o):
+			# most are nowhere near: say so without a call each
+			var reach := (o.length + size.z) * 0.5 + 1.5
+			if absf(o.at.x - at.x) > reach or absf(o.at.z - at.y) > reach or o == c or o.parked:
+				continue
+			if _meets_more(at, f, was, size, o):
 				return o
 	return null
 
@@ -1072,13 +1077,15 @@ func _gap_ahead(c: Car, side: float) -> Dictionary:
 	var near: Array[Car] = []
 	for list: Array[Car] in [cars, _rails]:
 		for o in list:
-			if o != c and not o.parked and o.at.distance_squared_to(c.at) < pow(LOOK + o.length, 2.0):
+			# anything level with us or behind never counts as ahead
+			var rel := o.at - c.at
+			if rel.dot(c.fwd) > 0.0 and o != c and not o.parked and rel.length_squared() < pow(LOOK + o.length, 2.0):
 				near.append(o)
 	var mine := c.shape.size.x * 0.5
 	var half := c.length * 0.5
 	var near_obs: Array = []
 	for ob in obstacles:
-		if ob.pos.distance_squared_to(c.at) < pow(LOOK + ob.radius + half, 2.0):
+		if (ob.pos - c.at).dot(c.fwd) > 0.0 and ob.pos.distance_squared_to(c.at) < pow(LOOK + ob.radius + half, 2.0):
 			near_obs.append(ob)
 	if near.is_empty() and near_obs.is_empty():
 		return out
@@ -1096,9 +1103,7 @@ func _gap_ahead(c: Car, side: float) -> Dictionary:
 			var across := absf(rel.x * o.fwd.z - rel.z * o.fwd.x)
 			# oncoming cars pass closer than we would sit beside one going our way
 			var spare := -0.1 if o.fwd.dot(f) < -0.7 else PERSONAL
-			# anything already level with our nose or behind is not ahead
-			if absf(along) < o.length * 0.5 + 0.2 and across < o.shape.size.x * 0.5 + mine + spare \
-					and (o.at - c.at).dot(c.fwd) > 0.0:
+			if absf(along) < o.length * 0.5 + 0.2 and across < o.shape.size.x * 0.5 + mine + spare:
 				out.gap = d - 0.2
 				out.speed = maxf(0.0, o.speed * o.fwd.dot(f))
 				out.car = o
@@ -1106,7 +1111,7 @@ func _gap_ahead(c: Car, side: float) -> Dictionary:
 		for ob in near_obs:
 			var rel: Vector3 = p - ob.pos
 			rel.y = 0.0
-			if rel.length() < ob.radius + mine and (ob.pos - c.at).dot(c.fwd) > 0.0:
+			if rel.length() < ob.radius + mine:
 				out.gap = d
 				var vel: Vector3 = ob.get("vel", Vector3.ZERO)
 				out.speed = maxf(0.0, vel.dot(f))
@@ -1279,10 +1284,17 @@ func _may_move(body: Node3D, to: Transform3D) -> bool:
 	var was := Transform2D(_flat(-from.basis.z), Vector2.ZERO, Vector2(from.origin.x, from.origin.z))
 	var at := Vector2(to.origin.x, to.origin.z)
 	for o in cars:
-		if not o.parked and _meets_more(at, f, was, size, o):
+		var reach := (o.length + size.z) * 0.5 + 1.5
+		if absf(o.at.x - at.x) > reach or absf(o.at.z - at.y) > reach or o.parked:
+			continue
+		if _meets_more(at, f, was, size, o):
 			return false
 	for other: Node3D in get_tree().get_nodes_in_group(RAIL):
 		if other == body or not other.is_visible_in_tree():
+			continue
+		var there := other.global_position
+		var reach := ((other.get_meta("rail_size") as Vector3).z + size.z) * 0.5 + 1.5
+		if absf(there.x - at.x) > reach or absf(there.z - at.y) > reach:
 			continue
 		if _meets_more(at, f, was, size, _stand_in(other)):
 			return false

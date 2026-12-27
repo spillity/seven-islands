@@ -5,9 +5,9 @@ extends Node3D
 ## other buses, the player and parked vehicles, pulls in at every stop on the
 ## way, opens its door, lets people off and on, and lays over at both ends.
 ##
-## All buses are simulated all the time (it is cheap: a distance along a
-## polyline); only those near the player have a visible body, which is
-## kinematic so it shoves whatever it hits like the traffic does.
+## All buses are simulated all the time, those out of sight only every FAR_EVERY
+## frames; only those near the player have a visible body, which is kinematic
+## so it shoves whatever it hits like the traffic does.
 
 signal arrived(bus: Bus, stop_i: int)     ## stopped at a stop, door open
 signal departing(bus: Bus, stop_i: int)
@@ -15,6 +15,8 @@ signal departing(bus: Bus, stop_i: int)
 const SPACING := 850.0          ## metres of loop per bus
 const VMAX := 9.5
 const NEAR := 420.0
+const FAR_EVERY := 10         ## frames between looks at a bus out of sight
+const HAZY := 200.0           ## m, past this one in the haze moves every third frame
 const DWELL := 9.0
 const LAYOVER := 28.0
 const DOOR := Vector3(-1.3, 0.0, -3.6)    ## local door point (left side, front); bus faces -Z
@@ -34,6 +36,7 @@ class Bus:
 	var near := false
 	var xf := Transform3D()
 	var hold := 0.0               ## extra dwell asked for (someone running for it)
+	var owed := 0.0               ## seconds not driven yet, while out of sight
 	var skip_stops := false       ## Adi asked to fast-forward
 	var stuck := 0.0              ## seconds held up by other vehicles
 
@@ -42,6 +45,7 @@ var traffic: RoadTraffic
 var buses: Array[Bus] = []
 var focus := Vector3.ZERO
 var month := 12
+var _tick := 0
 var _rng := RandomNumberGenerator.new()
 var _font: Font
 var _map: MapData
@@ -159,13 +163,25 @@ func door_point(b: Bus) -> Vector3:
 
 
 func update(delta: float, new_focus: Vector3) -> void:
+	var jumped := focus.distance_squared_to(new_focus) > 1600.0
 	focus = new_focus
+	_tick += 1
 	for b in buses:
+		b.owed += delta
+		var every := 1
+		if not b.near:
+			every = FAR_EVERY
+		elif b.xf.origin.distance_squared_to(focus) > HAZY * HAZY:
+			every = 3
+		if not jumped and (_tick + b.id) % every != 0:
+			continue
+		var dt := b.owed
+		b.owed = 0.0
 		var p := b.route.point(b.s)
 		var d := Vector2(p.x - focus.x, p.z - focus.z).length()
 		var was := b.near
 		b.near = d < NEAR and _map.district_open(p, month)
-		_drive(b, delta)
+		_drive(b, dt)
 		if b.near:
 			b.xf = transform_at(b)
 			b.body.global_transform = b.xf

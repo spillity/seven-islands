@@ -55,6 +55,12 @@ decide what happened to that player.
   where each saw the others with where they were, and checks riding, shooting,
   taking a car and being run over. `--lag 80,60`, `--kill rider@30`,
   `--shots watcher:DIR`, `--url ws://127.0.0.1:8787/room/ABCDE`.
+  `--ride 7` is the other plan, a full room of 8: riders get on and off scooters
+  and taxis while one friend shoots at the first. `--stall "biker:6,4"` freezes
+  that copy for 4 s every 6 s, as a browser does while it loads streets.
+* A browser that loads says nothing for seconds. A friend's vehicle therefore
+  stays until its owner, talking, leaves it out (`Online._follow`), and their
+  name says "(loading)". Hits wait on the line until their game goes on.
 * `tools/net/try_menu.gd`: opens and joins a room by the buttons of the first screen,
   on the live server.
 * By hand: `godot --path . -- --online-host --name=A` and

@@ -333,6 +333,11 @@ func _pellet(from: Vector3, dir: Vector3, muzzle: Vector3, gun: String) -> void:
 	var info := {}
 	if not hit.is_empty():
 		info = {"pos": hit.position, "collider": hit.collider, "normal": hit.normal}
+	if world.online:
+		var fr: Dictionary = world.online.along(start, dir, dist, info.get("collider"))
+		if not fr.is_empty():
+			info = {"pos": fr.pos, "friend": fr.friend}
+			dist = fr.t
 	var tgt := _target_hit(start, dir, dist)
 	if not tgt.is_empty():
 		_hit_target(tgt)
@@ -367,6 +372,10 @@ func _apply_hit(info: Dictionary, dir: Vector3, dist: float, gun: String) -> voi
 		world.crowd.remove_walker(cw.i)
 	elif info.has("folk"):
 		v = _knocked(info.folk)
+	elif info.has("friend"):
+		world.online.shot_friend(info.friend, info.pos, dir, dist, gun)
+		hits += 1
+		return
 	else:
 		var col: Object = info.collider
 		if world.online and world.online.shot_at(col, info.pos, dir, dist, gun):

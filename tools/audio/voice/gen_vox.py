@@ -122,6 +122,7 @@ STRANGER_MOODS = {
 TONES = ["annoyed", "angry", "furious"]     # the three tones of a street quarrel
 QUARRELS = {"near_miss", "bump", "road_rage", "honked_at"}
 BARK_MOODS = {"hit": "angry", "carjacked": "furious", "cop_warn": "firm", "cop_chase": "angry", "cop_bribe": "sly",
+              "cop_radio_spot": "angry", "cop_radio_cut": "angry", "cop_radio_block": "angry", "cop_radio_lost": "firm",
               "hawker": "calling", "auntie": "annoyed", "greet": "warm", "panic": "afraid", "cheer": "joyful",
               "passenger": "neutral"}
 PACE = 0.9               # playtest note: about 10% slower than the samples in refs/
@@ -213,7 +214,7 @@ def jobs(args):
                     for v in dict.fromkeys(pool[(i + j * 2) % len(pool)] for j in range(VOICES_PER_BARK)):
                         f = "%s_%02d_%s.ogg" % (cat, i, v)
                         e["files"].append(f)
-                        out.append((os.path.join(base.BARK_DIR, f), v, text, False, "", BARK_MOODS[cat]))
+                        out.append((os.path.join(base.BARK_DIR, f), v, text, False, "wireless" if cat.startswith("cop_radio") else "", BARK_MOODS[cat]))
                 index[cat].append(e)
         keep = {f for items in index.values() for e in items for f in e["files"]}
         for f in os.listdir(base.BARK_DIR):

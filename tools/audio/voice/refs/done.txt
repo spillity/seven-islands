@@ -1251,3 +1251,11 @@ a11c757341ad.ogg|Captain|warm|In my country they throw flowers at the players. H
 528e7f7db4e6.ogg|Foreigner Aunty|warm|Hello! The big old hotel by the water, please. The one on every postcard.
 8054cb5ec330.ogg|Foreigner Aunty|surprised|Is it always this... loud?
 c46fef5d1713.ogg|Foreigner Aunty|joyful|Lovely! Keep the change. What is 'change' in Hindi?
+cop_radio_spot_00_cop_m1.ogg|cop_m1|angry|कंट्रोल, लड़का दिख गया! पीछे लगा हूँ।
+cop_radio_spot_01_cop_m1.ogg|cop_m1|angry|सब गाड़ियाँ ध्यान दें, मेन रोड की तरफ भागा है!
+cop_radio_cut_00_cop_m1.ogg|cop_m1|angry|मैं आगे से घेरता हूँ, तुम पीछे रहो!
+cop_radio_cut_01_cop_m1.ogg|cop_m1|angry|अगले सिग्नल पे काटो उसको!
+cop_radio_block_00_cop_m1.ogg|cop_m1|angry|आगे नाकाबंदी लगाओ, जल्दी!
+cop_radio_block_01_cop_m1.ogg|cop_m1|angry|दो जीप रोड पे आड़ी लगा दो, निकलने मत देना!
+cop_radio_lost_00_cop_m1.ogg|cop_m1|firm|कंट्रोल, लड़का हाथ से निकल गया। ओवर।
+cop_radio_lost_01_cop_m1.ogg|cop_m1|firm|गली गली ढूँढो, इधर ही कहीं छुपा होगा।

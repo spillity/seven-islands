@@ -233,6 +233,8 @@ func _ready() -> void:
 	transit.with_buses = link == null      # a train's place is a sum on the clock; a bus is driven
 	transit.setup(self, state.month(), float(state.day) * 3600.0 if link == null else 3600.0 + link.room_age)
 	police = PoliceChase.new()
+	police.radio.connect(_on_police_radio)
+	police.ran_block.connect(func() -> void: chaos.add("Through the roadblock", 250))
 	police.month = state.month()
 	police.target = state.player_pos
 	police.heat = heat
@@ -2593,6 +2595,18 @@ func _log_line(id: String, title: String) -> Dictionary:
 	elif r.has("time"):
 		best = MissionScore.clock_text(r.time)
 	return {"id": id, "title": title, "stars": int(r.get("stars", 0)), "best": best}
+
+
+const RADIO_LINES := {"cut": "A jeep is coming round the front", "block": "Roadblock ahead! There's a gap"}
+
+
+## Their wireless: Adi hears what they are up to in time to do something else.
+func _on_police_radio(what: String) -> void:
+	var said := ""
+	if has_node("/root/Audio"):
+		said = get_node("/root/Audio").bark("cop_radio_" + what, _focus() + Vector3(0, 1.6, 0), 3.0)
+	if RADIO_LINES.has(what):
+		hud.toast(RADIO_LINES[what] if said == "" else "%s  (%s)" % [said, RADIO_LINES[what]], 3.0)
 
 
 func _on_combo(points: int) -> void:

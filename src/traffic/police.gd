@@ -20,7 +20,7 @@ extends Node3D
 const SPEED := 15.0
 const TURN_RATE := 2.2           ## rad/s
 const CORNER := 6.0               ## m/s round a right-angled bend
-const JEEPS := [0, 1, 2, 3, 3, 4]
+const JEEPS := [0, 1, 2, 2, 3, 4]   ## at three they get clever (roadblocks) instead of many
 const TOP := [12.0, 12.5, 13.5, 14.5, 16.0, 17.5]  ## m/s close behind him, by level
 const CATCH_UP := 17.0           ## m/s when they know where he is but are far off
 const PROWL := 8.0               ## m/s looking for him
@@ -40,12 +40,26 @@ const SEE_TIRED := 28.0          ## m, and how far off they can still pick him o
 const DIRECT_R := 28.0
 const VISITS := 450              ## junctions looked at per route: ~2 ms at the very worst
 const LEAVE_AFTER := 12.0
+const CUT_LEVEL := 2             ## from here one jeep tries to get in front of him
+const CUT_FAR := 32.0            ## m behind him before that is worth it
+const CUT_EVERY := 20.0          ## s between one try and the next
+const CUT_LEAD := 7.0            ## s of his driving ahead it aims for
+const BLOCK_LEVEL := 3           ## from here they close a street ahead
+const BLOCK_FIRST := 18.0        ## s into the chase, and between one and the next
+const BLOCK_EVERY := 45.0
+const BLOCK_AHEAD := 135.0       ## m
+const BLOCK_STAYS := 22.0        ## s
+const SEE_BLOCK := 26.0          ## m the men at a roadblock see
+const BLOCK_TIRES := 9.0         ## s of chasing that getting through one is worth: the others have to stop for it
+const BLOCK_GAP := 3.6           ## m left open: a car just fits
 const BOX_IN := 12.0             ## s stopped with a goon's car across his nose before the job is lost
 const WIND := 9.0                ## s a havaldar can sprint
 const SPRINT := 5.4              ## Adi does 6.0
 const PUFFED := 3.3
 
 signal caught
+signal radio(what: String)          ## "spot", "cut", "block" or "lost": said over the wireless
+signal ran_block                    ## he got through a roadblock
 signal rammed(heading: Vector3)     ## a car with `ram` has just hit him
 
 ## Pinto's men drive the same way in their own cars, without lights: while he
@@ -79,7 +93,24 @@ class Unit:
 	var away_t := 0.0            ## until it may turn up somewhere else again
 
 
+## Two jeeps across a street with a gap between them. They belong to the
+## crews already after him, so there is one jeep fewer on his tail meanwhile.
+class Block:
+	var bodies: Array[AnimatableBody3D] = []
+	var at := Vector3.ZERO
+	var dir := Vector3.FORWARD   ## the way he comes through
+	var gap := Vector3.ZERO      ## the middle of the opening
+	var age := 0.0
+	var passed := false
+
+
+var block: Block
 var units: Array[Unit] = []
+var _block_t := BLOCK_FIRST
+var _cutter: Unit                ## the jeep on its way round to the front
+var _cut_t := 0.0
+var _said_t := 0.0
+var _knew := false
 var target := Vector3.ZERO       ## Adi (or his vehicle)
 var target_speed := 0.0
 var target_len := 2.0            ## of what he drives, for ramming
@@ -122,7 +153,7 @@ func _ready() -> void:
 ## Heat level changed: bring in or send away jeeps so there is one per level.
 func set_level(level: int) -> void:
 	_wanted = level
-	level = mini(level, 4) if ram else int(JEEPS[clampi(level, 0, 5)])
+	level = mini(level, 4) if ram else _jeeps()
 	var active := units.filter(func(u): return not u.leaving)
 	while active.size() < level:
 		var u := _spawn()
@@ -130,6 +161,7 @@ func set_level(level: int) -> void:
 			break
 		active.append(u)
 	if level == 0:
+		_block_t = BLOCK_FIRST
 		for u in units:
 			_leave(u)
 		hold = 0.0
@@ -138,6 +170,11 @@ func set_level(level: int) -> void:
 	else:
 		while active.size() > level:
 			_leave(active.pop_back())
+
+
+## How many should be after him: one is away while a street is closed.
+func _jeeps() -> int:
+	return maxi(1, int(JEEPS[clampi(_wanted, 0, 5)]) - int(block != null)) if _wanted > 0 else 0
 
 
 func stand_down() -> void:
@@ -376,10 +413,11 @@ func _physics_process(delta: float) -> void:
 	_tail_t = _tail_t + delta if _tailing else maxf(0.0, _tail_t - delta * 0.35)
 	_tailing = false
 	# a jeep was wrecked or stolen, or there was no street to send one from
-	_short_t = _short_t + delta if chasing() < int(JEEPS[clampi(_wanted, 0, 5)]) else 0.0
+	_short_t = _short_t + delta if chasing() < _jeeps() else 0.0
 	if _short_t > 6.0:
 		_short_t = 0.0
 		set_level(_wanted)
+	_tactics(delta)
 	var near := 0.0                  # how fast he is being caught, per second
 	for u in units.duplicate():
 		var p: Vector3 = u.body.global_position
@@ -459,6 +497,8 @@ func _watchers() -> Array:
 	for u in units:
 		if not u.leaving:
 			out.append([u.body.global_position, u.heading, far if hot else SEE_SEARCH, 0.0 if hot else 0.45])
+	if block != null:
+		out.append([block.at, -block.dir, SEE_BLOCK, 0.0])
 	if world != null:
 		for v: Victim in world.combat.hostiles:
 			if v.is_police() and v.is_alive():
@@ -524,6 +564,8 @@ func _kerb(p: Vector3) -> Vector3:
 func _chase(u: Unit, delta: float, p: Vector3, d: float) -> void:
 	u.post = Vector3.INF
 	var goal := _kerb(target)
+	if u == _cutter:
+		goal = _front(d)
 	var gd := _flat(p, goal)
 	var aim := goal
 	if gd > DIRECT_R or not _clear(p, goal):
@@ -533,9 +575,11 @@ func _chase(u: Unit, delta: float, p: Vector3, d: float) -> void:
 	if u.crew != null and on_foot and d < 60.0:
 		_drive(u, delta, p + u.heading * 10.0, 0.0)      # the driver waits for his havaldar
 		return
+	if u == _cutter and target_top > 0.0:
+		want = minf(want, target_top)      # on a scooter he still has a chance
 	if d < 45.0:
 		_tailing = true
-	if d < 60.0:
+	if d < 60.0 and u != _cutter:
 		var top: float = TOP[level] * lerpf(1.0, TIRED, tiredness())
 		if on_foot:                  # nosing along behind a runner: they lose patience
 			top = lerpf(9.0, 3.6, tiredness())
@@ -637,6 +681,181 @@ func _leave_street(u: Unit, delta: float) -> void:
 		u.post = r.pos if not r.is_empty() else p + u.heading * 100.0
 		u.replan = 0.0
 	_drive(u, delta, _follow_path(u, delta, p, u.post), SPEED * 0.6)
+
+
+# ------------------------------------------------------------------ cutting him off
+
+func _say(what: String) -> void:
+	if _said_t <= 0.0:
+		_said_t = 6.0
+		radio.emit(what)
+
+
+## Who goes round to the front, and when a street gets closed.
+func _tactics(delta: float) -> void:
+	_said_t = maxf(0.0, _said_t - delta)
+	if _wanted > 0 and knows() != _knew:
+		_say("spot" if knows() else "lost")
+	_knew = knows()
+	_tend_block(delta)
+	var driving := knows() and not on_foot and not blind and target_speed > 6.0
+	if _cutter != null and (not units.has(_cutter) or _cutter.leaving or not driving or _wanted < CUT_LEVEL):
+		_cutter = null
+	if not driving:
+		return
+	_cut_t = maxf(0.0, _cut_t - delta)
+	if _cutter == null and _wanted >= CUT_LEVEL and _cut_t <= 0.0:
+		var active := units.filter(func(u: Unit) -> bool: return not u.leaving and u.crew == null)
+		if active.size() >= 2:       # somebody stays behind him
+			active.sort_custom(func(a: Unit, b: Unit) -> bool: return _flat(a.body.global_position, target) < _flat(b.body.global_position, target))
+			if _flat(active[-1].body.global_position, target) > CUT_FAR:
+				_cutter = active[-1]
+				_cutter.replan = 0.0
+				_say("cut")
+	if _wanted >= BLOCK_LEVEL and block == null:
+		_block_t -= delta
+		if _block_t <= 0.0:
+			_block_t = 3.0           # no good street: look again soon
+			_close_street()
+
+
+## Where the cutter drives to: on his road, some way in front of him. Close
+## to him it turns in from there like the others.
+func _front(d: float) -> Vector3:
+	if d < 16.0:
+		_cutter = null
+		_cut_t = CUT_EVERY
+		return _kerb(target)
+	var on := ahead(clampf(target_speed * CUT_LEAD, 40.0, 110.0))
+	return on.pos if not on.is_empty() else _kerb(target)
+
+
+## The street `dist` metres further on if he keeps going as straight as he
+## can: {pos, dir, e, s}, or {} when he is off the road.
+func ahead(dist: float) -> Dictionary:
+	var on := _map.nearest_road(target, 18.0)
+	if on.is_empty() or _last_dir == Vector3.ZERO:
+		return {}
+	var e: int = on.e
+	var way := 1 if (on.dir as Vector3).dot(_last_dir) >= 0.0 else -1
+	var s: float = on.s
+	for hop in 12:
+		var l := _map.edge_length(e)
+		var room := l - s if way > 0 else s
+		if room >= dist:
+			s += dist * way
+			var f: Vector2 = _map.edge_frame(e, s)[1] * float(way)
+			var p := _map.edge_point(e, s)
+			return {"pos": Vector3(p.x, 0, p.z), "dir": Vector3(f.x, 0, f.y), "e": e, "s": s}
+		dist -= room
+		var node := _map.e_b[e] if way > 0 else _map.e_a[e]
+		var here: Vector2 = _map.edge_frame(e, l if way > 0 else 0.0)[1] * float(way)
+		var best := Vector2i(-1, 0)
+		var straight := -INF
+		for n: Vector2i in _map.node_out[node]:
+			if n.x == e or _map.e_rank[n.x] > 3 or not _map.district_open(_map.edge_point(n.x, _map.edge_length(n.x) * 0.5), month):
+				continue
+			var out: Vector2 = _map.edge_frame(n.x, 0.0 if n.y > 0 else _map.edge_length(n.x))[1] * float(n.y)
+			if here.dot(out) > straight:
+				straight = here.dot(out)
+				best = n
+		if best.x < 0:
+			return {}
+		e = best.x
+		way = best.y
+		s = 0.0 if way > 0 else _map.edge_length(e)
+	return {}
+
+
+## Two jeeps side on over the street he is heading down, if he can't see them
+## being put there.
+func _close_street() -> bool:
+	var on := ahead(BLOCK_AHEAD)
+	if on.is_empty() or _flat(on.pos, target) < 80.0:
+		return false
+	var w: float = _map.e_w[on.e]
+	if w < 6.0 or w > 15.0 or on.s < 12.0 or on.s > _map.edge_length(on.e) - 12.0:
+		return false
+	if _clear(on.pos, target) and _in_view(on.pos) and _flat(on.pos, target) < 110.0:
+		return false
+	if movers.any(func(m: Dictionary) -> bool: return _flat(m.pos, on.pos) < float(m.hl) + 7.0):
+		return false
+	var b := Block.new()
+	b.at = on.pos
+	b.dir = on.dir
+	var right := b.dir.cross(Vector3.UP).normalized()
+	# the opening is nearer one side, so it has to be looked for
+	var open_at := (w * 0.5 - BLOCK_GAP * 0.5 - 0.3) * (1.0 if _rng.randf() < 0.5 else -1.0) * _rng.randf_range(0.3, 1.0)
+	b.gap = on.pos + right * open_at
+	for side: float in [1.0, -1.0]:
+		var edge := w * 0.5 * side
+		var from := open_at + BLOCK_GAP * 0.5 * side
+		if (edge - from) * side < 0.9:
+			continue                 # no room for one here, and no way past either
+		var jeep := _parked_jeep()
+		# slanted, nose towards the opening, its near end on the line
+		var turn := b.dir.rotated(Vector3.UP, 1.15 * side)
+		var reach := absf(turn.dot(right)) * 2.1 + absf(turn.dot(b.dir)) * 0.85
+		jeep.global_transform = Transform3D(Basis.looking_at(turn, Vector3.UP), on.pos + right * (from + reach * side))
+		jeep.reset_physics_interpolation()
+		b.bodies.append(jeep)
+	block = b
+	if OS.get_cmdline_user_args().has("--cops-trace"):
+		print("BLOCK up at %.0f m, road %.1f m, gap %.1f m off" % [_flat(b.at, target), w, open_at])
+	var active := units.filter(func(u: Unit) -> bool: return not u.leaving and u != _cutter)
+	if active.size() > 1:
+		active.sort_custom(func(a: Unit, c: Unit) -> bool: return _flat(a.body.global_position, target) < _flat(c.body.global_position, target))
+		_leave(active[-1])
+	_said_t = 0.0
+	_say("block")
+	return true
+
+
+func _parked_jeep() -> AnimatableBody3D:
+	var size := Vector3(1.7, 1.9, 4.2)
+	var body := AnimatableBody3D.new()
+	body.sync_to_physics = false
+	body.collision_layer = 2
+	body.collision_mask = 0
+	body.set_meta("police", true)
+	var cs := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = size
+	cs.shape = box
+	cs.position.y = size.y * 0.5
+	body.add_child(cs)
+	RoadTraffic.join_rail(body, size)
+	var mi := MeshInstance3D.new()
+	mi.mesh = VehicleMeshes.get_mesh("police_jeep", 0)
+	body.add_child(mi)
+	var lights := PoliceLights.make(mi.mesh.get_aabb().end.y if mi.mesh != null and mi.mesh.get_surface_count() > 0 else 1.6, -0.2)
+	body.add_child(lights)
+	add_child(body)
+	return body
+
+
+func _tend_block(delta: float) -> void:
+	if block == null:
+		return
+	block.age += delta
+	var gone := (target - block.at).dot(block.dir)
+	if not block.passed and gone > 3.0 and gone < 14.0 and _flat(target, block.at) < 16.0:
+		block.passed = true
+		_tail_t += BLOCK_TIRES
+		if not on_foot:
+			ran_block.emit()
+	if (block.passed or block.age > BLOCK_STAYS or _wanted < BLOCK_LEVEL) \
+			and (not _in_view(block.at) and _flat(block.at, target) > 30.0 or _flat(block.at, target) > 170.0):
+		open_street()
+
+
+func open_street() -> void:
+	if block == null:
+		return
+	for b in block.bodies:
+		b.queue_free()
+	block = null
+	_block_t = BLOCK_EVERY
 
 
 # ------------------------------------------------------------------ on foot

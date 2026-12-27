@@ -61,6 +61,11 @@ func _ready() -> void:
 		get_node("/root/Audio").music("title_theme", 0.5)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_turn_to("main")
+	var sent := code_in(str(JavaScriptBridge.eval("window.location.search"))) if OS.has_feature("web") else ""
+	if sent != "" and not get_tree().has_meta("sent_to_room"):
+		get_tree().set_meta("sent_to_room", true)
+		_turn_to("online")
+		_room.text = sent
 	# only once: coming back from a room must not go straight in again
 	if (host != "-" or join != "-") and not get_tree().has_meta("scripted"):
 		get_tree().set_meta("scripted", true)
@@ -80,6 +85,14 @@ static func option(args: PackedStringArray, key: String) -> String:
 		if a.begins_with(key + "="):
 			return a.substr(key.length() + 1)
 	return "-"
+
+
+## The room in a link a friend sent, https://...?room=QWERT, or "".
+static func code_in(query: String) -> String:
+	for part in query.trim_prefix("?").split("&"):
+		if part.begins_with("room=") and NetLink.is_code(part.substr(5)):
+			return part.substr(5).to_upper()
+	return ""
 
 
 static func straight_in(args: PackedStringArray, scenario := 0) -> bool:
@@ -231,7 +244,7 @@ func _turn_to(page: String) -> void:
 func _make_fields() -> void:
 	_name = _field("Your name", 16)
 	_name.text = cfg.player_name
-	_room = _field("Room code or address" if NetServer.ROOMS != "" else "Friend's address", 60)
+	_room = _field("Room code" if OS.has_feature("web") else "Room code or address" if NetServer.ROOMS != "" else "Friend's address", 60)
 	_room.text_submitted.connect(func(t: String) -> void: go_in(t))
 	_name.text_submitted.connect(func(_t: String) -> void: _name.release_focus())
 

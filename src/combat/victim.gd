@@ -392,7 +392,7 @@ func _hostile_move() -> Vector3:
 	var dir := to / d
 	var spd := (RUN * 0.8) if not limping else LIMP
 	if armed != "":
-		body.set_aim("aim_two" if armed == "donali" else "aim")
+		body.set_aim(GunMesh.hold(armed))
 		if d > 16.0 or not sees_target:
 			return dir * spd
 		if d < 7.0:

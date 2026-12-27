@@ -10,7 +10,7 @@ const KEYS := [
 	["W A S D", "Walk, drive"], ["Shift", "Run"], ["Mouse", "Look around"],
 	["E, T", "Get in or take it, talk to a driver"], ["Space", "Jump. Driving: turn and hold to drift"], ["H", "Horn"],
 	["M", "Map"], ["C", "Take a photo"], ["R", "Radio (driving), reload (on foot)"],
-	["Q", "Take out or put away a gun"], ["Mouse buttons", "Right aims, left fires or punches"],
+	["1 to 6, wheel", "Pick a gun"], ["Q", "Gun away or out. Hold: all guns"], ["Mouse buttons", "Left fires or punches, right zooms"],
 	["J K, arrows", "Drum beats"], ["F7", "Street language"], ["F8", "Blood on or off"],
 ]
 ## The real recordings (art/audio/real/CREDITS.md has titles and links).
@@ -19,7 +19,10 @@ const CREDITS := [
 	["Francois-Emmanuel Fodere", "Dadar station, CC BY-SA 3.0"], ["pminuss", "horns, CC BY-SA 3.0"],
 	["The_Sound_Side", "rooftops and crows, CC BY 4.0"], ["dropctuned", "Marine Drive, CC0"],
 	["chhavi", "local train, CC BY 4.0"], ["loganbking", "Ganpati drums, CC BY 3.0"],
-	["kalhan", "auto rickshaw, CC BY 4.0"], ["", "Links: art/audio/real/CREDITS.md"],
+	["kalhan", "auto rickshaw, CC BY 4.0"], ["sankalp", "Kurla and Kharghar, CC BY 4.0"],
+	["mad_ad13", "waves, CC BY 4.0"], ["Nicolas Durand", "Malabar Hill, CC BY-SA 3.0"],
+	["kyles, TRP, SoundEnsemble", "street voices, CC0"], ["Lenguaverde", "market, CC0"],
+	["", "Links: art/audio/real/CREDITS.md"],
 	["Map", "OpenStreetMap contributors, ODbL"],
 ]
 

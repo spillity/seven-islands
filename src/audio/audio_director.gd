@@ -29,14 +29,31 @@ const LOOPING := ["title_theme", "loop_chase", "loop_tension", "loop_explore_day
 ## Places whose bed wins near them: [place id, bed, radius m]
 const ZONES := [["adi_chawl", "bed_chawl", 70.0], ["tanvi", "bed_chawl", 50.0],
 	["zipzap_hub", "bed_market_crowd", 90.0], ["kalbadevi", "bed_market_crowd", 90.0],
-	["market_hall", "bed_market_crowd", 90.0], ["colaba_causeway", "bed_market_crowd", 80.0],
+	["market_hall", "bed_market_crowd", 90.0], ["colaba_causeway", "bed_causeway", 80.0],
 	["the_terminus", "bed_station", 110.0], ["grant_road", "bed_station", 60.0]]
+## Real people heard around Adi (art/audio/real/call_<place>_<n>), five to a
+## place. Stations, markets, the causeway and the sea go by the street bed;
+## elsewhere by the area (areas.json).
+const CALLS_A_PLACE := 5
+const CALL_REST := 120.0         ## seconds before the same voice may be heard again
+const BED_CALLS := {"bed_station": "station", "bed_market_crowd": "market",
+	"bed_causeway": "causeway", "bed_sea": "seafront"}
+const AREA_CALLS := {"girgaon": "lanes", "marine_drive": "seafront", "kalbadevi": "market",
+	"bhendi_bazaar": "bazaar", "fort": "taxi", "ballard": "taxi", "churchgate": "station",
+	"nariman_point": "seafront", "colaba": "causeway", "causeway": "causeway", "cuffe_parade": "seafront",
+	"malabar_hill": "lanes", "breach_candy": "seafront", "tardeo": "taxi", "byculla": "bazaar",
+	"mahalaxmi": "taxi", "lower_parel": "taxi", "worli_edge": "seafront", "worli_seaface": "seafront",
+	"worli_blocks": "lanes", "worli_village": "lanes", "prabhadevi": "lanes", "dadar": "bazaar"}
+## Street beds with a second take; it changes while Adi stays put.
+const BEDS_WITH_B := ["bed_city_traffic", "bed_market_crowd", "bed_station", "bed_chawl", "bed_sea"]
+const BED_TAKE_SECONDS := 110.0
 const ONE_SHOTS := {
 	"city": ["crow_1", "crow_2", "crow_3", "crow_4", "horn_distant_1", "horn_distant_2", "horn_distant_3",
 		"horn_distant_4", "auto_pass", "pigeon_coo_1", "dog_bark_1", "koel_1", "temple_bell_1"],
 	"bed_sea": ["wave_crash_1", "wave_crash_2", "crow_2", "horn_distant_1"],
 	"bed_chawl": ["pressure_cooker_whistle", "crow_1", "pigeon_coo_2", "dog_bark_2", "temple_bell_2"],
 	"bed_market_crowd": ["horn_distant_4", "auto_pass", "crow_3", "kettle_whistle_tapri", "pigeon_coo_1"],
+	"bed_causeway": ["horn_distant_2", "auto_pass", "crow_1", "kettle_whistle_tapri"],
 	"bed_station": ["train_horn", "train_brake_squeal", "train_pass", "crow_4"],
 }
 
@@ -55,6 +72,11 @@ var _radio_track := 0
 var _beds: Array[AudioStreamPlayer] = []    ## A/B crossfade
 var _bed_name := ""
 var _bed_slot := 0
+var _bed_take := ""              ## the file playing for _bed_name
+var _bed_age := 0.0
+var _call_t := 6.0
+var _call_bags := {}             ## place -> numbers not yet heard this round
+var _call_rest := {}             ## call id -> seconds left before it may play again
 var _rain: AudioStreamPlayer
 var _ui: Array[AudioStreamPlayer] = []
 var _pool: Array[AudioStreamPlayer3D] = []
@@ -121,6 +143,8 @@ func sounds_arrived() -> void:
 	for id in _streams.keys():
 		_streams.erase(id)      # a field recording may now beat a made sound
 	_bed_name = ""
+	_call_bags.clear()
+	_call_rest.clear()
 	var playing := _music_name
 	if playing != "" and not _music.playing:
 		_music_name = ""
@@ -570,6 +594,14 @@ func _process(delta: float) -> void:
 	if _shot_t <= 0.0:
 		_shot_t = _rng.randf_range(4.0, 11.0)
 		_random_one_shot(at)
+	for id in _call_rest.keys():
+		_call_rest[id] -= delta
+		if _call_rest[id] <= 0.0:
+			_call_rest.erase(id)
+	_call_t -= delta
+	if _call_t <= 0.0:
+		_call_t = _rng.randf_range(9.0, 20.0)
+		_street_call(at)
 	_footsteps(delta, player)
 	_scan_t -= delta
 	if _scan_t <= 0.0:
@@ -625,18 +657,12 @@ func _update_zone(at: Vector3) -> void:
 			bed = z[1]
 	if best == INF and _near_sea(at):
 		bed = "bed_sea"
+	_bed_age += 1.0              # asked once a second
 	if bed != _bed_name:
 		_bed_name = bed
-		var old := _beds[_bed_slot]
-		_bed_slot = 1 - _bed_slot
-		var nw := _beds[_bed_slot]
-		nw.stream = stream(bed)
-		nw.volume_db = -40.0
-		nw.play(_rng.randf_range(0.0, 20.0))
-		var tw := create_tween().set_parallel(true)
-		tw.tween_property(nw, "volume_db", 0.0, 2.5)
-		tw.tween_property(old, "volume_db", -40.0, 2.5)
-		tw.chain().tween_callback(old.stop)
+		_play_bed(bed)
+	elif _bed_age >= BED_TAKE_SECONDS and bed in BEDS_WITH_B:
+		_play_bed(bed if _bed_take.ends_with("_b") else bed + "_b")
 	# the rain is as loud as it looks (Weather)
 	var falling := _raining()
 	var rain_db := linear_to_db(clampf(falling, 0.05, 1.0)) if falling > 0.05 else -80.0
@@ -648,6 +674,59 @@ func _update_zone(at: Vector3) -> void:
 		_rain.volume_db = move_toward(_rain.volume_db, rain_db, 6.0)
 	elif _rain.playing:
 		_rain.stop()
+
+
+## Fades from the bed that is playing to another.
+func _play_bed(take: String) -> void:
+	_bed_take = take
+	_bed_age = 0.0
+	var next := stream(take)
+	if next == null:
+		return                  # a browser's sounds may not be here yet
+	var old := _beds[_bed_slot]
+	_bed_slot = 1 - _bed_slot
+	var nw := _beds[_bed_slot]
+	nw.stream = next
+	nw.volume_db = -40.0
+	nw.play(_rng.randf_range(0.0, 20.0))
+	var tw := create_tween().set_parallel(true)
+	tw.tween_property(nw, "volume_db", 0.0, 2.5)
+	tw.tween_property(old, "volume_db", -40.0, 2.5)
+	tw.chain().tween_callback(old.stop)
+
+
+func call_place(at: Vector3) -> String:
+	if BED_CALLS.has(_bed_name):
+		return BED_CALLS[_bed_name]
+	var map := MapData.get_map()
+	return "lanes" if map == null else AREA_CALLS.get(map.area_id(at.x, at.z), "lanes")
+
+
+## The next voice for a place: each of the five once, in any order, before one
+## comes round again, and never one heard in the last CALL_REST seconds.
+## "" when they are all resting: quiet beats a repeat.
+func next_call(place: String) -> String:
+	var bag: Array = _call_bags.get(place, [])
+	if bag.is_empty():
+		bag = range(1, CALLS_A_PLACE + 1)
+	var ready := bag.filter(func(n: int) -> bool: return not _call_rest.has("call_%s_%d" % [place, n]))
+	if ready.is_empty():
+		return ""
+	var pick: int = ready[_rng.randi() % ready.size()]
+	bag.erase(pick)
+	_call_bags[place] = bag
+	var id := "call_%s_%d" % [place, pick]
+	_call_rest[id] = CALL_REST
+	return id
+
+
+func _street_call(at: Vector3) -> void:
+	var id := next_call(call_place(at))
+	if id == "":
+		return
+	var a := _rng.randf() * TAU
+	var r := _rng.randf_range(7.0, 16.0)
+	play_at(stream(id), at + Vector3(cos(a) * r, 1.6, sin(a) * r), 3.0, 0.02, "Ambience")
 
 
 func _near_sea(at: Vector3) -> bool:
@@ -672,14 +751,6 @@ func _random_one_shot(at: Vector3) -> void:
 	var a := _rng.randf() * TAU
 	var r := _rng.randf_range(18.0, 45.0)
 	play_at(stream(id), at + Vector3(cos(a) * r, _rng.randf_range(0.0, 8.0), sin(a) * r), -4.0, 0.08, "Ambience")
-	# hawkers call out near the tapri and markets
-	if _bed_name in ["bed_market_crowd", "bed_station"] or _near_place(at, "tapri", 60.0):
-		bark("hawker", at + Vector3(_rng.randf_range(-12, 12), 1.6, _rng.randf_range(-12, 12)), 6.0)
-
-
-func _near_place(at: Vector3, id: String, r: float) -> bool:
-	var p := Places.pos(id)
-	return Vector2(at.x - p.x, at.z - p.z).length() < r
 
 
 func _footsteps(delta: float, player: Node) -> void:

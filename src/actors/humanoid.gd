@@ -97,7 +97,7 @@ var _acting: Acting
 ## Poses the animation tree can switch to besides walking.
 const STATES := ["loco", "ride", "sit", "drive", "wave", "talk", "ride_bike", "cower", "crouch", "strike"]
 ## Upper-body aim layers (combat): blended over whatever the legs do.
-const AIMS := ["aim", "aim_two"]
+const AIMS := ["aim", "aim_two", "aim_hip", "aim_high"]
 const LIGHT_M := 22.0      ## where lighten_far() changes bodies; the crowd changes at 22 m
 const AIM_BONES := ["Spine", "Chest", "Neck", "Head", "L_Shoulder", "L_UpperArm", "L_LowerArm", "L_Hand",
 	"R_Shoulder", "R_UpperArm", "R_LowerArm", "R_Hand"]
@@ -357,6 +357,50 @@ func aim_amount() -> float:
 	return _aim
 
 
+const TWIST := 1.25                ## rad the hips turn off the crosshair at most
+var _aimer: AimModifier
+var _leg_yaw := 0.0
+var _backwards := false
+
+
+## Moves about with a gun up: the chest stays on `yaw` and `pitch` (radians)
+## while the hips and feet turn the way he runs, or away from it when that is
+## behind him.
+func aim_along(yaw: float, pitch: float, vel: Vector3, delta: float) -> void:
+	var sp := Vector2(vel.x, vel.z).length()
+	var want := 0.0
+	if sp > 0.4:
+		want = angle_difference(yaw, atan2(-vel.x, -vel.z))
+		if absf(want) > (1.5 if _backwards else 1.9):
+			_backwards = true
+			want = wrapf(want + PI, -PI, PI)
+		else:
+			_backwards = false
+	else:
+		_backwards = false
+	_leg_yaw = lerpf(_leg_yaw, clampf(want, -TWIST, TWIST), 1.0 - exp(-14.0 * delta))
+	basis = Basis(Vector3.UP, yaw + _leg_yaw)
+	set_speed(-sp if _backwards else sp)
+	aimer().twist = -_leg_yaw
+	aimer().pitch = pitch
+
+
+## The gun is down again.
+func aim_done() -> void:
+	_leg_yaw = 0.0
+	if _aimer != null:
+		_aimer.twist = 0.0
+		_aimer.pitch = 0.0
+		_aimer.low = 0.0
+
+
+func aimer() -> AimModifier:
+	if _aimer == null:
+		_aimer = AimModifier.new()
+		skeleton.add_child(_aimer)
+	return _aimer
+
+
 func set_shadows(on: bool) -> void:
 	var body: MeshInstance3D = skeleton.get_node("Body")
 	body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if on else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -505,8 +549,8 @@ static func _build_library(heads: Array[Vector3]) -> AnimationLibrary:
 	lib.add_animation("wave", _anim(1.2, hips, _wave))
 	lib.add_animation("talk", _anim(2.4, hips, _talk))
 	# combat (research/weapons): aim layers, cowering, crouch (getting up), a swing
-	lib.add_animation("aim", _anim(3.0, hips, _aim_one))
-	lib.add_animation("aim_two", _anim(3.0, hips, _aim_both))
+	for kind: String in AIMS:
+		lib.add_animation(kind, _anim(3.0, hips, aim_pose.bind(kind)))
 	lib.add_animation("cower", _anim(1.6, hips, _cower))
 	lib.add_animation("crouch", _anim(2.0, hips, _crouch))
 	lib.add_animation("strike", _anim(0.9, hips, _strike))
@@ -619,28 +663,25 @@ static func _talk(ph: float) -> Dictionary:
 	return p
 
 
-## One-handed gun up: right arm straight out at shoulder height, the left
-## hand low, chest turned a little into the shot.
-static func _aim_one(ph: float) -> Dictionary:
-	var s := sin(ph)
-	return {
-		"Spine": _q(-2.0, -6.0, 0), "Chest": _q(-1.0 + 0.6 * s, -10.0, 0),
-		"Neck": _q(2.0, 8.0, 0), "Head": _q(3.0, 8.0, 0),
-		"R_UpperArm": _q(84.0 + 0.8 * s, 0, 12.0), "R_LowerArm": _q(6.0), "R_Hand": _q(-6.0),
-		"L_UpperArm": _q(18.0, 0, 6.0), "L_LowerArm": _q(30.0),
-	}
-
-
-## Two hands on a shotgun: stock at the right shoulder, left hand forward
-## under the barrels.
-static func _aim_both(ph: float) -> Dictionary:
-	var s := sin(ph)
-	return {
-		"Spine": _q(-3.0, -12.0, 0), "Chest": _q(-2.0 + 0.6 * s, -16.0, 0),
-		"Neck": _q(4.0, 16.0, 0), "Head": _q(6.0, 12.0, 0),
-		"R_UpperArm": _q(55.0, 0, -28.0), "R_LowerArm": _q(80.0, 0, 30.0), "R_Hand": _q(-10.0),
-		"L_UpperArm": _q(72.0, 0, -22.0), "L_LowerArm": _q(28.0, 0, -10.0), "L_Hand": _q(-8.0),
-	}
+## A gun up, in his right hand (the rig's L is the person's right): "aim" a
+## handgun in both hands, "aim_two" a long gun at the shoulder, "aim_hip" a
+## heavy one at the hip, "aim_high" a tube on the shoulder. The arms are
+## solved so the hands are where GunMesh has the grip and the fore-end;
+## straight ahead is wherever the gun points (GunMesh.grip).
+static func aim_pose(ph: float, kind: String) -> Dictionary:
+	var s := 0.6 * sin(ph)
+	match kind:
+		"aim_two":
+			return {"Spine": _q(-3.0, -6.0, 0), "Chest": _q(-2.0 + s, -10.0, 0), "Neck": _q(3.0, 8.0, 0), "Head": _q(3.0, 8.0, -4.0),
+				"L_UpperArm": _q(14.0, 36.0, 43.0), "L_LowerArm": _q(114.0), "R_UpperArm": _q(92.0, 23.0, 44.0), "R_LowerArm": _q(4.0)}
+		"aim_hip":
+			return {"Spine": _q(-3.0, -6.0, 0), "Chest": _q(-2.0 + s, -8.0, 0), "Neck": _q(3.0, 6.0, 0), "Head": _q(3.0, 8.0, 0),
+				"L_UpperArm": _q(1.0, 11.0, 27.0), "L_LowerArm": _q(77.0), "R_UpperArm": _q(70.0, 0, 34.0), "R_LowerArm": _q(4.0)}
+		"aim_high":
+			return {"Spine": _q(-2.0, -3.0, 0), "Chest": _q(-1.0 + s, -5.0, 0), "Neck": _q(2.0, 4.0, 4.0), "Head": _q(2.0, 4.0, 5.0),
+				"L_UpperArm": _q(38.0, 26.0, 52.0), "L_LowerArm": _q(110.0, 0, -4.0), "R_UpperArm": _q(98.0, 0, 34.0), "R_LowerArm": _q(4.0)}
+	return {"Spine": _q(-2.0, 3.0, 0), "Chest": _q(-1.0 + s, 5.0, 0), "Neck": _q(2.0, -4.0, 0), "Head": _q(2.0, -4.0, 0),
+		"L_UpperArm": _q(68.0, 2.0, 2.0), "L_LowerArm": _q(54.0, 0, -2.0), "R_UpperArm": _q(89.0, 0, 37.0), "R_LowerArm": _q(4.0)}
 
 
 ## Crouched low with the arms over the head (gunfire close by).

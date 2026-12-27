@@ -147,6 +147,9 @@ func take_input(delta: float, inp: PlayerInput, busy: bool) -> bool:
 	inp.fire_pressed = false
 	inp.aim = false
 	inp.cycle_gun = false
+	inp.gun_slot = 0
+	inp.gun_step = 0
+	inp.gun_wheel = false
 	if world.player.held:
 		inp.jump = false
 	return true

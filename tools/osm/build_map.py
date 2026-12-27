@@ -508,21 +508,56 @@ def main():
         f.write(struct.pack("<II", W, H))
         f.write(gzip.compress(a.astype(np.uint8).tobytes(), 9, mtime=0))
 
-    # minimap: 4 m/px colour map with roads
-    pal = {9: (214, 200, 176), 7: (196, 178, 150), 8: (196, 178, 150), 0: (38, 74, 92), 1: (196, 178, 150), 2: (226, 205, 160), 3: (122, 150, 84), 4: (150, 132, 112), 5: (52, 92, 108), 6: (138, 160, 90)}
-    rgb = np.zeros((H, W, 3), np.uint8)
+    draw_minimap(a, out_edges, rail, buildings)
+    print("wrote", OUT, file=sys.stderr)
+
+
+def draw_minimap(a, edges, rail, buildings):
+    """The colour map for the HUD and the map screen, one pixel per ground pixel.
+    Every building is on it, so that what looks like a way through is one."""
+    pal = {9: (214, 200, 176), 7: (188, 172, 146), 8: (188, 172, 146), 0: (38, 74, 92), 1: (188, 172, 146), 2: (226, 205, 160), 3: (122, 150, 84), 4: (150, 132, 112), 5: (52, 92, 108), 6: (138, 160, 90)}
+    rgb = np.zeros(a.shape + (3,), np.uint8)
     for k, c in pal.items():
         rgb[a == k] = c
-    mm = Image.fromarray(rgb).resize((W // 2, H // 2), Image.BILINEAR)
+    mm = Image.fromarray(rgb)
     md = ImageDraw.Draw(mm)
-    for ed in out_edges:
-        pts = [(p[0] / 4.0, p[1] / 4.0) for p in ed["pts"]]
-        col = (250, 236, 200) if ROAD[ed["cls"]][2] <= 1 else (236, 226, 206)
-        md.line(pts, fill=col, width=max(1, int(ed["w"] / 4.0 + 0.5)))
+    px = lambda x, z: (x / GROUND_RES, z / GROUND_RES)
+    for x, z, yaw, w, depth in (b[:5] for b in buildings):
+        ax, az = math.cos(yaw), -math.sin(yaw)     # along the front
+        ox, oz = math.sin(yaw), math.cos(yaw)      # out towards the street
+        md.polygon([px(x + ax * u + ox * v, z + az * u + oz * v)
+                    for u, v in ((-w / 2, 0), (w / 2, 0), (w / 2, -depth), (-w / 2, -depth))], fill=(128, 104, 88))
+    for ed in edges:
+        col = (255, 240, 196) if ROAD[ed["cls"]][2] <= 1 else (244, 236, 218)
+        md.line([px(*p) for p in ed["pts"]], fill=col, width=max(2, int(round(ed["w"] / GROUND_RES))), joint="curve")
     for r in rail:
-        md.line([(p[0] / 4.0, p[1] / 4.0) for p in r], fill=(110, 90, 80), width=1)
-    mm.save(os.path.join(OUT, "minimap.png"))
-    print("wrote", OUT, file=sys.stderr)
+        md.line([px(*p) for p in r], fill=(96, 76, 68), width=2)
+    # the landmarks last: where one stands over a street, it is in the way
+    for poly in landmark_walls():
+        md.polygon([px(*p) for p in poly], fill=(128, 104, 88))
+    mm.save(os.path.join(OUT, "minimap.png"), optimize=True)
+
+
+def landmark_walls():
+    """Ground outlines [(x, z) x 4] of the walls of the placed landmarks."""
+    with open(os.path.join(ROOT, "data", "landmarks", "sites.json")) as f:
+        sites = json.load(f)["sites"]
+    with open(os.path.join(ROOT, "art", "landmarks", "index.json")) as f:
+        index = json.load(f)
+    for site in sites:
+        if site["placement"] == "skyline":
+            continue
+        solids = index.get(site["id"], {}).get("solids", [])
+        cs, sn = math.cos(site["yaw"]), math.sin(site["yaw"])
+        for (x, y, z), (w, h, d), yaw in (s[:3] for s in solids):
+            if h < 0.5 or y - h / 2 > 2.5:
+                continue
+            c, s_ = math.cos(yaw), math.sin(yaw)
+            poly = []
+            for u, v in ((-w / 2, -d / 2), (w / 2, -d / 2), (w / 2, d / 2), (-w / 2, d / 2)):
+                lx, lz = x + u * c + v * s_, z - u * s_ + v * c      # turned about +Y, as Godot does
+                poly.append((site["x"] + lx * cs + lz * sn, site["z"] - lx * sn + lz * cs))
+            yield poly
 
 
 def is_bridge(t):

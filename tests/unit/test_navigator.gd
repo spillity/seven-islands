@@ -77,6 +77,49 @@ func test_minimap_clip():
 	assert_eq(GameHud.clip_segment(Vector2(0, 0), Vector2(200, 0), c, 50.0).size(), 0)
 
 
+func test_cutting_a_corner_drops_the_part_left_behind():
+	var nav := Navigator.new()
+	nav.follow(PackedVector2Array([Vector2(0, 0), Vector2(100, 0), Vector2(100, 100)]))
+	# across the lot, never on the corner: 2 m at a time, as if every frame
+	var p := Vector2.ZERO
+	while p.distance_to(Vector2(95, 40)) > 2.0:
+		p = p.move_toward(Vector2(95, 40), 2.0)
+		nav._trim(p)
+	assert_eq(nav.path.size(), 2, "the corner is behind him: %s" % nav.path)
+	assert_eq(nav.path[1], Vector2(100, 100))
+
+
+func test_leaving_the_route_is_noticed():
+	var nav := Navigator.new()
+	nav.follow(PackedVector2Array([Vector2(0, 0), Vector2(200, 0)]))
+	var off := 0.0
+	for i in 40:
+		off = nav._trim(Vector2(20 + i, i))
+	assert_gt(off, Navigator.OFF_M, "he is far from it, however slowly he got there")
+
+
+func test_the_way_across_a_lot_never_goes_through_a_building():
+	var links := Navigator.gap_links(map)
+	var through := 0
+	for n: int in links:
+		for l: Array in links[n]:
+			var a := map.node_pos[n]
+			var b := map.node_pos[l[0]]
+			for i in 40:
+				var q := a.lerp(b, i / 39.0)
+				if map.in_building(Vector3(q.x, 0, q.y), 0.0):
+					through += 1
+	assert_eq(through, 0)
+
+
+func test_no_route_runs_into_a_landmark_or_the_sea():
+	var shut := Navigator.shut_edges(map)
+	assert_between(shut.size(), 1, 50, "only the odd street: %s" % [shut.keys()])
+	for e: int in shut:
+		for t: Dictionary in Navigator._roads_near(map, map.e_pts[e][0]):
+			assert_false(shut.has(t.e))
+
+
 func _mouse(screen: MapScreen, button: int, down: bool, at: Vector2) -> void:
 	var ev := InputEventMouseButton.new()
 	ev.button_index = button

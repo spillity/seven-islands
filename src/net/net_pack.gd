@@ -14,7 +14,8 @@ enum { PLAYER = 1, VEHICLES, CARS, PEOPLE, SHOT = 10, HIT, RUN_OVER, DOWN, PERSO
 
 ## Every vehicle that can be drawn or driven, by number. Add at the end only.
 const EXTRA_KINDS := ["scooter", "motorbike", "taxi", "hatch", "tempo", "auto", "police_jeep", "team_bus", "car", "bike", "bus"]
-const GUNS := ["", "katta", "revolver", "pistol", "donali", "fist"]
+const GUNS := ["", "katta", "revolver", "pistol", "donali", "fist",
+	"machhar", "dhamaka", "sarkari", "teen_patti", "doorbeen", "ladi", "rocket"]   ## add at the end only
 const PARTS := ["body", "head", "legs", "car"]
 const REACH := 20000.0             ## m: no place on the map is further out
 

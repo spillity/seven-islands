@@ -83,7 +83,7 @@ func _run() -> void:
 		w.add_child(h)
 		h.position = Vector3(i * 1.6 - 2.4, 0, 0)
 		h.rotation.y = deg_to_rad(-60)
-		h.set_aim("aim_two" if WeaponDefs.get_def(gun).hold == "two" else "aim")
+		h.set_aim(GunMesh.hold(gun))
 		GunMesh.attach(h, gun)
 		i += 1
 	for st in ["cower", "crouch", "strike"]:

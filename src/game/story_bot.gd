@@ -472,7 +472,6 @@ func _ready_gun(cb: Combat, want: String) -> void:
 
 func _fire_at(cb: Combat, at: Vector3, label: String) -> void:
 	cb._set_aiming(true, world.player)
-	cb._hip_t = 1.0
 	var res := cb.trigger(at)
 	if res == "fired":
 		_shot_n += 1

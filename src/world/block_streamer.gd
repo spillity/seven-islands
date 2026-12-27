@@ -111,10 +111,14 @@ static func baked_map() -> String:
 	return str(load(path).get_meta("map", "")) if ResourceLoader.exists(path) else ""
 
 
-func _cell_loadable(b: Vector2i) -> bool:
+func _has_land(b: Vector2i) -> bool:
 	if not _land_cache.has(b):
 		_land_cache[b] = MapData.get_map().cell_land(b) > 0.0
-	if not _land_cache[b]:
+	return _land_cache[b]
+
+
+func _cell_loadable(b: Vector2i) -> bool:
+	if not _has_land(b):
 		return false
 	var map := MapData.get_map()
 	for z: float in [b.y * MapData.CELL + 1.0, (b.y + 0.5) * MapData.CELL, (b.y + 1) * MapData.CELL - 1.0]:
@@ -214,8 +218,19 @@ func _near(cell: Vector2i) -> Array[Vector2i]:
 	return _nearest_first(set)
 
 
+## Cells drawn as plain shapes. A district the story has not opened yet is
+## one of them too, near or far: left out, its land showed as open sea.
 func _far(cell: Vector2i) -> Array[Vector2i]:
-	return _nearest_first(_loadable(BlockCoords.far_set(cell, blocks)))
+	if not real_map:
+		return _nearest_first(_loadable(BlockCoords.far_set(cell, blocks)))
+	var out: Array[Vector2i] = []
+	for b in BlockCoords.far_set(cell, blocks):
+		if _has_land(b):
+			out.append(b)
+	for b in BlockCoords.near_set(cell, blocks):
+		if _has_land(b) and not _cell_loadable(b):
+			out.append(b)
+	return _nearest_first(out)
 
 
 func _nearest_first(set: Array[Vector2i]) -> Array[Vector2i]:

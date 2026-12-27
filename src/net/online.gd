@@ -21,7 +21,7 @@ const WALKER_R := 0.4              ## m from the middle of a friend that a shot 
 const RIDER_R := 0.5
 const THROUGH := 3.0               ## m of a friend's own vehicle that a shot goes through
 const FADE := 3.0                  ## s without news before a thing is cleared away
-const GUNS := ["pistol", "donali", "revolver"]
+const GUNS := ["pistol", "revolver", "machhar", "donali", "dhamaka", "sarkari", "teen_patti", "doorbeen", "ladi", "rocket"]
 const LOOKS := ["Adi", "Juhi", "Bhau", "Tanvi", "Pandu-kaka", "Raju", "Rhea", "Aai"]
 const COLOURS := [Color(0.25, 0.8, 0.76), Color(1.0, 0.62, 0.25), Color(0.98, 0.42, 0.5), Color(0.62, 0.85, 0.35),
 	Color(0.7, 0.55, 1.0), Color(1.0, 0.86, 0.3), Color(0.4, 0.68, 1.0), Color(0.95, 0.6, 0.85)]
@@ -106,7 +106,9 @@ func setup(w: Node, on: NetLink, ui: CanvasLayer) -> void:
 	add_child(games)
 	games.setup(self)
 	for g: String in GUNS:
-		world.combat.arsenal.give(g, 60)
+		world.combat.arsenal.give(g, 0)
+	world.combat.arsenal.endless = true
+	world.combat.arsenal.last = "pistol"
 	world.combat.arsenal.holster()
 	for id: int in link.peers:
 		_on_joined(id)
@@ -521,8 +523,7 @@ func _tick_dead(delta: float) -> void:
 	world.crashes.lift_adi()
 	world._teleport(_street_near(world._focus(), 45.0, 110.0))
 	world.combat.hp = Combat.MAX_HP
-	for g: String in GUNS:
-		world.combat.arsenal.give(g, maxi(0, 60 - int(world.combat.arsenal.spare.get(g, 0))))
+	world.combat.arsenal.fill()
 	_hit_by = 0
 	safe = SAFE_FOR
 	bring_scooter()
@@ -550,8 +551,9 @@ func shot_at(col: Object, at: Vector3, dir: Vector3, dist: float, gun: String) -
 		if (col as NetPerson).is_kid():
 			return true
 		var part := WeaponDefs.part_at(at.y - (col as NetPerson).global_position.y)
-		_hit_person(col, WeaponDefs.damage(gun, dist, part), dir * float(WeaponDefs.get_def(gun).push) * 1.2)
-		combat.hud.hit_marker(false)
+		var dmg := WeaponDefs.damage(gun, dist, part)
+		_hit_person(col, dmg, dir * float(WeaponDefs.get_def(gun).push) * 1.2)
+		combat.felt(col, dmg, at, part == "head", false)
 	elif col is Vehicle and (col as Vehicle).puppet:
 		return false                 # just a hole in the bodywork: see `along`
 	else:
@@ -607,7 +609,42 @@ func _hit_friend(f: NetPlayer, gun: String, part: String, dist: float, dir: Vect
 	_out.u8(NetPack.PARTS.find(part))
 	_out.small(dist)
 	_out.vec(dir)
-	world.combat.hud.hit_marker(false)
+	if gun == "fist":
+		world.combat.hud.hit_marker(false)
+	else:
+		world.combat.felt(f, _dealt(gun, part, dist), f.head() - Vector3(0, 0.4, 0), part == "head", false)
+
+
+## What a friend's game will take off them for it.
+static func _dealt(gun: String, part: String, dist: float) -> float:
+	return WeaponDefs.damage(gun, dist, "body" if part == "car" else part) * (0.6 if part == "car" else 1.0)
+
+
+## Friends a shot can be meant for.
+func in_play() -> Array:
+	return friends.values().filter(func(f: NetPlayer) -> bool: return f.visible and not f.is_down() and not f.safe())
+
+
+## Friends and their people round a bang: [{who, pos}], pos their middle.
+func near_blast(at: Vector3, r: float) -> Array:
+	var out: Array = []
+	for f: NetPlayer in in_play():
+		out.append({"who": f, "pos": f.global_position + Vector3(0, 0.9, 0)})
+	for n: NetPerson in people.values():
+		if n.gone == 0.0 and not n.is_kid():
+			out.append({"who": n, "pos": n.global_position + Vector3(0, 0.9, 0)})
+	return out.filter(func(o: Dictionary) -> bool: return (o.pos as Vector3).distance_to(at) < r + 0.5)
+
+
+## A bang of mine beside one of them. `dist` is how far from it they stood.
+func blast_hit(who: Node3D, gun: String, dist: float, dir: Vector3) -> void:
+	if who is NetPlayer:
+		var f := who as NetPlayer
+		_hit_friend(f, gun, "car" if f.ride != null and not f.ride.is_two_wheeler() else "body", dist, dir)
+	else:
+		var dmg := WeaponDefs.damage(gun, dist)
+		_hit_person(who, dmg, dir * 30.0)
+		world.combat.felt(who, dmg, who.global_position + Vector3(0, 1.4, 0), false, false)
 
 
 func _hit_person(p: NetPerson, dmg: float, push: Vector3) -> void:
@@ -728,7 +765,7 @@ func _say_player(w: NetPack.Writer) -> void:
 	w.u32(Time.get_ticks_msec())
 	w.u8(fl)
 	w.pos(v.global_position if v != null else player.global_position)
-	w.angle(player.body.global_rotation.y)
+	w.angle(player.camera_yaw if player.aiming and v == null else player.body.global_rotation.y)
 	w.unit(world.cam.pitch / 1.5)
 	w.vec((v.net_v if v.puppet else v.linear_velocity) if v != null else player.velocity)
 	w.u8(maxi(NetPack.GUNS.find(world.combat.arsenal.current), 0))
@@ -964,10 +1001,20 @@ func _hear_shot(r: NetPack.Reader, f: NetPlayer) -> void:
 	if r.bad or g.is_empty() or from.distance_to(f.here()) > 20.0:
 		return
 	var combat: Combat = world.combat
-	combat.fx.muzzle_flash(from)
-	combat.fx.dust(to)
+	var drawn := f.muzzle(gun)
+	if drawn != Vector3.INF and drawn.distance_to(from) < 4.0:
+		from = drawn
+	combat.fx.muzzle_flash(from, 0.8 + float(g.recoil) * 0.12)
+	if WeaponDefs.is_blast(gun):
+		if from.distance_to(to) > 0.2:
+			combat.rockets.launch(from, (to - from).normalized(), gun, false, minf(from.distance_to(to), WeaponDefs.reach(gun)))
+	else:
+		combat.fx.tracer(from, to)
+		combat.fx.dust(to)
 	combat._sfx(str(g.sfx), from, 2.0)
-	combat._gunfire_heard(from, float(g.loud))
+	if f.heard_t <= 0.0:
+		f.heard_t = 0.3
+		combat._gunfire_heard(from, float(g.loud))
 	var me: Vector3 = world._focus() + Vector3(0, 1.4, 0)
 	if Geometry3D.get_closest_point_to_segment(me, from, to).distance_to(me) < 2.0:
 		combat._sfx("bullet_whiz", me, -3.0)
@@ -985,8 +1032,9 @@ func _hear_hit(r: NetPack.Reader, f: NetPlayer) -> void:
 		if f.here().distance_to(world._focus()) < 6.0:
 			hurt_by(f.id, 16.0, gun, dir * 3.0)
 		return
-	var dmg := WeaponDefs.damage(gun, dist, "body" if part == "car" else part)
-	hurt_by(f.id, dmg * (0.6 if part == "car" else 1.0), gun, dir * float(WeaponDefs.get_def(gun).get("push", 1.0)) * 1.2)
+	if WeaponDefs.is_blast(gun) and world.player.in_vehicle == null and dead <= 0.0 and safe <= 0.0:
+		world.player.throw(dir * WeaponDefs.BLAST_THROW * 0.8 * clampf(1.0 - 0.6 * dist / float(WeaponDefs.get_def(gun).blast), 0.0, 1.0))
+	hurt_by(f.id, _dealt(gun, part, dist), gun, dir * float(WeaponDefs.get_def(gun).get("push", 1.0)) * 1.2)
 
 
 func _hear_run_over(r: NetPack.Reader, f: NetPlayer) -> void:
@@ -1010,7 +1058,7 @@ func _hear_down(r: NetPack.Reader, f: NetPlayer) -> void:
 	f.fall(push + Vector3.UP * 1.5)
 	if by == link.id:
 		kills += 1
-		world.combat.hud.hit_marker(true)
+		world.combat.felt(f, 0.0, f.global_position, false, true)
 	hud.down(by, f.id, how)
 	friend_down.emit(f.id, by)
 

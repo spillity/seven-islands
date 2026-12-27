@@ -19,6 +19,11 @@ var _puffs: Array[MeshInstance3D] = []
 var _puff_t := PackedFloat32Array()
 var _puff_i := 0
 var _rng := RandomNumberGenerator.new()
+const TRACERS := 28
+const TRACER_SPEED := 230.0        ## m/s: quick, but the eye can follow it
+var _tracers: Array[MeshInstance3D] = []
+var _tracer_way: Array = []        ## [from, dir, metres, flown, size], or null
+var _tracer_i := 0
 
 
 func _ready() -> void:
@@ -54,20 +59,72 @@ func _ready() -> void:
 	pm.albedo_texture = _soft_texture()
 	pm.albedo_color = Color(0.72, 0.64, 0.55, 0.8)
 	puff.material = pm
-	for i in 8:
+	for i in 16:
 		var mi := MeshInstance3D.new()
 		mi.mesh = puff
 		mi.visible = false
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mi)
 		_puffs.append(mi)
-	_puff_t.resize(8)
+	_puff_t.resize(16)
+	var streak := _streak_mesh()
+	for i in TRACERS:
+		var mi := MeshInstance3D.new()
+		mi.mesh = streak
+		mi.visible = false
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		add_child(mi)
+		_tracers.append(mi)
+		_tracer_way.append(null)
 
 
-func muzzle_flash(at: Vector3) -> void:
+## Two crossed strips along -Z, a metre long, that fade towards the tail.
+static func _streak_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var head := Color(1.0, 0.92, 0.65, 1.0)
+	var tail := Color(1.0, 0.6, 0.2, 0.0)
+	for side: Vector3 in [Vector3.RIGHT, Vector3.UP]:
+		var w := side * 0.022
+		for v: Array in [[w * 0.2, tail], [-w * 0.2, tail], [-w - Vector3(0, 0, 1), head], [w * 0.2, tail], [-w - Vector3(0, 0, 1), head], [w - Vector3(0, 0, 1), head]]:
+			st.set_color(v[1])
+			st.add_vertex(v[0])
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.vertex_color_use_as_albedo = true
+	st.set_material(m)
+	return st.commit()
+
+
+## A bullet on its way from the muzzle to where it ended.
+func tracer(from: Vector3, to: Vector3, size := 1.0) -> void:
+	var far := from.distance_to(to)
+	if far < 1.5:
+		return
+	var i := _tracer_i
+	_tracer_i = (_tracer_i + 1) % TRACERS
+	_tracer_way[i] = [from, (to - from) / far, far, 0.0, size]
+	_place_tracer(i)
+	_tracers[i].visible = true
+
+
+func _place_tracer(i: int) -> void:
+	var w: Array = _tracer_way[i]
+	var long := minf(9.0, w[2] * 0.6)
+	var tail := maxf(0.0, w[3] - long * 0.4)
+	var tip := minf(w[2], tail + long)
+	var b := Basis.looking_at(w[1], Vector3.UP if absf(w[1].y) < 0.98 else Vector3.RIGHT)
+	_tracers[i].global_transform = Transform3D(b.scaled_local(Vector3(w[4], w[4], maxf(tip - tail, 0.05))), w[0] + w[1] * tail)
+
+
+func muzzle_flash(at: Vector3, size := 1.0) -> void:
 	_flash.global_position = at
 	_flash.rotation.z = _rng.randf() * TAU
-	_flash.scale = Vector3.ONE * _rng.randf_range(0.8, 1.25)
+	_flash.scale = Vector3.ONE * _rng.randf_range(1.4, 2.0) * size
 	_flash.visible = true
 	_flash_light.global_position = at
 	_flash_light.light_energy = 2.5
@@ -135,6 +192,14 @@ func _process(delta: float) -> void:
 		if _flash_t <= 0.0:
 			_flash.visible = false
 			_flash_light.light_energy = 0.0
+	for i in TRACERS:
+		if _tracer_way[i] != null:
+			_tracer_way[i][3] += TRACER_SPEED * delta
+			if _tracer_way[i][3] > _tracer_way[i][2]:
+				_tracer_way[i] = null
+				_tracers[i].visible = false
+			else:
+				_place_tracer(i)
 	for i in _puffs.size():
 		if _puff_t[i] > 0.0:
 			_puff_t[i] -= delta

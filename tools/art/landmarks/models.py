@@ -857,15 +857,13 @@ def sagar_stadium():
 def sea_curve():
     """One module of the Queen's-Necklace sea front, repeated every 24 m
     along the promenade by LandmarkLayer: a tall curved street lamp (the
-    'necklace' at night), a bench, and tetrapods piled at the sea wall
-    (+Z is the sea). L1 for the curve itself, which is the real coast."""
+    'necklace' at night) and two benches (+Z is the sea). The sea wall and
+    its tetrapods are SeaFront's, which follows the road's curve; a second
+    set here showed as a doubled ledge. L1 for the curve itself, which is
+    the real coast."""
     lamp((0, 0, 1.0), 8.5, "modern", "glow_w")
     bench((7, 0, 0.6), math.pi)
     bench((-7, 0, 0.6), math.pi)
-    for i in range(9):
-        x = -12 + i * 3.0
-        tetrapod((x, -1.4 + (i % 2) * 0.5, 4.0 + (i % 3) * 1.0), 1.4, seed=i)
-    box((0, -0.2, 2.6), (24.0, 0.9, 0.5), "stone_grey", col=True)
 
 
 @landmark("sea_curve_beach", "A")

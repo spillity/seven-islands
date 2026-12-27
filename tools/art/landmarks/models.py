@@ -774,14 +774,52 @@ def hawai_tower():
         tree((x, 0, 14), 9, 1.8, "palm", seed=x)
 
 
+def stadium_gate(a, b, n, k, wide=5.0, high=3.6):
+    """One piece of the stadium's ring with a tunnel to the field through it."""
+    t0, t1 = 2 * math.pi * k / n, 2 * math.pi * (k + 1) / n
+    c0, c1 = (math.cos(t0), -math.sin(t0)), (math.cos(t1), -math.sin(t1))
+    mouth = 0.78 + 0.22 * (high - 1.0) / 15.0        # where the seats are as high as the tunnel
+
+    def p(u, s, y):
+        x0, z0, x1, z1 = a * s * c0[0], b * s * c0[1], a * s * c1[0], b * s * c1[1]
+        return (x0 + (x1 - x0) * u, y, z0 + (z1 - z0) * u)
+    chord = math.dist(p(0, 1.0, 0), p(1, 1.0, 0))
+    g0, g1 = 0.5 - wide / chord * 0.5, 0.5 + wide / chord * 0.5
+    seat = ["blue", "white", "yellow"][k % 3] if k % 5 else "concrete"
+    for u0, u1 in ((0, g0), (g1, 1)):
+        m().face([p(u0, 0.78, 1), p(u1, 0.78, 1), p(u1, 1, 16), p(u0, 1, 16)][::-1], seat)
+        m().face([p(u0, 1, 0), p(u1, 1, 0), p(u1, 1, 22), p(u0, 1, 22)], "concrete")
+        m().face([p(u0, 0.78, 0), p(u0, 0.78, 1), p(u1, 0.78, 1), p(u1, 0.78, 0)], "white")
+    m().face([p(g0, mouth, high), p(g1, mouth, high), p(g1, 1, 16), p(g0, 1, 16)][::-1], seat)
+    m().face([p(g0, 1, high), p(g1, 1, high), p(g1, 1, 22), p(g0, 1, 22)], "blue")
+    side = lambda u: [p(u, 1, 0), p(u, 1, high), p(u, mouth, high), p(u, 0.78, 1), p(u, 0.78, 0)]
+    m().face(side(g0), "white")
+    m().face(side(g1)[::-1], "white")
+    m().face([p(g0, 1, high), p(g1, 1, high), p(g1, mouth, high), p(g0, mouth, high)], "concrete")
+    r0, r1 = p(0, 0.82, 25), p(1, 0.82, 25)
+    o0, o1 = p(0, 1, 22), p(1, 1, 22)
+    m().face([o0, o1, r1, r0], "white")
+    m().face([r0, r1, o1, o0], "white")
+    ax, az = p(1, 0.89, 0)[0] - p(0, 0.89, 0)[0], p(1, 0.89, 0)[2] - p(0, 0.89, 0)[2]
+    yaw = math.atan2(-az, ax)
+    deep = math.dist(p(0.5, 0.78, 0), p(0.5, 1, 0))
+    for u0, u1 in ((-0.03, g0), (g1, 1.03)):
+        m().solid(p((u0 + u1) / 2, 0.89, 11), (math.hypot(ax, az) * (u1 - u0), 22, deep), yaw)
+    m().solid(p(0.5, 0.93, (22 + high) / 2), (wide + 1.0, 22 - high, deep * 0.6), yaw)
+
+
 @landmark("sagar_stadium", "B")
 def sagar_stadium():
     """The cricket stadium, INSPIRED by the seafront Test ground: an oval bowl
-    of stands with a sweeping cantilever roof and six floodlight towers. No
-    league or team branding. L2."""
+    of stands with a sweeping cantilever roof and six floodlight towers. Two
+    gates you can walk through: 31 to the sea road, 19 to the ground behind.
+    No league or team branding. L2."""
     a, b = 68.0, 56.0
     n = 40
     for k in range(n):
+        if k in (19, 31):
+            stadium_gate(a, b, n, k)
+            continue
         t0, t1 = 2 * math.pi * k / n, 2 * math.pi * (k + 1) / n
         p = lambda t, s: (a * s * math.cos(t), -b * s * math.sin(t))
         i0, i1, o0, o1 = p(t0, 0.78), p(t1, 0.78), p(t0, 1.0), p(t1, 1.0)

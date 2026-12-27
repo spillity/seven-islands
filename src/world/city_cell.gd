@@ -26,6 +26,7 @@ const STYLE_NAMES := ["chawl", "art_deco", "colonial", "shop_house", "mill", "to
 const SKYLINE_STYLES := ["twin_towers", "ribbed_tower"]   ## seen from across the city, see LandmarkLayer
 const LIFE_PER_BUILDING := 5    ## most baked people one building gets
 const LIFE_PER_CELL := 124     ## most baked people on the buildings of one cell
+const COAST_ROWS := 8          ## pixel rows of coast between two pauses of a sliced build
 
 static var _ground_style := {
 	MapData.G.LAND: ["dust", 3.0, Color(0.74, 0.68, 0.62)], MapData.G.ROAD: ["dust", 3.0, Color(0.74, 0.68, 0.62)],
@@ -108,13 +109,24 @@ static func _build(c: Vector2i, world_seed: int, job: Job) -> void:
 		life.append(MeshBuilder.new())
 		street.append(MeshBuilder.new())
 
-	_build_ground(map, c, o, ground, faces, props, solids, rng, walls)
+	var cls := _ground_flats(map, o, ground, faces)
+	var rows := int(C / map.res)
+	for j0 in range(0, rows, COAST_ROWS):
+		if job.due():
+			await job.resumed
+		_coast(map, o, cls, j0, mini(j0 + COAST_ROWS, rows), ground, props, solids, rng, walls)
+	ground.tile()
 	if job.due():
 		await job.resumed
 	for stp: Dictionary in bus_stops_in_cell(c):
 		busy.append(stp.pos - o)
 	var prom: Array = []                   ## promenade edge segments, for SeaFront
-	_build_roads(map, c, o, ground, faces, props, cuts, rng, solids, busy, prom)
+	var n_stops := busy.size()     ## busy starts with this cell's bus stops
+	for e in map.edges_in_rect(Rect2(o.x - 30.0, o.z - 30.0, C + 60.0, C + 60.0)):
+		_build_road(map, e, o, ground, faces, props, cuts, rng, solids, busy, n_stops, prom)
+		if job.due():
+			await job.resumed
+	_build_junctions(map, o, ground)
 	if job.due():
 		await job.resumed
 	_build_greens(map, c, o, props, cuts, solids)
@@ -126,7 +138,12 @@ static func _build(c: Vector2i, world_seed: int, job: Job) -> void:
 	if job.due():
 		await job.resumed
 	StreetLife.build_bus_stops(c, o, props, street, life, solids)
-	var st := StreetLife.build_streets(c, o, props, cuts, street, life, ground, solids, busy)
+	var st := StreetLife.streets_begin(c, o, busy)
+	for e in map.edges_in_rect(Rect2(o.x, o.z, C, C).grow(30.0)):
+		StreetLife.street_edge(st, e, c, o, props, cuts, street, life, solids)
+		if job.due():
+			await job.resumed
+	StreetLife.streets_end(st, c, o, props, ground, solids)
 	if job.due():
 		await job.resumed
 	var pigeons := StreetLife.build_pigeons(c, walls, props)
@@ -308,6 +325,13 @@ static func _add_mesh(root: Node3D, name: String, mb: MeshBuilder, mat: Material
 ## face down to the water along every coast edge, and a sea wall with
 ## parapet and tetrapods where the coast is a promenade.
 static func _build_ground(map: MapData, c: Vector2i, o: Vector3, m: MeshBuilder, faces: PackedVector3Array, props: Array[MeshBuilder], solids: Array, rng: RandomNumberGenerator, walls: Variant = null) -> void:
+	var cls := _ground_flats(map, o, m, faces)
+	_coast(map, o, cls, 0, int(C / map.res), m, props, solids, rng, walls)
+	m.tile()
+
+
+## The flat ground, and each pixel's class (with a one-pixel rim) for _coast.
+static func _ground_flats(map: MapData, o: Vector3, m: MeshBuilder, faces: PackedVector3Array) -> PackedByteArray:
 	var r := map.res
 	var n := int(C / r)
 	var gx0 := int(o.x / r)
@@ -343,10 +367,17 @@ static func _build_ground(map: MapData, c: Vector2i, o: Vector3, m: MeshBuilder,
 		for k in runs:
 			if not open.has(k):
 				open[k] = j
-	# coast faces: wherever land meets sea between two pixels
-	var sea_wall := MeshBuilder.new()
+	return cls
+
+
+## Coast faces for pixel rows j0 to j1: wherever land meets sea between two pixels.
+static func _coast(map: MapData, o: Vector3, cls: PackedByteArray, j0: int, j1: int, m: MeshBuilder, props: Array[MeshBuilder], solids: Array, rng: RandomNumberGenerator, walls: Variant) -> void:
+	var r := map.res
+	var n := int(C / r)
+	var gx0 := int(o.x / r)
+	var gz0 := int(o.z / r)
 	m.tile("stone", Vector2(2, 2))
-	for j in n:
+	for j in range(j0, j1):
 		for i in n:
 			var v := cls[(j + 1) * (n + 2) + i + 1]
 			if v == MapData.G.SEA:
@@ -389,7 +420,6 @@ static func _build_ground(map: MapData, c: Vector2i, o: Vector3, m: MeshBuilder,
 						props[q].tile("stone", Vector2(1, 1))
 						props[q].box(tp, Vector3(1.3, 1.1, 1.3), Color(0.70, 0.68, 0.63), Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, rng.randf() * 0.6))
 						props[q].tile()
-	m.tile()
 
 
 static func _group(v: int) -> int:
@@ -474,135 +504,136 @@ static func _disc(m: MeshBuilder, ctr: Vector3, rad: float, col: Color, sides :=
 ## Every road edge piece whose midpoint is in this cell: carriageway, centre
 ## dashes, footpath slab with its painted kerb each side, lamps and trees on
 ## the big roads. Junction discs at nodes in the cell fill the corners.
-static func _build_roads(map: MapData, c: Vector2i, o: Vector3, m: MeshBuilder, faces: PackedVector3Array, props: Array[MeshBuilder], cuts: Array[MeshBuilder], rng: RandomNumberGenerator, solids: Array, busy: Array[Vector3] = [], prom: Array = []) -> void:
-	var rect := Rect2(o.x - 30.0, o.z - 30.0, C + 60.0, C + 60.0)
+static func _build_road(map: MapData, e: int, o: Vector3, m: MeshBuilder, faces: PackedVector3Array, props: Array[MeshBuilder], cuts: Array[MeshBuilder], rng: RandomNumberGenerator, solids: Array, busy: Array[Vector3], n_stops: int, prom: Array) -> void:
 	var cell_rect := Rect2(o.x, o.z, C, C)
 	var kh := MapData.KERB_H
-	var n_stops := busy.size()     ## busy starts with this cell's bus stops
-	for e in map.edges_in_rect(rect):
-		var L := map.edge_length(e)
-		var half: float = map.e_w[e] * 0.5
-		var rank: int = map.e_rank[e]
-		var kit := StreetKit.for_edge(map, e)
-		var trim_a := map.node_radius(map.e_a[e]) + MapData.FOOT + 0.6 if map.node_degree(map.e_a[e]) > 1 else 0.0
-		var trim_b := map.node_radius(map.e_b[e]) + MapData.FOOT + 0.6 if map.node_degree(map.e_b[e]) > 1 else 0.0
-		var pieces := maxi(1, ceili(L / PIECE))
-		var step := L / pieces
-		for k in pieces:
-			var s0 := k * step
-			var s1 := s0 + step
-			var mid := map.edge_point(e, (s0 + s1) * 0.5)
-			if not cell_rect.has_point(Vector2(mid.x, mid.z)):
-				continue
-			# one continuous strip through the piece, mitred at the polyline's
-			# own vertices
-			var ss := _stations(map, e, s0, s1)
-			var cps: Array[Vector3] = []
-			var sides: Array[Vector3] = []
-			for st in ss:
+	var L := map.edge_length(e)
+	var half: float = map.e_w[e] * 0.5
+	var rank: int = map.e_rank[e]
+	var kit := StreetKit.for_edge(map, e)
+	var trim_a := map.node_radius(map.e_a[e]) + MapData.FOOT + 0.6 if map.node_degree(map.e_a[e]) > 1 else 0.0
+	var trim_b := map.node_radius(map.e_b[e]) + MapData.FOOT + 0.6 if map.node_degree(map.e_b[e]) > 1 else 0.0
+	var pieces := maxi(1, ceili(L / PIECE))
+	var step := L / pieces
+	for k in pieces:
+		var s0 := k * step
+		var s1 := s0 + step
+		var mid := map.edge_point(e, (s0 + s1) * 0.5)
+		if not cell_rect.has_point(Vector2(mid.x, mid.z)):
+			continue
+		# one continuous strip through the piece, mitred at the polyline's
+		# own vertices
+		var ss := _stations(map, e, s0, s1)
+		var cps: Array[Vector3] = []
+		var sides: Array[Vector3] = []
+		for st in ss:
+			var mt := map.edge_miter(e, st)
+			cps.append(Vector3(mt[0].x, 0, mt[0].y) - o)
+			sides.append(Vector3(mt[1].x, 0, mt[1].y))
+		var up := Vector3(0, road_y(map, e), 0)
+		m.tile(kit.road_tile, StreetKit.tile_m(kit.road_tile))
+		for t in ss.size() - 1:
+			_flat(m, [cps[t] - sides[t] * half + up, cps[t + 1] - sides[t + 1] * half + up,
+				cps[t + 1] + sides[t + 1] * half + up, cps[t] + sides[t] * half + up], kit.road_col)
+		m.tile()
+		var prng := RandomNumberGenerator.new()
+		prng.seed = hash(int(kit.seed) + k * 131)
+		_dress_road(map, e, s0, s1, trim_a, L - trim_b, half, kit, o, m, cuts, props, prng)
+		# footpaths, trimmed back from junctions, same mitred stations
+		var fss := PackedFloat32Array()
+		for st in ss:
+			if st >= trim_a and st <= L - trim_b:
+				fss.append(st)
+		if ss[0] < trim_a and ss[ss.size() - 1] > trim_a:
+			fss.insert(0, trim_a)
+		if ss[ss.size() - 1] > L - trim_b and ss[0] < L - trim_b:
+			fss.append(L - trim_b)
+		fss.sort()
+		fss = _refine(fss, 2.5)
+		if fss.size() >= 2 and fss[fss.size() - 1] - fss[0] > 0.5:
+			var fp: Array[Vector3] = []
+			var fsd: Array[Vector3] = []
+			for st in fss:
 				var mt := map.edge_miter(e, st)
-				cps.append(Vector3(mt[0].x, 0, mt[0].y) - o)
-				sides.append(Vector3(mt[1].x, 0, mt[1].y))
-			var up := Vector3(0, road_y(map, e), 0)
-			m.tile(kit.road_tile, StreetKit.tile_m(kit.road_tile))
-			for t in ss.size() - 1:
-				_flat(m, [cps[t] - sides[t] * half + up, cps[t + 1] - sides[t + 1] * half + up,
-					cps[t + 1] + sides[t + 1] * half + up, cps[t] + sides[t] * half + up], kit.road_col)
-			m.tile()
-			var prng := RandomNumberGenerator.new()
-			prng.seed = hash(int(kit.seed) + k * 131)
-			_dress_road(map, e, s0, s1, trim_a, L - trim_b, half, kit, o, m, cuts, props, prng)
-			# footpaths, trimmed back from junctions, same mitred stations
-			var fss := PackedFloat32Array()
-			for st in ss:
-				if st >= trim_a and st <= L - trim_b:
-					fss.append(st)
-			if ss[0] < trim_a and ss[ss.size() - 1] > trim_a:
-				fss.insert(0, trim_a)
-			if ss[ss.size() - 1] > L - trim_b and ss[0] < L - trim_b:
-				fss.append(L - trim_b)
-			fss.sort()
-			fss = _refine(fss, 2.5)
-			if fss.size() >= 2 and fss[fss.size() - 1] - fss[0] > 0.5:
-				var fp: Array[Vector3] = []
-				var fsd: Array[Vector3] = []
-				for st in fss:
-					var mt := map.edge_miter(e, st)
-					fp.append(Vector3(mt[0].x, 0, mt[0].y) - o)
-					fsd.append(Vector3(mt[1].x, 0, mt[1].y))
-				var hk := Vector3(0, kh, 0)
-				for side: float in [-1.0, 1.0]:
-					var probe := (fp[0] + fp[fp.size() - 1]) * 0.5 + o + fsd[0] * side * (half + MapData.FOOT * 0.5)
-					if not map.is_land_at(probe):
+				fp.append(Vector3(mt[0].x, 0, mt[0].y) - o)
+				fsd.append(Vector3(mt[1].x, 0, mt[1].y))
+			var hk := Vector3(0, kh, 0)
+			for side: float in [-1.0, 1.0]:
+				var probe := (fp[0] + fp[fp.size() - 1]) * 0.5 + o + fsd[0] * side * (half + MapData.FOOT * 0.5)
+				if not map.is_land_at(probe):
+					continue
+				# on the sea front the footpath widens into the promenade and
+				# runs right up to the sea wall, following the road's curve
+				var widths := PackedFloat32Array()
+				for t in fp.size():
+					widths.append(_free_width(map, e, fp[t] + o, fsd[t] * side, half,
+						_prom_width(map, e, fss[t], side, half) if rank <= 1 and kit.sea_wall else _walk_width(map, fp[t] + o, fsd[t].normalized() * side, half, rank)))
+				for t in fp.size() - 1:
+					if fss[t + 1] - fss[t] < 0.05:
 						continue
-					# on the sea front the footpath widens into the promenade and
-					# runs right up to the sea wall, following the road's curve
-					var widths := PackedFloat32Array()
-					for t in fp.size():
-						widths.append(_free_width(map, e, fp[t] + o, fsd[t] * side, half,
-							_prom_width(map, e, fss[t], side, half) if rank <= 1 and kit.sea_wall else _walk_width(map, fp[t] + o, fsd[t].normalized() * side, half, rank)))
-					for t in fp.size() - 1:
-						if fss[t + 1] - fss[t] < 0.05:
-							continue
-						if widths[t] < 0.4 or widths[t + 1] < 0.4:
-							continue      # another carriageway is right there
-						var ia := fp[t] + fsd[t] * side * half
-						var ib := fp[t + 1] + fsd[t + 1] * side * half
-						var oa := fp[t] + fsd[t] * side * (half + widths[t])
-						var ob := fp[t + 1] + fsd[t + 1] * side * (half + widths[t + 1])
-						m.tile(kit.foot_tile, StreetKit.tile_m(kit.foot_tile))
-						var top := [ia + hk, ib + hk, ob + hk, oa + hk]
-						_flat(m, top, kit.foot_col)
-						faces.append_array([top[0], top[1], top[2], top[0], top[2], top[3]])
-						if kit.sea_wall and minf(widths[t], widths[t + 1]) > MapData.FOOT + 0.6:
-							prom.append([oa + hk, ob + hk, (fsd[t] + fsd[t + 1]).normalized() * side])
-						m.tile(kit.kerb_tile, Vector2(3, 0.3))
-						var kcol: Color = Palette.KERB if kit.kerb_tile == "kerb" else Color(0.92, 0.9, 0.88)
-						if side > 0.0:
-							_wall(m, ib, ia, 0.0, kh, kcol)
-						else:
-							_wall(m, ia, ib, 0.0, kh, kcol)
-						faces.append_array([ia, ib, ib + hk, ia, ib + hk, ia + hk])
-						m.tile()
-					# lamps and trees along the big roads, one chance per piece side
-					var mid_i := fp.size() / 2
-					var mp := (fp[0] + fp[fp.size() - 1]) * 0.5 if fp.size() == 2 else fp[mid_i]
-					var ms := fsd[0] if fp.size() == 2 else fsd[mid_i]
-					ms = ms.normalized()
-					var clear := _clear_of_stops(mp, busy, n_stops)
-					var wmid := widths[mid_i] if fp.size() > 2 else minf(widths[0], widths[1])
-					if wmid < 0.9:
-						clear = false
-					if rank <= 2 and rng.randf() < float(kit.lamp_chance) and clear:
-						var lp := mp + ms * side * (half + 0.35) + hk
-						busy.append(lp)
-						var q := _quad_of(lp)
-						solids.append([Transform3D(Basis.IDENTITY, lp + Vector3(0, 1.5, 0)), Vector3(0.25, 3.0, 0.25)])
-						_lamp(props[q], lp, -ms * side, kit.lamp)
-					# trees between the lamps
-					var ti := fp.size() / 4
-					var tw := widths[ti]
-					var tp := fp[ti] + fsd[ti].normalized() * side * (half + minf(MapData.FOOT, tw) - 0.7) + hk
-					if rng.randf() < float(kit.tree) and tw >= 0.9 and _clear_of_stops(tp, busy, n_stops) and not Areas.is_clear(tp.x + o.x, tp.z + o.z, 1.0) \
-							and map.off_road(tp + o, 0.6) and not map.near_rail(tp + o, 4.0):
-						busy.append(tp)
-						_plant(props, cuts, solids, tp, kit.tree_kind, rng.randf_range(0.62, 0.9) if rank >= 2 else rng.randf_range(0.8, 1.1), rng)
-			# centre dashes on two-way roads, away from junctions (the kit
-			# decides: dashes, faded dashes, solid, double yellow or nothing)
-			if not map.e_oneway[e] and rank <= 2 and kit.centre == "dash":
-				var sd := ceilf(s0 / 6.0) * 6.0
-				while sd + 3.0 <= s1:
-					if sd > trim_a + 2.0 and sd + 3.0 < L - trim_b - 2.0:
-						var ma := map.edge_miter(e, sd)
-						var mb := map.edge_miter(e, sd + 3.0)
-						var da := Vector3(ma[0].x, DASH_Y, ma[0].y) - o
-						var db := Vector3(mb[0].x, DASH_Y, mb[0].y) - o
-						var wa := Vector3(ma[1].x, 0, ma[1].y).normalized() * 0.08
-						var wb := Vector3(mb[1].x, 0, mb[1].y).normalized() * 0.08
-						var dm := (da + db) * 0.5 + o
-						if not map.on_other_road(dm.x, dm.z, e, 0.2):
-							_flat(m, [da - wa, db - wb, db + wb, da + wa], Palette.MARKING)
-					sd += 6.0
+					if widths[t] < 0.4 or widths[t + 1] < 0.4:
+						continue      # another carriageway is right there
+					var ia := fp[t] + fsd[t] * side * half
+					var ib := fp[t + 1] + fsd[t + 1] * side * half
+					var oa := fp[t] + fsd[t] * side * (half + widths[t])
+					var ob := fp[t + 1] + fsd[t + 1] * side * (half + widths[t + 1])
+					m.tile(kit.foot_tile, StreetKit.tile_m(kit.foot_tile))
+					var top := [ia + hk, ib + hk, ob + hk, oa + hk]
+					_flat(m, top, kit.foot_col)
+					faces.append_array([top[0], top[1], top[2], top[0], top[2], top[3]])
+					if kit.sea_wall and minf(widths[t], widths[t + 1]) > MapData.FOOT + 0.6:
+						prom.append([oa + hk, ob + hk, (fsd[t] + fsd[t + 1]).normalized() * side])
+					m.tile(kit.kerb_tile, Vector2(3, 0.3))
+					var kcol: Color = Palette.KERB if kit.kerb_tile == "kerb" else Color(0.92, 0.9, 0.88)
+					if side > 0.0:
+						_wall(m, ib, ia, 0.0, kh, kcol)
+					else:
+						_wall(m, ia, ib, 0.0, kh, kcol)
+					faces.append_array([ia, ib, ib + hk, ia, ib + hk, ia + hk])
+					m.tile()
+				# lamps and trees along the big roads, one chance per piece side
+				var mid_i := fp.size() / 2
+				var mp := (fp[0] + fp[fp.size() - 1]) * 0.5 if fp.size() == 2 else fp[mid_i]
+				var ms := fsd[0] if fp.size() == 2 else fsd[mid_i]
+				ms = ms.normalized()
+				var clear := _clear_of_stops(mp, busy, n_stops)
+				var wmid := widths[mid_i] if fp.size() > 2 else minf(widths[0], widths[1])
+				if wmid < 0.9:
+					clear = false
+				if rank <= 2 and rng.randf() < float(kit.lamp_chance) and clear:
+					var lp := mp + ms * side * (half + 0.35) + hk
+					busy.append(lp)
+					var q := _quad_of(lp)
+					solids.append([Transform3D(Basis.IDENTITY, lp + Vector3(0, 1.5, 0)), Vector3(0.25, 3.0, 0.25)])
+					_lamp(props[q], lp, -ms * side, kit.lamp)
+				# trees between the lamps
+				var ti := fp.size() / 4
+				var tw := widths[ti]
+				var tp := fp[ti] + fsd[ti].normalized() * side * (half + minf(MapData.FOOT, tw) - 0.7) + hk
+				if rng.randf() < float(kit.tree) and tw >= 0.9 and _clear_of_stops(tp, busy, n_stops) and not Areas.is_clear(tp.x + o.x, tp.z + o.z, 1.0) \
+						and map.off_road(tp + o, 0.6) and not map.near_rail(tp + o, 4.0):
+					busy.append(tp)
+					_plant(props, cuts, solids, tp, kit.tree_kind, rng.randf_range(0.62, 0.9) if rank >= 2 else rng.randf_range(0.8, 1.1), rng)
+		# centre dashes on two-way roads, away from junctions (the kit
+		# decides: dashes, faded dashes, solid, double yellow or nothing)
+		if not map.e_oneway[e] and rank <= 2 and kit.centre == "dash":
+			var sd := ceilf(s0 / 6.0) * 6.0
+			while sd + 3.0 <= s1:
+				if sd > trim_a + 2.0 and sd + 3.0 < L - trim_b - 2.0:
+					var ma := map.edge_miter(e, sd)
+					var mb := map.edge_miter(e, sd + 3.0)
+					var da := Vector3(ma[0].x, DASH_Y, ma[0].y) - o
+					var db := Vector3(mb[0].x, DASH_Y, mb[0].y) - o
+					var wa := Vector3(ma[1].x, 0, ma[1].y).normalized() * 0.08
+					var wb := Vector3(mb[1].x, 0, mb[1].y).normalized() * 0.08
+					var dm := (da + db) * 0.5 + o
+					if not map.on_other_road(dm.x, dm.z, e, 0.2):
+						_flat(m, [da - wa, db - wb, db + wb, da + wa], Palette.MARKING)
+				sd += 6.0
+
+
+static func _build_junctions(map: MapData, o: Vector3, m: MeshBuilder) -> void:
+	var cell_rect := Rect2(o.x, o.z, C, C)
 	# junction discs at nodes in the cell
 	for e in map.edges_in_rect(cell_rect):
 		for nd: int in [map.e_a[e], map.e_b[e]]:

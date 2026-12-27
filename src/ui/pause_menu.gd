@@ -19,7 +19,10 @@ const CREDITS := [
 	["Francois-Emmanuel Fodere", "Dadar station, CC BY-SA 3.0"], ["pminuss", "horns, CC BY-SA 3.0"],
 	["The_Sound_Side", "rooftops and crows, CC BY 4.0"], ["dropctuned", "Marine Drive, CC0"],
 	["chhavi", "local train, CC BY 4.0"], ["loganbking", "Ganpati drums, CC BY 3.0"],
-	["kalhan", "auto rickshaw, CC BY 4.0"], ["", "Links: art/audio/real/CREDITS.md"],
+	["kalhan", "auto rickshaw, CC BY 4.0"], ["sankalp", "Kurla and Kharghar, CC BY 4.0"],
+	["mad_ad13", "waves, CC BY 4.0"], ["Nicolas Durand", "Malabar Hill, CC BY-SA 3.0"],
+	["kyles, TRP, SoundEnsemble", "street voices, CC0"], ["Lenguaverde", "market, CC0"],
+	["", "Links: art/audio/real/CREDITS.md"],
 	["Map", "OpenStreetMap contributors, ODbL"],
 ]
 

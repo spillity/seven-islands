@@ -8,7 +8,7 @@ const CREAM := GameHud.CREAM
 const TEAL := GameHud.TEAL
 const KEYS := [
 	["W A S D", "Walk, drive"], ["Shift", "Run"], ["Mouse", "Look around"],
-	["E", "Talk, get in, get off"], ["Space", "Jump, handbrake when driving"], ["H", "Horn"],
+	["E", "Talk, get in, get off"], ["Space", "Jump. Driving: turn and hold to drift"], ["H", "Horn"],
 	["M", "Map"], ["C", "Take a photo"], ["R", "Radio (driving), reload (on foot)"],
 	["Q", "Take out or put away a gun"], ["Mouse buttons", "Right aims, left fires or punches"],
 	["J K, arrows", "Drum beats"], ["F7", "Street language"], ["F8", "Blood on or off"],
@@ -70,19 +70,19 @@ func ids() -> Array[String]:
 	if online:
 		if not online.friends.is_empty():
 			out.append("friend")
-		out.append_array(["graphics", "screen", "room", "credits"])
+		out.append_array(["graphics", "steering", "screen", "room", "credits"])
 		return out
 	if mission != "":
 		if can_restart:
 			out.append("restart")
 		out.append("leave")
-	out.append_array(["graphics", "screen", "quit", "credits"])
+	out.append_array(["graphics", "steering", "screen", "quit", "credits"])
 	return out
 
 
 func items() -> Array[String]:
 	var labels := {"friend": "Go to " + _friend_name(), "room": "Leave the room", "resume": "Resume", "restart": "Restart mission", "leave": "Quit mission",
-		"graphics": "Graphics: " + str(cfg.quality).capitalize(),
+		"graphics": "Graphics: " + cfg.graphics_label(), "steering": "Steering: " + str(cfg.steering).capitalize(),
 		"screen": "Full screen: " + ("On" if cfg.fullscreen else "Off"),
 		"quit": "Save" if OS.has_feature("web") else "Save and quit", "credits": "Controls" if _credits else "Credits"}
 	var out: Array[String] = []
@@ -110,10 +110,12 @@ func choose(i: int) -> void:
 			close()
 			leave_chosen.emit()
 		"graphics":
-			var qs: Array = cfg.QUALITIES
-			cfg.set_quality(qs[(qs.find(cfg.quality) + 1) % qs.size()])
+			cfg.next_graphics()
 			cfg.save_settings()
 			quality_changed.emit()
+		"steering":
+			cfg.next_steering()
+			cfg.save_settings()
 		"screen":
 			cfg.fullscreen = not cfg.fullscreen
 			cfg.save_settings()
@@ -175,7 +177,7 @@ func _u() -> float:
 func _rect(i: int) -> Rect2:
 	var u := _u()
 	var s := get_viewport_rect().size
-	return Rect2(Vector2(s.x * 0.5 - 520 * u, s.y * 0.5 + (-100 + i * 64) * u), Vector2(380, 52) * u)
+	return Rect2(Vector2(s.x * 0.5 - 520 * u, s.y * 0.5 + (-110 + i * 56) * u), Vector2(380, 48) * u)
 
 
 func _draw() -> void:
@@ -191,7 +193,7 @@ func _draw() -> void:
 		var r := _rect(i)
 		draw_rect(r, Color(0.07, 0.05, 0.04, 0.85))
 		draw_rect(Rect2(r.position, Vector2((8 if i == _sel else 4) * u, r.size.y)), TEAL)
-		_text(r.position + Vector2(22, 35) * u, list[i], int(24 * u), CREAM if i == _sel else Color(CREAM, 0.75))
+		_text(r.position + Vector2(22, 33) * u, list[i], int(24 * u), CREAM if i == _sel else Color(CREAM, 0.75))
 	var x := s.x * 0.5 - 60 * u
 	var rows: Array = CREDITS if _credits else KEYS
 	for i in rows.size():

@@ -269,3 +269,60 @@ func test_traffic_loops_round_at_a_dead_end():
 	assert_false(c.turning, "gets round")
 	assert_eq([c.e, c.dir], [e, -dir], "heads back up the same road")
 	assert_lt(worst, 0.9, "turns, does not flip")
+
+
+func test_a_held_drift_keeps_its_angle_and_never_spins():
+	for kind in ["hatch", "taxi", "auto", "tempo"]:
+		var v := _on(kind)
+		await wait_physics_frames(30)
+		_launch(v, minf(13.0, v.profile.top_speed * 0.95))
+		v.input.steer = 1.0
+		v.input.throttle = 1.0
+		v.input.handbrake = true
+		var most := 0.0
+		for i in 90:
+			await get_tree().physics_frame
+			var u := v.speed()
+			if u > 3.0:
+				most = maxf(most, absf(atan2(v.linear_velocity.dot(v.global_basis.x), u)))
+		assert_between(most, v.profile.drift_angle * 0.6, v.profile.drift_angle * 1.25, "%s holds its angle" % kind)
+		assert_false(v.tipped_over, "%s stays on its wheels" % kind)
+		assert_gt(v.speed(), 0.0, "%s still goes forwards" % kind)
+		v.input.handbrake = false
+		v.input.steer = 0.0
+		await wait_physics_frames(15)
+		assert_lt(absf(v.linear_velocity.dot(v.global_basis.x)), 1.0, "%s is back in line half a second later" % kind)
+		v.free()
+
+
+func test_steering_the_other_way_links_one_drift_into_the_next():
+	var v := _on("hatch")
+	await wait_physics_frames(30)
+	_launch(v, 15.0)
+	v.input.throttle = 1.0
+	v.input.handbrake = true
+	v.input.steer = 1.0
+	await wait_physics_frames(24)
+	assert_true(v.drift.on)
+	assert_eq(v.drift.way, -1.0)
+	v.input.steer = -1.0
+	await wait_physics_frames(30)
+	assert_true(v.drift.on, "without straightening up in between")
+	assert_eq(v.drift.way, 1.0)
+	assert_gt(v.drift.nose, 0.4)
+
+
+func test_strong_steering_turns_tighter_than_soft():
+	var turned := []
+	for s in [0.8, 1.25]:
+		var v := _on("hatch")
+		await wait_physics_frames(30)
+		Vehicle.steer_strength = s
+		_launch(v, 14.0)
+		v.input.throttle = 0.5
+		v.input.steer = 1.0
+		await wait_physics_frames(30)
+		turned.append(absf(v.global_rotation.y))
+		v.free()
+	Vehicle.steer_strength = 1.0
+	assert_gt(turned[1], turned[0] * 1.2)

@@ -361,6 +361,10 @@ func _ready() -> void:
 	_refresh_givers()
 	ShaderWarmup.start(cam.camera)
 	add_child(PeopleRate.new())
+	if cfg.quality != "" and not autoplay:
+		var auto := AutoPicture.new()
+		auto.cfg = cfg
+		add_child(auto)
 	if has_node("/root/Audio"):
 		get_node("/root/Audio").attach_game(self)   # music, voices, ambience, barks
 

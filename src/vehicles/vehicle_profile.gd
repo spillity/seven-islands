@@ -41,6 +41,7 @@ extends Resource
 @export var mass_height := 0.5         ## of the centre of mass: how much braking tips weight forward
 @export var swing := 1.0               ## reluctance to start and stop turning; more = lazier
 @export var sway := 9.0                ## how quickly the body rocks on its springs, rad/s
+@export var drift_angle := 0.66         ## how far Space and steering swing the tail out, radians
 @export var roll_per_g := 0.0          ## visual body roll, degrees per g of cornering
 @export var dive_per_g := 0.0          ## visual pitch under braking / launch, degrees per g
 ## Three-wheelers: an inner wheel lifts past tip_lift m/s² cornering above

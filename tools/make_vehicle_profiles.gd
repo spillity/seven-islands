@@ -105,6 +105,11 @@ const DRIVE := {
 ## them in this share of the time, which keeps their order.
 const QUICKER := 0.8
 
+## The road-test brakes and grip below ask for more road than these half-scale
+## streets have: everything stops and turns this much harder, order kept.
+const BRAKES := 1.5
+const GRIP := 1.3
+
 ## Small modern cars pull with the front wheels, so they run wide when pushed;
 ## the old taxis, vans, trucks and big cars push with the back ones.
 const FRONT_DRIVE := ["hatch", "chhotu", "dabba", "bulao_sedan", "bulao_xl", "shaan", "shaan_royale", "lamba",
@@ -117,12 +122,15 @@ const ALL_DRIVE := ["pahadi", "patthar", "nawab", "police_jeep"]
 ## and the body answer.
 func _drive_feel(p: VehicleProfile) -> void:
 	var d: Array = DRIVE[p.kind]
-	p.brake = d[1]
-	p.grip_cap = d[2]
-	p.roll_per_g = d[3]
-	p.dive_per_g = float(d[3]) * 0.55 if not p.two_wheeler else 3.0
+	p.brake = float(d[1]) * BRAKES
+	p.grip_cap = float(d[2]) * (GRIP if not p.two_wheeler else 1.15)
+	p.tip_lift *= 1.15                  # or the stronger grip would put every auto on its side
+	p.tip_over *= 1.15
+	p.roll_per_g = float(d[3]) / 1.15
+	p.dive_per_g = float(d[3]) * 0.45 if not p.two_wheeler else 3.0
 	var heavy := p.mass > 2500.0
 	var pedals := p.kind in ["cycle", "cargo_trike"]
+	p.drift_angle = 0.42 if heavy else 0.5 if p.is_three_wheeler() else 0.66
 	p.coast = 0.35 if pedals else (0.9 if p.two_wheeler else (1.0 if heavy else 0.8))
 	p.throttle_rate = 7.0 if p.two_wheeler else (1.6 if heavy else 4.0)
 	p.brake_rate = 6.0 if p.two_wheeler else (2.2 if heavy else 5.0)

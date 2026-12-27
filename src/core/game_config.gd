@@ -49,9 +49,13 @@ const PRESETS := {
 	"high": {"pixels": 2560 * 1600, "msaa": Viewport.MSAA_4X, "fxaa": false, "shadow_distance": 90.0, "shadow_size": 4096, "fps": 60},
 }
 const QUALITIES := ["low", "medium", "high"]
+const STEERING := {"soft": 0.8, "normal": 1.0, "strong": 1.25}
 const SETTINGS := "user://settings.cfg"
 
 var quality := ""                 ## "" = the phone preset (phones, --tier=mobile, bench routes)
+var auto_picture := false          ## Graphics: Auto, see AutoPicture
+var sharp := 1.0                   ## share of the full resolution Auto allows itself
+var steering := "normal"          ## how hard the vehicle Adi drives turns, see STEERING
 var fullscreen := false
 var player_name := ""             ## Online: what friends see
 var player_look := 0              ## and who (Online.LOOKS)
@@ -82,12 +86,17 @@ func _load_settings() -> void:
 	fullscreen = bool(cf.get_value("graphics", "fullscreen", false)) if ok else false
 	player_name = NetPack.clean_name(str(cf.get_value("online", "name", "")))
 	player_look = int(cf.get_value("online", "look", 0))
-	set_quality(q if QUALITIES.has(q) else default_quality())
+	# a computer left on its own setting goes over to Auto
+	auto_picture = bool(cf.get_value("graphics", "auto", not QUALITIES.has(q) or q == default_quality()))
+	set_steering(str(cf.get_value("driving", "steering", "normal")))
+	set_quality(q if QUALITIES.has(q) and not auto_picture else default_quality())
 
 
 func save_settings() -> void:
 	var cf := ConfigFile.new()
 	cf.set_value("graphics", "quality", quality)
+	cf.set_value("graphics", "auto", auto_picture)
+	cf.set_value("driving", "steering", steering)
 	cf.set_value("graphics", "fullscreen", fullscreen)
 	cf.set_value("online", "name", player_name)
 	cf.set_value("online", "look", player_look)
@@ -97,6 +106,34 @@ func save_settings() -> void:
 ## Apple Silicon handles High; an unknown PC starts on Medium.
 static func default_quality() -> String:
 	return "high" if OS.get_name() == "macOS" else "medium"
+
+
+## The next choice on the pause menu: Auto, then the presets.
+func next_graphics() -> void:
+	sharp = 1.0
+	var i := QUALITIES.find(quality)
+	if auto_picture:
+		auto_picture = false
+		set_quality(QUALITIES[0])
+	elif i == QUALITIES.size() - 1:
+		auto_picture = true
+		set_quality(default_quality())
+	else:
+		set_quality(QUALITIES[i + 1])
+
+
+func graphics_label() -> String:
+	return "Auto" if auto_picture else quality.capitalize()
+
+
+func set_steering(s: String) -> void:
+	steering = s if STEERING.has(s) else "normal"
+	Vehicle.steer_strength = STEERING[steering]
+
+
+func next_steering() -> void:
+	var all := STEERING.keys()
+	set_steering(all[(all.find(steering) + 1) % all.size()])
 
 
 func set_quality(q: String) -> void:
@@ -112,7 +149,7 @@ func apply_graphics(vp: Viewport) -> void:
 		vp.scaling_3d_scale = render_scale
 		return
 	var p: Dictionary = PRESETS[quality]
-	vp.scaling_3d_scale = render_scale if _fixed_scale else fit_scale(vp.get_window().size, p.pixels)
+	vp.scaling_3d_scale = render_scale if _fixed_scale else fit_scale(vp.get_window().size, p.pixels) * sharp
 	vp.msaa_3d = p.msaa
 	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if p.fxaa else Viewport.SCREEN_SPACE_AA_DISABLED
 	RenderingServer.directional_shadow_atlas_set_size(p.shadow_size, true)
@@ -150,6 +187,7 @@ func parse_args(args: PackedStringArray) -> void:
 				_fixed_scale = true
 			"--quality":
 				if QUALITIES.has(val) and tier == "pc":
+					auto_picture = false
 					set_quality(val)
 			"--shadow-distance": shadow_distance = float(val)
 			"--shadow-splits": shadow_splits = int(val)

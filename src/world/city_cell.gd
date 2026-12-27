@@ -54,7 +54,7 @@ static func _quad_of(p: Vector3) -> int:
 class Job extends RefCounted:
 	signal resumed
 	var budget_usec := 0          ## 0 builds it all at once
-	var result: Node3D            ## set when the cell is done
+	var result: Object            ## set when the cell (Node3D) or far mesh is done
 	var _t0 := Time.get_ticks_usec()
 
 	func due() -> bool:
@@ -64,7 +64,7 @@ class Job extends RefCounted:
 		_t0 = Time.get_ticks_usec()
 		resumed.emit()
 
-	func finish() -> Node3D:
+	func finish() -> Object:
 		budget_usec = 0
 		while result == null:
 			step()
@@ -72,7 +72,7 @@ class Job extends RefCounted:
 
 
 static func generate(c: Vector2i, world_seed: int) -> Node3D:
-	return start(c, world_seed, 0).result
+	return start(c, world_seed, 0).result as Node3D
 
 
 ## Builds until the budget runs out; call step() until result is set.
@@ -982,6 +982,18 @@ static func _add_collision(root: Node3D, faces: PackedVector3Array, solids: Arra
 
 ## Merged mesh for the far ring: ground and plain building shells.
 static func generate_far_mesh(c: Vector2i, world_seed: int) -> ArrayMesh:
+	return start_far(c, world_seed, 0).result as ArrayMesh
+
+
+## The far mesh in slices, like start(); result is the ArrayMesh.
+static func start_far(c: Vector2i, world_seed: int, budget_usec: int) -> Job:
+	var job := Job.new()
+	job.budget_usec = budget_usec
+	_build_far(c, world_seed, job)
+	return job
+
+
+static func _build_far(c: Vector2i, world_seed: int, job: Job) -> void:
 	var map := MapData.get_map()
 	var o := origin(c)
 	var m := MeshBuilder.new()
@@ -989,8 +1001,16 @@ static func generate_far_mesh(c: Vector2i, world_seed: int) -> ArrayMesh:
 	var props: Array[MeshBuilder] = [MeshBuilder.new(), MeshBuilder.new(), MeshBuilder.new(), MeshBuilder.new()]
 	var rng := RandomNumberGenerator.new()
 	rng.seed = BlockCoords.block_seed(c, world_seed)
-	_build_ground(map, c, o, m, faces, props, [], rng)
+	var cls := _ground_flats(map, o, m, faces)
+	var rows := int(C / map.res)
+	for j0 in range(0, rows, COAST_ROWS):
+		if job.due():
+			await job.resumed
+		_coast(map, o, cls, j0, mini(j0 + COAST_ROWS, rows), m, props, [], rng, null)
+	m.tile()
 	for bi in map.buildings_in_cell(c):
+		if job.due():
+			await job.resumed
 		var row: Array = map.buildings[bi]
 		if Landmarks.clears_point(float(row[0]), float(row[1])) or Areas.is_clear(float(row[0]), float(row[1]), 4.0):
 			continue
@@ -999,4 +1019,6 @@ static func generate_far_mesh(c: Vector2i, world_seed: int) -> ArrayMesh:
 		Facades.far(bd, Areas.at(float(row[0]), float(row[1])), b)
 		m.append_transformed(b, bd.xf)
 	m.tile()
-	return m.build(WorldMaterials.world())
+	if job.due():
+		await job.resumed
+	job.result = m.build(WorldMaterials.world())

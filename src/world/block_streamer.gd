@@ -4,7 +4,8 @@ extends Node
 ## Near ring: the 3x3 blocks around the focus, full detail, loaded with
 ## ResourceLoader.load_threaded_request and added to the tree a few child
 ## nodes per frame. Far ring: the next 16 blocks as one merged mesh each.
-## Everything past that is fog.
+## Everything past that is fog. A browser builds only the four or so nearest
+## (REACH_M) and shows the rest of the 3x3 as plain shapes.
 
 signal block_load_started(b: Vector2i)
 signal block_loaded(b: Vector2i, ms: float)
@@ -45,6 +46,15 @@ const SLICE_USEC := 8000
 const SLICE_URGENT_USEC := 14000   ## while a street this close is still missing
 const URGENT_M := 100.0
 const SOLID_M := 45.0              ## settle() waits for the ground this far round
+## A browser builds only the streets whose square comes this close (four blocks,
+## not nine) and keeps them to KEEP_M; past that the plain shapes stand in.
+## Street detail is not drawn much past 110 m anyway.
+const REACH_M := 100.0
+const KEEP_M := 140.0
+const FAR_M := 300.0               ## plain shapes past this are behind the fog
+var _wanted: Array[Vector2i] = []  ## _near() as last asked for
+var _far_job: CityCell.Job         ## the one plain shape being made
+var _far_job_cell := Vector2i.ZERO
 var _focus := Vector3.ZERO
 var _job: CityCell.Job             ## the one cell being built
 var _job_cell := Vector2i.ZERO
@@ -126,7 +136,9 @@ func reset() -> void:
 	far_nodes.clear()
 	far_pending.clear()
 	_drop_job()
+	_drop_far_job()
 	_far_wait.clear()
+	_wanted.clear()
 	pending.clear()
 	queued.clear()
 	_filling.clear()
@@ -157,12 +169,33 @@ func update_focus(pos: Vector3) -> void:
 	if cell != current_cell:
 		current_cell = cell
 		_retarget()
+	elif _by_distance() and _set_changed():
+		_retarget()
 	_poll()
+
+
+func _by_distance() -> bool:
+	return sliced and real_map and source == "generate"
+
+
+func _set_changed() -> bool:
+	var now := _near(current_cell)
+	return now.size() != _wanted.size() or now.any(func(b: Vector2i) -> bool: return not _wanted.has(b))
+
+
+## Is block b's square within r metres of the focus, along both axes?
+func _within(b: Vector2i, r: float) -> bool:
+	var lo := Vector2(b) * CityLayout.BLOCK - Vector2.ONE * r
+	var hi := Vector2(b + Vector2i.ONE) * CityLayout.BLOCK + Vector2.ONE * r
+	return _focus.x >= lo.x and _focus.x <= hi.x and _focus.z >= lo.y and _focus.z <= hi.y
 
 
 ## Nearest first, so the street Adi stands in comes before the one behind it.
 func _near(cell: Vector2i) -> Array[Vector2i]:
-	return _nearest_first(_loadable(BlockCoords.near_set(cell, blocks)))
+	var set := _loadable(BlockCoords.near_set(cell, blocks))
+	if _by_distance():
+		set = set.filter(func(b: Vector2i) -> bool: return _within(b, REACH_M))
+	return _nearest_first(set)
 
 
 func _far(cell: Vector2i) -> Array[Vector2i]:
@@ -199,6 +232,9 @@ func settle() -> void:
 		if pending.has(b) and pending[b].has("build") and _away(b) <= SOLID_M:
 			_finish_build(b)
 	_fill_step(1000)
+	if _far_job:
+		_far_job.finish()
+		_far_step()
 	while not _far_wait.is_empty():
 		var w: Vector2i = _far_wait.pop_front()
 		if _away(w) < CityLayout.BLOCK * 1.5:
@@ -238,8 +274,10 @@ func is_ready_at(cell: Vector2i) -> bool:
 
 func _retarget() -> void:
 	var want := _near(current_cell)
+	_wanted = want
+	var ring := BlockCoords.near_set(current_cell, blocks)
 	for b in loaded.keys():
-		if not want.has(b):
+		if not want.has(b) and not (_by_distance() and ring.has(b) and _within(b, KEEP_M)):
 			_free_block(b)
 	for b in pending.keys():
 		if not want.has(b):
@@ -285,6 +323,33 @@ func _request(b: Vector2i) -> void:
 			_begin_fill(b, stub, t0)
 
 
+## Moves the plain shape in the making on by one slice. False: nothing to do.
+func _far_step() -> bool:
+	if _far_job == null:
+		while not _far_wait.is_empty():
+			var w: Vector2i = _far_wait.pop_front()
+			if not far_nodes.has(w) and _wants_far(w):
+				_far_job_cell = w
+				_far_job = CityCell.start_far(w, world_seed, SLICE_USEC)
+				break
+		if _far_job == null:
+			return false
+	elif _far_job.result == null:
+		_far_job.budget_usec = SLICE_USEC
+		_far_job.step()
+	if _far_job.result != null:
+		if _wants_far(_far_job_cell):
+			_place_far(_far_job_cell, _far_job.result as ArrayMesh)
+		_far_job = null
+	return true
+
+
+func _drop_far_job() -> void:
+	if _far_job:
+		_far_job.finish()
+		_far_job = null
+
+
 ## Moves the one cell under construction on by one slice.
 func _build_step() -> void:
 	if _job == null:
@@ -308,7 +373,7 @@ func _slice_for(b: Vector2i) -> int:
 
 
 func _take_job() -> void:
-	var node := _job.result
+	var node := _job.result as Node3D
 	_job = null
 	if pending.has(_job_cell) and pending[_job_cell].has("build"):
 		var t0: int = pending[_job_cell].t0
@@ -326,15 +391,9 @@ func _drop_job() -> void:
 
 
 func _poll() -> void:
-	# one plain shape a frame; one standing in for a near street goes before
-	# the building of that street, so something shows at once
-	var shaped := false
-	if not _far_wait.is_empty():
-		var w: Vector2i = _far_wait.pop_front()
-		if not far_nodes.has(w) and _wants_far(w):
-			_place_far(w, CityCell.generate_far_mesh(w, world_seed))
-			shaped = not loaded.has(w) and pending.has(w)
-	if not shaped:
+	# one slice of one thing a frame: plain shapes come first, so something
+	# shows at once
+	if not _far_step():
 		_build_step()
 	for b in pending.keys():
 		var info: Dictionary = pending[b]
@@ -463,13 +522,14 @@ func _free_block(b: Vector2i) -> void:
 func _wants_far(b: Vector2i) -> bool:
 	if _far(current_cell).has(b):
 		return true
-	return sliced and real_map and _near(current_cell).has(b) and (not loaded.has(b) or _is_filling(b))
+	return _by_distance() and _loadable(BlockCoords.near_set(current_cell, blocks)).has(b) and (not loaded.has(b) or _is_filling(b))
 
 
 func _retarget_far() -> void:
 	var want := _far(current_cell)
-	if sliced and real_map and source == "generate":
-		for b in _near(current_cell):
+	if _by_distance():
+		want = want.filter(func(b: Vector2i) -> bool: return _within(b, FAR_M))
+		for b in _loadable(BlockCoords.near_set(current_cell, blocks)):
 			if not loaded.has(b) or _is_filling(b):
 				want.append(b)
 		want = _nearest_first(want)

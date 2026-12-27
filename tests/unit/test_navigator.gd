@@ -112,9 +112,9 @@ func test_the_way_across_a_lot_never_goes_through_a_building():
 	assert_eq(through, 0)
 
 
-func test_no_route_runs_into_a_landmark():
+func test_no_route_runs_into_a_landmark_or_the_sea():
 	var shut := Navigator.shut_edges(map)
-	assert_between(shut.size(), 1, 6, "only the odd street: %s" % [shut.keys()])
+	assert_between(shut.size(), 1, 50, "only the odd street: %s" % [shut.keys()])
 	for e: int in shut:
 		for t: Dictionary in Navigator._roads_near(map, map.e_pts[e][0]):
 			assert_false(shut.has(t.e))

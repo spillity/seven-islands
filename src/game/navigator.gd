@@ -19,7 +19,7 @@ const WALL_COST := 400.0         ## road metres: a hop that would go through a b
 
 static var _gap_links := {}      ## node -> [[other node, metres]]
 static var _gap_map: MapData
-static var _shut := {}          ## edges that run into a landmark's walls
+static var _shut := {}          ## edges that run into a landmark's walls or the sea
 static var _shut_map: MapData
 var path := PackedVector2Array() ## from Adi to the target; empty = no route
 var _plan := PackedVector2Array() ## the route as planned; path is what is left of it
@@ -234,6 +234,14 @@ static func _open_ground(map: MapData, a: Vector2, b: Vector2, half := CAR_HALF)
 	return true
 
 
+## What every route needs worked out once: while the game loads, so that the
+## first route does not hold up a frame.
+static func prepare() -> void:
+	var map := MapData.get_map()
+	gap_links(map)
+	shut_edges(map)
+
+
 ## A few streets in the real data run on into a landmark (the forecourt road
 ## of the Terminus). The building stands there, so no route goes that way.
 static func shut_edges(map: MapData) -> Dictionary:
@@ -259,6 +267,14 @@ static func shut_edges(map: MapData) -> Dictionary:
 					if absf(q.x) < half.x - 1.0 and absf(q.z) < half.y - 1.0:
 						_shut[e] = true
 						break
+	# and where the map is cut off some run out over the sea, which is walled
+	# off (CityCell._shore_walls)
+	for e in map.e_len.size():
+		for i in int(map.e_len[e] / 6.0) + 2:
+			var p := map.edge_point(e, minf(i * 6.0, map.e_len[e]))
+			if map.ground_at(p.x, p.z) == MapData.G.SEA:
+				_shut[e] = true
+				break
 	return _shut
 
 

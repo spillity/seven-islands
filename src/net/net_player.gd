@@ -58,6 +58,12 @@ func safe() -> bool:
 	return flags & SAFE != 0
 
 
+## By the latest word, not the smoothed picture.
+func at_wheel_of(owner_id: int, number: int) -> bool:
+	var s := track.newest()
+	return not s.is_empty() and s.flags & DRIVING != 0 and s.ride_of == owner_id and s.ride == number
+
+
 func here() -> Vector3:
 	return ride.global_position if ride != null and is_instance_valid(ride) else global_position
 

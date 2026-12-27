@@ -5,7 +5,7 @@ they agree: tools/net/try_online.py [--players driver,shooter,rider]
 
 Each copy has its own throwaway user folder, so nobody's save is touched.
 """
-import argparse, json, math, os, re, shutil, signal, subprocess, sys, tempfile, time
+import argparse, json, math, os, re, shutil, signal, socket, subprocess, sys, tempfile, time
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--players", default="driver,shooter,rider")
@@ -15,12 +15,14 @@ ap.add_argument("--kill", default="", help="ROLE@SECONDS: that copy is killed th
 ap.add_argument("--url", default="", help="a room server that is already running")
 ap.add_argument("--port", type=int, default=8123)
 ap.add_argument("--start", default="", help="begin this many seconds into the bots' plan")
+ap.add_argument("--ride", type=int, nargs="?", const=1, default=0, help="the other plan: this many ride about, one more shoots at the first")
+ap.add_argument("--stall", default="", help="ROLE:EVERY,SECONDS: that copy freezes again and again, like a browser loading streets")
 ap.add_argument("--godot", default="godot")
 o = ap.parse_args()
 
 root = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 tmp = tempfile.mkdtemp(prefix="online_")
-roles = o.players.split(",")
+roles = ["gunner", "biker"] + ["biker%d" % i for i in range(2, o.ride + 1)] if o.ride else o.players.split(",")
 procs = {}
 for i, r in enumerate(roles):
     home = os.path.join(tmp, "home_" + r)
@@ -37,11 +39,24 @@ for i, r in enumerate(roles):
         cmd += ["--shots-out=" + os.path.abspath(o.shots.split(":", 1)[1]), "--quality=low"]
     if o.lag:
         cmd.append("--net-lag=" + o.lag)
+    for st in o.stall.split() if o.stall else []:
+        if st.startswith(r + ":"):
+            cmd.append("--net-stall=" + st.split(":")[1])
     if o.start:
         cmd.append("--net-from=" + o.start)
     out = open(os.path.join(tmp, r + ".log"), "w")
     procs[r] = subprocess.Popen(cmd, env=dict(os.environ, XDG_DATA_HOME=home, HOME=home), stdout=out, stderr=subprocess.STDOUT, start_new_session=True)
-    time.sleep(3 if i == 0 else 0.3)
+    if i == 0 and not o.url:             # the others can knock once the first has opened the room
+        for _ in range(120):
+            time.sleep(0.5)
+            try:
+                socket.create_connection(("127.0.0.1", o.port), 0.5).close()
+                time.sleep(8)           # and it is still loading the city, deaf to the door
+                break
+            except OSError:
+                pass
+    else:
+        time.sleep(0.3)
 
 
 def rows(r):
@@ -71,6 +86,7 @@ for r, p in procs.items():
         print("%s had to be stopped" % r)
 
 bad = []
+tally = {}
 data = {r: rows(r) for r in roles}
 for r in roles:
     txt = open(os.path.join(tmp, r + ".log")).read()
@@ -137,6 +153,19 @@ for me in roles:
         else:
             bad.append("%s never saw %s" % (me, you))
 
+if o.ride:
+    shots = [n for _, n in [(0, x["note"]) for x in data["gunner"] if "note" in x] if n.startswith("fire")]
+    ns = [re.match(r"fire (\d+) hits (\d+) (.*?) (\d+) m/s", n).groups() for n in shots]
+    for a, b in zip(ns, ns[1:]):
+        tally.setdefault((a[2], "moving" if int(a[3]) > 2 else "still"), [0, 0])
+        tally[(a[2], "moving" if int(a[3]) > 2 else "still")][0] += int(b[0]) - int(a[0])
+        tally[(a[2], "moving" if int(a[3]) > 2 else "still")][1] += int(b[1]) - int(a[1])
+    for k, (n, h) in sorted(tally.items()):
+        print("shots at the biker, %s, %s: %d of %d hit" % (*k, h, n))
+    gone = [x for x in data["gunner"] if "unseen" in x][-1]["unseen"]
+    print("the biker's vehicle was missing for %.1f s; biker fell %s times" % (gone, [x for x in data["biker"] if "pos" in x][-1]["downs"]))
+    if gone > 1.0:
+        bad.append("the biker's vehicle was missing for %.1f s" % gone)
 fin = {r: ([x for x in data[r] if "pos" in x] or [{}])[-1] for r in roles}
 if "shooter" in roles and "driver" in roles and killed not in ("driver", "shooter"):
     if fin["shooter"].get("kills", 0) < 1 or fin["driver"].get("downs", 0) < 1:

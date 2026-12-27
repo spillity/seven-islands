@@ -6,6 +6,11 @@ extends DriveBot
 ## "rider" or "watcher". Once everybody is in sight they go through one plan:
 ## the driver waits in a taxi, the rider gets in, they drive about, the shooter
 ## goes to the driver, shoots them, takes the taxi and runs the rider over.
+## "biker" and "gunner" are a plan of their own (try_online.py --ride): the
+## biker gets on the scooter they began with and rides about, now and then in
+## another vehicle, while the gunner stands by the road and shoots at them as
+## they pass. `--net-stall=EVERY,SECONDS` freezes that copy again and again, as
+## a browser does while it loads a street.
 
 const SPOT := 6.0
 
@@ -19,6 +24,9 @@ var _doing := ""
 var _since := 0.0
 var _tick := 0
 var _shots := {}
+var _stall := Vector2.ZERO
+var _next_stall := 0.0
+var _unseen := 0.0                 ## seconds a friend was riding something I could not see
 var skip := 0.0                    ## --net-from=SECONDS: begin that far into the plan
 
 
@@ -30,6 +38,8 @@ func _init(g: Node, shots: String) -> void:
 		if a.begins_with("--net-bot="):
 			role = a.substr(10).get_slice(",", 0)
 			players = int(a.get_slice(",", 1))
+		elif a.begins_with("--net-stall="):
+			_stall = Vector2(float(a.get_slice("=", 1).get_slice(",", 0)), float(a.get_slice(",", 1)))
 		elif a.begins_with("--net-from="):
 			skip = float(a.substr(11))
 		elif a.begins_with("--net-log="):
@@ -44,6 +54,8 @@ func _ready() -> void:
 
 
 func note(what: String) -> void:
+	if OS.has_feature("web"):
+		print("[bot] %s: %s" % [role, what])       # no log file there: the page's console
 	_write({"note": what})
 
 
@@ -70,15 +82,23 @@ func _physics_process(delta: float) -> void:
 			game.quit_game(4)
 		return
 	inp.clear()
+	for f: NetPlayer in online.friends.values():
+		if f.flags & (NetPlayer.DRIVING | NetPlayer.PASSENGER) and f.ride == null:
+			_unseen += delta
+	if _stall.x > 0.0 and online.link.room_age > _next_stall:
+		_next_stall = online.link.room_age + _stall.x + _stall.y
+		OS.delay_msec(int(_stall.y * 1000.0))
 	var t := online.link.room_age - _start_t + skip
-	call("_be_" + role, t, delta)
+	call("_be_" + role.rstrip("0123456789"), t, delta)
 	for at: float in [4.0, 11.0, 24.0, 44.5, 46.5, 47.5, 48.5, 50.0, 64.0, 66.8, 67.6, 68.4, 70.0]:
 		if t > at and not _shots.has(at):
 			_shots[at] = true
 			if out_dir != "" and DisplayServer.get_name() != "headless":
 				DirAccess.make_dir_recursive_absolute(out_dir)
 				game.get_viewport().get_texture().get_image().save_png("%s/%s_%02d.png" % [out_dir, role, at])
-	if t > 85.0:
+	if OS.has_feature("web") and _tick % 150 == 0:
+		note("hp %d fell %d, vehicle unseen %.1f s, fps %d" % [int(game.combat.hp), online.downs, _unseen, Engine.get_frames_per_second()])
+	if t > (97.0 if role == "gunner" else 85.0):     # the room is on the gunner's computer
 		note("done")
 		game.quit_game(0)
 
@@ -101,7 +121,7 @@ func _state() -> Dictionary:
 		mine["%d" % online.number_of(v)] = [snappedf(v.global_position.x, 0.01), snappedf(v.global_position.z, 0.01), v.kind]
 	return {"pos": [snappedf(at.x, 0.01), snappedf(at.y, 0.01), snappedf(at.z, 0.01)], "hp": int(game.combat.hp), "down": int(online.dead > 0.0),
 		"in": p.in_vehicle.kind if p.in_vehicle else "", "beside": int(p.passenger), "friends": fr, "rides": rides, "mine": mine,
-		"kills": online.kills, "downs": online.downs, "out": online.link.sent_bytes, "inb": online.link.got_bytes,
+		"unseen": snappedf(_unseen, 0.01), "kills": online.kills, "downs": online.downs, "out": online.link.sent_bytes, "inb": online.link.got_bytes,
 		"npcs": game.npcs.npcs.filter(func(n: Npc) -> bool: return n.visible).size(), "cars": game.traffic.cars.filter(func(c: RoadTraffic.Car) -> bool: return not c.parked).size(),
 		"their_npcs": online.people.size(), "their_cars": online.cars.size(), "fps": Engine.get_frames_per_second()}
 
@@ -213,6 +233,72 @@ func _be_rider(t: float, delta: float) -> void:
 		_begin("stand about", delta)
 		if game.player.in_vehicle:
 			game.player.exit_vehicle()
+
+
+func _be_biker(t: float, delta: float) -> void:
+	# on and off, and once into something out of the traffic
+	if fmod(t, 25.0) > 22.0:
+		if _begin("off %d" % int(t / 25.0), delta) and game.player.in_vehicle:
+			game.player.exit_vehicle()
+		return
+	var on: Vehicle = game.player.in_vehicle
+	if on == null:
+		_begin("get on %d" % int(t / 25.0), delta)
+		if online.dead > 0.0 or game.crashes.is_adi_down():
+			return
+		var v: Vehicle = game.nearest_vehicle(game.player.global_position)
+		if v == null and _since > 3.0:
+			_since = 0.0
+			online.bring_scooter()
+			for b: Vehicle in game.vehicles:
+				if b.global_position.distance_to(game.player.global_position) < 15.0:
+					v = b
+			if v != null:
+				game._teleport(v.global_position + v.global_basis.x * 1.5)
+		elif int(t / 25.0) % 2 == 1:
+			var lane: Array = Places.lane_near(game.player.global_position)
+			game.player.enter(game._add_borrowed("taxi", 1, Transform3D(Basis.looking_at(lane[1], Vector3.UP), lane[0] + Vector3(0, 0.3, 0))))
+		elif v != null and _tick % 10 == 0:
+			game.input.interact = true
+		return
+	if on != _v or _path.is_empty():
+		_v = on
+		_path = _wander(MapData.get_map(), MapData.get_map().nearest_road(on.global_position, 80.0).e)
+		_k = 0
+		_last = on.global_position
+	_begin("ride %d" % int(t / 25.0), delta)
+	_steer(delta)
+
+
+func _be_gunner(t: float, delta: float) -> void:
+	var b := _friend("biker")
+	var inp: PlayerInput = game.input
+	if t < 5.0 or b == null or b.is_down():
+		_begin("look on", delta)
+		return
+	_begin("shoot", delta)
+	game.combat.arsenal.current = "pistol"
+	game.combat.arsenal.spare["pistol"] = 60
+	if b.here().distance_to(game.player.global_position) > 28.0 and _since > 1.0:
+		_since = 0.0
+		var ahead: Vector3 = b.ride.net_v * 1.0 if b.ride != null else Vector3.ZERO
+		game._teleport(_clear_spot(b.here() + ahead, 5.0))
+	# at what is drawn, as a person does
+	var chest: Vector3 = b.body.get_global_transform_interpolated().origin + Vector3(0, 1.15, 0)
+	var cam: Node3D = game.cam.camera
+	var aim: Vector3 = chest - cam.global_position
+	game.cam.yaw = atan2(-aim.x, -aim.z)
+	game.cam.pitch = atan2(aim.y, Vector2(aim.x, aim.z).length())
+	inp.aim = true
+	# a slow browser only looks at the last tick of a frame's four
+	inp.fire_pressed = _since > 0.3 and _tick % 12 < (4 if OS.has_feature("web") else 1) and not b.safe()
+	if inp.fire_pressed:
+		var way := (chest - cam.global_position).normalized()
+		var off := rad_to_deg(way.angle_to(-cam.global_basis.z))
+		var q := PhysicsRayQueryParameters3D.create(game.player.global_position + Vector3(0, 1.4, 0), chest, Combat.SHOT_MASK, [game.player.get_rid()])
+		var met: Dictionary = game.get_world_3d().direct_space_state.intersect_ray(q)
+		note("fire %d hits %d %s %.0f m/s, %.0f m, aim off %.1f, in the way: %s" % [game.combat.shots, game.combat.hits, b.ride.kind if b.ride else "on foot",
+			b.ride.net_v.length() if b.ride else 0.0, aim.length(), off, met.collider.name if not met.is_empty() else "nothing"])
 
 
 func _be_shooter(t: float, delta: float) -> void:

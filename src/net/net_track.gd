@@ -84,7 +84,8 @@ class Clock:
 		if _offset == INF or absf(best - _offset) > 1.0:
 			_offset = best
 		else:
-			_offset = move_toward(_offset, best, 0.004)     # no visible jumps
+			# no visible jumps, but a line that was slow at first is caught up with
+			_offset = move_toward(_offset, best, maxf(0.004, absf(best - _offset) * 0.05))
 		delay = move_toward(delay, clampf(least + (worst - best), least, 0.6), 0.01)
 
 	func there(now: float) -> float:

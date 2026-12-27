@@ -68,8 +68,8 @@ func _names(u: float) -> void:
 		var p := cam.unproject_position(at)
 		var fs := int(lerpf(20.0, 14.0, clampf(d / 60.0, 0.0, 1.0)) * u)
 		var t := f.who if d < 40.0 else "%s  %d m" % [f.who, int(d)]
-		if f.quiet > 4.0:
-			t += "  (away)"
+		if f.quiet > 1.5:                 # a browser that loads, or a tab nobody looks at
+			t += "  (away)" if f.quiet > 8.0 else "  (loading)"
 		var w := _font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 		_text(p - Vector2(w * 0.5, 0), t, fs, Color(Online.colour(id), 0.5 if f.safe() else 1.0))
 		if f.hp < 100 and not f.is_down():

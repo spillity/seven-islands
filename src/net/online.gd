@@ -17,6 +17,9 @@ const SEE_CARS := 175.0
 const SEE_RIDES := 260.0
 const BACK_AFTER := 4.0            ## s on the ground
 const SAFE_FOR := 3.0
+const WALKER_R := 0.4              ## m from the middle of a friend that a shot still hits
+const RIDER_R := 0.5
+const THROUGH := 3.0               ## m of a friend's own vehicle that a shot goes through
 const FADE := 3.0                  ## s without news before a thing is cleared away
 const GUNS := ["pistol", "donali", "revolver"]
 const LOOKS := ["Adi", "Juhi", "Bhau", "Tanvi", "Pandu-kaka", "Raju", "Rhea", "Aai"]
@@ -52,7 +55,8 @@ var _seated := {}                  ## friend -> their last vehicle
 var _found := false                ## put beside a friend after joining
 var _joined_t := 0.0
 var _rng := RandomNumberGenerator.new()
-var _budget := 0                   ## new bodies this tick
+var _budget := 0                   ## new people and cars this tick
+var _ride_budget := 0              ## and parked vehicles: traffic must not use these up
 
 
 ## One of a friend's vehicles.
@@ -337,6 +341,7 @@ func _physics_process(delta: float) -> void:
 	if world == null:
 		return
 	_budget = 1
+	_ride_budget = 2
 	_joined_t += delta
 	_hit_t += delta
 	safe = maxf(0.0, safe - delta)
@@ -355,8 +360,11 @@ func _physics_process(delta: float) -> void:
 func _follow(delta: float) -> void:
 	for k: Vector2i in rides.keys():
 		var r: Ride = rides[k]
-		r.quiet += delta
 		var f: NetPlayer = friends.get(k.x)
+		# a browser that is loading a street says nothing for seconds: only a
+		# vehicle its owner leaves out while talking is gone
+		if f != null and f.quiet < 0.5:
+			r.quiet += delta
 		if f == null or r.quiet > FADE:
 			_drop_ride(k)
 			continue
@@ -440,6 +448,7 @@ func go_to(id: int) -> void:
 
 func bring_scooter() -> void:
 	var lane: Array = Places.lane_near(world.player.global_position)
+	lane[0] += lane[1] * (((link.id - 1) % 8) * 1.8 - 6.3)      # all start here: a row of them, not a heap
 	for v: Vehicle in world.vehicles:
 		if v.global_position.distance_to(world.player.global_position) < 15.0 and not v.occupied:
 			return
@@ -528,18 +537,48 @@ func shot_at(col: Object, at: Vector3, dir: Vector3, dist: float, gun: String) -
 		_hit_person(col, WeaponDefs.damage(gun, dist, part), dir * float(WeaponDefs.get_def(gun).push) * 1.2)
 		combat.hud.hit_marker(false)
 	elif col is Vehicle and (col as Vehicle).puppet:
-		var v := col as Vehicle
-		var f := friend_in(v, true)
-		var up := (v.global_transform.affine_inverse() * at).y
-		if f != null and not v.is_two_wheeler() and up > v.profile.box.y * 0.5:
-			_hit_friend(f, gun, "car", dist, dir)
-		return false                 # and the bodywork has a hole
+		return false                 # just a hole in the bodywork: see `along`
 	else:
 		return false
+	_flesh(at, (col as Node3D).global_position.y, dir)
+	return true
+
+
+func _flesh(at: Vector3, ground: float, dir: Vector3) -> void:
+	var combat: Combat = world.combat
 	combat._sfx("bullet_hit_body", at, -2.0)
 	if combat.blood:
-		combat.fx.splat(Vector3(at.x, (col as Node3D).global_position.y, at.z) + dir * 0.4, 0.3)
-	return true
+		combat.fx.splat(Vector3(at.x, ground, at.z) + dir * 0.4, 0.3)
+
+
+## The first friend a shot from `from` meets within `dist`, as {friend, pos, t}.
+## Goes by where they are drawn as well as where they are: somebody riding past
+## is up to half a metre ahead of their picture. `stopped_by` is what the shot
+## ran into; a friend's own vehicle does not shield whoever sits in it.
+func along(from: Vector3, dir: Vector3, dist: float, stopped_by: Object) -> Dictionary:
+	var best := {}
+	for id: int in friends:
+		var f: NetPlayer = friends[id]
+		if not f.visible or f.is_down():
+			continue
+		var riding := f.ride != null and is_instance_valid(f.ride)
+		var reach := dist + (THROUGH if riding and stopped_by == f.ride else 0.0)
+		for xf: Transform3D in [f.get_global_transform_interpolated(), f.global_transform]:
+			var up := xf.basis.y.normalized()
+			var p := Geometry3D.get_closest_points_between_segments(from, from + dir * reach,
+				xf.origin + up * (0.7 if riding else 0.2), xf.origin + up * 1.65)
+			var t := from.distance_to(p[0])
+			if p[0].distance_to(p[1]) < (RIDER_R if riding else WALKER_R) and t < float(best.get("t", INF)):
+				best = {"friend": f, "pos": p[0], "t": t}
+	return best
+
+
+func shot_friend(f: NetPlayer, at: Vector3, dir: Vector3, dist: float, gun: String) -> void:
+	var part := WeaponDefs.part_at(at.y - f.global_position.y)
+	if f.ride != null and not f.ride.is_two_wheeler():
+		part = "car"
+	_hit_friend(f, gun, part, dist, dir)
+	_flesh(at, f.global_position.y, dir)
 
 
 func _hit_friend(f: NetPlayer, gun: String, part: String, dist: float, dir: Vector3) -> void:
@@ -575,7 +614,8 @@ func fired(from: Vector3, to: Vector3, gun: String) -> void:
 
 ## My fist. True if it met a friend or one of their people.
 func punched(p: Vector3, fwd: Vector3) -> bool:
-	var all: Array = friends.values().filter(func(f: NetPlayer) -> bool: return f.visible and f.ride == null and not f.is_down())
+	var all: Array = friends.values().filter(func(f: NetPlayer) -> bool:
+		return f.visible and not f.is_down() and (f.ride == null or f.ride.is_two_wheeler()))
 	all.append_array(people.values().filter(func(n: NetPerson) -> bool: return n.gone == 0.0 and not n.is_kid()))
 	for n: Node3D in all:
 		var to := n.global_position - p
@@ -799,16 +839,18 @@ func _hear_rides(r: NetPack.Reader, f: NetPlayer, t: float) -> void:
 		if r.bad or not Crashes._drivable(kind):
 			return
 		if _taken.has(Vector3i(f.id, id, -1)):
-			continue
+			if not f.at_wheel_of(f.id, id):
+				continue
+			_taken.erase(Vector3i(f.id, id, -1))     # they were quicker, and will say so
 		var k := Vector2i(f.id, id)
 		var ride: Ride = rides.get(k)
 		if ride != null and ride.v.kind != kind:
 			_drop_ride(k)
 			ride = null
 		if ride == null:
-			if s.flags & R_USED == 0 and _budget <= 0:
+			if s.flags & R_USED == 0 and _ride_budget <= 0:
 				continue
-			_budget -= 1
+			_ride_budget -= 1
 			ride = _new_ride(k, kind, NetPack.kinds()[skin - 1] if skin > 0 and skin <= NetPack.kinds().size() else "", variant, s)
 		ride.track.add(s)
 		ride.quiet = 0.0

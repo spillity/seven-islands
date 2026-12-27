@@ -146,3 +146,47 @@ func test_options_that_skip_the_title() -> void:
 func test_everybody_can_be_dressed() -> void:
 	for i in Online.LOOKS.size():
 		assert_true(Online.outfit(i).has("cols"), Online.LOOKS[i])
+
+
+func _online_with_friend() -> Online:
+	var o := Online.new()
+	var w := Node3D.new()
+	add_child_autofree(w)
+	o.world = w
+	autofree(o)
+	var f := NetPlayer.new()
+	f.setup(o, 2, "Juhi", Online.outfit(1))
+	w.add_child(f)
+	f.set_physics_process(false)
+	f.visible = true
+	o.friends[2] = f
+	return o
+
+
+func test_a_shot_finds_the_friend_it_is_aimed_at() -> void:
+	var o := _online_with_friend()
+	var f: NetPlayer = o.friends[2]
+	f.global_position = Vector3(0, 0, -10)
+	f.reset_physics_interpolation()
+	var eye := Vector3(0, 1.4, 0)
+	assert_eq(o.along(eye, Vector3.FORWARD, 50.0, null).get("friend"), f)
+	assert_true(o.along(eye + Vector3(1, 0, 0), Vector3.FORWARD, 50.0, null).is_empty(), "a metre beside")
+	assert_true(o.along(eye, Vector3.FORWARD, 6.0, null).is_empty(), "behind a wall")
+
+
+func test_a_friend_whose_game_freezes_keeps_the_vehicle() -> void:
+	var o := _online_with_friend()
+	var f: NetPlayer = o.friends[2]
+	var s := {"t": 1.0, "flags": Online.R_USED, "pos": Vector3(0, 0.5, -10), "rot": Quaternion.IDENTITY, "vel": Vector3.ZERO, "steer": 0.0, "lean": 0.0}
+	var r := o._new_ride(Vector2i(2, 7), "taxi", "", 0, s)
+	r.track.add(s)
+	f.quiet = 5.0
+	for i in 300:
+		o._follow(1.0 / 30.0)
+	assert_eq(o.vehicle_of(2, 7), r.v, "ten seconds without a word")
+	# and a shot at the door reaches whoever sits behind it
+	f.ride = r.v
+	f.global_position = Vector3(0, 0, -10)
+	f.reset_physics_interpolation()
+	assert_true(o.along(Vector3(0, 1.0, 0), Vector3.FORWARD, 8.5, null).is_empty())
+	assert_eq(o.along(Vector3(0, 1.0, 0), Vector3.FORWARD, 8.5, r.v).get("friend"), f)

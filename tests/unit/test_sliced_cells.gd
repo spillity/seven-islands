@@ -34,3 +34,31 @@ func test_streamer_loads_in_slices_and_flush_finishes() -> void:
 	s.flush()
 	assert_true(s.is_ready_at(s.current_cell))
 	s.reset()
+
+
+func test_settle_gives_ground_underfoot_and_shapes_for_the_rest() -> void:
+	var s := BlockStreamerScript.new()
+	add_child_autofree(s)
+	var root := Node3D.new()
+	add_child_autofree(root)
+	s.attach(root)
+	s.use_real_map()
+	s.source = "generate"
+	s.sliced = true
+	var at := Vector3(7.5 * MapData.CELL, 0, 21.5 * MapData.CELL)
+	s.update_focus(at)
+	s.settle()
+	assert_true(s.has_ground(at), "the street he stands in")
+	assert_false(s.is_ready_at(s.current_cell), "the rest comes later")
+	for b: Vector2i in s.wanted_near():
+		assert_true(s.loaded.has(b) or s.far_nodes.has(b) or s._far_wait.has(b), "something to see at %s" % b)
+	var near: Array = s.wanted_near()
+	assert_eq(near[0], s.current_cell, "nearest first")
+	for i in 3000:
+		s.update_focus(at)
+		if s.is_ready_at(s.current_cell):
+			break
+	assert_true(s.is_ready_at(s.current_cell))
+	for b: Vector2i in s.wanted_near():
+		assert_false(s.far_nodes.has(b) and s.far_nodes[b].visible, "no shape left over a built street")
+	s.reset()

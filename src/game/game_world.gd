@@ -189,7 +189,7 @@ func _ready() -> void:
 	BlockStreamer.month = state.month()
 	BlockStreamer.attach(blocks_root)
 	BlockStreamer.update_focus(state.player_pos)
-	BlockStreamer.flush()
+	BlockStreamer.settle()
 	_build_sea_and_edges()
 	landmarks = LandmarkLayer.new()
 	landmarks.month = state.month()
@@ -1409,7 +1409,7 @@ func _rescue_from_sea(p: Vector3) -> void:
 			target = lane
 			dir = r.dir
 	BlockStreamer.update_focus(target)
-	BlockStreamer.flush()
+	BlockStreamer.settle()
 	_teleport(target)
 	if player.in_vehicle:
 		var v := player.in_vehicle
@@ -1429,7 +1429,8 @@ func _recover_vehicles() -> void:
 	for v in vehicles:
 		if v == player.in_vehicle:
 			continue
-		if v.has_meta("held") and v.global_position.distance_to(player.global_position) < 60.0:
+		if v.has_meta("held") and v.global_position.distance_to(player.global_position) < 60.0 \
+				and BlockStreamer.has_ground(v.global_position):
 			v.remove_meta("held")
 			v.freeze = false
 		if v.global_position.y > -3.0:
@@ -1460,7 +1461,7 @@ func _teleport(p: Vector3) -> void:
 		player.reset_physics_interpolation()
 	BlockStreamer.update_focus(p)
 	if far:
-		BlockStreamer.flush()        # or he falls through a street that is still loading
+		BlockStreamer.settle()       # or he falls through a street that is still loading
 
 
 func save_game() -> void:

@@ -25,7 +25,12 @@ var my_name := ""
 var look := 0
 var id := 0                        ## my number in the room, 0 while not in it
 var peers := {}                    ## id -> {name, look}
-var room_age := 0.0                ## seconds since the room opened, the same for everybody
+## Seconds since the room opened, the same for everybody. Read off the clock on
+## the wall: a computer that froze for a while is not behind afterwards.
+var room_age: float:
+	get: return (Time.get_ticks_usec() - _opened) / 1e6
+	set(v): _opened = Time.get_ticks_usec() - int(v * 1e6)
+var _opened := Time.get_ticks_usec()
 var server: RoomServer             ## when the room is on this computer
 var code := ""                     ## what friends type to get in
 var sent_bytes := 0
@@ -148,7 +153,6 @@ func _due(q: Array) -> float:
 
 func _process(delta: float) -> void:
 	_t += delta
-	room_age += delta
 	if _ws == null:
 		if url != "" and _t > WAIT:
 			_again()

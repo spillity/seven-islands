@@ -29,7 +29,7 @@ class Peer:
 
 var _tcp := TCPServer.new()
 var _peers: Array[Peer] = []
-var _age := 0.0
+var _opened := Time.get_ticks_usec()
 var port := 0
 
 
@@ -59,7 +59,6 @@ func count() -> int:
 
 
 func _process(delta: float) -> void:
-	_age += delta
 	while _tcp.is_connection_available():
 		var s := _tcp.take_connection()
 		if _peers.size() >= MOST * 2:
@@ -127,7 +126,7 @@ func _hello(p: Peer, txt: String) -> void:
 		if o.id > 0:
 			others.append({"id": o.id, "name": o.who, "look": o.look})
 	p.id = free
-	_say(p, {"t": "welcome", "id": p.id, "name": p.who, "age": _age, "peers": others})
+	_say(p, {"t": "welcome", "id": p.id, "name": p.who, "age": (Time.get_ticks_usec() - _opened) / 1e6, "peers": others})
 	_tell(p, {"t": "join", "id": p.id, "name": p.who, "look": p.look})
 
 

@@ -46,6 +46,7 @@ var gun_pace := 1.0            ## how the gun in hand changes his speed
 var _thrown := 0.0             ## s left of flying off a blast, without brakes
 var outfit := {}               ## who to look like, before he enters the tree; {} = Adi
 var passenger := false         ## Online: riding along in a friend's vehicle
+var held := false              ## a match says where he stands (GroundMatch)
 
 
 func _ready() -> void:
@@ -81,6 +82,8 @@ func _physics_process(delta: float) -> void:
 		if passenger:
 			seat.origin += seat.basis * Companion.seat_offset(in_vehicle)
 		global_transform = Transform3D(seat.basis, seat.origin - seat.basis.y * body.seat_height())
+		return
+	if held:
 		return
 	if input.jump:
 		input.jump = false

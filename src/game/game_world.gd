@@ -1527,6 +1527,7 @@ func _process(delta: float) -> void:
 	if busy or _was_busy:
 		input.jump = false          # the Space that closed a dialogue is not a jump
 	_was_busy = busy
+	var sport := online != null and online.games.take_input(delta, input, busy)
 	if ride:
 		_ride_tick()
 		return
@@ -1543,6 +1544,8 @@ func _process(delta: float) -> void:
 		var gid := _nearest_giver(_focus())
 		if gid != "" and not runner.is_running():
 			start_mission(gid)
+		elif online and not driving and online.games.interact(player.global_position):
+			pass
 		elif not driving and combat.near_lobo(player.global_position):
 			combat.open_lobo()
 		elif booth_ready(_focus()) and _booth_blocked() == "":
@@ -1577,11 +1580,11 @@ func _process(delta: float) -> void:
 	cam.target = player.in_vehicle if driving else player
 	if crashes.is_adi_down():
 		cam.target = crashes.eye()
-	combat.pre_look(input, busy or online != null and crashes.is_adi_down())
-	if not reel.active and not extras.busy():
+	combat.pre_look(input, busy or sport or online != null and crashes.is_adi_down())
+	if not reel.active and not extras.busy() and not (sport and online.games.camera(delta)):
 		cam.update_camera(delta, input.look)
 	player.camera_yaw = cam.yaw
-	combat.update(delta, input, busy or online != null and crashes.is_adi_down())
+	combat.update(delta, input, busy or sport or online != null and crashes.is_adi_down())
 	var focus := _focus()
 	_rescue_t -= delta
 	if focus.y < -2.0:
@@ -2529,7 +2532,13 @@ func _update_hud(driving: bool, focus: Vector3) -> void:
 		else:
 			var v := nearest_vehicle(player.global_position)
 			var c := traffic.nearest_car(player.global_position, ENTER_RANGE + 0.5) if v == null else null
-			if combat.near_lobo(player.global_position):
+			if online and online.games.mine() != null:
+				prompt = ""
+			elif online and online.games.prompt(player.global_position) != "":
+				prompt = online.games.prompt(player.global_position)
+				can = true
+				label = "PLAY"
+			elif combat.near_lobo(player.global_position):
 				prompt = "E  ·  Talk to Lobo"
 				can = true
 				label = "TALK"

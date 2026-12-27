@@ -9,7 +9,8 @@ extends DriveBot
 ## "biker" and "gunner" are a plan of their own (try_online.py --ride): the
 ## biker gets on the scooter they began with and rides about, now and then in
 ## another vehicle, while the gunner stands by the road and shoots at them as
-## they pass. `--net-stall=EVERY,SECONDS` freezes that copy again and again, as
+## they pass. "cricketer" and "footballer" play one whole match and note the
+## score they see (try_online.py --match). `--net-stall=EVERY,SECONDS` freezes that copy again and again, as
 ## a browser does while it loads a street.
 
 const SPOT := 6.0
@@ -101,6 +102,8 @@ func _physics_process(delta: float) -> void:
 				game.get_viewport().get_texture().get_image().save_png("%s/%s_%02d.png" % [out_dir, role, at])
 	if OS.has_feature("web") and _tick % 150 == 0:
 		note("hp %d fell %d, vehicle unseen %.1f s, fps %d" % [int(game.combat.hp), online.downs, _unseen, Engine.get_frames_per_second()])
+	if role.begins_with("cricketer") or role.begins_with("footballer"):
+		return                      # done when the match is
 	if t > (97.0 if role == "gunner" else 85.0):     # the room is on the gunner's computer
 		note("done")
 		game.quit_game(0)
@@ -356,3 +359,80 @@ func _be_shooter(t: float, delta: float) -> void:
 			inp.throttle = 1.0
 		else:
 			inp.handbrake = true
+
+
+var _score := ""
+var _over_t := 0.0
+var _pressed := false
+
+
+## Gets a match up or joins it, and plays to the end.
+func _be_cricketer(t: float, delta: float) -> void:
+	_play_match(GroundGames.CRICKET, t, delta)
+
+
+func _be_footballer(t: float, delta: float) -> void:
+	_play_match(GroundGames.FOOTBALL, t, delta)
+
+
+func _play_match(kind: int, t: float, delta: float) -> void:
+	var m: GroundMatch = online.games.matches[kind]
+	var first := online.link.id == 1 and t < 20.0
+	if m.my_place() < 0 and _score == "" and t > 1.0 and (first and not m.on() or m.on()) and _tick % 30 == 0:
+		note("asks to play")
+		online.games.join(kind)
+	if m.my_place() < 0:
+		if _score != "":
+			_over_t += delta
+			if _over_t > 6.0:
+				note("done")
+				game.quit_game(0)
+		elif t > 60.0:
+			note("never got in")
+			game.quit_game(5)
+		return
+	var now := str([m.score, m.wkts, m.balls, m.innings] if m is CricketMatch else m.goals)
+	if m.phase != GroundMatch.OVER and now != _score:
+		_score = now
+		note("score %s umpire %d seq place %d" % [now, m.umpire, m.my_place()])
+	if out_dir != "" and DisplayServer.get_name() != "headless" and _tick % 90 == 0:
+		DirAccess.make_dir_recursive_absolute(out_dir)
+		game.get_viewport().get_texture().get_image().save_jpg("%s/%s_%04d.jpg" % [out_dir, role, _tick / 30], 0.85)
+	if m is CricketMatch:
+		_bat_and_bowl(m)
+	else:
+		_kick_about(m)
+
+
+func _bat_and_bowl(m: CricketMatch) -> void:
+	var inp: PlayerInput = game.input
+	var me := m.my_place()
+	var now := m.age()
+	if me == m.striker and m.phase in [CricketMatch.RUNUP, CricketMatch.PLAY] and not m.hit and m.flight != null:
+		var at := m.flight.passes_z(CricketMatch.MEETS) - CricketMatch.SWING_T
+		if now > at - 0.02 and m._swung != m.seq:
+			inp.move = Vector2([-0.8, 0.0, 0.8][m.seq % 3], 0.6)
+			inp.fire_pressed = true
+	elif me == m.striker and m.hit and m.run_t == 0.0 and m.runs < 1:
+		inp.jump = _tick % 20 == 0
+	elif me == m.bowler and m.phase == CricketMatch.READY:
+		inp.fire = now - m.phase_t > 0.6 and now - m.phase_t < 1.2
+		inp.fire_pressed = inp.fire and not _pressed
+		_pressed = inp.fire
+	elif not m.batting_side(me) and m.phase == CricketMatch.PLAY and m.hit and m.holder == GroundMatch.NOBODY:
+		_walk_to(m.global_transform * m.ball_at(now + 0.4), true)
+
+
+func _kick_about(m: FootballMatch) -> void:
+	if m.phase != FootballMatch.PLAY:
+		return
+	var inp: PlayerInput = game.input
+	var me := m.my_place()
+	if m.ball_now()[0] == me:
+		var goal := Vector3(0, 0, FootballMatch.attack(GroundMatch.team(me)) * FootballMatch.HALF.y)
+		var far := _walk_to(m.global_transform * goal, true)
+		inp.fire = far < 12.0 and _tick % 30 < 22
+		inp.fire_pressed = inp.fire and not _pressed
+		_pressed = inp.fire
+	else:
+		_walk_to(m.global_transform * m.ball_at(m.age() + 0.3), true)

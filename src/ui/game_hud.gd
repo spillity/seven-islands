@@ -70,6 +70,10 @@ func _ready() -> void:
 	_font = UiFonts.main()
 
 
+func clear_toasts() -> void:
+	_toasts.clear()
+
+
 func toast(text: String, seconds := 3.0) -> void:
 	_toasts.append({"text": text, "t": seconds})
 	queue_redraw()
@@ -333,7 +337,7 @@ func _draw_minimap(c: Vector2, u: float) -> void:
 	_mini_route(waypoint_route, to_screen, c, r, WAYPOINT, 3.0 * u)
 	for g in givers:
 		var gp: Vector2 = to_screen.call(Vector2(g.pos.x, g.pos.z))
-		if gp.distance_to(c) >= r - 6 * u and online:
+		if gp.distance_to(c) >= r - 6 * u and online and g.get("kind", "") != "ground":
 			gp = c + (gp - c).normalized() * (r - 6 * u)      # friends stay on the rim
 		if gp.distance_to(c) < r - 5 * u:
 			draw_circle(gp, 5 * u, g.get("colour", Color(0.95, 0.75, 0.3)))

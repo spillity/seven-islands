@@ -73,6 +73,8 @@ One-shots:
 - wanted_up: tension riser of beating drone, accelerating pulse and rising filtered noise, ending on a hit.
 - wanted_clear: falling whoosh into a warm major chord.
 - whistle_police: pea whistle at about 2.9 kHz with the pea's 34 Hz warble, short-short-long.
+- bat_hit, stumps, football_kick: struck wood, clattering stumps and a boot on a ball, for the Online matches (`tools/audio/sfx/gen_sport.py`).
+- gang_cheer: nine of our own street voices cheering at once, with claps (`gen_sport.py`).
 - dhol_dha: dhol bass head, a circular-membrane mode set with a pitch drop, plus slap.
 - dhol_tin: treble head struck with the cane, a tight crack.
 - tasha_roll: snare-like tasha strikes, accelerando and crescendo, with a final accent.

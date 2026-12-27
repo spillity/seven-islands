@@ -361,6 +361,9 @@ func _ready() -> void:
 	_refresh_givers()
 	ShaderWarmup.start(cam.camera)
 	add_child(PeopleRate.new())
+	var passing := TrafficSound.new()
+	passing.world = self
+	add_child(passing)
 	if cfg.quality != "" and not autoplay:
 		var auto := AutoPicture.new()
 		auto.cfg = cfg
@@ -1244,12 +1247,23 @@ func leave_mission() -> void:
 	_drop_mission("")
 
 
+## The world holds its breath for a few hundredths of a second, so a blow is
+## felt. Friends' clocks run on, so not Online.
+func hit_stop(secs: float) -> void:
+	if online or autoplay or Engine.time_scale < 1.0 or DisplayServer.get_name() == "headless":
+		return
+	Engine.time_scale = 0.04
+	get_tree().create_timer(secs, true, false, true).timeout.connect(Engine.set_time_scale.bind(1.0))
+
+
 ## A hard knock with the player aboard: camera shake, and a hard enough hit
 ## throws a rider off the bike. What it hit is the business of Crashes.
 func _on_vehicle_crashed(strength: float, other: Node, v: Vehicle) -> void:
 	if player.in_vehicle != v:
 		return
 	cam.bump(strength)
+	if strength > 5.0:
+		hit_stop(clampf(strength * 0.006, 0.03, 0.08))
 	runner.jolt(strength)
 	if police.is_police(other) and _rammed_them(v, other):
 		commit_crime(2)
@@ -1579,6 +1593,8 @@ func _run_over_people(focus: Vector3) -> void:
 			over += online.run_over(v)
 		if over > 0 and mine:
 			cam.bump(clampf(sp * 0.5, 2.0, 7.0))
+			if sp > Combat.KNOCK_SPEED:
+				hit_stop(clampf(sp * 0.004, 0.03, 0.06))
 			if has_node("/root/Audio"):
 				get_node("/root/Audio").bark("hit", v.global_position + Vector3(0, 1.4, 0), 2.0)
 			if sp > 5.0:

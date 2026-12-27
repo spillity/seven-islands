@@ -568,6 +568,10 @@ func _gearbox(delta: float, speed_t: float, throttle: float) -> float:
 	return 0.35 if _shift_t > 0.0 else 1.0
 
 
+func changing_gear() -> bool:
+	return _shift_t > 0.0
+
+
 ## Gear for a fraction of top speed. It drops back only well below the change
 ## point, or a loaded truck would hunt between two gears for ever.
 static func gear_for(speed_t: float, now: int, gears: int) -> int:

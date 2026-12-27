@@ -23,6 +23,7 @@ signal downed(v: Victim)
 
 var body: Humanoid
 var ragdoll: Ragdoll
+var _reel := Vector3.ZERO        ## m/s he is still stumbling along at
 var life := Life.ALIVE
 var mind := Mind.WALK
 var hp := 100.0
@@ -102,6 +103,7 @@ func spawn(xf: Transform3D, as_kind := "civilian", gun := "") -> void:
 	life = Life.ALIVE
 	mind = Mind.HOSTILE if is_hostile() else Mind.WALK
 	limping = false
+	_reel = Vector3.ZERO
 	age = 0.0
 	_flee_t = 0.0
 	velocity = Vector3.ZERO
@@ -213,7 +215,20 @@ func hit(dmg: float, impulse: Vector3, bone := "Chest", from := Vector3.ZERO) ->
 	return "hurt"
 
 
-## Hit by a vehicle: always off their feet. A light knock gets up again, a
+## Bumped, not run over: he is thrown a few steps and keeps his feet.
+func reel(push: Vector3) -> void:
+	_reel = Vector3(push.x, 0.0, push.z)
+	ragdoll.stumble(push * 22.0, "Chest", 0.7)
+	if not is_hostile():
+		mind = Mind.FLEE
+		_flee_t = 5.0
+
+
+func is_reeling() -> bool:
+	return _reel.length() > 0.4
+
+
+## Hit by a vehicle at any speed: always off their feet. A light knock gets up again, a
 ## fast one may not.
 func knock_down(dmg: float, impulse: Vector3, from: Vector3) -> String:
 	if life == Life.DEAD:
@@ -330,6 +345,9 @@ func tick(delta: float) -> void:
 				want = want.rotated(Vector3.UP, _detour_side * PI * 0.45)
 	strike_cool = maxf(0.0, strike_cool - delta)
 	gun_cool = maxf(0.0, gun_cool - delta)
+	_reel = _reel.move_toward(Vector3.ZERO, 7.0 * delta)
+	if is_reeling():
+		want = _reel
 	velocity.x = want.x
 	velocity.z = want.z
 	velocity.y = -0.5 if is_on_floor() else velocity.y - 18.0 * delta
@@ -345,7 +363,7 @@ func tick(delta: float) -> void:
 	var flat := Vector3(velocity.x, 0, velocity.z)
 	if mind == Mind.HOSTILE:
 		face(goal)
-	elif flat.length() > 0.3:
+	elif flat.length() > 0.3 and not is_reeling():
 		basis = basis.slerp(Basis.looking_at(flat.normalized(), Vector3.UP), 0.25).orthonormalized()
 	if limping:
 		body.set_walk("limp")

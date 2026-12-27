@@ -19,7 +19,8 @@ const AIM := {"length": 1.25, "height": 1.58, "side": 0.62, "pitch": -0.05}   ##
 const AIM_FOV := 42.0
 const FOV := 56.0
 const LEAVES_CLEAR := 9.0        ## metres of leaves that thin out round the crosshair
-const FOV_FAST := 63.0           ## widens with speed so it feels fast
+const FOV_FAST := 75.0           ## widens with speed so it feels fast
+const FAST := 24.0               ## m/s at which it is widest
 
 var target: Node3D
 var in_car := false
@@ -42,6 +43,7 @@ var _height := 1.6
 var _side := 0.6
 var _manual_t := 0.0
 var _clear := 0.0
+var _buzz := 0.0
 
 
 func _ready() -> void:
@@ -78,7 +80,8 @@ func update_camera(delta: float, look: Vector2) -> void:
 	if target == null:
 		return
 	var p := _profile()
-	var want_fov := lerpf(FOV, FOV_FAST, clampf(speed_t, 0.0, 1.0)) if in_car else (AIM_FOV if aiming else FOV)
+	var going := clampf(absf((target as Vehicle).speed()) / FAST, 0.0, 1.0) if in_car and target is Vehicle else 0.0
+	var want_fov := lerpf(FOV, FOV_FAST, going * going * (3.0 - 2.0 * going)) if in_car else (AIM_FOV if aiming else FOV)
 	camera.fov = lerpf(camera.fov, want_fov, 1.0 - exp(-(9.0 if aiming else 3.0) * delta))
 	var clear := move_toward(_clear, LEAVES_CLEAR if aiming and not in_car else 0.0, delta * 40.0)
 	if clear != _clear:
@@ -89,7 +92,7 @@ func update_camera(delta: float, look: Vector2) -> void:
 	# at speed it hangs back; pulling away stretches it and braking closes it up
 	var reach: float = p.length
 	if v != null:
-		reach *= 1.0 + 0.14 * clampf(speed_t, 0.0, 1.0) + clampf(v.tyres.pull * 0.012, -0.08, 0.06)
+		reach *= 1.0 - 0.06 * going + clampf(v.tyres.pull * 0.012, -0.08, 0.06)
 	_len = lerpf(_len, reach, 1.0 - exp(-rate * delta))
 	_height = lerpf(_height, p.height, 1.0 - exp(-rate * delta))
 	_side = lerpf(_side, p.side, 1.0 - exp(-rate * delta))
@@ -117,8 +120,11 @@ func update_camera(delta: float, look: Vector2) -> void:
 	arm.spring_length = _len
 	shake = maxf(0.0, shake - delta * 1.8)
 	var k := shake * shake * 0.35
-	camera.h_offset = randf_range(-k, k)
-	camera.v_offset = randf_range(-k, k)
+	# flat out the picture trembles a little, like the road through the seat
+	_buzz += delta * 31.0
+	var hum := maxf(0.0, going - 0.55) * 0.02
+	camera.h_offset = randf_range(-k, k) + sin(_buzz) * hum * 0.6
+	camera.v_offset = randf_range(-k, k) + sin(_buzz * 1.37) * hum
 	camera.rotation.z = lerpf(camera.rotation.z, -lean * 0.18 if in_car else 0.0, 1.0 - exp(-6.0 * delta))
 
 

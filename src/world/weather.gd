@@ -28,8 +28,12 @@ var _want := {}                  ## what a mission asked for, or {} for the seas
 var _env: Environment
 var _sun: DirectionalLight3D
 var _sky: ShaderMaterial
-var _dry := {}                   ## the clear-day values everything goes back to
+var light := Daylight.new()      ## afternoon or dusk
+var lane: LaneLight              ## turns the sun at the reel's lane, and holds the city's
+var _dusk := {}                  ## everything at dusk
+var _dry := {}                   ## and at this hour, without rain
 var _shown := -1.0
+var _shown_day := -1.0
 var _wetness := 0.0              ## puddles stay a while after the rain
 var _t := 60.0
 var _flash := 0.0
@@ -46,14 +50,16 @@ func setup(env: Environment, sun: DirectionalLight3D, month_: int) -> void:
 	_env = env
 	_sun = sun
 	_sky = env.sky.sky_material as ShaderMaterial if env.sky else null
-	for k in ["ambient_light_color", "ambient_light_energy", "fog_light_color", "fog_depth_begin", "fog_depth_end"]:
-		_dry[k] = env.get(k)
-	_dry["sun"] = sun.light_energy
-	_dry["shadow"] = sun.shadow_opacity
+	for k in ["ambient_light_color", "ambient_light_energy", "fog_light_color", "fog_depth_begin", "fog_depth_end"] + Daylight.ENV.keys():
+		_dusk[k] = env.get(k)
+	for k: String in Daylight.SUN:
+		_dusk["sun_" + k] = sun.get(k)
+	_dusk["shadow"] = sun.shadow_opacity
 	if _sky:
 		for k: String in SKY_WET:
 			var v: Variant = _sky.get_shader_parameter(k)
-			_dry["sky_" + k] = v if v is Color else _as_color(RenderingServer.shader_get_parameter_default(_sky.shader.get_rid(), k))
+			_dusk["sky_" + k] = v if v is Color else _as_color(RenderingServer.shader_get_parameter_default(_sky.shader.get_rid(), k))
+	_hour()
 	_drops = _sheet("rain", 3400, 11)
 	_rings = _sheet("rain_splash", 420, 12)
 	_water = MeshInstance3D.new()
@@ -63,6 +69,11 @@ func setup(env: Environment, sun: DirectionalLight3D, month_: int) -> void:
 	_water.material_override = _material("street_water")
 	_place_node(_water)
 	_apply()
+
+
+## Other scenes (the title, the bench) are painted at dusk.
+func _exit_tree() -> void:
+	RenderingServer.global_shader_parameter_set("sky_day", 0.0)
 
 
 static func _as_color(v: Variant) -> Color:
@@ -150,6 +161,7 @@ func _process(delta: float) -> void:
 	flood = move_toward(flood, float(_want.get("flood", 0.0)), FLOOD_CHANGE * delta)
 	dark = move_toward(dark, float(_want.get("dark", 0.0)), CHANGE * delta)
 	_wetness = maxf(rain, move_toward(_wetness, 0.0, delta / 60.0))
+	light.tick(delta)
 	_flash = maxf(0.0, _flash - delta * 3.5)
 	if rain > 0.85 and dark > 0.2:
 		_next_flash -= delta
@@ -164,6 +176,10 @@ func _apply() -> void:
 	_drops.visible = wet
 	_rings.visible = wet
 	_water.visible = flood > 0.02 or _wetness > 0.05
+	# in steps too small to see: every one redraws the sky's reflections
+	if absf(light.share - _shown_day) > 0.008 or light.share != _shown_day and fmod(light.share, 1.0) == 0.0:
+		_hour()
+		_shown = -1.0
 	if not _water.visible and _shown == 0.0:
 		return
 	var level := maxf(PUDDLE_Y, flood + surge * minf(1.0, flood * 5.0))
@@ -189,17 +205,37 @@ func _apply() -> void:
 	_light(k)
 
 
+## The dry colours of this hour, and the sun where it now stands.
+func _hour() -> void:
+	var d := light.share
+	_shown_day = d
+	_dry = _dusk.duplicate()
+	for k: String in Daylight.ENV:
+		_dry[k] = lerp(_dusk[k], Daylight.ENV[k], d)
+		_env.set(k, _dry[k])
+	for k: String in Daylight.SUN:
+		_dry["sun_" + k] = lerp(_dusk["sun_" + k], Daylight.SUN[k], d)
+		_sun.set(k, _dry["sun_" + k])
+	if lane != null:
+		lane.set_hour(d)
+
+
 func _light(k: float) -> void:
 	var night := 1.0 - 0.52 * dark
-	_sun.light_energy = lerpf(_dry.sun, SUN_WET, k) * night + _flash * 0.5
+	_sun.light_energy = lerpf(_dry.sun_light_energy, SUN_WET, k) * night + _flash * 0.5
 	_sun.shadow_opacity = lerpf(_dry.shadow, 0.45, k)
 	_env.ambient_light_color = (_dry.ambient_light_color as Color).lerp(AMBIENT_WET, k)
 	_env.ambient_light_energy = lerpf(_dry.ambient_light_energy, 0.86, k) * night + _flash * 0.8
 	_env.fog_light_color = _shade((_dry.fog_light_color as Color).lerp(FOG_WET, k), night)
 	_env.fog_depth_begin = lerpf(_dry.fog_depth_begin, 12.0, k)
 	_env.fog_depth_end = lerpf(_dry.fog_depth_end, minf(260.0, _dry.fog_depth_end), k)
+	# under a rain cloud there is no afternoon
+	var clear := light.share * (1.0 - k)
+	RenderingServer.global_shader_parameter_set("sky_day", clear)
 	if _sky == null:
 		return
+	_sky.set_shader_parameter("day", clear)
+	_sky.set_shader_parameter("to_sun", _sun.basis.z)
 	var wm := _water.material_override as ShaderMaterial
 	for s: String in SKY_WET:
 		var c := _shade((_dry["sky_" + s] as Color).lerp(SKY_WET[s], k), night)

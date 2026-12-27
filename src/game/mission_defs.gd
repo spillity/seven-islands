@@ -204,7 +204,7 @@ static func creator_1() -> Dictionary:
 		["Tanvi", "You get to keep the vada pav you stole."],
 	]})
 	return {
-		"id": "creator_1", "title": "Golden Hour Reels", "strand": "Creator", "type": "Reel",
+		"id": "creator_1", "light": "dusk", "title": "Golden Hour Reels", "strand": "Creator", "type": "Reel",
 		"giver": "Tanvi", "start": at("tanvi"), "reward": 90, "requires": ["home_1"],
 		"companion": "Tanvi", "redo": "reels_ride", "steps": steps,
 	}
@@ -212,7 +212,7 @@ static func creator_1() -> Dictionary:
 
 static func dhol_1() -> Dictionary:
 	return {
-		"id": "dhol_1", "title": "Practice Night", "strand": "Dhol", "type": "Rhythm",
+		"id": "dhol_1", "light": "dusk", "title": "Practice Night", "strand": "Dhol", "type": "Rhythm",
 		"giver": "Bhau", "start": at("dhol_maidan"), "reward": 50, "requires": ["home_1"],
 		"steps": [
 			{"type": "talk", "speaker": "Bhau", "lines": [

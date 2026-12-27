@@ -558,6 +558,15 @@ read `weather.rain`.
 - `AutoPicture` steps the graphics preset by measured frame rate while
   Graphics is on Auto.
 
+## Time of day (Dec 27 2026)
+
+Everything is painted for dusk; `Daylight` holds the afternoon (sun, shade,
+haze) and `Weather._hour()` blends the two by `Weather.light.share`, under the
+rain. On the street a clock gives 16 minutes of afternoon and 7 of dusk; Online
+it runs from the room's age, so friends see the same. A story mission is by day
+unless it says `"light": "dusk"`. The clouds are in `painted_sky.gdshader`;
+car paint and glass read the global shader parameter `sky_day`.
+
 ## The police (Dec 23 2026)
 
 - `Heat` (`src/game/heat.gd`, no nodes) holds the level and what the police

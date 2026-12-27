@@ -629,14 +629,15 @@ func _refresh_givers() -> void:
 	if not runner.is_running():
 		for m in MissionDefs.available(state):
 			_add_giver_marker(m.id, m.start, Color(0.95, 0.68, 0.25))
-			list.append({"pos": m.start, "title": m.title})
+			list.append({"pos": m.start, "title": m.title, "kind": "mission"})
 		if state.is_done("home_1"):
 			_add_giver_marker("zipzap", MissionDefs.zipzap_delivery(0).start + Vector3(0, 0, 8), GameHud.TEAL)
-			list.append({"pos": MissionDefs.zipzap_delivery(0).start, "title": "ZipZap"})
+			list.append({"pos": MissionDefs.zipzap_delivery(0).start, "title": "ZipZap delivery", "kind": "delivery"})
 		for j in StreetJobs.open_now(state):
 			var at := Places.pos(j.at)
 			_add_giver_marker(j.id, at, StreetJobs.COLOR)
-			list.append({"pos": at, "title": "%s %s" % [j.title, "(%d of 3)" % int(state.records[j.id].stars) if state.records.has(j.id) else ""]})
+			var best := " (%d of 3)" % int(state.records[j.id].stars) if state.records.has(j.id) else ""
+			list.append({"pos": at, "title": j.title + best, "kind": "job_" + j.kind})
 	if moments:
 		moments.mark()
 	hud.givers = list
@@ -1750,25 +1751,34 @@ func _update_map_screen(delta: float) -> void:
 			if not cfg.is_touch() and not autoplay:
 				Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		else:
-			map_screen.player_pos = _focus()
-			map_screen.player_yaw = hud.player_yaw
-			map_screen.objective_pos = hud.objective_pos
-			map_screen.has_objective = hud.has_objective
-			map_screen.objective_text = hud.objective_text
-			map_screen.givers = hud.givers
 			map_screen.month = state.month()
 			map_screen.hud = hud
-			map_screen.has_waypoint = hud.has_waypoint
-			map_screen.waypoint_pos = hud.waypoint_pos
+			map_screen.online = online != null
+			_feed_map_screen()
 			map_screen.open()
 			if has_node("/root/Audio"):
 				get_node("/root/Audio").ui("open")
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	if map_screen.visible:
-		map_screen.player_pos = _focus()
-		map_screen.route = hud.route
-		map_screen.waypoint_route = hud.waypoint_route
+		_feed_map_screen()
 		map_screen.tick(delta)
+
+
+## The city goes on while the map is open, and friends move about.
+func _feed_map_screen() -> void:
+	map_screen.player_pos = _focus()
+	map_screen.player_yaw = hud.player_yaw
+	map_screen.objective_pos = hud.objective_pos
+	map_screen.has_objective = hud.has_objective
+	map_screen.objective_text = hud.objective_text
+	map_screen.has_waypoint = hud.has_waypoint
+	map_screen.waypoint_pos = hud.waypoint_pos
+	map_screen.route = hud.route
+	map_screen.waypoint_route = hud.waypoint_route
+	var pins: Array = hud.givers
+	if moments and not moments.offer.is_empty():
+		pins = pins + [{"pos": moments.offer.start, "title": "Somebody is waving", "kind": "moment"}]
+	map_screen.givers = pins
 
 
 # ------------------------------------------------------------------ waypoint and GPS

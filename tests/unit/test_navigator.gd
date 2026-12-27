@@ -77,6 +77,64 @@ func test_minimap_clip():
 	assert_eq(GameHud.clip_segment(Vector2(0, 0), Vector2(200, 0), c, 50.0).size(), 0)
 
 
+func _mouse(screen: MapScreen, button: int, down: bool, at: Vector2) -> void:
+	var ev := InputEventMouseButton.new()
+	ev.button_index = button
+	ev.pressed = down
+	ev.position = at
+	screen._gui_input(ev)
+
+
+## With no size the mouse never reaches the map at all.
+func test_the_map_covers_the_screen():
+	var screen := MapScreen.new()
+	add_child_autofree(screen)
+	assert_eq(screen.size, screen.get_viewport_rect().size)
+
+
+func test_drag_and_wheel_move_the_map():
+	var screen := MapScreen.new()
+	add_child_autofree(screen)
+	screen.player_pos = map.anchor("girgaon_chawls")
+	screen.open()
+	var was := screen.center
+	var move := InputEventMouseMotion.new()
+	move.button_mask = MOUSE_BUTTON_MASK_LEFT
+	move.relative = Vector2(60, 0)
+	screen._gui_input(move)
+	assert_lt(screen.center.x, was.x)
+	var at := screen.get_viewport_rect().size * 0.5 + Vector2(-80, 40)
+	var under := screen.center + (at - screen.get_viewport_rect().size * 0.5) / (screen.zoom * screen._u())
+	_mouse(screen, MOUSE_BUTTON_WHEEL_UP, true, at)
+	assert_gt(screen.zoom, 0.3)
+	assert_almost_eq(screen._to_screen(under), at, Vector2(1, 1), "zoom keeps the spot under the mouse")
+
+
+func test_story_and_online_have_their_own_legends():
+	var screen := MapScreen.new()
+	add_child_autofree(screen)
+	screen.player_pos = map.anchor("girgaon_chawls")
+	var pin := screen.player_pos + Vector3(200, 0, 100)
+	screen.givers = [{"pos": pin, "title": "Mum's Deadline", "kind": "mission"}]
+	screen.open()
+	var titles := func(): return screen.legend().map(func(r): return r.get("title", r.get("head", "")))
+	assert_has(titles.call(), "MISSIONS")
+	assert_has(titles.call(), "Mum's Deadline")
+	var got: Array = []
+	screen.waypoint_changed.connect(func(p): got.append(p))
+	for row in screen._layout():
+		if row.get("title", "") == "Mum's Deadline":
+			_mouse(screen, MOUSE_BUTTON_LEFT, true, row.rect.get_center())
+			_mouse(screen, MOUSE_BUTTON_LEFT, false, row.rect.get_center())
+	assert_eq(got.size(), 1)
+	assert_almost_eq(screen.waypoint_pos, Vector3(pin.x, 0, pin.z), Vector3(0.1, 0.1, 0.1))
+	screen.online = true
+	screen.givers = [{"pos": pin, "title": "Juhi", "colour": Color.RED}]
+	assert_has(titles.call(), "FRIENDS")
+	assert_has(titles.call(), "Juhi")
+	assert_does_not_have(titles.call(), "MISSIONS")
+
+
 func test_click_on_the_map_sets_and_removes_a_waypoint():
 	var screen := MapScreen.new()
 	add_child_autofree(screen)

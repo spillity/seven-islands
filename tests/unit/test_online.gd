@@ -153,6 +153,8 @@ func _online_with_friend() -> Online:
 	var w := Node3D.new()
 	add_child_autofree(w)
 	o.world = w
+	o.link = autofree(NetLink.new())
+	o.link.id = 1
 	autofree(o)
 	var f := NetPlayer.new()
 	f.setup(o, 2, "Juhi", Online.outfit(1))

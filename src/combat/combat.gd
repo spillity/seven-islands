@@ -1132,7 +1132,8 @@ func _lock_target(from: Vector3, fwd: Vector3, cone: float) -> Node3D:
 	var best: Node3D = null
 	var best_s := -1.0
 	var far := minf(WeaponDefs.reach(arsenal.current), 120.0) if arsenal.current != "" else 50.0
-	var all: Array = (hostiles + pool).filter(func(v: Victim) -> bool: return v.in_use and v.is_alive())
+	var all: Array = []                      # untyped: filter() keeps the type, and friends are not victims
+	all.append_array((hostiles + pool).filter(func(v: Victim) -> bool: return v.in_use and v.is_alive()))
 	if world.online:
 		all.append_array(world.online.in_play())
 	for v: Node3D in all:

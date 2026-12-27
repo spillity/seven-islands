@@ -19,6 +19,7 @@ const SPAWN_MIN := 135.0           ## the fog starts at 120 m
 const SETBACK := 1.5               ## metres short of the junction disc where a turn starts
 const LOOK := 28.0                 ## how far down its path a driver watches, m
 const PLAN := 40.0                 ## path kept planned ahead of each car, m
+const THINK_M := 45.0               ## beyond this a driver looks at the road ahead every third tick
 const PERSONAL := 0.25             ## spare room kept at each side, m
 const COLOURS := 6                 ## paint jobs per kind, so meshes get reused
 const RAIL := "rail_vehicle"       ## group of the other kinematic vehicles (see join_rail)
@@ -72,6 +73,7 @@ class Car:
 	var max_speed := 11.0
 	var pull_away := 2.5          ## m/s² from rest
 	var length := 4.0
+	var size := Vector3(1.8, 1.5, 4.0)       ## of its box, kept here: asking the shape is slow
 	var turning := false
 	var path: Array[Seg] = []
 	var u := 0.0                  ## distance travelled along the path
@@ -91,6 +93,8 @@ class Car:
 	var blocker: Car              ## the car it is queued behind
 	var bumped: Car               ## the last one it nearly drove into
 	var bumped_t := 0.0           ## seconds that still counts
+	var ahead := {}               ## what _gap_ahead last said
+	var think := 0                ## ticks left going by that
 	var backing := 0.0            ## seconds left reversing out of a tangle
 	var yielding := 0.0           ## then seconds left waiting for the other to go
 	var no_reverse := 0.0         ## seconds left not trying that again: it didn't fit
@@ -190,6 +194,7 @@ func _dress(c: Car, kind: String) -> void:
 	c.kind = kind
 	var size := VehicleMeshes.size_of(kind)
 	c.length = size.z
+	c.size = size
 	c.shape.size = size
 	c.shape_node.position.y = size.y * 0.5
 	c.max_speed = cruise_speed(kind, _rng)
@@ -348,6 +353,7 @@ func _open_edge(e: int) -> bool:
 func _spawn(c: Car, min_r: float, hide := true) -> void:
 	_leave_junction(c)
 	c.gen += 1
+	c.think = 0
 	VehicleDamage.clean(c.mesh)
 	if cars.size() == _made and cars.find(c) >= limit:
 		_park(c, true)
@@ -786,9 +792,16 @@ func _drive(c: Car, delta: float) -> void:
 				stop = line + 0.4
 		if to > LOOK:
 			break
-	var ahead := _gap_ahead(c, c.side_want)
+	var ahead := c.ahead
+	if c.think > 0 and stop == INF and c.speed > 1.0 and absf(c.side - c.side_want) < 0.01:
+		c.think -= 1
+		ahead.gap = maxf(0.0, ahead.gap - (c.speed - ahead.speed) * delta)      # further off: as it was, moved on
+	else:
+		ahead = _gap_ahead(c, c.side_want)
+		c.think = 2 if c.at.distance_squared_to(focus) > THINK_M * THINK_M else 0
 	if c.holding == null or not c.turning:
 		ahead = _steer_round(c, ahead, delta)
+	c.ahead = ahead
 	c.bumped_t -= delta
 	# the path ahead can miss a car the bodywork still swings into
 	c.blocker = ahead.car if ahead.car != null or c.bumped_t <= 0.0 else c.bumped
@@ -920,7 +933,7 @@ func _behind(c: Car) -> Car:
 	var was := Transform2D(f, Vector2.ZERO, Vector2(c.at.x, c.at.z))
 	for list: Array[Car] in [cars, _rails]:
 		for o in list:
-			if o != c and not o.parked and _meets_more(Vector2(p.x, p.z), f, was, c.shape.size, o):
+			if o != c and not o.parked and _meets_more(Vector2(p.x, p.z), f, was, c.size, o):
 				return o
 	return null
 
@@ -943,7 +956,7 @@ func _unseen(c: Car, near: float) -> bool:
 func _blocking(c: Car, was: Transform2D) -> Car:
 	var at := Vector2(c.at.x, c.at.z)
 	var f := _flat(c.fwd)
-	var size := c.shape.size
+	var size := c.size
 	for list: Array[Car] in [cars, _rails]:
 		for o in list:
 			# most are nowhere near: say so without a call each
@@ -977,7 +990,7 @@ static func boxes_meet(at: Vector2, f: Vector2, size: Vector3, o: Car, margin: f
 	var q := Vector2(-g.y, g.x)
 	for n: Vector2 in [f, r, g, q]:
 		var mine := size.z * 0.5 * absf(n.dot(f)) + size.x * 0.5 * absf(n.dot(r))
-		var theirs := o.shape.size.z * 0.5 * absf(n.dot(g)) + o.shape.size.x * 0.5 * absf(n.dot(q))
+		var theirs := o.size.z * 0.5 * absf(n.dot(g)) + o.size.x * 0.5 * absf(n.dot(q))
 		if absf(d.dot(n)) > mine + theirs + margin:
 			return false
 	return true
@@ -1042,7 +1055,7 @@ func _may_enter(c: Car, seg: Seg) -> bool:
 		for i in range(1, seg.pts.size(), 2):
 			var p := seg.pts[i]
 			var f := p - seg.pts[i - 1]
-			if boxes_meet(Vector2(p.x, p.z), Vector2(f.x, f.z).normalized(), c.shape.size, o, 0.1):
+			if boxes_meet(Vector2(p.x, p.z), Vector2(f.x, f.z).normalized(), c.size, o, 0.1):
 				return false
 	for o: Car in _junctions.get(seg.node, []):
 		if o != c and o.holding and _cross(c, seg, o, o.holding):
@@ -1062,7 +1075,7 @@ func _may_enter(c: Car, seg: Seg) -> bool:
 func _cross(a: Car, sa: Seg, b: Car, sb: Seg) -> bool:
 	if sa.e == sb.e and sa.dir == sb.dir:
 		return false           # following the car in front is the gap's job
-	var room := (a.shape.size.x + b.shape.size.x) * 0.5 + 0.4
+	var room := (a.size.x + b.size.x) * 0.5 + 0.4
 	for p in sa.pts:
 		for q in sb.pts:
 			if p.distance_squared_to(q) < room * room:
@@ -1081,7 +1094,7 @@ func _gap_ahead(c: Car, side: float) -> Dictionary:
 			var rel := o.at - c.at
 			if rel.dot(c.fwd) > 0.0 and o != c and not o.parked and rel.length_squared() < pow(LOOK + o.length, 2.0):
 				near.append(o)
-	var mine := c.shape.size.x * 0.5
+	var mine := c.size.x * 0.5
 	var half := c.length * 0.5
 	var near_obs: Array = []
 	for ob in obstacles:
@@ -1089,8 +1102,19 @@ func _gap_ahead(c: Car, side: float) -> Dictionary:
 			near_obs.append(ob)
 	if near.is_empty() and near_obs.is_empty():
 		return out
+	# no use looking closer than the first of them can be: the path is never
+	# shorter than the straight line (5 m: lanes, swerves and knocks)
+	var first := INF
+	for o in near:
+		first = minf(first, o.at.distance_to(c.at) - o.length * 0.5 - o.size.x)
+	for ob in near_obs:
+		first = minf(first, ob.pos.distance_to(c.at) - ob.radius)
+	first -= half + mine + 5.0
 	var d := 0.3
 	while d < LOOK:
+		if d < first:
+			d += 1.0 if d < 8.0 else 1.5
+			continue
 		var u := c.u + half + d
 		var p := _path_at(c, u)
 		var f := _path_at(c, u + 0.5) - p
@@ -1103,7 +1127,7 @@ func _gap_ahead(c: Car, side: float) -> Dictionary:
 			var across := absf(rel.x * o.fwd.z - rel.z * o.fwd.x)
 			# oncoming cars pass closer than we would sit beside one going our way
 			var spare := -0.1 if o.fwd.dot(f) < -0.7 else PERSONAL
-			if absf(along) < o.length * 0.5 + 0.2 and across < o.shape.size.x * 0.5 + mine + spare:
+			if absf(along) < o.length * 0.5 + 0.2 and across < o.size.x * 0.5 + mine + spare:
 				out.gap = d - 0.2
 				out.speed = maxf(0.0, o.speed * o.fwd.dot(f))
 				out.car = o
@@ -1130,7 +1154,7 @@ func _steer_round(c: Car, ahead: Dictionary, _delta: float) -> Dictionary:
 				c.side_want = 0.0
 				return back
 		return ahead
-	var nimble := c.shape.size.x < 1.2
+	var nimble := c.size.x < 1.2
 	var slow: bool = ahead.speed < c.max_speed * (0.75 if nimble else 0.45)
 	if ahead.gap > (12.0 if nimble else 9.0) or not slow or c.turning or c.kind == "bus":
 		return ahead
@@ -1141,7 +1165,7 @@ func _steer_round(c: Car, ahead: Dictionary, _delta: float) -> Dictionary:
 	if not nimble and not round_it and (to_node < 25.0 or (ahead.car == null and ahead.speed > 0.5)):
 		return ahead
 	var o: Car = ahead.car
-	var need := (c.shape.size.x + (o.shape.size.x if o else 1.2)) * 0.5 + PERSONAL + 0.35
+	var need := (c.size.x + (o.size.x if o else 1.2)) * 0.5 + PERSONAL + 0.35
 	var tries: Array[float] = [need]
 	if nimble:
 		tries.append(-need)
@@ -1162,7 +1186,7 @@ func _on_road(c: Car, side: float) -> bool:
 	var oneway := _map.e_oneway[c.e]
 	var lw := (w if oneway else w * 0.5) / float(lanes_of(c.e))
 	var from_left := lw * (mini(c.lane, lanes_of(c.e) - 1) + 0.5) + side
-	var half := c.shape.size.x * 0.5
+	var half := c.size.x * 0.5
 	if from_left - half < 0.1 or from_left + half > w - 0.1:
 		return false
 	if oneway or from_left + half <= w * 0.5:
@@ -1184,7 +1208,7 @@ func _beside_clear(c: Car, side: float) -> bool:
 			continue
 		var rel := o.at - p
 		if absf(rel.dot(c.fwd)) < (c.length + o.length) * 0.5 + 0.8 \
-				and absf(rel.dot(right)) < (c.shape.size.x + o.shape.size.x) * 0.5 + 0.15:
+				and absf(rel.dot(right)) < (c.size.x + o.size.x) * 0.5 + 0.15:
 			return false
 	return true
 
@@ -1307,8 +1331,9 @@ func _stand_in(body: Node3D) -> Car:
 		o = Car.new()
 		o.kind = "rail"
 		o.shape = BoxShape3D.new()
-		o.shape.size = body.get_meta("rail_size")
-		o.length = o.shape.size.z
+		o.size = body.get_meta("rail_size")
+		o.shape.size = o.size
+		o.length = o.size.z
 		o.at = body.global_position
 		_rail_of[body] = o
 	var was := o.at

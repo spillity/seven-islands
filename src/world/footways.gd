@@ -39,6 +39,54 @@ static var _fill: Array = []   ## [edge, side, Spot] beside someone who has just
 static var _queue: Array = []  ## [entry, ...] still to be tied to a path
 
 
+const BAKED := "res://data/map/footpaths.bin"
+const ROOMS := [1.15, 0.7, 0.3, -0.05, -0.4]     ## what _room_at can say, one byte each in the file
+
+
+## Everything _measure finds out, worked out beforehand by tools/bake_footpaths.gd:
+## in play it took most of a millisecond a frame while driving. Without the
+## file (or with one from another map) paths are measured as Adi gets near.
+static func load_baked(path := BAKED) -> bool:
+	var f := FileAccess.open_compressed(path, FileAccess.READ, FileAccess.COMPRESSION_ZSTD) if FileAccess.file_exists(path) else null
+	if f == null:
+		return false
+	var got: Array = f.get_var()
+	if got[0] != map_mark():
+		push_warning("Footways: %s is from another map; run tools/bake_footpaths.gd" % path)
+		return false
+	var keys: PackedInt32Array = got[1]
+	var oks: PackedByteArray = got[2]
+	var spans: PackedVector2Array = got[3]
+	var sizes: PackedInt32Array = got[4]
+	var rooms: PackedByteArray = got[5]
+	var at := 0
+	for i in keys.size():
+		var k := keys[i]
+		_ok[k] = oks[i] == 1
+		if spans[i] != Vector2.INF:
+			_span[k] = spans[i]
+		if sizes[i] > 0:
+			var room := PackedFloat32Array()
+			room.resize(sizes[i])
+			for j in sizes[i]:
+				room[j] = ROOMS[rooms[at + j]]
+			at += sizes[i]
+			_room[k] = room
+	return true
+
+
+## Changes whenever the streets or houses do.
+static func map_mark() -> int:
+	var map := MapData.get_map()
+	var sum := Vector2.ZERO
+	for p in map.node_pos:
+		sum += p
+	var long := 0.0
+	for e in map.e_len.size():
+		long += map.e_len[e] * map.e_w[e]
+	return hash([map.e_len.size(), map.buildings.size(), roundi(long), Vector2i(sum)])
+
+
 static func reset() -> void:
 	_span.clear()
 	_ok.clear()
@@ -200,7 +248,7 @@ static func pick_near(p: Vector3, r: float, rng: RandomNumberGenerator, month :=
 			if not map.district_open(map.edge_point(e, map.edge_length(e) * 0.5), month):
 				continue
 			for side: float in [1.0, -1.0]:
-				if not all and not _ok.has(key(e, side)):
+				if not all and not _bits.has(e * 2 + int(side > 0.0)):
 					continue
 				for bit: Array in _bits_of(e, side):
 					var d := Vector2(bit[3].x - p.x, bit[3].z - p.z).length()
@@ -227,7 +275,7 @@ static func _survey(p: Vector3, usec: int) -> void:
 		var map := MapData.get_map()
 		for e: int in map.edges_in_rect(Rect2(p.x - r, p.z - r, r * 2.0, r * 2.0)):
 			for side: float in [1.0, -1.0]:
-				if not _ok.has(key(e, side)):
+				if not _bits.has(e * 2 + int(side > 0.0)):
 					_jobs.append({"e": e, "side": side, "j": 0, "bad": 0, "wide": PackedFloat32Array(),
 						"far": map.edge_point(e, map.edge_length(e) * 0.5).distance_squared_to(p)})
 		_jobs.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.far > b.far)      # nearest last, done first

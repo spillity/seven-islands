@@ -330,7 +330,7 @@ func _gap_ahead(b: Bus) -> float:
 	for c in traffic.cars:
 		if c.parked:
 			continue       # hidden, waiting for a place
-		var rel := c.body.global_position - pos
+		var rel := c.at - pos
 		var ahead_d := rel.dot(fwd)
 		if ahead_d <= 0.0 or ahead_d > 30.0 or absf(rel.cross(fwd).y) > 2.0:
 			continue

@@ -11,8 +11,12 @@ extends DriveBot
 ## another vehicle, while the gunner stands by the road and shoots at them as
 ## they pass. `--net-stall=EVERY,SECONDS` freezes that copy again and again, as
 ## a browser does while it loads a street.
+## "caster" and "mark" (try_online.py --players caster,mark) try the cheat
+## codes: the caster uses each one, the mark stands there and takes it, and at
+## the end types NAACHO key by key.
 
 const SPOT := 6.0
+const CHEAT_SHOTS := [6.0, 8.2, 15.6, 16.3, 17.0, 27.0, 31.0, 47.0, 52.0, 68.0, 69.6]
 
 var role := ""
 var players := 2
@@ -90,12 +94,14 @@ func _physics_process(delta: float) -> void:
 		OS.delay_msec(int(_stall.y * 1000.0))
 	var t := online.link.room_age - _start_t + skip
 	call("_be_" + role.rstrip("0123456789"), t, delta)
-	for at: float in [4.0, 11.0, 24.0, 44.5, 46.5, 47.5, 48.5, 50.0, 64.0, 66.8, 67.6, 68.4, 70.0]:
+	for at: float in (CHEAT_SHOTS if role in ["caster", "mark"] else [4.0, 11.0, 24.0, 44.5, 46.5, 47.5, 48.5, 50.0, 64.0, 66.8, 67.6, 68.4, 70.0]):
 		if t > at and not _shots.has(at):
 			_shots[at] = true
 			if out_dir != "" and DisplayServer.get_name() != "headless":
 				DirAccess.make_dir_recursive_absolute(out_dir)
 				game.get_viewport().get_texture().get_image().save_png("%s/%s_%02d.png" % [out_dir, role, at])
+				if role in ["caster", "mark"]:
+					note("picture %d: giant %.1f %s dance %.1f" % [at, game.player.body.skeleton.scale.x, str(online.friends.values().map(func(f: NetPlayer) -> float: return f.big)), online.cheats.dance_t])
 	if OS.has_feature("web") and _tick % 150 == 0:
 		note("hp %d fell %d, vehicle unseen %.1f s, fps %d" % [int(game.combat.hp), online.downs, _unseen, Engine.get_frames_per_second()])
 	if t > (97.0 if role == "gunner" else 85.0):     # the room is on the gunner's computer
@@ -122,6 +128,9 @@ func _state() -> Dictionary:
 	return {"pos": [snappedf(at.x, 0.01), snappedf(at.y, 0.01), snappedf(at.z, 0.01)], "hp": int(game.combat.hp), "down": int(online.dead > 0.0),
 		"in": p.in_vehicle.kind if p.in_vehicle else "", "beside": int(p.passenger), "friends": fr, "rides": rides, "mine": mine,
 		"unseen": snappedf(_unseen, 0.01), "kills": online.kills, "downs": online.downs, "out": online.link.sent_bytes, "inb": online.link.got_bytes,
+		"hit_by_code": online.cheats.last_hit, "crows": snappedf(online.cheats.crows_t, 0.1), "splats": online.cheats.box.splats.size(),
+		"giant": snappedf(game.player.body.skeleton.scale.x, 0.01), "dance": snappedf(online.cheats.dance_t, 0.1),
+		"big": online.friends.values().map(func(f: NetPlayer) -> float: return snappedf(f.big, 0.01)),
 		"npcs": game.npcs.npcs.filter(func(n: Npc) -> bool: return n.visible).size(), "cars": game.traffic.cars.filter(func(c: RoadTraffic.Car) -> bool: return not c.parked).size(),
 		"their_npcs": online.people.size(), "their_cars": online.cars.size(), "fps": Engine.get_frames_per_second()}
 
@@ -178,6 +187,49 @@ func _clear_spot(p: Vector3, r: float) -> Vector3:
 		if game._spot_ok(at) and space.intersect_ray(q).is_empty():
 			return at + Vector3(0, 0.3, 0)
 	return p + Vector3(0, 0.3, r)
+
+
+## Cheat codes. The mark stands still; the caster looks at them from 9 m.
+func _be_caster(t: float, delta: float) -> void:
+	var m := _friend("mark")
+	if m == null:
+		return
+	if _begin("stand by", delta):
+		game._teleport(_clear_spot(m.here(), 9.0))
+	var to: Vector3 = m.here() + Vector3(0, 1.0, 0) - game.cam.camera.global_position
+	game.cam.yaw = atan2(-to.x, -to.z)
+	game.cam.pitch = atan2(to.y, Vector2(to.x, to.z).length())
+	for step: Array in [[5.0, Cheats.UPARSE], [15.0, Cheats.CHAPPAL], [25.0, Cheats.KAUWA], [44.0, Cheats.VADAPAV]]:
+		if t > step[0] and not _shots.has(step[1]):
+			_shots[step[1]] = true
+			if step[1] == Cheats.CHAPPAL:
+				note("chappal straight away: " + online.cheats.why_not(step[1], m.id))
+				online.cheats.last_hit = 0       # the rule is noted; on with the codes
+			elif step[1] == Cheats.KAUWA:
+				online.cheats.last_hit = 0
+			if step[1] != Cheats.UPARSE:
+				game._teleport(_clear_spot(m.here(), 7.0))     # the mark has been moved about
+			game.combat.arsenal.holster()
+			note("%s %s" % [Cheats.CODES[step[1]].word, online.cheats.cast(step[1], m.id if Cheats.CODES[step[1]].aimed else 0)])
+
+
+func _be_mark(t: float, delta: float) -> void:
+	_begin("stand", delta)
+	var c := _friend("caster")
+	if c != null:
+		var to: Vector3 = c.here() + Vector3(0, 1.2 * c.big, 0) - game.cam.camera.global_position
+		game.cam.yaw = atan2(-to.x, -to.z)
+		game.cam.pitch = atan2(to.y, Vector2(to.x, to.z).length())
+	if t > 66.0 and not _shots.has("typed"):
+		_shots["typed"] = true
+		game.combat.arsenal.current = "pistol"
+		for key: Key in [KEY_ENTER, KEY_N, KEY_A, KEY_A, KEY_C, KEY_H, KEY_O, KEY_ENTER]:
+			var ev := InputEventKey.new()
+			ev.keycode = key
+			ev.physical_keycode = key
+			ev.pressed = true
+			Input.parse_input_event(ev)
+		note("typed NAACHO")
 
 
 func _be_driver(t: float, delta: float) -> void:

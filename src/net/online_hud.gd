@@ -26,6 +26,8 @@ func say(t: String, col := GameHud.CREAM) -> void:
 func down(by: int, who: int, how: String) -> void:
 	var a := online.link.name_of(by) if by > 0 else ""
 	var b := online.link.name_of(who)
+	if online.cheats.felled(who):
+		return                        # the code that did it has said so
 	if by <= 0:
 		say("%s went down" % b, Online.colour(who))
 	elif how == "":

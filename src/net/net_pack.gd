@@ -72,6 +72,8 @@ class Reader:
 	func _init(data: PackedByteArray) -> void:
 		b.data_array = data
 
+	var last := 0                 ## the byte read last by u8()
+
 	func left() -> int:
 		return b.get_available_bytes()
 
@@ -80,7 +82,9 @@ class Reader:
 			bad = true
 		return not bad
 
-	func u8() -> int: return b.get_u8() if _has(1) else 0
+	func u8() -> int:
+		last = b.get_u8() if _has(1) else 0
+		return last
 	func u16() -> int: return b.get_u16() if _has(2) else 0
 	func u32() -> int: return b.get_u32() if _has(4) else 0
 	func f32() -> float: return _sane(b.get_float()) if _has(4) else 0.0

@@ -624,6 +624,8 @@ func throw_adi(v: Vehicle) -> void:
 ## Off his feet at `at`, facing `yaw`, moving at `vel`: up again when he lies
 ## still, or after `secs`. `out`: he stays down until lift_adi() (Online).
 func _drop_adi(at: Transform3D, yaw: float, vel: Vector3, secs: float, out := false) -> void:
+	if world.online:
+		world.online.cheats.shrink()     # the ragdoll is man-sized
 	var player: Player = world.player
 	if _adi == null:
 		player.body.anim_tree.active = false

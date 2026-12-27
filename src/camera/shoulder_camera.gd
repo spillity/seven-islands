@@ -32,6 +32,7 @@ var shake := 0.0                ## 0..1, decays; set by crashes
 var mode := "shoulder"
 var aiming := false              ## combat: gun raised, zoomed over the shoulder
 var shoulder := 1.0              ## 1 right shoulder, -1 left (swap button)
+var big := 1.0                   ## stands back and up for a giant (Online cheats)
 var kick := 0.0                  ## recoil, radians of pitch to climb this frame
 var yaw := 0.0
 var pitch := -0.12
@@ -90,11 +91,11 @@ func update_camera(delta: float, look: Vector2) -> void:
 	var rate := 10.0 if aiming else 4.0
 	var v := target as Vehicle if in_car else null
 	# at speed it hangs back; pulling away stretches it and braking closes it up
-	var reach: float = p.length
+	var reach: float = p.length * big
 	if v != null:
 		reach *= 1.0 - 0.06 * going + clampf(v.tyres.pull * 0.012, -0.08, 0.06)
 	_len = lerpf(_len, reach, 1.0 - exp(-rate * delta))
-	_height = lerpf(_height, p.height, 1.0 - exp(-rate * delta))
+	_height = lerpf(_height, p.height * big, 1.0 - exp(-rate * delta))
 	_side = lerpf(_side, p.side, 1.0 - exp(-rate * delta))
 	if look.length_squared() > 0.0:
 		_manual_t = 1.5

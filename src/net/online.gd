@@ -32,6 +32,7 @@ signal friend_down(id: int, by: int)
 var world: Node
 var link: NetLink
 var hud: OnlineHud
+var cheats: Cheats
 var friends := {}                  ## id -> NetPlayer
 var rides := {}                    ## Vector2i(owner, id) -> Ride
 var cars := {}                     ## Vector3i(owner, slot, gen) -> NetCar
@@ -94,6 +95,9 @@ func setup(w: Node, on: NetLink, ui: CanvasLayer) -> void:
 	hud = OnlineHud.new()
 	hud.online = self
 	ui.add_child(hud)
+	cheats = Cheats.new()
+	add_child(cheats)
+	cheats.setup(self, ui)
 	link.packet.connect(_got)
 	link.peer_joined.connect(_on_joined)
 	link.peer_left.connect(_on_left)
@@ -136,6 +140,7 @@ func _on_left(id: int, quietly := false) -> void:
 	var on: Vehicle = world.player.in_vehicle
 	if on != null and on.puppet and _owner_of(on) == id:
 		world.player.exit_vehicle()
+	cheats.forget(id)
 	f.queue_free()
 	friends.erase(id)
 	for k: Vector2i in rides.keys():
@@ -529,7 +534,7 @@ func hurt_by(from: int, dmg: float, with: String, push: Vector3) -> void:
 func shot_at(col: Object, at: Vector3, dir: Vector3, dist: float, gun: String) -> bool:
 	var combat: Combat = world.combat
 	if col is NetPlayer:
-		_hit_friend(col, gun, WeaponDefs.part_at(at.y - (col as NetPlayer).global_position.y), dist, dir)
+		_hit_friend(col, gun, WeaponDefs.part_at((at.y - (col as NetPlayer).global_position.y) / (col as NetPlayer).big), dist, dir)
 	elif col is NetPerson:
 		if (col as NetPerson).is_kid():
 			return true
@@ -566,15 +571,15 @@ func along(from: Vector3, dir: Vector3, dist: float, stopped_by: Object) -> Dict
 		for xf: Transform3D in [f.get_global_transform_interpolated(), f.global_transform]:
 			var up := xf.basis.y.normalized()
 			var p := Geometry3D.get_closest_points_between_segments(from, from + dir * reach,
-				xf.origin + up * (0.7 if riding else 0.2), xf.origin + up * 1.65)
+				xf.origin + up * (0.7 if riding else 0.2), xf.origin + up * 1.65 * f.big)
 			var t := from.distance_to(p[0])
-			if p[0].distance_to(p[1]) < (RIDER_R if riding else WALKER_R) and t < float(best.get("t", INF)):
+			if p[0].distance_to(p[1]) < (RIDER_R if riding else WALKER_R * f.big) and t < float(best.get("t", INF)):
 				best = {"friend": f, "pos": p[0], "t": t}
 	return best
 
 
 func shot_friend(f: NetPlayer, at: Vector3, dir: Vector3, dist: float, gun: String) -> void:
-	var part := WeaponDefs.part_at(at.y - f.global_position.y)
+	var part := WeaponDefs.part_at((at.y - f.global_position.y) / f.big)
 	if f.ride != null and not f.ride.is_two_wheeler():
 		part = "car"
 	_hit_friend(f, gun, part, dist, dir)
@@ -817,6 +822,7 @@ func _got(from: int, data: PackedByteArray) -> void:
 			NetPack.CLAIM: _hear_claim(r, f)
 			NetPack.DENY: _hear_deny(r, f)
 			NetPack.DENT: _hear_dent(r, f)
+			Cheats.CAST, Cheats.END, Cheats.LANDED: cheats.hear(r.last, r, f)
 			_: return
 
 

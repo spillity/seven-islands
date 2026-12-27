@@ -22,6 +22,8 @@ var kills := 0
 var downs := 0
 var ride: Vehicle                  ## what they sit in, as it stands here
 var quiet := 0.0                   ## seconds since the last word
+var big := 1.0                     ## Cheats: a giant
+var dancing := false               ## and everybody dancing
 var _gun := ""
 var _gun_node: Node3D
 var _doll: Ragdoll
@@ -104,7 +106,7 @@ func _physics_process(delta: float) -> void:
 		_sit(ride, flags & PASSENGER != 0)
 		return
 	collision_layer = 4
-	if body.get_state() != "strike" or flags & PUNCHING == 0:
+	if not dancing and (body.get_state() != "strike" or flags & PUNCHING == 0):
 		body.set_state("strike" if flags & PUNCHING else "loco")
 	var far := global_position.distance_to(a.pos) > NetTrack.JUMP
 	global_transform = Transform3D(Basis.IDENTITY, a.pos)
@@ -156,8 +158,14 @@ func _hold(gun: String) -> void:
 		_gun_node = GunMesh.attach(body, gun)
 
 
+func grow(k: float) -> void:
+	big = k
+	body.skeleton.scale = Vector3.ONE * k
+
+
 func fall(push: Vector3) -> void:
 	flags |= DOWN
+	grow(1.0)
 	_hold("")
 	if _doll == null:
 		body.anim_tree.active = false
@@ -184,4 +192,4 @@ func _get_up(at: Vector3) -> void:
 func head() -> Vector3:
 	if _doll != null and _doll.is_simulating():
 		return _doll.hips_position() + Vector3.UP * 0.9
-	return get_global_transform_interpolated().origin + Vector3.UP * (2.0 if ride == null else 1.5)
+	return get_global_transform_interpolated().origin + Vector3.UP * (2.0 * big if ride == null else 1.5)

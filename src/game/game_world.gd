@@ -134,6 +134,9 @@ var _horn_times: Array[float] = []
 
 func _ready() -> void:
 	cfg = get_node("/root/Config")
+	if OS.has_feature("web"):
+		# ask the browser not to throw the save away when it runs short of room
+		JavaScriptBridge.eval("navigator.storage && navigator.storage.persist && navigator.storage.persist()", true)
 	if cfg.scenario > 0:
 		# benchmark runs (CI, Test Lab) use the bench scene
 		set_process(false)

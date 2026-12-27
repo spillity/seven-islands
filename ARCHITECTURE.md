@@ -608,3 +608,16 @@ code is the limit there, not drawing. What keeps it down:
 - Trains are looked up in the timetable twice a second (`TrainService._maybe`).
 - `Crowd._flush` leaves alone whoever has not moved.
 - `MapData.yards_near` and `in_building` look in small squares, not whole cells.
+- `Crowd._flush` deals out drawing slots every fourth frame or when somebody
+  comes or goes; in between it only hands over those who moved.
+- Traffic more than 45 m off looks at the road ahead every third tick
+  (`RoadTraffic.THINK_M`); it still moves, and checks for a hit, every tick.
+- Footpaths are measured beforehand: after the map changes, run
+  `godot --headless -s res://tools/bake_footpaths.gd` (a unit test says when).
+- The Web preset's `html/head_include` answers one WebGL question itself
+  (is SCISSOR_TEST on?). The engine asks it every frame, and Chrome stops the
+  game until its graphics process has caught up: 4.6 ms a frame with drawing
+  done in software. Keep it when changing the page.
+
+Tried and dropped: an engine compiled for speed (`optimize=speed`) instead of
+the stock one compiled for size gained 1 to 3 %, within the noise.

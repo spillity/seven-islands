@@ -93,7 +93,8 @@ func _process(delta: float) -> void:
 		_go = 0.8
 	_counting = count_in > 0.0
 	_go = maxf(0.0, _go - delta)
-	queue_redraw()
+	if Engine.get_process_frames() % 2 == 0:      # thirty times a second will do for text and the small map
+		queue_redraw()
 
 
 func _u() -> float:

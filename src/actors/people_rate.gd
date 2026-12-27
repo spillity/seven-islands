@@ -14,6 +14,8 @@ const TALL := 2.4                 ## m round a person that still counts as in th
 static var detail := 1.0           ## AutoPicture: less = poses thin out closer to the camera
 
 var _due := {}                    ## Humanoid -> seconds since its last pose
+var _last_delta := 0.0
+var _odd := 0                     ## half of them are seen to each frame
 
 
 func _init() -> void:
@@ -39,8 +41,15 @@ func _process(delta: float) -> void:
 		return
 	var eye := cam.global_position
 	var planes := cam.get_frustum()
+	var both := delta + _last_delta
+	_last_delta = delta
+	_odd = 1 - _odd
 	var now := {}
 	for h: Humanoid in get_tree().get_nodes_in_group("humanoids"):
+		if (h.get_instance_id() >> 1) & 1 != _odd:
+			if _due.has(h):
+				now[h] = _due[h]
+			continue
 		var tree := h.anim_tree
 		if tree == null or not tree.active or not h.can_process():
 			_let_go(tree)
@@ -59,7 +68,7 @@ func _process(delta: float) -> void:
 			tree.advance(delta)
 			now[h] = 0.0
 			continue
-		var t: float = _due.get(h, 0.0) + delta
+		var t: float = _due.get(h, 0.0) + both
 		if t >= g:
 			tree.advance(t)
 			t = 0.0

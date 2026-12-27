@@ -16,7 +16,10 @@ const STANDING_GRID := 0.13          ## the same on the bench's grid, which has 
 const BEHIND_M := 80.0               ## standing people Adi has left this far behind move on ahead
 const PAIRS := 0.5                   ## share who walk with the person before them
 const FAR_M := 65.0                  ## beyond this, move every other frame or less
-const CLOSE_M := 15.0               ## nearer than this everybody moves every frame
+const CLOSE_M := 20.0               ## nearer than this everybody moves every frame
+const CLOSE_RIDING_M := 9.0         ## the same while Adi drives past them
+const MID_M := 35.0                 ## those standing further off move every fourth frame
+const REPACK_EVERY := 4             ## frames between looking again at who is near and who is far
 const RADIUS := 150.0
 const MAP_R := 125.0                 ## the same on the real map, where the street near Adi matters most
 const UNSEEN_M := 85.0              ## people may appear this far off in plain view
@@ -67,9 +70,14 @@ var _pause := PackedFloat32Array()   ## > 0 walking until a stop, < 0 stopped
 var _lead := PackedInt32Array()      ## who they walk with (-1 nobody)
 var _mate := PackedInt32Array()      ## who walks with them
 var _tick := 0
-var _owed := PackedFloat32Array()     ## seconds since each was last moved on, see _turn
-var _put := PackedInt32Array()        ## where in which MultiMesh that was
+var _now := 0.0
+var _close := CLOSE_M
+var _last := PackedFloat64Array()     ## when each was last moved on, see _turn
+var _skip := PackedByteArray()        ## frames left alone before they are moved on again
+var _put := PackedInt32Array()        ## where in which MultiMesh that was, -1 while hidden
 var _new := PackedByteArray()         ## 1: moved since it was last handed to its MultiMesh
+var _moved := PackedInt32Array()      ## those, in the order they moved
+var _repack := true                   ## somebody came, went or changed: the slots must be dealt out again
 # what each walker is up to
 var _job := PackedByteArray()
 var _still := PackedByteArray()      ## 1 = stands at one spot until driven off it
@@ -280,7 +288,11 @@ func _xf(i: int, xf: Transform3D) -> void:
 			xf.origin.y = -50.0
 			break
 	_xfs[i] = xf
-	_new[i] = 1
+	if _new[i] == 0:
+		_new[i] = 1
+		_moved.append(i)
+	if (xf.origin.y < -20.0) != (_put[i] < 0):
+		_repack = true
 
 
 ## The number of walker i's look among the MultiMeshes.
@@ -289,8 +301,19 @@ func _look(i: int) -> int:
 
 
 ## Hand every walker to the near or the far MultiMesh of their look. Slots are
-## packed, so walkers in the other set cost nothing.
+## packed, so walkers in the other set cost nothing. Most frames nobody changes
+## slots, and only those who moved are handed over.
 func _flush() -> void:
+	if not _repack and _tick % REPACK_EVERY != 0:
+		for i in _moved:
+			var place := _put[i]
+			if place >= 0:
+				_hand_over(i, _far[place >> 13] if place & 4096 else _mms[place >> 13], place & 4095)
+			_new[i] = 0
+		_moved.clear()
+		return
+	_repack = false
+	_moved.clear()
 	var looks := _mms.size()
 	var used := PackedInt32Array()
 	used.resize(looks * 2)
@@ -302,6 +325,8 @@ func _flush() -> void:
 			_near[i] = 1 if _xfs[i].origin.distance_squared_to(focus) < lim * lim else 0
 			set_i = 1 - _near[i]
 		if _xfs[i].origin.y < -20.0:
+			_put[i] = -1
+			_new[i] = 0
 			continue                          # nobody there just now
 		var mm := _far[k] if set_i == 1 else _mms[k]
 		var slot := used[k * 2 + set_i]
@@ -312,21 +337,29 @@ func _flush() -> void:
 			continue                          # as the graphics card has them already
 		_put[i] = place
 		_new[i] = 0
-		mm.set_instance_transform(slot, _xfs[i].scaled_local(Vector3.ONE * _size[i]))
-		if own[slot] != i or _dirty[i] == 1:
-			_dirty[i] = 0
+		if own[slot] != i:
+			_dirty[i] = 1
 			own[slot] = i
 			_owner[mm] = own
-			mm.set_instance_color(slot, _tone[i])
-		# where they are in their step, what they do, and the change under way
-		_custom[i].r = _phase[i]
-		_custom[i].g = _from[i] + 32 * _to[i]
-		_custom[i].a = _blend[i]
-		mm.set_instance_custom_data(slot, _custom[i])
+		_hand_over(i, mm, slot)
 	for k in looks:
 		_show(_mms[k], used[k * 2])
 		if not _far.is_empty():
 			_show(_far[k], used[k * 2 + 1])
+
+
+func _hand_over(i: int, mm: MultiMesh, slot: int) -> void:
+	mm.set_instance_transform(slot, _xfs[i].scaled_local(Vector3.ONE * _size[i]))
+	if _dirty[i] == 1:
+		_dirty[i] = 0
+		mm.set_instance_color(slot, _tone[i])
+	# where they are in their step, what they do, and the change under way
+	var c := _custom[i]
+	c.r = _phase[i]
+	c.g = _from[i] + 32 * _to[i]
+	c.a = _blend[i]
+	_custom[i] = c
+	mm.set_instance_custom_data(slot, c)
 
 
 ## An empty MultiMesh is hidden, or it would still cost a draw call.
@@ -412,10 +445,13 @@ func setup(n: int, seed_value: int, start_focus: Vector3, on_map := false, open_
 	_speed.resize(n)
 	_side.resize(n)
 	for a in [_pos, _vel, _yaw, _fresh, _size, _phase, _walk, _stand, _from, _to, _blend, _outfit, _pause, _lead, _mate, _dodge, _panic, _job, _still, _goal,
-			_t, _next, _act, _hop, _via, _hop_dir, _shove, _react_t, _react_row, _calm, _dirty, _gy, _across, _owed, _new, _put]:
+			_t, _next, _act, _hop, _via, _hop_dir, _shove, _react_t, _react_row, _calm, _dirty, _gy, _across, _last, _skip, _new, _put]:
 		a.resize(n)
 	_act.fill(-1)
 	_put.fill(-1)
+	_new.fill(0)
+	_moved.clear()
+	_repack = true
 	_via.fill(Vector3.INF)
 	_react_row.fill(-1)
 	_gy.fill(-10.0)
@@ -453,6 +489,7 @@ func setup(n: int, seed_value: int, start_focus: Vector3, on_map := false, open_
 			_lead[i] = i - 1
 			_mate[i - 1] = i
 			_fresh[i] = 1
+			_skip[i] = 0
 	custom_aabb = AABB(Vector3(-100, -60, -100), Vector3(8000, 120, 10000))
 
 
@@ -484,6 +521,7 @@ func _recast(i: int, area: String) -> void:
 		k = Wardrobe.pick(body, area, hour, _rng)
 	var o: Dictionary = list[k]
 	_outfit[i] = k
+	_repack = true
 	_size[i] = _rng.randf_range(0.93, 1.07) * float(o.get("size", 1.0))
 	_custom[i].b = _rng.randi_range(0, 7) + 8 * _rng.randi_range(0, 7) + 64 * _rng.randi_range(0, 7)
 	_dirty[i] = 1
@@ -501,6 +539,7 @@ func _carry(i: int, row: int) -> void:
 	if _tone[i].a != a:
 		_tone[i].a = a
 		_dirty[i] = 1
+		_repack = _repack or _new[i] == 0     # not moving: nothing else would show it
 
 
 func _new_speed(i: int) -> float:
@@ -511,6 +550,7 @@ func _new_speed(i: int) -> float:
 
 func _place(i: int, anywhere: bool) -> void:
 	_fresh[i] = 1
+	_skip[i] = 0
 	if use_map:
 		_place_map(i, anywhere)
 		return
@@ -533,6 +573,7 @@ func _place(i: int, anywhere: bool) -> void:
 ## yet, else far off, out of Adi's sight, or about to come out of a door.
 func _place_map(i: int, anywhere: bool) -> void:
 	_fresh[i] = 1
+	_skip[i] = 0
 	_leave(i)
 	_hop[i] = 0.0
 	_via[i] = Vector3.INF
@@ -700,10 +741,16 @@ func _update_map(delta: float) -> void:
 		_view = _view.normalized()
 	if _tick % 2 == 0:
 		_make_room()
+	_now += delta
+	_close = CLOSE_M if _adi_v.length_squared() < 36.0 else CLOSE_RIDING_M
 	for i in count:
+		if _skip[i] > 0:
+			_skip[i] -= 1
+			continue
 		if _lead[i] >= 0:
 			continue
 		if _e[i] < 0:
+			_last[i] = _now - delta
 			_t[i] -= delta
 			if fill and _still[i] == 1 and not settle:
 				_hide(i)
@@ -713,7 +760,7 @@ func _update_map(delta: float) -> void:
 			if _e[i] < 0:
 				_hide(i)
 				continue
-		var dt := _turn(i, delta)
+		var dt := _turn(i)
 		if dt == 0.0:
 			continue
 		_calm[i] = maxf(0.0, _calm[i] - dt)
@@ -846,7 +893,8 @@ func _stand_on(i: int, dt: float) -> void:
 ## Height of the real ground under someone near enough to look at, felt for a
 ## few times a second.
 func _ground(i: int, guess: float) -> float:
-	var every := 3 if _pos[i].distance_squared_to(focus) < 3600.0 else 4
+	var m2 := _pos[i].distance_squared_to(focus)
+	var every := 3 if m2 < 400.0 else 4 if m2 < 3600.0 else 8
 	var turn := i if _lead[i] < 0 else _lead[i]      # far off, pairs move on the leader's frames
 	if _space != null and ((turn + _tick) % every == 0 or _fresh[i] == 1 or _gy[i] < -9.0):
 		_gy[i] = Footing.height(_space, Vector3(_pos[i].x, guess, _pos[i].z) + _vel[i] * 0.05)     # by the time it is asked again
@@ -1076,25 +1124,25 @@ func _keep_left(i: int) -> void:
 
 
 ## Seconds to move this walker on by. Close ones go every frame; far ones,
-## those at the camera's back and those just standing every second or fourth,
-## always by the full time that has passed.
-func _turn(i: int, delta: float) -> float:
-	_owed[i] += delta
+## those at the camera's back and those just standing less often, always by the
+## full time that has passed. From a moving car nobody is close for long.
+func _turn(i: int) -> float:
 	if _fresh[i] == 0:
 		var off := _pos[i] - focus
 		var m2 := off.length_squared()
 		var every := 1
-		if m2 > CLOSE_M * CLOSE_M:
-			if off.dot(_view) < 0.0:
-				every = 4
-			elif m2 > FAR_M * FAR_M:
-				every = 4 if _job[i] == Job.DO else 2
-			elif _job[i] == Job.DO and _blend[i] >= 1.0:
-				every = 2
-		if (i + _tick) % every != 0:
+		if m2 > _close * _close:
+			var idle := _job[i] == Job.DO and _blend[i] >= 1.0
+			if m2 > FAR_M * FAR_M or off.dot(_view) < 0.0:
+				every = 8 if idle else 4
+			else:
+				every = 4 if idle and m2 > MID_M * MID_M else 2
+		var at := (i + _tick) % every
+		_skip[i] = every - 1 - at
+		if at != 0:
 			return 0.0
-	var dt := _owed[i]
-	_owed[i] = 0.0
+	var dt := _now - _last[i]
+	_last[i] = _now
 	return dt
 
 
@@ -1138,6 +1186,7 @@ func _follow(i: int, dt: float) -> void:
 			way.y = 0.0
 			if _fresh[i] == 1 or way.length_squared() < 0.12 or way.length_squared() > 16.0:
 				_fresh[i] = 1
+				_skip[i] = 0
 				_hide(i)
 			else:
 				_step(i, _goal[l].pos, way.normalized(), 1.1, dt)
@@ -1176,6 +1225,7 @@ func _follow(i: int, dt: float) -> void:
 			p = _pos[l]
 	if _fresh[l] == 1 or _pos[i].distance_squared_to(p) > 64.0:
 		_fresh[i] = 1
+		_skip[i] = 0
 	_step(i, p, fwd, _vel[l].length(), dt)
 
 
@@ -1428,6 +1478,7 @@ func remove_walker(i: int) -> void:
 	_dodge[i] = Vector3.ZERO
 	_panic[i] = 0.0
 	_xfs[i].origin.y = -50.0      # gone this very frame, back once they walk again
+	_repack = true
 
 
 ## Walker i's companion carries on alone from where they stand.

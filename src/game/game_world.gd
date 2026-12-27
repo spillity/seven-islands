@@ -1444,6 +1444,11 @@ func _recover_vehicles() -> void:
 				and BlockStreamer.has_ground(v.global_position):
 			v.remove_meta("held")
 			v.freeze = false
+		# a browser builds less round Adi: hold what stands past the built streets
+		if BlockStreamer.sliced and not v.freeze and v.global_position.distance_to(player.global_position) > 60.0 \
+				and not BlockStreamer.has_ground(v.global_position):
+			v.freeze = true
+			v.set_meta("held", true)
 		if v.global_position.y > -3.0:
 			continue
 		if v.has_meta("home") and (v.get_meta("home") as Transform3D).origin.distance_to(player.global_position) > 60.0:

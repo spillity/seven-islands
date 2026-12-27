@@ -15,6 +15,9 @@ func test_sliced_cell_matches_a_whole_one() -> void:
 	assert_gt(steps, 10)
 	assert_eq(job.result.get_child_count(), whole.get_child_count())
 	assert_eq(job.result.get_meta("buildings"), whole.get_meta("buildings"))
+	var far := CityCell.start_far(c, 71995, 1)
+	assert_null(far.result, "the plain shape pauses too")
+	assert_eq((far.finish() as ArrayMesh).surface_get_array_len(0), CityCell.generate_far_mesh(c, 71995).surface_get_array_len(0))
 	whole.free()
 	job.result.free()
 
@@ -61,4 +64,27 @@ func test_settle_gives_ground_underfoot_and_shapes_for_the_rest() -> void:
 	assert_true(s.is_ready_at(s.current_cell))
 	for b: Vector2i in s.wanted_near():
 		assert_false(s.far_nodes.has(b) and s.far_nodes[b].visible, "no shape left over a built street")
+	s.reset()
+
+
+func test_a_browser_builds_only_the_streets_near_the_focus() -> void:
+	var s := BlockStreamerScript.new()
+	add_child_autofree(s)
+	var root := Node3D.new()
+	add_child_autofree(root)
+	s.attach(root)
+	s.use_real_map()
+	s.source = "generate"
+	s.sliced = true
+	var corner := Vector3(7.0 * MapData.CELL + 20.0, 0, 21.0 * MapData.CELL + 20.0)
+	s.update_focus(corner)
+	assert_lte(s.wanted_near().size(), 4)
+	s.flush()
+	var had: Array = s.loaded.keys()
+	s.update_focus(corner + Vector3(90.0, 0, 0))     # same block, other side of the reach
+	s.flush()
+	for b: Vector2i in s.wanted_near():
+		assert_true(s.loaded.has(b), "%s built once it is near" % b)
+	for b: Vector2i in had:
+		assert_true(s.loaded.has(b), "%s kept until well behind" % b)
 	s.reset()

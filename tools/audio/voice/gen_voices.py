@@ -247,6 +247,9 @@ def finish(samples, sr, voice, out_path, thought=False, tempo=1.0, loud=-16):
         filt += ["highpass=f=320", "lowpass=f=3400", "acompressor=threshold=0.1:ratio=4"]
     elif fx == "radio":
         filt += ["highpass=f=200", "lowpass=f=5000", "acompressor=threshold=0.1:ratio=3"]
+    elif fx == "wireless":      # a police set: thin, crushed, a click at both ends
+        filt += ["highpass=f=480", "lowpass=f=2700", "acompressor=threshold=0.05:ratio=8:makeup=4", "acrusher=bits=7:mix=0.35",
+                 "aeval=val(0)+0.012*(random(0)-0.5)+0.25*(random(1)-0.5)*(lt(t\\,0.05)):c=same", "adelay=60"]
     if thought:
         filt += ["lowpass=f=6000", "aecho=0.8:0.6:45|90:0.25|0.15"]
     filt += ["loudnorm=I=%d:TP=-2:LRA=7" % loud, "aresample=%d" % SR_OUT]

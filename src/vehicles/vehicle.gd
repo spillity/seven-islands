@@ -17,7 +17,7 @@ const TIP_HOLD := 1.1         ## seconds past tip_over before a three-wheeler go
 const RIGHT_AFTER := 2.5      ## seconds on its side before it is set upright again
 const G := 9.8
 const REVERSE_PULL := 2.6     ## m/s² backing up
-const TAIL_OUT := 0.3         ## how far a skidding back wheel steps out, tan of the angle
+const TAIL_OUT := 0.42         ## how far a skidding back wheel steps out, tan of the angle
 const REAR_DRUM := 3.6        ## m/s² from a two-wheeler's rear brake alone
 
 const CRASH_MIN := 3.0        ## m/s of sudden change that counts as a crash
@@ -29,6 +29,9 @@ signal crashed(strength: float, other: Node)
 signal struck(at: Vector3, normal: Vector3, speed: float, other: Node)
 signal scraped(at: Vector3, normal: Vector3, speed: float)
 signal tipped
+
+## The player's Steering setting: how hard whatever he drives turns.
+static var steer_strength := 1.0
 
 var kind := "taxi"
 var variant := 0                 ## colour variant of the body mesh (from traffic)
@@ -53,6 +56,7 @@ var lean := 0.0
 var body_node: Node3D
 var handbrake := 0.0             ## 0..1, how far the rear wheels are locked
 var tyres := TyreModel.new()
+var drift := DriftHold.new()      ## Space and steering together (cars and autos)
 var _lean_v := 0.0
 var _shares: Array[float] = []   ## of the weight, per wheel
 var _roll_v := 0.0
@@ -212,6 +216,7 @@ func _balance() -> void:
 	tyres.inertia = tyres.a * tyres.b * profile.swing
 	tyres.grip = profile.grip_cap / G
 	tyres.front_pull = profile.front_drive
+	drift.angle = profile.drift_angle
 	center_of_mass = Vector3(0, 0.35, zf + tyres.a)
 	_shares = []
 	for w in _wheels:
@@ -322,7 +327,7 @@ func seat_transform() -> Transform3D:
 ## so a tap nudges, then easing onto full lock; quicker back to centre. Slower
 ## hands at speed.
 func ramp_steer(now: float, want: float, delta: float) -> float:
-	var rate := profile.steer_ramp * 2.4
+	var rate := profile.steer_ramp * 3.6
 	if absf(want) < absf(now) or signf(want) != signf(now):
 		rate *= 1.35
 	rate *= lerpf(1.15, 0.8, clampf(absf(speed()) / 22.0, 0.0, 1.0))
@@ -396,7 +401,7 @@ func _physics_process(delta: float) -> void:
 		stop = float(spec.brake) * 0.25          # left in gear
 	elif throttle > 0.0 and v_fwd < -0.4:
 		stop = maxf(stop, throttle * float(spec.brake) * 0.8)     # the gas stops a car rolling back first
-	elif throttle > 0.0 and handbrake < 0.5:
+	elif throttle > 0.0 and (handbrake < 0.5 or drift.on or spec.two_wheeler):
 		drive = throttle * float(spec.accel) * profile.torque_at(speed_t) * gearbox * smoothstep(0.0, 0.6, top - v_fwd)
 		if body_mesh.get_child_count() > 0:
 			drive *= power()
@@ -404,6 +409,8 @@ func _physics_process(delta: float) -> void:
 		stop = 0.0
 		coast = 0.0
 		drive = -brake * REVERSE_PULL * smoothstep(0.0, 0.8, v_fwd + float(spec.reverse))
+	var strong := steer_strength if occupied else 1.0
+	tyres.grip = profile.grip_cap / G * strong
 	var hold := (1.0 - 0.75 * skip) * float(_grounded) / _wheels.size()
 	if _grounded >= 2:
 		var right := xf.basis.x
@@ -413,11 +420,16 @@ func _physics_process(delta: float) -> void:
 		if spec.two_wheeler:
 			_ride(delta, steer_in, u, side, yaw, drive, stop + coast, hold)
 		else:
-			_steer_wheels(delta, steer_in, u, side, yaw)
-			tyres.forward = u
-			tyres.side = side
-			tyres.yaw = yaw
-			tyres.run(delta, steer_angle, drive, stop, coast, handbrake, hold)
+			if skip > 0.0 or hold < 0.6 or not occupied:
+				drift.stop()
+			elif drift.step(delta, pulled, -steer_in, u, side, yaw, drive, stop + coast, _slide_grip() * hold):
+				_sliding(delta, u)
+			if not drift.on:
+				_steer_wheels(delta, steer_in, u, side, yaw)
+				tyres.forward = u
+				tyres.side = side
+				tyres.yaw = yaw
+				tyres.run(delta, steer_angle, drive, stop, coast, handbrake, hold)
 		# the sums ride along with the car: turn them as far as it will have turned
 		var swung := (yaw + tyres.yaw) * 0.5 * delta
 		var flow := up * linear_velocity.dot(up) + (fwd * tyres.forward - right * tyres.side).rotated(up, swung)
@@ -426,9 +438,10 @@ func _physics_process(delta: float) -> void:
 		var rock := angular_velocity - up * yaw
 		angular_velocity = rock * exp(-1.5 * delta) + up * tyres.yaw
 	else:
+		drift.stop()
 		tyres.skid = 0.0
 		angular_velocity *= exp(-0.8 * delta)
-	var corner := v_fwd * angular_velocity.dot(up)     # sideways accel, + turning left
+	var corner := drift.push if drift.on else v_fwd * angular_velocity.dot(up)     # sideways accel, + turning left
 	if spec.two_wheeler:
 		body_node.basis = Basis(Vector3.FORWARD, lean)
 		_fork_dive(delta, v_fwd)
@@ -473,8 +486,10 @@ func _suspension(xf: Transform3D, up: Vector3) -> void:
 func _steer_wheels(delta: float, steer_in: float, u: float, side: float, yaw: float) -> void:
 	# a three-wheeler's driver leans on two wheels but not over, unless it is
 	# thrown about flat out
-	var careful := profile.is_three_wheeler() and u < profile.tip_flat_out and _tip_t <= 0.0
-	var want := -steer_in * tyres.full_lock(u, deg_to_rad(spec.max_steer), profile.tip_over * 0.93 if careful else INF)
+	var hardest := INF
+	if profile.is_three_wheeler() and _tip_t <= 0.0:
+		hardest = profile.tip_over * lerpf(0.93, 1.5, smoothstep(profile.tip_flat_out, profile.tip_flat_out + 1.5, u))
+	var want := -steer_in * tyres.full_lock(u, deg_to_rad(spec.max_steer), hardest)
 	if u > 3.0:
 		var travel := atan2(side - tyres.b * yaw, u)
 		var over := maxf(0.0, absf(travel) - TyreModel.PEAK_REAR) * signf(travel)
@@ -483,15 +498,34 @@ func _steer_wheels(delta: float, steer_in: float, u: float, side: float, yaw: fl
 	steer_angle = move_toward(steer_angle, clampf(want, -most, most) + _bent * 0.02, STEER_HANDS * delta)
 
 
+## Sideways pull of a drift, m/s². A three-wheeler stays on its wheels.
+func _slide_grip() -> float:
+	var g := tyres.grip * G
+	return minf(g, profile.tip_over * 0.9 / DriftHold.EXTRA) if profile.is_three_wheeler() else g
+
+
+## The held drift has the car: the tyres report it, and the front wheels point
+## the way it is going, as a driver holding a slide would have them.
+func _sliding(delta: float, u: float) -> void:
+	tyres.pull = lerpf(tyres.pull, (drift.forward - u) / delta, 0.2)
+	tyres.forward = drift.forward
+	tyres.side = drift.side
+	tyres.yaw = drift.yaw
+	tyres.skid = clampf(absf(drift.nose) / drift.angle * 1.4, 0.0, 1.0)
+	var most := deg_to_rad(spec.max_steer)
+	steer_angle = move_toward(steer_angle, clampf(-drift.nose * 0.8, -most, most), STEER_HANDS * delta)
+
+
 ## A two-wheeler turns by leaning: the bars ask for a lean, the bike falls into
 ## it and settles at the pace its weight allows, and the turn follows from the
 ## lean. Below walking pace it steers with the bars alone. The rear brake on
 ## its own (Space) skids the back wheel: the tail steps out and hangs there.
 func _ride(delta: float, steer_in: float, u: float, side: float, yaw: float, drive: float, stop: float, hold: float) -> void:
 	var base := 2.0 * float(spec.half_base)
-	var lock := minf(deg_to_rad(spec.max_steer), atan(base * profile.grip_cap / maxf(u * u, 1.0)))
-	var most := minf(deg_to_rad(profile.lean_max), atan(u * u * tan(lock) / base / G))
-	var pace := profile.lean_rate * 0.11                 # how briskly it tips in, rad/s
+	var strong := steer_strength if occupied else 1.0
+	var lock := minf(deg_to_rad(spec.max_steer), atan(base * profile.grip_cap * strong / maxf(u * u, 1.0)))
+	var most := minf(deg_to_rad(profile.lean_max) * strong, atan(u * u * tan(lock) / base / G))
+	var pace := profile.lean_rate * 0.14                 # how briskly it tips in, rad/s
 	_lean_v += ((steer_in * most - lean) * pace * pace - 2.0 * 0.85 * pace * _lean_v) * delta
 	lean = clampf(lean + _lean_v * delta, -0.9, 0.9)
 	var k := smoothstep(2.0, 5.0, absf(u))
@@ -532,6 +566,10 @@ func _gearbox(delta: float, speed_t: float, throttle: float) -> float:
 	gear = g
 	_shift_t = maxf(0.0, _shift_t - delta)
 	return 0.35 if _shift_t > 0.0 else 1.0
+
+
+func changing_gear() -> bool:
+	return _shift_t > 0.0
 
 
 ## Gear for a fraction of top speed. It drops back only well below the change
@@ -864,6 +902,7 @@ func place(pos: Vector3, forward: Vector3) -> void:
 	lean = 0.0
 	_lean_v = 0.0
 	tyres.pull = 0.0
+	drift.stop()
 	_prev_v = Vector3.ZERO
 	_prev_w = Vector3.ZERO
 	reset_physics_interpolation()

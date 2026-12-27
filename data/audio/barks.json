@@ -754,6 +754,70 @@
    ]
   }
  ],
+ "cop_radio_spot": [
+  {
+   "text": "कंट्रोल, लड़का दिख गया! पीछे लगा हूँ।",
+   "level": 0,
+   "files": [
+    "cop_radio_spot_00_cop_m1.ogg"
+   ]
+  },
+  {
+   "text": "सब गाड़ियाँ ध्यान दें, मेन रोड की तरफ भागा है!",
+   "level": 0,
+   "files": [
+    "cop_radio_spot_01_cop_m1.ogg"
+   ]
+  }
+ ],
+ "cop_radio_cut": [
+  {
+   "text": "मैं आगे से घेरता हूँ, तुम पीछे रहो!",
+   "level": 0,
+   "files": [
+    "cop_radio_cut_00_cop_m1.ogg"
+   ]
+  },
+  {
+   "text": "अगले सिग्नल पे काटो उसको!",
+   "level": 0,
+   "files": [
+    "cop_radio_cut_01_cop_m1.ogg"
+   ]
+  }
+ ],
+ "cop_radio_block": [
+  {
+   "text": "आगे नाकाबंदी लगाओ, जल्दी!",
+   "level": 0,
+   "files": [
+    "cop_radio_block_00_cop_m1.ogg"
+   ]
+  },
+  {
+   "text": "दो जीप रोड पे आड़ी लगा दो, निकलने मत देना!",
+   "level": 0,
+   "files": [
+    "cop_radio_block_01_cop_m1.ogg"
+   ]
+  }
+ ],
+ "cop_radio_lost": [
+  {
+   "text": "कंट्रोल, लड़का हाथ से निकल गया। ओवर।",
+   "level": 0,
+   "files": [
+    "cop_radio_lost_00_cop_m1.ogg"
+   ]
+  },
+  {
+   "text": "गली गली ढूँढो, इधर ही कहीं छुपा होगा।",
+   "level": 0,
+   "files": [
+    "cop_radio_lost_01_cop_m1.ogg"
+   ]
+  }
+ ],
  "cop_bribe": [
   {
    "text": "चलो, चाय-पानी हो जाए।",

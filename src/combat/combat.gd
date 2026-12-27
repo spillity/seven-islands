@@ -511,8 +511,12 @@ func punch() -> void:
 			_sfx("whoosh", p)
 		return
 	_sfx("punch_1", best.global_position)
+	world.cam.bump(2.5)
+	world.hit_stop(0.05)
 	var was := best.life
 	var res := best.hit(_rng.randf_range(12.0, 20.0), fwd * 45.0 + Vector3.UP * 10.0, "Chest", p)
+	if res == "hurt":
+		best.reel(fwd * 2.6)
 	if not best.is_hostile():
 		_crime(1 if res == "hurt" else 2, Heat.STREET_MAX)
 		best.flee_from(p, 10.0)
@@ -535,6 +539,7 @@ func _punch_vehicle(p: Vector3, fwd: Vector3) -> bool:
 # ------------------------------------------------------------------ road accidents
 
 const HIT_SPEED := 2.2             ## m/s: slower than this they just step aside
+const KNOCK_SPEED := 4.5           ## up to here they are sent staggering, faster they go down
 const NUDGE_SPEED := 0.5           ## and slower than this nobody minds
 const BODY_KG := 60.0
 var _ran_cool := 0.0
@@ -557,10 +562,20 @@ func run_over(v: Vehicle, mine: bool) -> int:
 		if w.in_use and w.is_alive() and not (w in hit_now) and v.covers(w.global_position, 0.2):
 			hit_now.append(w)
 	var dir := v.linear_velocity / sp
+	var fresh := 0
 	for w in hit_now:
+		if w.is_reeling() and sp < KNOCK_SPEED:
+			continue
+		fresh += 1
 		var side := w.global_position - v.global_position
 		side -= dir * side.dot(dir)
 		side.y = 0.0
+		if sp < KNOCK_SPEED and w.is_alive():
+			w.hp = maxf(w.hp - 3.0, Victim.DOWNED_HP + 5.0)
+			w.threat = v.global_position
+			w.reel(dir * sp * 1.25 + side.normalized() * 2.2)
+			_sfx("punch_2", w.global_position)
+			continue
 		var push := (dir * sp * 0.75 + side.normalized() * 1.5 + Vector3.UP * minf(sp * 0.16, 2.2)) * BODY_KG * 0.35
 		var res := w.knock_down(clampf((sp - 3.0) * 6.5, 4.0, 130.0), push, v.global_position)
 		if res != "":
@@ -570,7 +585,7 @@ func run_over(v: Vehicle, mine: bool) -> int:
 			if mine:
 				_road_crime(w, res, sp)
 			v.lose_momentum(BODY_KG)
-	return hit_now.size()
+	return fresh
 
 
 ## A bumper creeping into somebody standing there: he gets out of its way.

@@ -412,7 +412,8 @@ func wreck_of(v: Vehicle) -> Wreck:
 
 ## Adi is getting in: whoever is at the wheel is pulled out and runs, and the
 ## vehicle is no longer the crash's business. Returns true if there was one.
-func claim(v: Vehicle) -> bool:
+## `out`: the way he is thrown; zero = he steps out by himself (paid).
+func claim(v: Vehicle, out := Vector3.INF) -> bool:
 	var w := wreck_of(v)
 	if w == null:
 		return false
@@ -423,12 +424,17 @@ func claim(v: Vehicle) -> bool:
 	v.wear_own_body()
 	var had := w.driver != null
 	if had:
-		_put_out(w, false)
+		var who := _put_out(w, false)
+		if out == Vector3.ZERO:
+			who.mind = Victim.Mind.WALK
+		elif out != Vector3.INF:
+			who.global_position = v.global_position + out * (v.profile.box.x * 0.5 + 1.1)
+			who.reel(out * 3.4)
 	return had
 
 
 ## The driver leaves the vehicle: thrown off a bike, or out of the door.
-func _put_out(w: Wreck, thrown: bool, push := Vector3.ZERO, dmg := 0.0) -> void:
+func _put_out(w: Wreck, thrown: bool, push := Vector3.ZERO, dmg := 0.0) -> Victim:
 	var v := w.v
 	var look := w.driver.outfit_worn
 	w.driver.queue_free()
@@ -441,6 +447,7 @@ func _put_out(w: Wreck, thrown: bool, push := Vector3.ZERO, dmg := 0.0) -> void:
 		who.knock_down(dmg, push * 8.0 + Vector3.UP * 25.0, v.global_position)
 	else:
 		who.flee_from(world.player.global_position, 10.0)
+	return who
 
 
 func _physics_process(delta: float) -> void:

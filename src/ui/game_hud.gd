@@ -53,6 +53,11 @@ var cops: Array = []               ## [{pos, fwd, reach}] everyone who could spo
 var booths: Array = []             ## [Vector3] chowkis that would take chai-paani
 var online := false                ## friends instead of money and a calendar
 var key_hints := false             ## desktop: show "M  Map" under the minimap
+var result := {}                   ## mission over: {title, stars, notes, pay, t}
+var combo := {}                    ## street score going on: {points, mult, left, last}
+var count_in := 0.0                ## seconds to GO
+var _go := 0.0
+var _counting := false
 var _toasts: Array = []            ## [{text, t}]
 var _font: Font
 var _flash := 0.0
@@ -80,6 +85,14 @@ func _process(delta: float) -> void:
 	_toasts = _toasts.filter(func(t): return t.t > 0.0)
 	_flash = maxf(0.0, _flash - delta)
 	big_t = maxf(0.0, big_t - delta)
+	if not result.is_empty():
+		result.t -= delta
+		if result.t <= 0.0:
+			result = {}
+	if _counting and count_in <= 0.0:
+		_go = 0.8
+	_counting = count_in > 0.0
+	_go = maxf(0.0, _go - delta)
 	queue_redraw()
 
 
@@ -190,6 +203,12 @@ func _draw() -> void:
 			_text(Vector2(vs.x * 0.5, ty), ln, int(26 * u), Color(CREAM, a), HORIZONTAL_ALIGNMENT_CENTER, 0)
 			ty += 40 * u
 	_draw_minimap(Vector2(vs.x - (MAP_R + 14) * u, (MAP_R + 14) * u), u)
+	if not combo.is_empty():
+		_draw_combo(Vector2(16 * u, vs.y * 0.58), u)
+	if not result.is_empty():
+		_draw_result(Vector2(vs.x * 0.5, vs.y * 0.24), u)
+	if _counting or _go > 0.0:
+		_text(Vector2(vs.x * 0.5, vs.y * 0.6), str(ceili(count_in)) if _counting else "GO!", int(110 * u), AMBER if _counting else TEAL, HORIZONTAL_ALIGNMENT_CENTER, 0)
 	if big_t > 0.0 and big_title != "":
 		var a := clampf(big_t, 0.0, 1.0)
 		draw_rect(Rect2(Vector2(0, vs.y * 0.36), Vector2(vs.x, vs.y * 0.22)), Color(0.05, 0.03, 0.03, 0.7 * a))
@@ -199,6 +218,48 @@ func _draw() -> void:
 		_text(Vector2(vs.x - (MAP_R + 14) * u, (2 * MAP_R + 44) * u), "M  ·  Map", int(17 * u), CREAM, HORIZONTAL_ALIGNMENT_CENTER, 0)
 	if debug_text != "":
 		_text(Vector2(16 * u, vs.y - 12 * u), debug_text, int(13 * u), Color(CREAM, 0.7))
+
+
+## The street score, on the left where nothing else is while driving.
+func _draw_combo(p: Vector2, u: float) -> void:
+	var r := Rect2(p, Vector2(230, 74) * u)
+	draw_rect(r, INK)
+	draw_rect(Rect2(p, Vector2(5 * u, r.size.y)), AMBER)
+	_text(p + Vector2(18, 36) * u, "%d" % combo.points, int(30 * u))
+	if combo.mult > 1:
+		_draw_right(p + Vector2(216, 36) * u, "x%d" % combo.mult, int(28 * u), AMBER)
+	_text(p + Vector2(18, 60) * u, combo.last, int(16 * u), Color(CREAM, 0.85))
+	draw_rect(Rect2(p + Vector2(5 * u, r.size.y - 4 * u), Vector2((r.size.x - 5 * u) * clampf(combo.left, 0.0, 1.0), 4 * u)), AMBER)
+
+
+func _draw_result(top: Vector2, u: float) -> void:
+	var a := clampf(float(result.t) * 2.0, 0.0, 1.0)
+	var notes: Array = result.notes
+	var h := (150.0 + 26.0 * notes.size()) * u
+	var r := Rect2(top - Vector2(210 * u, 0), Vector2(420 * u, h))
+	draw_rect(r, Color(INK, 0.9 * a))
+	draw_rect(Rect2(r.position, Vector2(r.size.x, 4 * u)), Color(TEAL, a))
+	_text(top + Vector2(0, 38 * u), result.title, int(28 * u), Color(CREAM, a), HORIZONTAL_ALIGNMENT_CENTER, 0)
+	for i in 3:
+		# they pop in one after the other
+		var born := clampf((5.0 - float(result.t) - 0.25 - i * 0.3) * 5.0, 0.0, 1.0)
+		var c := top + Vector2((i - 1) * 74.0, 80.0) * u
+		draw_colored_polygon(star(c, 27 * u), Color(0.3, 0.26, 0.22, a))
+		if i < int(result.stars) and born > 0.0:
+			draw_colored_polygon(star(c, 27 * u * (1.0 + 0.5 * sin(born * PI)) * minf(born * 2.0, 1.0)), Color(0.99, 0.78, 0.25, a))
+	var y := 132.0
+	if int(result.pay) != 0:
+		_text(top + Vector2(0, y * u), "+₹%d" % result.pay, int(22 * u), Color(0.6, 0.9, 0.7, a), HORIZONTAL_ALIGNMENT_CENTER, 0)
+	for n: String in notes:
+		y += 26.0
+		_text(top + Vector2(0, y * u), n, int(18 * u), Color(CREAM, 0.9 * a), HORIZONTAL_ALIGNMENT_CENTER, 0)
+
+
+static func star(c: Vector2, r: float) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for i in 10:
+		out.append(c + Vector2.UP.rotated(i * TAU / 10.0) * (r if i % 2 == 0 else r * 0.42))
+	return out
 
 
 func _draw_right(pos: Vector2, txt: String, size: int, col := CREAM) -> void:

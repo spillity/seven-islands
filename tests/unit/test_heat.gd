@@ -173,7 +173,7 @@ func test_jeeps_plan_along_the_streets():
 	pc.heat.crime(3)
 	pc.heat.tick(1.0 / 30.0, true, pc.target)
 	await wait_physics_frames(2)
-	assert_eq(pc.units.size(), 3)
+	assert_eq(pc.units.size(), PoliceChase.JEEPS[3])
 	for u in pc.units:
 		pc._plan(u, pc.target)
 		var last := u.body.global_position

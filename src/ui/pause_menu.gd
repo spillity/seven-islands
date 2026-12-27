@@ -8,7 +8,7 @@ const CREAM := GameHud.CREAM
 const TEAL := GameHud.TEAL
 const KEYS := [
 	["W A S D", "Walk, drive"], ["Shift", "Run"], ["Mouse", "Look around"],
-	["E", "Talk, get in, get off"], ["Space", "Jump, handbrake when driving"], ["H", "Horn"],
+	["E, T", "Get in or take it, talk to a driver"], ["Space", "Jump. Driving: turn and hold to drift"], ["H", "Horn"],
 	["M", "Map"], ["C", "Take a photo"], ["R", "Radio (driving), reload (on foot)"],
 	["Q", "Take out or put away a gun"], ["Mouse buttons", "Right aims, left fires or punches"],
 	["J K, arrows", "Drum beats"], ["F7", "Street language"], ["F8", "Blood on or off"],
@@ -26,6 +26,7 @@ const CREDITS := [
 signal quit_chosen
 signal restart_chosen       ## the running mission, from its start
 signal leave_chosen         ## give it up
+signal replay_chosen(id: String)   ## a finished mission again
 signal quality_changed
 signal room_left            ## Online: back to the title
 
@@ -36,6 +37,10 @@ var online: Online           ## the game goes on behind the menu: friends are in
 var _friend := 0             ## the one "Go to" names
 var _sel := 0
 var _credits := false
+var missions: Array = []     ## [{id, title, stars, best, job?}] finished ones and the street jobs
+var tasks: Array = []        ## the three small tasks (SmallTasks.slots)
+var _log := false            ## the list of missions is open
+var _pick := 0
 var _font: Font
 
 
@@ -52,6 +57,7 @@ func _ready() -> void:
 func open() -> void:
 	_sel = 0
 	_credits = false
+	_log = false
 	visible = true
 	get_tree().paused = online == null
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -70,19 +76,21 @@ func ids() -> Array[String]:
 	if online:
 		if not online.friends.is_empty():
 			out.append("friend")
-		out.append_array(["graphics", "screen", "room", "credits"])
+		out.append_array(["graphics", "steering", "screen", "room", "credits"])
 		return out
 	if mission != "":
 		if can_restart:
 			out.append("restart")
 		out.append("leave")
-	out.append_array(["graphics", "screen", "quit", "credits"])
+	elif not missions.is_empty():
+		out.append("missions")
+	out.append_array(["graphics", "steering", "screen", "quit", "credits"])
 	return out
 
 
 func items() -> Array[String]:
-	var labels := {"friend": "Go to " + _friend_name(), "room": "Leave the room", "resume": "Resume", "restart": "Restart mission", "leave": "Quit mission",
-		"graphics": "Graphics: " + str(cfg.quality).capitalize(),
+	var labels := {"friend": "Go to " + _friend_name(), "room": "Leave the room", "resume": "Resume", "restart": "Restart mission", "missions": "Missions  ·  %d of %d stars" % [stars(), missions.size() * 3], "leave": "Quit mission",
+		"graphics": "Graphics: " + cfg.graphics_label(), "steering": "Steering: " + str(cfg.steering).capitalize(),
 		"screen": "Full screen: " + ("On" if cfg.fullscreen else "Off"),
 		"quit": "Save" if OS.has_feature("web") else "Save and quit", "credits": "Controls" if _credits else "Credits"}
 	var out: Array[String] = []
@@ -109,11 +117,16 @@ func choose(i: int) -> void:
 		"leave":
 			close()
 			leave_chosen.emit()
+		"missions":
+			_log = true
+			_pick = 0
 		"graphics":
-			var qs: Array = cfg.QUALITIES
-			cfg.set_quality(qs[(qs.find(cfg.quality) + 1) % qs.size()])
+			cfg.next_graphics()
 			cfg.save_settings()
 			quality_changed.emit()
+		"steering":
+			cfg.next_steering()
+			cfg.save_settings()
 		"screen":
 			cfg.fullscreen = not cfg.fullscreen
 			cfg.save_settings()
@@ -124,6 +137,82 @@ func choose(i: int) -> void:
 		"credits":
 			_credits = not _credits
 	queue_redraw()
+
+
+func stars() -> int:
+	return missions.reduce(func(n: int, m: Dictionary) -> int: return n + int(m.stars), 0)
+
+
+## Enter on a mission in the list. The street jobs are played by going there.
+func replay(i: int) -> void:
+	if missions[i].has("job"):
+		return
+	close()
+	replay_chosen.emit(missions[i].id)
+
+
+func _log_input(event: InputEvent) -> void:
+	var n := missions.size()
+	if event is InputEventKey and event.pressed:
+		match event.physical_keycode:
+			KEY_ESCAPE, KEY_BACKSPACE: _log = false
+			KEY_UP, KEY_W: _pick = posmod(_pick - 1, n)
+			KEY_DOWN, KEY_S: _pick = posmod(_pick + 1, n)
+			KEY_ENTER, KEY_SPACE, KEY_E:
+				if not event.echo:
+					replay(_pick)
+	elif event is InputEventMouse:
+		var first := _first()
+		for row in mini(LOG_ROWS, n):
+			if _log_rect(row).has_point(event.position):
+				if event is InputEventMouseMotion:
+					_pick = first + row
+				elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+					replay(first + row)
+					break
+		if event is InputEventMouseButton and event.pressed:
+			if event.button_index == MOUSE_BUTTON_WHEEL_UP:
+				_pick = maxi(_pick - 1, 0)
+			elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+				_pick = mini(_pick + 1, n - 1)
+			elif event.button_index == MOUSE_BUTTON_RIGHT:
+				_log = false
+	queue_redraw()
+	get_viewport().set_input_as_handled()
+
+
+const LOG_ROWS := 12
+
+
+func _first() -> int:
+	return clampi(_pick - LOG_ROWS / 2, 0, maxi(missions.size() - LOG_ROWS, 0))
+
+
+func _log_rect(row: int) -> Rect2:
+	var u := _u()
+	var s := get_viewport_rect().size
+	return Rect2(Vector2(s.x * 0.5 - 420 * u, s.y * 0.5 + (-215 + row * 38) * u), Vector2(840, 34) * u)
+
+
+func _draw_log(u: float) -> void:
+	var s := get_viewport_rect().size
+	var left := s.x * 0.5 - 420 * u
+	_text(Vector2(left, s.y * 0.5 - 250 * u), "Missions", int(40 * u), Color(0.98, 0.85, 0.45))
+	_text(Vector2(left + 250 * u, s.y * 0.5 - 250 * u), "Finish  ·  no slip-ups  ·  quick on the road: a star each", int(18 * u), CREAM)
+	var first := _first()
+	for row in mini(LOG_ROWS, missions.size()):
+		var m: Dictionary = missions[first + row]
+		var r := _log_rect(row)
+		var on := first + row == _pick
+		draw_rect(r, Color(0.07, 0.05, 0.04, 0.9 if on else 0.7))
+		draw_rect(Rect2(r.position, Vector2((8 if on else 4) * u, r.size.y)), StreetJobs.COLOR if m.has("job") else TEAL)
+		_text(r.position + Vector2(20, 24) * u, m.title, int(20 * u), CREAM if on else Color(CREAM, 0.75))
+		_text(r.position + Vector2(560, 24) * u, m.best, int(18 * u), Color(CREAM, 0.75))
+		for i in 3:
+			draw_colored_polygon(GameHud.star(r.position + Vector2(720 + i * 36, 17) * u, 13 * u), Color(0.99, 0.78, 0.25) if i < int(m.stars) else Color(0.3, 0.26, 0.22))
+	var picked: Dictionary = missions[_pick]
+	_text(Vector2(left, s.y * 0.5 + 275 * u), "On the street: look for the red marker on the map" if picked.has("job") else "Enter  ·  play it again (stars only, no pay)", int(18 * u), Color(0.55, 0.85, 0.8))
+	_text(Vector2(left + 640 * u, s.y * 0.5 + 275 * u), "Esc  ·  back", int(18 * u), CREAM)
 
 
 func _friend_name() -> String:
@@ -142,6 +231,9 @@ static func apply_window(c: Node) -> void:
 
 func _input(event: InputEvent) -> void:
 	if not visible:
+		return
+	if _log:
+		_log_input(event)
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		var n := items().size()
@@ -175,13 +267,16 @@ func _u() -> float:
 func _rect(i: int) -> Rect2:
 	var u := _u()
 	var s := get_viewport_rect().size
-	return Rect2(Vector2(s.x * 0.5 - 520 * u, s.y * 0.5 + (-100 + i * 64) * u), Vector2(380, 52) * u)
+	return Rect2(Vector2(s.x * 0.5 - 520 * u, s.y * 0.5 + (-110 + i * 56) * u), Vector2(380, 48) * u)
 
 
 func _draw() -> void:
 	var u := _u()
 	var s := get_viewport_rect().size
 	draw_rect(Rect2(Vector2.ZERO, s), Color(0.05, 0.03, 0.03, 0.72))
+	if _log:
+		_draw_log(u)
+		return
 	var left := s.x * 0.5 - 520 * u
 	var mid := s.y * 0.5
 	_text(Vector2(left, mid - 190 * u), "Bombay Tera Adda", int(48 * u), Color(0.98, 0.85, 0.45))
@@ -191,7 +286,11 @@ func _draw() -> void:
 		var r := _rect(i)
 		draw_rect(r, Color(0.07, 0.05, 0.04, 0.85))
 		draw_rect(Rect2(r.position, Vector2((8 if i == _sel else 4) * u, r.size.y)), TEAL)
-		_text(r.position + Vector2(22, 35) * u, list[i], int(24 * u), CREAM if i == _sel else Color(CREAM, 0.75))
+		_text(r.position + Vector2(22, 33) * u, list[i], int(24 * u), CREAM if i == _sel else Color(CREAM, 0.75))
+	if not tasks.is_empty():
+		_text(Vector2(s.x * 0.5 - 60 * u, mid + 255 * u), "Small jobs", int(18 * u), Color(0.98, 0.85, 0.45))
+		for i in tasks.size():
+			_text(Vector2(s.x * 0.5 + 100 * u, mid + (255 + i * 26) * u), "%s   (%d%%, ₹%d)" % [SmallTasks.text(tasks[i]), int(SmallTasks.share(tasks[i]) * 100.0), SmallTasks.PAY[int(tasks[i].level)]], int(18 * u), CREAM)
 	var x := s.x * 0.5 - 60 * u
 	var rows: Array = CREDITS if _credits else KEYS
 	for i in rows.size():

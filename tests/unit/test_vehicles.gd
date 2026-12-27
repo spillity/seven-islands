@@ -218,8 +218,8 @@ func test_auto_lifts_a_wheel_then_tips_over_at_full_lock():
 	v.tipped.connect(func(): tips.append(1))
 	await wait_physics_frames(30)
 	v.input.throttle = 1.0
-	await wait_physics_frames(30 * 8)
-	assert_gt(v.speed(), v.profile.tip_speed, "fast enough to tip")
+	await wait_physics_frames(30 * 15)
+	assert_gt(v.speed(), v.profile.tip_flat_out, "fast enough to tip")
 	v.input.steer = -1.0
 	var lifted := false
 	for i in 30 * 3:

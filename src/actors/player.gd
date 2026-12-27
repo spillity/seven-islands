@@ -239,16 +239,17 @@ func enter(v: Vehicle, beside := false) -> void:
 	body.lean(0.0, 0.0)
 	body.look(0.0)
 	_lean = Vector2.ZERO
-	# seated with hands on the bars (two-wheelers) or the wheel (cars)
-	var pose := v.profile.pose if v.profile.pose != "" else "drive"
-	match v.kind:
-		"motorbike": pose = "ride_bike"
-		"scooter", "auto": pose = "ride"   # the auto has a handlebar too
-	if beside:
-		pose = passenger_pose(v)
-	body.set_state(pose)
+	body.set_state(passenger_pose(v) if beside else pose_in(v))
 	collision_layer = 0
 	collision_mask = 0
+
+
+## Seated with hands on the bars (two-wheelers) or the wheel (cars).
+static func pose_in(v: Vehicle) -> String:
+	match v.kind:
+		"motorbike": return "ride_bike"
+		"scooter", "auto": return "ride"   # the auto has a handlebar too
+	return v.profile.pose if v.profile.pose != "" else "drive"
 
 
 static func passenger_pose(v: Vehicle) -> String:

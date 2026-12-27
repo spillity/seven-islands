@@ -11,6 +11,8 @@ const STEPS := [[28.0, 0.033], [60.0, 0.066], [INF, 0.125]]   ## [up to m, secon
 const UNSEEN := 0.25              ## seconds between poses out of the picture
 const TALL := 2.4                 ## m round a person that still counts as in the picture
 
+static var detail := 1.0           ## AutoPicture: less = poses thin out closer to the camera
+
 var _due := {}                    ## Humanoid -> seconds since its last pose
 
 
@@ -20,6 +22,7 @@ func _init() -> void:
 
 ## Seconds between poses for someone `d` metres away; 0 = every frame.
 static func gap(d: float, seen: bool) -> float:
+	d /= detail
 	if d < NEAR and (seen or d < TALL * 2.0):
 		return 0.0
 	if not seen:

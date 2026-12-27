@@ -565,12 +565,19 @@ static func _cyl(m: MeshBuilder, p: Vector3, r: float, h: float, col: Color, n: 
 ## stalls, carts, crates, bins, dogs. `busy` holds cell-space points to keep
 ## clear (lamps, trees, bus stops).
 static func build_streets(c: Vector2i, o: Vector3, props: Array[MeshBuilder], cuts: Array[MeshBuilder], boards: Array[MeshBuilder], life: Array[MeshBuilder], ground: MeshBuilder, solids: Array, busy: Array[Vector3]) -> Dictionary:
+	var stats := streets_begin(c, o, busy)
+	for e in MapData.get_map().edges_in_rect(Rect2(o.x, o.z, MapData.CELL, MapData.CELL).grow(30.0)):
+		street_edge(stats, e, c, o, props, cuts, boards, life, solids)
+	streets_end(stats, c, o, props, ground, solids)
+	return stats
+
+
+## build_streets in three parts, so that a browser can pause between streets.
+static func streets_begin(c: Vector2i, o: Vector3, busy: Array[Vector3]) -> Dictionary:
 	var map := MapData.get_map()
-	var cell_rect := Rect2(o.x, o.z, MapData.CELL, MapData.CELL)
 	var stats := {"poles": 0, "stalls": 0, "signals": 0, "dogs": 0, "people": 0, "spots": PackedVector3Array(),
 		"errands": []}       ## for Footways: stalls people use, things they walk round
 	var hash_busy := {}
-	var hash_hot := {}
 	for p in busy:
 		_mark(hash_busy, p)
 		stats.errands.append(["post", p + o])      # lamps and trees
@@ -578,127 +585,141 @@ static func build_streets(c: Vector2i, o: Vector3, props: Array[MeshBuilder], cu
 		var bf := map.edge_frame(bs.e, bs.s)
 		var side := signf(Vector2(bs.pos.x - bf[0].x, bs.pos.z - bf[0].y).dot(Vector2(bf[1].y, -bf[1].x)))
 		stats.errands.append(["block", bs.e, side, bs.s, 0.55, 2.2])
-	for e in map.edges_in_rect(cell_rect.grow(30.0)):
-		var L := map.edge_length(e)
-		var rank: int = map.e_rank[e]
-		var half: float = map.e_w[e] * 0.5
-		var ta := map.node_radius(map.e_a[e]) + MapData.FOOT + 0.6 if map.node_degree(map.e_a[e]) > 1 else 0.0
-		var tb := map.node_radius(map.e_b[e]) + MapData.FOOT + 0.6 if map.node_degree(map.e_b[e]) > 1 else 0.0
-		var mid := map.edge_point(e, L * 0.5)
-		var ar := Areas.at(mid.x, mid.z)
-		# electric poles on the side streets, wires to the next pole
-		if float(hash(e * 31 + 7) & 0xFF) / 256.0 < float(ar.wires) and rank >= 2 and rank <= 4 and L - ta - tb > 8.0:
-			var side := 1.0 if hash(e) % 2 == 0 else -1.0
-			var k := 0
-			var s := ta + 3.0
-			while s < L - tb - 2.0:
-				var p := map.walk_pos(e, side, s, -MapData.FOOT * 0.5 + 0.3)
-				if cell_rect.has_point(Vector2(p.x, p.z)) and map.off_road(p, 0.2) and not map.near_rail(p, 4.0) and not Areas.is_clear(p.x, p.z, 0.5):
-					var nxt := minf(s + POLE_GAP, L - tb - 2.0)
-					var pn := map.walk_pos(e, side, nxt, -MapData.FOOT * 0.5 + 0.3) if nxt - s > 6.0 else Vector3.INF
-					var opp := map.walk_pos(e, -side, s + 4.0, MapData.FOOT * 0.5) if map.walk_side_ok(e, -side) else Vector3.INF
-					_pole(e, k, p - o, pn - o if pn != Vector3.INF else Vector3.INF, opp - o if opp != Vector3.INF else Vector3.INF, props, solids)
-					_mark(hash_busy, p - o)
-					stats.errands.append(["post", p])
-					stats.poles += 1
-				s += POLE_GAP
-				k += 1
-		# stalls, carts, crates, bins and dogs, one roll per 12 m per side;
-		# a market street is packed closer
-		if rank <= 4 and L - ta - tb > 6.0:
-			var dense: float = ar.stalls
-			var gap := 12.0 if dense <= 1.2 else 9.6 / dense
-			var n := int((L - ta - tb) / gap)
-			for k in n:
-				var s := ta + (k + 0.5) * (L - ta - tb) / n
-				for side: float in [-1.0, 1.0]:
-					var rng := _rng(e, k, int(side))
-					var roll := rng.randf()
-					if roll > minf(0.96, 0.42 * dense):
-						continue
-					var lat := rng.randf_range(0.1, 0.55)
-					var p := map.walk_pos(e, side, s, lat)
-					if not cell_rect.has_point(Vector2(p.x, p.z)) or p.y < KH * 0.5:
-						continue
-					# a dual road's inner kerb has another carriageway right behind
-					# it: no cart, stall or crate may stand out on that
-					var fd: Vector2 = map.edge_frame(e, s)[1]
-					var clear := not map.near_rail(p)
-					for along: float in [-1.6, 0.0, 1.6]:
-						clear = clear and map.off_road(p + Vector3(fd.x, 0, fd.y) * along, 0.5)
-					if not clear:
-						continue
-					var lp := p - o
-					if Areas.is_clear(p.x, p.z, 1.0) or _near(hash_busy, lp, 4.5 if gap > 6.0 else 2.4):
-						continue
-					stats.spots.append(p)
-					var fr := map.edge_frame(e, s)
-					var f: Vector2 = fr[1]
-					var out := Vector3(f.y, 0, -f.x) * side
-					var xf := _frame(out, lp)
-					var q := CityCell._quad_of(lp)
-					var what := _what(ar.stall_mix, rng)
-					if what == "cart":
-						_handcart(props[q], xf, rng)
-						stats.errands.append(["block", e, side, s, lat, 1.0])
-						stats.errands.append(["stall", "stall", p - out * 0.85, out, e, side, s])
-						solids.append([Transform3D(xf.basis, xf * Vector3(0, 0.5, 0)), Vector3(1.9, 1.0, 0.9)])
-						if rng.randf() < 0.6:
-							_vendor(life[q], xf * Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(-1.3, 0, 0.1)), rng)
-							stats.people += 1
-					elif what == "stall":
-						var kind: String = ar.stall_kinds[rng.randi() % ar.stall_kinds.size()]
-						if kind == "vada_pav" or kind == "chai":
-							# one hot stall every few shops, not a row of them
-							if _near(hash_hot, lp, 9.0):
-								kind = ar.stall_kinds[0]
-							else:
-								_mark(hash_hot, lp)
-						if kind == "vada_pav":
-							# its roof is 2.7 m wide: take the room, or be the small one
-							if _near(hash_busy, lp, 3.6):
-								kind = "chai"
-							else:
-								for along: float in [-1.1, 1.1]:
-									_mark(hash_busy, lp + xf.basis.x * along)
-						var sxf := xf * Transform3D(Basis.IDENTITY, Vector3(0, 0, 0.45 - lat))
-						if AreaProps.STALLS.has(kind):
-							AreaProps.stall(props[q], boards[q], cuts[q], sxf, kind, rng)
-						else:
-							_stall(props[q], boards[q], sxf, kind, rng)
-						solids.append([Transform3D(xf.basis, xf * Vector3(0, 1.0, 0.45 - lat)), Vector3(2.4 if kind == "vada_pav" else 1.6, 2.0, 1.1)])
-						_vendor(life[q], xf * Transform3D(Basis(Vector3.UP, PI), Vector3(rng.randf_range(-0.3, 0.3), 0, 0.95 - lat)), rng, true)
-						var by := 0.0            # where a baked customer already stands
-						if rng.randf() < 0.55:
-							var turned := rng.randf_range(-0.5, 0.5)
-							by = rng.randf_range(-0.5, 0.5)
-							_customer(life[q], xf * Transform3D(Basis(Vector3.UP, turned), Vector3(by, 0, -0.6 - lat * 0.5)), rng, kind)
-							stats.people += 1
-						var use := "chai" if kind == "chai" else "stall"
-						stats.errands.append(["block", e, side, s, 0.4, 0.8])
-						stats.errands.append(["stall", use, p + xf.basis * Vector3(by - 0.75 if by > 0.0 else by + 0.75, 0, -0.55 - lat * 0.5), out, e, side, s])
+	stats["busy"] = hash_busy
+	stats["hot"] = {}
+	return stats
+
+
+static func street_edge(stats: Dictionary, e: int, c: Vector2i, o: Vector3, props: Array[MeshBuilder], cuts: Array[MeshBuilder], boards: Array[MeshBuilder], life: Array[MeshBuilder], solids: Array) -> void:
+	var map := MapData.get_map()
+	var cell_rect := Rect2(o.x, o.z, MapData.CELL, MapData.CELL)
+	var hash_busy: Dictionary = stats.busy
+	var hash_hot: Dictionary = stats.hot
+	var L := map.edge_length(e)
+	var rank: int = map.e_rank[e]
+	var half: float = map.e_w[e] * 0.5
+	var ta := map.node_radius(map.e_a[e]) + MapData.FOOT + 0.6 if map.node_degree(map.e_a[e]) > 1 else 0.0
+	var tb := map.node_radius(map.e_b[e]) + MapData.FOOT + 0.6 if map.node_degree(map.e_b[e]) > 1 else 0.0
+	var mid := map.edge_point(e, L * 0.5)
+	var ar := Areas.at(mid.x, mid.z)
+	# electric poles on the side streets, wires to the next pole
+	if float(hash(e * 31 + 7) & 0xFF) / 256.0 < float(ar.wires) and rank >= 2 and rank <= 4 and L - ta - tb > 8.0:
+		var side := 1.0 if hash(e) % 2 == 0 else -1.0
+		var k := 0
+		var s := ta + 3.0
+		while s < L - tb - 2.0:
+			var p := map.walk_pos(e, side, s, -MapData.FOOT * 0.5 + 0.3)
+			if cell_rect.has_point(Vector2(p.x, p.z)) and map.off_road(p, 0.2) and not map.near_rail(p, 4.0) and not Areas.is_clear(p.x, p.z, 0.5):
+				var nxt := minf(s + POLE_GAP, L - tb - 2.0)
+				var pn := map.walk_pos(e, side, nxt, -MapData.FOOT * 0.5 + 0.3) if nxt - s > 6.0 else Vector3.INF
+				var opp := map.walk_pos(e, -side, s + 4.0, MapData.FOOT * 0.5) if map.walk_side_ok(e, -side) else Vector3.INF
+				_pole(e, k, p - o, pn - o if pn != Vector3.INF else Vector3.INF, opp - o if opp != Vector3.INF else Vector3.INF, props, solids)
+				_mark(hash_busy, p - o)
+				stats.errands.append(["post", p])
+				stats.poles += 1
+			s += POLE_GAP
+			k += 1
+	# stalls, carts, crates, bins and dogs, one roll per 12 m per side;
+	# a market street is packed closer
+	if rank <= 4 and L - ta - tb > 6.0:
+		var dense: float = ar.stalls
+		var gap := 12.0 if dense <= 1.2 else 9.6 / dense
+		var n := int((L - ta - tb) / gap)
+		for k in n:
+			var s := ta + (k + 0.5) * (L - ta - tb) / n
+			for side: float in [-1.0, 1.0]:
+				var rng := _rng(e, k, int(side))
+				var roll := rng.randf()
+				if roll > minf(0.96, 0.42 * dense):
+					continue
+				var lat := rng.randf_range(0.1, 0.55)
+				var p := map.walk_pos(e, side, s, lat)
+				if not cell_rect.has_point(Vector2(p.x, p.z)) or p.y < KH * 0.5:
+					continue
+				# a dual road's inner kerb has another carriageway right behind
+				# it: no cart, stall or crate may stand out on that
+				var fd: Vector2 = map.edge_frame(e, s)[1]
+				var clear := not map.near_rail(p)
+				for along: float in [-1.6, 0.0, 1.6]:
+					clear = clear and map.off_road(p + Vector3(fd.x, 0, fd.y) * along, 0.5)
+				if not clear:
+					continue
+				var lp := p - o
+				if Areas.is_clear(p.x, p.z, 1.0) or _near(hash_busy, lp, 4.5 if gap > 6.0 else 2.4):
+					continue
+				stats.spots.append(p)
+				var fr := map.edge_frame(e, s)
+				var f: Vector2 = fr[1]
+				var out := Vector3(f.y, 0, -f.x) * side
+				var xf := _frame(out, lp)
+				var q := CityCell._quad_of(lp)
+				var what := _what(ar.stall_mix, rng)
+				if what == "cart":
+					_handcart(props[q], xf, rng)
+					stats.errands.append(["block", e, side, s, lat, 1.0])
+					stats.errands.append(["stall", "stall", p - out * 0.85, out, e, side, s])
+					solids.append([Transform3D(xf.basis, xf * Vector3(0, 0.5, 0)), Vector3(1.9, 1.0, 0.9)])
+					if rng.randf() < 0.6:
+						_vendor(life[q], xf * Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(-1.3, 0, 0.1)), rng)
 						stats.people += 1
-						stats.stalls += 1
-					elif what == "crates":
-						for j in rng.randi_range(1, 4):
-							var cp := Vector3(rng.randf_range(-0.8, 0.8), 0, rng.randf_range(0.0, 0.4))
-							_crate(props[q], xf * cp, rng, rng.randf() < 0.6)
-							if j == 0:
-								stats.errands.append(["block", e, side, s, lat + 0.2, 0.9])
-							if rng.randf() < 0.3:
-								_crate(props[q], xf * (cp + Vector3(0, 0.34, 0)), rng, rng.randf() < 0.7)
-					elif what == "bin":
-						_bin(props[q], xf * Vector3(0, 0, 0.3), rng)
-						stats.errands.append(["block", e, side, s, lat + 0.3, 0.2])
-					elif what == "dog":
-						_dog(props[q], xf * Transform3D(Basis(Vector3.UP, rng.randf() * TAU), Vector3(rng.randf_range(-1, 1), 0, 0)), rng)
-						stats.dogs += 1
+				elif what == "stall":
+					var kind: String = ar.stall_kinds[rng.randi() % ar.stall_kinds.size()]
+					if kind == "vada_pav" or kind == "chai":
+						# one hot stall every few shops, not a row of them
+						if _near(hash_hot, lp, 9.0):
+							kind = ar.stall_kinds[0]
+						else:
+							_mark(hash_hot, lp)
+					if kind == "vada_pav":
+						# its roof is 2.7 m wide: take the room, or be the small one
+						if _near(hash_busy, lp, 3.6):
+							kind = "chai"
+						else:
+							for along: float in [-1.1, 1.1]:
+								_mark(hash_busy, lp + xf.basis.x * along)
+					var sxf := xf * Transform3D(Basis.IDENTITY, Vector3(0, 0, 0.45 - lat))
+					if AreaProps.STALLS.has(kind):
+						AreaProps.stall(props[q], boards[q], cuts[q], sxf, kind, rng)
 					else:
-						# a pile of sacks and a scooter-parked feel: scattered junk
-						stats.errands.append(["block", e, side, s, lat + 0.2, 0.8])
-						for j in rng.randi_range(1, 3):
-							_sack(props[q], xf * Vector3(rng.randf_range(-0.6, 0.6), 0, rng.randf_range(0.0, 0.4)), rng)
-					_mark(hash_busy, lp)
+						_stall(props[q], boards[q], sxf, kind, rng)
+					solids.append([Transform3D(xf.basis, xf * Vector3(0, 1.0, 0.45 - lat)), Vector3(2.4 if kind == "vada_pav" else 1.6, 2.0, 1.1)])
+					_vendor(life[q], xf * Transform3D(Basis(Vector3.UP, PI), Vector3(rng.randf_range(-0.3, 0.3), 0, 0.95 - lat)), rng, true)
+					var by := 0.0            # where a baked customer already stands
+					if rng.randf() < 0.55:
+						var turned := rng.randf_range(-0.5, 0.5)
+						by = rng.randf_range(-0.5, 0.5)
+						_customer(life[q], xf * Transform3D(Basis(Vector3.UP, turned), Vector3(by, 0, -0.6 - lat * 0.5)), rng, kind)
+						stats.people += 1
+					var use := "chai" if kind == "chai" else "stall"
+					stats.errands.append(["block", e, side, s, 0.4, 0.8])
+					stats.errands.append(["stall", use, p + xf.basis * Vector3(by - 0.75 if by > 0.0 else by + 0.75, 0, -0.55 - lat * 0.5), out, e, side, s])
+					stats.people += 1
+					stats.stalls += 1
+				elif what == "crates":
+					for j in rng.randi_range(1, 4):
+						var cp := Vector3(rng.randf_range(-0.8, 0.8), 0, rng.randf_range(0.0, 0.4))
+						_crate(props[q], xf * cp, rng, rng.randf() < 0.6)
+						if j == 0:
+							stats.errands.append(["block", e, side, s, lat + 0.2, 0.9])
+						if rng.randf() < 0.3:
+							_crate(props[q], xf * (cp + Vector3(0, 0.34, 0)), rng, rng.randf() < 0.7)
+				elif what == "bin":
+					_bin(props[q], xf * Vector3(0, 0, 0.3), rng)
+					stats.errands.append(["block", e, side, s, lat + 0.3, 0.2])
+				elif what == "dog":
+					_dog(props[q], xf * Transform3D(Basis(Vector3.UP, rng.randf() * TAU), Vector3(rng.randf_range(-1, 1), 0, 0)), rng)
+					stats.dogs += 1
+				else:
+					# a pile of sacks and a scooter-parked feel: scattered junk
+					stats.errands.append(["block", e, side, s, lat + 0.2, 0.8])
+					for j in rng.randi_range(1, 3):
+						_sack(props[q], xf * Vector3(rng.randf_range(-0.6, 0.6), 0, rng.randf_range(0.0, 0.4)), rng)
+				_mark(hash_busy, lp)
+
+
+static func streets_end(stats: Dictionary, c: Vector2i, o: Vector3, props: Array[MeshBuilder], ground: MeshBuilder, solids: Array) -> void:
+	var map := MapData.get_map()
+	var cell_rect := Rect2(o.x, o.z, MapData.CELL, MapData.CELL)
 	# junctions: crossings and stop lines on every arm, signals at the big ones
 	var seen := {}
 	for e in map.edges_in_rect(cell_rect):
@@ -734,8 +755,6 @@ static func build_streets(c: Vector2i, o: Vector3, props: Array[MeshBuilder], cu
 						stats.signals += 1
 				if map.e_rank[ee] <= 1:
 					_bollards(map, ee, from_a, nd, o, props)
-	stats["busy"] = hash_busy
-	return stats
 
 
 ## One key of a {name: weight} table.

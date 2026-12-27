@@ -23,6 +23,7 @@ var _hud: MatchHud
 var _invite := 0                   ## the kind of game I was last asked to
 var _invite_t := 0.0
 var _j_was := false
+var _away_t := 0.0
 
 
 func setup(o: Online) -> void:
@@ -90,8 +91,11 @@ func _physics_process(delta: float) -> void:
 	for k: int in matches:
 		var m: GroundMatch = matches[k]
 		m.tick(delta)
-		if m.my_place() >= 0 and m._was_in >= 0 and world._focus().distance_to(AT[k][0]) > AWAY:
-			m.leave()
+		if m.my_place() >= 0 and m._was_in >= 0:
+			_away_t = _away_t + delta if world._focus().distance_to(AT[k][0]) > AWAY else 0.0
+			if _away_t > 1.5:
+				_away_t = 0.0
+				m.leave()
 
 
 func _process(delta: float) -> void:

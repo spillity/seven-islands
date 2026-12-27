@@ -365,6 +365,10 @@ func eye(_delta: float) -> Dictionary: return {}     ## {at, to, fov}: my camera
 func stand(_i: int) -> Dictionary: return {}
 
 
+## Where somebody who joins now appears.
+func spot(_i: int) -> Vector3: return Vector3.ZERO
+
+
 # ------------------------------------------------------------------ every tick
 
 func tick(delta: float) -> void:
@@ -391,6 +395,7 @@ func tick(delta: float) -> void:
 		_was_in = me
 	if me >= 0:
 		online.safe = maxf(online.safe, 0.5)
+		_keep_me_up()
 		_put_me(me, delta)
 	_bodies()
 
@@ -401,7 +406,7 @@ func _came_in(i: int) -> void:
 		player.exit_vehicle()
 	world.combat.arsenal.holster()
 	world.hud.clear_toasts()
-	var at: Vector3 = stand(i).get("pos", places[i].pos)
+	var at := spot(i)                  # not `places`: there I am still where I came from
 	world._teleport(global_transform * (at + Vector3(0, 0.3, 0)))
 	settle_height()
 	world.cam.yaw = global_rotation.y + yaw_to(-at)
@@ -425,9 +430,17 @@ func settle_height() -> void:
 	if _grounded:
 		return
 	var y := Footing.height(get_world_3d().direct_space_state, global_position)
-	if y != global_position.y:
+	if y != global_position.y:           # else the street is still loading: ask again
 		global_position.y = maxf(y, lowest)
-	_grounded = true
+		_grounded = true
+
+
+## A slow computer may still be loading the ground I have just been put on.
+func _keep_me_up() -> void:
+	var player: Player = world.player
+	if player.global_position.y < global_position.y - 0.4 and to_ground(player.global_position).length() < 60.0:
+		player.global_position.y = global_position.y
+		player.velocity.y = 0.0
 
 
 ## While the rules place me, they move me; otherwise my own feet do.

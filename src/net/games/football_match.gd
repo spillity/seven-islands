@@ -93,6 +93,10 @@ func _line_up() -> void:
 		places[i].yaw = yaw_to(Vector3(0, 0, attack(team(i))))
 
 
+func spot(i: int) -> Vector3:
+	return _home(i)
+
+
 func _home(i: int) -> Vector3:
 	var p: Vector3 = HOME[i / 2]
 	if i / 2 == 0 and team(i) == first:

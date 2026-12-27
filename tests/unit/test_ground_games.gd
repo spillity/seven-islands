@@ -187,6 +187,7 @@ func test_another_computer_hears_the_match_and_carries_it_on() -> void:
 		m.start_or_join()
 		m._op(2, GroundMatch.JOIN, Vector3.ZERO, Vector3.ZERO, 0.0, 0)
 		a.step(m, 30.0)
+		m.places[m.place_of(2)].pos = Vector3(250, 0, 250)       # still across the city
 		var w := NetPack.Writer.new()
 		m.write(w)
 		assert_lt(w.size(), 420, "small enough to send with every packet")
@@ -194,6 +195,7 @@ func test_another_computer_hears_the_match_and_carries_it_on() -> void:
 		b.link.room_age = a.t
 		b.t = a.t
 		var n := b.start(kind)
+		b.world.player.global_position = Vector3(900, 0, 900)
 		var f := NetPlayer.new()
 		f.id = 1
 		b.online.friends[1] = f
@@ -204,6 +206,8 @@ func test_another_computer_hears_the_match_and_carries_it_on() -> void:
 		assert_eq(n.umpire, 1)
 		assert_eq(n.place_of(2), m.place_of(2))
 		assert_eq(n.phase, m.phase)
+		b.step(n, 0.1)
+		assert_lt(b.world.player.global_position.length(), 40.0, "and is put on the ground, not left where they were")
 		b.online.friends.clear()
 		n.gone(1)
 		assert_true(n.ruling(), "the friend who is left takes over")

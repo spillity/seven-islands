@@ -145,6 +145,10 @@ func batting_side(i: int) -> bool:
 	return team(i) == batting
 
 
+func spot(i: int) -> Vector3:
+	return _home(i).pos
+
+
 func _busy_place(i: int) -> bool:
 	return phase in [RUNUP, PLAY] and i in [striker, partner, bowler]
 

@@ -250,6 +250,9 @@ func _ready() -> void:
 	meter.paid.connect(_on_fare_paid)
 	weather = Weather.new()
 	add_child(weather)
+	weather.lane = reel_site.light
+	weather.light.clock = link.room_age if link != null else 0.0      # friends see the same hour
+	weather.light.share = Daylight.share_at(weather.light.clock)
 	weather.setup((get_node("WorldEnvironment") as WorldEnvironment).environment, sun, state.month())
 	deliveries = TempoDeliveries.new()
 	deliveries.month = state.month()
@@ -713,6 +716,7 @@ func _on_objective(text: String, pos: Vector3, has_pos: bool) -> void:
 
 func _strike_set() -> void:
 	weather.release()
+	weather.light.ask("")
 	if film_set:
 		film_set.queue_free()
 		film_set = null
@@ -725,6 +729,10 @@ func _set_weather(now: bool) -> void:
 	for i in runner.step_index + 1:
 		w = runner.mission.steps[i].get("weather", w)
 	weather.ask(w, now)
+	var m := runner.mission
+	var hour: String = m.get("light", "" if m.get("side", false) or m.get("job", false) or m.has("moment") else "day")
+	if online == null:
+		weather.light.ask(hour, now)
 
 
 ## "dressing" on a mission: what is standing at its start while it runs.

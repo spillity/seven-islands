@@ -256,7 +256,7 @@ func test_rain_a_mission_asks_for_falls_and_then_clears_up():
 	for i in 200:
 		w._process(0.5)
 	assert_false(w._drops.visible or w._water.visible, "and it all goes away")
-	assert_almost_eq(w._sun.light_energy, 0.74, 0.01, "with the evening light back as it was")
+	assert_almost_eq(w._sun.light_energy, float(Daylight.SUN.light_energy), 0.01, "with the afternoon light back as it was")
 
 
 func test_every_wet_line_in_the_story_has_rain():

@@ -8,6 +8,7 @@ uniform vec3 env_mid : source_color = vec3(0.95, 0.62, 0.70);
 uniform vec3 env_horizon : source_color = vec3(1.0, 0.68, 0.48);
 uniform vec3 env_city : source_color = vec3(0.30, 0.20, 0.20);
 uniform vec3 env_ground : source_color = vec3(0.16, 0.11, 0.10);
+global uniform float sky_day;                   // 1 in the afternoon (Weather)
 // reflections sit at the brightness of the sky they mirror
 uniform float env_energy = 1.0;
 
@@ -22,6 +23,8 @@ vec3 env_sample(vec3 r) {
 	float h = 0.035 + 0.16 * env_hash(slot) * env_hash(slot * 0.37 + 3.0);
 	vec3 sky = mix(env_horizon, env_mid, smoothstep(0.0, 0.18, y));
 	sky = mix(sky, env_zenith, smoothstep(0.18, 0.7, y));
+	vec3 noon = mix(vec3(0.82, 0.82, 0.80), vec3(0.47, 0.64, 0.88), smoothstep(0.0, 0.3, y));
+	sky = mix(sky, mix(noon, vec3(0.30, 0.47, 0.78), smoothstep(0.25, 0.8, y)), sky_day);
 	// skyline: buildings with lit windows here and there
 	float win = step(0.82, env_hash(floor(az * 14.0) + floor(y * 90.0) * 17.0));
 	vec3 city = env_city * (0.8 + 0.4 * env_hash(slot + 9.0)) + vec3(1.0, 0.7, 0.4) * win * 0.25;

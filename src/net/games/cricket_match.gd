@@ -68,9 +68,9 @@ var _said_t := -99.0
 var _spot: MeshInstance3D
 var _spot2: MeshInstance3D
 var _call_seen := 0
+var _phase_seen := -1
 var _eye_to := Vector3.ZERO
 var _heard_bat := 0
-var _heard_stump := 0
 
 
 static func bat() -> MeshInstance3D:
@@ -92,8 +92,8 @@ func _ready() -> void:
 	title = "Gully cricket"
 	lowest = 0.055
 	paint_y = 0.055
-	_spot = flat_disc(0.30, Color(1.0, 0.86, 0.3, 0.9), 0.20)
-	_spot2 = flat_disc(0.13, Color(1.0, 0.86, 0.3, 0.7))
+	_spot = flat_disc(0.45, Color(0.92, 0.12, 0.08, 0.95), 0.26)
+	_spot2 = flat_disc(0.2, Color(0.92, 0.12, 0.08, 0.8))
 	add_child(_spot)
 	add_child(_spot2)
 
@@ -789,6 +789,12 @@ func _show(_delta: float) -> void:
 	if f != null and b[2] != null and phase == PLAY and t >= f.t0 and _heard_bat != seq:
 		_heard_bat = seq
 		sfx("bat_hit", f.p0, clampf(f.v0.length() * 0.35 - 6.0, -6.0, 3.0))
+	if phase != _phase_seen:
+		_phase_seen = phase
+		var at := my_place()
+		if phase == READY and at >= 0 and stand(at).is_empty():      # fielding: look at the batter
+			world.cam.yaw = global_rotation.y + yaw_to(Vector3(0, 0, -CREASE) - where(at))
+			world.cam.pitch = -0.12
 	if call_n != _call_seen:
 		_call_seen = call_n
 		if call == Call.BOWLED or call == Call.RUN_OUT:
@@ -953,6 +959,8 @@ func paint(h: Control, u: float) -> void:
 		h.keys([["FIRE" if t else "Left mouse", "Throw at the stumps you look at"]], u)
 	elif phase in [SETUP, READY, RUNUP, PLAY]:
 		h.keys([["", "You are fielding. Run to the ball: you catch it if you are under it."]], u)
+		if hit and phase == PLAY:
+			h.arrow(ball_at(age()), self, u)
 
 
 # ------------------------------------------------------------------ on the line

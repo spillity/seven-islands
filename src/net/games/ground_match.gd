@@ -72,7 +72,7 @@ var _rng := RandomNumberGenerator.new()
 var _grounded := false
 var lowest := -INF                 ## m: turf that is drawn above what the feet feel
 var paint_y := 0.035               ## rings and shadows, above whatever is painted there
-var _heard := 0.0                  ## when the umpire last said how things stand
+var _silent := 0.0                 ## s since the umpire last said how things stand
 
 
 func set_up(g: Node, what: int, at: Transform3D, ball_r: float, ball_mat: Material) -> void:
@@ -311,7 +311,7 @@ func leave() -> void:
 		else:                          # the rest carry on: somebody else's computer does the work
 			umpire = humans().min()
 			term += 1
-			_heard = age()
+			_silent = 0.0
 			games.say(self, online._out)
 	_left()
 
@@ -376,8 +376,8 @@ func tick(delta: float) -> void:
 		return
 	if not ruling():
 		var f: NetPlayer = online.friends.get(umpire)
-		var silent := age() - _heard
-		if f == null or silent > QUIET or silent > 2.5 and f.quiet < 0.5:
+		_silent += delta                 # not by the clock: it is me who may have been frozen
+		if f == null or _silent > QUIET or _silent > 4.0 and f.quiet < 0.5:
 			_take_over(umpire)
 			if not on():
 				return
@@ -725,7 +725,7 @@ func hear(r: NetPack.Reader, f: NetPlayer, t: float) -> void:
 		take = false
 	if not take:
 		return
-	_heard = age()
+	_silent = 0.0
 	var lost_mine := ruling() and _was_in >= 0
 	var fresh := umpire == 0
 	umpire = ump if ump > 0 and ump <= RoomServer.MOST else f.id

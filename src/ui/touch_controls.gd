@@ -9,6 +9,7 @@ extends Control
 signal interact_pressed
 signal snap_pressed
 signal map_pressed
+signal guns_pressed            ## open the gun wheel
 
 var mode := "foot"          ## "foot" or "car"
 var can_enter := false
@@ -16,10 +17,9 @@ var can_talk := false       ## a driver to have a word with
 var enter_label := "RIDE"   ## RIDE near a vehicle, START near a mission giver
 var snap_mode := false      ## photo step: shows the camera shutter button
 var look_sensitivity := 0.006
-var armed := false          ## combat: Adi has a gun (shows AIM, FIRE, GUN)
-var aim_on := false         ## AIM is a toggle on touch
+var armed := false          ## combat: Adi has a gun (shows ZOOM, FIRE, GUN)
+var aim_on := false         ## ZOOM is a toggle on touch
 var _fire_was := false
-var _cycle_edge := false
 
 var _jump_edge := false
 var _talk_edge := false
@@ -66,9 +66,9 @@ func _layout() -> void:
 		"exit": {"rect": r.call(right - 140, 215, 110, 80), "label": "EXIT", "mode": "car"},
 		"horn": {"rect": r.call(right - 270, 215, 110, 80), "label": "HORN", "mode": "car"},
 		"map": {"rect": r.call(right - 140, 305, 110, 70), "label": "MAP", "mode": "always"},
-		# combat: fire under the right thumb, aim toggle above it, gun swap by the map
+		# combat: fire under the right thumb, zoom toggle left of it, gun swap by the map
 		"fire": {"rect": r.call(right - 330, bottom - 330, 130, 130), "label": "FIRE", "mode": "armed"},
-		"aim": {"rect": r.call(right - 170, bottom - 340, 130, 110), "label": "AIM", "mode": "armed"},
+		"aim": {"rect": r.call(right - 460, bottom - 300, 110, 100), "label": "ZOOM", "mode": "armed"},
 		"gun": {"rect": r.call(right - 270, 305, 110, 70), "label": "GUN", "mode": "has_gun"},
 	}
 	for k in _buttons:
@@ -116,7 +116,7 @@ func _input(event: InputEvent) -> void:
 					elif k == "talk":
 						_talk_edge = true
 					elif k == "gun":
-						_cycle_edge = true
+						guns_pressed.emit()
 					queue_redraw()
 					get_viewport().set_input_as_handled()
 					return
@@ -173,8 +173,6 @@ func apply(out: PlayerInput) -> void:
 	out.fire = out.fire or f
 	out.fire_pressed = out.fire_pressed or (f and not _fire_was)
 	_fire_was = f
-	out.cycle_gun = out.cycle_gun or _cycle_edge
-	_cycle_edge = false
 	out.jump = out.jump or _jump_edge
 	out.talk = out.talk or _talk_edge
 	_talk_edge = false

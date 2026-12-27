@@ -21,6 +21,7 @@ var hp := 100
 var kills := 0
 var downs := 0
 var ride: Vehicle                  ## what they sit in, as it stands here
+var heard_t := 0.0                 ## before the street takes fright at their gun again
 var quiet := 0.0                   ## seconds since the last word
 var _gun := ""
 var _gun_node: Node3D
@@ -83,6 +84,7 @@ func then() -> float:
 
 func _physics_process(delta: float) -> void:
 	quiet += delta
+	heard_t -= delta
 	var a := track.at(then())
 	if a.is_empty():
 		return
@@ -113,10 +115,12 @@ func _physics_process(delta: float) -> void:
 		reset_physics_interpolation()
 	var flat := Vector3(a.vel.x, 0, a.vel.z)
 	var aiming := flags & AIMING != 0
-	var back := aiming and flat.dot(-body.basis.z) < -0.3 * flat.length()
-	body.set_speed(-flat.length() if back else flat.length())
-	body.set_aim(("aim_two" if WeaponDefs.get_def(s.gun).get("hold", "one") == "two" else "aim") if aiming and s.gun != "" else "")
-	body.look(0.0, s.pitch if aiming else 0.0)
+	body.set_aim(GunMesh.hold(s.gun) if aiming and s.gun != "" else "")
+	if aiming:
+		body.aim_along(Basis(a.rot).get_euler().y, s.pitch, flat, delta)
+	else:
+		body.aim_done()
+		body.set_speed(flat.length())
 	var j := body.jumper()
 	if flags & AIRBORNE:
 		if not j.airborne:
@@ -132,6 +136,7 @@ func _sit(v: Vehicle, beside: bool) -> void:
 		seat.origin += seat.basis * Companion.seat_offset(v)
 	global_transform = Transform3D(seat.basis.orthonormalized(), seat.origin - seat.basis.y * body.seat_height())
 	body.basis = Basis.IDENTITY
+	body.aim_done()
 	body.set_speed(0.0)
 	body.set_aim("")
 	if body.jumper().airborne:
@@ -178,6 +183,14 @@ func _get_up(at: Vector3) -> void:
 	body.set_state("loco")
 	global_position = at
 	reset_physics_interpolation()
+
+
+## Where their gun fires from, as it is drawn here.
+func muzzle(gun: String) -> Vector3:
+	if _gun_node == null or _gun != gun:
+		return Vector3.INF
+	body.aimer().jolt(float(WeaponDefs.get_def(gun).recoil))
+	return (_gun_node.get_child(0) as Node3D).global_transform * GunMesh.muzzle(gun)
 
 
 ## Over the head, for the name.

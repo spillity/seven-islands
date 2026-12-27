@@ -19,7 +19,10 @@ var aim := false              ## held: gun raised
 var fire := false             ## held: trigger (semi-auto guns fire once per press)
 var fire_pressed := false     ## edge
 var reload := false           ## edge
-var cycle_gun := false        ## edge: next gun / holster
+var cycle_gun := false        ## edge: the gun away, or the last one out again
+var gun_slot := 0             ## edge: a number key, 1 to 6 (WeaponDefs.SLOTS)
+var gun_step := 0             ## edge: mouse wheel, 1 next, -1 the one before
+var gun_wheel := false        ## held: the wheel with all the guns is open
 var swap_shoulder := false    ## edge
 
 
@@ -31,6 +34,8 @@ func clear_edges() -> void:
 	fire_pressed = false
 	reload = false
 	cycle_gun = false
+	gun_slot = 0
+	gun_step = 0
 	swap_shoulder = false
 
 
@@ -51,6 +56,9 @@ func clear() -> void:
 	fire_pressed = false
 	reload = false
 	cycle_gun = false
+	gun_slot = 0
+	gun_step = 0
+	gun_wheel = false
 	swap_shoulder = false
 
 
@@ -71,4 +79,7 @@ func copy_from(o: PlayerInput) -> void:
 	fire_pressed = o.fire_pressed
 	reload = o.reload
 	cycle_gun = o.cycle_gun
+	gun_slot = o.gun_slot
+	gun_step = o.gun_step
+	gun_wheel = o.gun_wheel
 	swap_shoulder = o.swap_shoulder

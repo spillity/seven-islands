@@ -6,7 +6,11 @@ extends Node3D
 ##   (hospital: pay the bill, lose the guns, no game over);
 ## - shooting: a hitscan ray from the camera centre, checked again from
 ##   the muzzle so walls stop bullets; street walkers are tested as
-##   capsules and promoted to a full Victim with a ragdoll when hit;
+##   capsules and promoted to a full Victim with a ragdoll when hit. With a
+##   gun out he always faces the crosshair and runs at full pace; holding the
+##   trigger fires every gun, the right button only zooms. Shots open the
+##   crosshair up (`bloom`) and it closes again in a moment;
+## - rockets (Rockets) and what their bang does to people, vehicles and Adi;
 ## - the pool of Victims, the caps on live ragdolls, freezing settled
 ##   bodies, clearing them after 30 s or 400 m;
 ## - gunfire as a crime: witnesses, heat 2-5, crowd panic;
@@ -27,6 +31,7 @@ const CIV_FAR := 90.0
 const SETTINGS := "user://combat.cfg"
 const SHOT_MASK := 1 | 2 | 4 | 8 | Victim.LAYER | Ragdoll.LAYER
 const PUNCH_R := 2.0
+const BURST_GAP := 0.055           ## s between the shots of one pull
 ## places where a gun stays in the bag
 const NO_FIRE := [["haji_ali", 140.0]]
 const NO_FIRE_MISSIONS := ["dhol_1", "a4_dhol", "a4_visarjan", "a4_aai", "home_1"]
@@ -54,7 +59,10 @@ var shots := 0
 var hits := 0
 var aiming := false
 var _menace_t := 0.0               ## before the next look at who a raised gun scares
-var aim_at: Victim = null          ## what the crosshair is over (HUD colour)
+var aim_at: Node3D = null          ## who the crosshair is over (HUD colour)
+var bloom := 0.0                   ## degrees the last shots opened the crosshair
+var wheel: GunWheel
+var rockets: Rockets
 var hud: CombatHud
 var fx: CombatFx
 var last_hit_kill := false
@@ -64,7 +72,12 @@ var _gun_node: Node3D
 var _gun_shown := ""
 var _los_t := 0.0
 var _cop_t := 0.0
-var _hip_t := 0.0                  ## firing from the hip raises the gun for a moment
+var _want_t := 0.0                 ## a press just before the gun is ready still counts
+var _burst := 0                    ## rounds of the last pull still to come
+var _burst_t := 0.0
+var _burst_at: Variant = null
+var _heard_t := 0.0                ## one bang in a few is enough to scare the street
+var _back := 0.0                   ## the gun in his hand jumps back and settles
 var _nofire_told := false
 var folk: StreetFolk               ## everyone who can be hit
 var _lobo: Humanoid
@@ -85,6 +98,11 @@ func setup(w: Node) -> void:
 	fx = CombatFx.new()
 	fx.max_blood = 16 if phone else 64
 	add_child(fx)
+	rockets = Rockets.new()
+	rockets.ahead = func(from: Vector3, dir: Vector3, metres: float) -> Dictionary: return _trace(from, dir, metres)
+	rockets.bang = _bang
+	add_child(rockets)
+	rockets.trail.connect(fx.dust)
 	folk = StreetFolk.new()
 	folk.setup(w)
 	add_child(folk)
@@ -105,6 +123,9 @@ func setup(w: Node) -> void:
 	arsenal.changed.connect(_sync_gun)
 	hud = CombatHud.new()
 	hud.combat = self
+	wheel = GunWheel.new()
+	wheel.combat = self
+	hud.add_child(wheel)
 	_refresh_lobo()
 
 
@@ -137,16 +158,33 @@ func _unhandled_input(event: InputEvent) -> void:
 
 # ------------------------------------------------------------------ frame
 
+## Before the camera moves: with the gun wheel open the mouse picks a gun
+## instead of looking about.
+func pre_look(input: PlayerInput, busy: bool) -> void:
+	wheel.held(input.gun_wheel and not busy and _on_foot() and not _no_fire_here(world.player.global_position), input.look)
+	if wheel.is_open():
+		input.look = Vector2.ZERO
+		input.fire = false
+		input.fire_pressed = false
+
+
+func _on_foot() -> bool:
+	return world.player.in_vehicle == null and not world.transit.riding() and world.ride == null
+
+
 ## Called by the world every frame after the camera moved.
 func update(delta: float, input: PlayerInput, busy: bool) -> void:
 	_busy = busy
 	var player: Player = world.player
-	var on_foot: bool = player.in_vehicle == null and not world.transit.riding() and world.ride == null
-	arsenal.tick(delta)
+	var on_foot := _on_foot()
+	var ready := on_foot and not busy
+	arsenal.tick(delta, ready and input.fire)
 	_punch_cool = maxf(0.0, _punch_cool - delta)
 	_ran_cool = maxf(0.0, _ran_cool - delta)
 	_hurt_t += delta
 	_menace_t -= delta
+	_heard_t -= delta
+	bloom = maxf(0.0, bloom - (1.5 + bloom * 5.0) * delta)
 	if _hurt_t > REGEN_DELAY and hp < MAX_HP:
 		hp = minf(MAX_HP, hp + REGEN_RATE * delta)
 	if _no_fire_here(player.global_position):
@@ -157,28 +195,23 @@ func update(delta: float, input: PlayerInput, busy: bool) -> void:
 				_nofire_told = true
 	else:
 		_nofire_told = false
-		if not busy and on_foot:
-			if input.cycle_gun:
-				var g := arsenal.cycle()
-				world.hud.toast(WeaponDefs.get_def(g).name if g != "" else "Gun away", 1.2)
-			if input.reload and arsenal.reload():
-				_sfx("gun_reload", player.global_position)
-	if not on_foot or busy:
-		_set_aiming(false, player)
-	else:
-		_hip_t = maxf(0.0, _hip_t - delta)
-		var armed := arsenal.current != ""
-		_set_aiming(armed and (input.aim or _hip_t > 0.0), player)
+		if ready:
+			_pick(input)
+	var armed := arsenal.current != "" and ready
+	_set_aiming(armed, player)
+	world.cam.zoom = float(WeaponDefs.get_def(arsenal.current).zoom) if armed and input.aim and not arsenal.reloading() else 0.0
+	player.body.visible = not (world.cam.scoped() and world.cam.camera.fov < 35.0)
+	if ready:
 		if input.swap_shoulder:
 			world.cam.shoulder = -world.cam.shoulder
 		if armed:
-			var semi := float(WeaponDefs.get_def(arsenal.current).rpm) < 300.0
-			if input.fire_pressed or (input.fire and not semi):
-				_hip_t = 1.2
-				_set_aiming(true, player)
-				trigger()
+			_work_trigger(delta, input)
 		elif input.fire_pressed and _punch_cool <= 0.0:
 			punch()
+	if not armed:
+		_burst = 0
+		_want_t = 0.0
+	_settle_gun(delta)
 	_update_aim_target()
 	_tick_people(delta)
 	_armed_police(delta)
@@ -186,14 +219,81 @@ func update(delta: float, input: PlayerInput, busy: bool) -> void:
 	hud.queue_redraw()
 
 
+## Which gun: number keys, mouse wheel, Q.
+func _pick(input: PlayerInput) -> void:
+	var was := arsenal.current
+	if input.gun_slot > 0 and arsenal.has_any() and arsenal.pick_slot(input.gun_slot) == "":
+		world.hud.toast("Nothing under %s yet" % WeaponDefs.SLOTS[input.gun_slot].to_lower(), 1.2)
+	if input.gun_step != 0:
+		arsenal.step(input.gun_step)
+	if input.cycle_gun:
+		arsenal.toggle()
+	if input.reload and arsenal.reload():
+		_sfx("gun_reload", world.player.global_position)
+	if arsenal.current != was:
+		_burst = 0
+		bloom = 0.0
+
+
+func _work_trigger(delta: float, input: PlayerInput) -> void:
+	_want_t = 0.14 if input.fire_pressed else maxf(0.0, _want_t - delta)
+	if _burst > 0:
+		_burst_t -= delta
+		while _burst > 0 and _burst_t <= 0.0:
+			_burst_t += BURST_GAP
+			_burst -= 1
+			if not arsenal.spend():
+				_burst = 0
+				break
+			_shoot(_burst_at, false)
+		return
+	if arsenal.rounds() == 0 and arsenal.wait() <= 0.0 and arsenal.reload():
+		_sfx("gun_reload", world.player.global_position)
+	# with nothing left at all it clicks once a press, not all the while it is held
+	if input.fire_pressed or (input.fire or _want_t > 0.0) and arsenal.rounds() > 0:
+		var res := trigger()
+		if res != "":
+			_want_t = 0.0
+
+
+## Degrees off the crosshair a shot can go right now.
+func spread_now() -> float:
+	var g := WeaponDefs.get_def(arsenal.current)
+	if g.is_empty():
+		return 0.0
+	var player: Player = world.player
+	var zoomed: bool = world.cam.zooming()
+	var out := float(g.spread)
+	if zoomed:
+		out *= 0.0 if world.cam.scoped() else (0.75 if int(g.pellets) > 1 else 0.35)
+	elif not player.on_ground():
+		out += 0.5
+	elif player.velocity.length() > 2.0:
+		out += 0.15
+	return out + bloom * (0.5 if zoomed else 1.0)
+
+
+## The gun jumps back in his hand, and goes down and over for a reload.
+func _settle_gun(delta: float) -> void:
+	_back *= exp(-16.0 * delta)
+	if _gun_node == null:
+		return
+	var k := sin(PI * arsenal.reload_frac())
+	world.player.body.aimer().low = k
+	var rest := GunMesh.grip(_gun_shown)
+	var tip := Basis(Vector3.RIGHT, _back * 1.6 - k * 0.5) * Basis(Vector3.BACK, k * 0.7)
+	(_gun_node.get_child(0) as Node3D).transform = rest * Transform3D(tip, Vector3(0, 0, _back * 0.35))
+
+
 func _set_aiming(on: bool, player: Player) -> void:
 	aiming = on
 	world.cam.aiming = on
 	player.aiming = on
-	var g := WeaponDefs.get_def(arsenal.current)
+	player.aim_pitch = world.cam.pitch
+	player.gun_pace = float(WeaponDefs.get_def(arsenal.current).get("move", 1.0)) * (0.55 if world.cam.zooming() else 1.0)
 	if on:
 		_menace(player)
-	player.body.set_aim(("aim_two" if g.get("hold", "one") == "two" else "aim") if on else "", 1.0)
+	player.body.set_aim(GunMesh.hold(arsenal.current) if on else "", 1.0)
 
 
 ## A gun is up: people in front of it run, and keep running while it is.
@@ -271,7 +371,8 @@ func _muzzle() -> Vector3:
 	return world.player.global_position + Vector3(0, 1.4, 0) - world.player.body.global_basis.z * 0.5
 
 
-func _shoot(at = null) -> void:
+## `first`: the start of a pull, which a burst gun follows up by itself.
+func _shoot(at = null, first := true) -> void:
 	var gun := arsenal.current
 	var g := WeaponDefs.get_def(gun)
 	var c: Camera3D = world.cam.camera
@@ -288,48 +389,88 @@ func _shoot(at = null) -> void:
 		fwd = ((target_pt as Vector3) - from).normalized()
 	var muzzle := _muzzle()
 	shots += 1
+	if first and int(g.get("burst", 1)) > 1:
+		_burst = int(g.burst) - 1
+		_burst_t = BURST_GAP
+		_burst_at = at
 	var quiet := range_quiet       # the shot that breaks the last bottle ends the step: still the range
-	var spread := float(g.spread) * (0.6 if aiming and _hip_t < 1.1 else 1.4)
-	if world.player.velocity.length() > 3.0:
-		spread *= 1.6
-	for k in int(g.pellets):
-		var dir := _jitter(fwd, spread)
-		_pellet(from, dir, muzzle, gun)
+	var spread := spread_now()
+	var end := Vector3.INF
+	if WeaponDefs.is_blast(gun):
+		end = _launch(from, fwd, muzzle, gun)
+	else:
+		for k in int(g.pellets):
+			# a shotgun's pellets spread evenly over its circle: no unlucky shot
+			var dir := _jitter(fwd, spread) if int(g.pellets) == 1 else _ring(fwd, spread, k, int(g.pellets))
+			var stop := _pellet(from, dir, muzzle, gun)
+			fx.tracer(muzzle, stop, 1.0 if int(g.pellets) == 1 else 0.6)
+			if end == Vector3.INF:
+				end = stop
 	if world.online:
-		var ray := PhysicsRayQueryParameters3D.create(muzzle, from + fwd * float(g.range), SHOT_MASK, [world.player.get_rid()])
-		var end := get_world_3d().direct_space_state.intersect_ray(ray)
-		world.online.fired(muzzle, end.position if not end.is_empty() else ray.to, gun)
-	fx.muzzle_flash(muzzle)
+		world.online.fired(muzzle, end, gun)
+	fx.muzzle_flash(muzzle, 0.8 + float(g.recoil) * 0.12)
 	_sfx(str(g.sfx), muzzle, 2.0)
-	world.cam.kick = deg_to_rad(float(g.recoil)) * 0.12
-	world.cam.bump(float(g.recoil) * 0.25)
-	if not quiet:
+	var firm := 0.6 if world.cam.zooming() else 1.0
+	world.cam.recoil(float(g.recoil) * firm)
+	if float(g.recoil) > 3.0:
+		world.cam.bump(float(g.recoil) * 0.3)
+	bloom = minf(bloom + float(g.bloom), float(g.bloom_max))
+	_back = minf(_back + 0.03 + float(g.recoil) * 0.02, 0.18)
+	world.player.body.aimer().jolt(float(g.recoil))
+	if not quiet and _heard_t <= 0.0:
+		_heard_t = 0.3
 		_gunfire_heard(muzzle, float(g.loud))
+
+
+## Pellet `k` of `n`, on two rings.
+func _ring(dir: Vector3, deg: float, k: int, n: int) -> Vector3:
+	var inner := n / 3
+	var r := 0.35 if k < inner else 0.85
+	var a := TAU * (k / float(inner) if k < inner else (k - inner) / float(n - inner)) + _rng.randf_range(-0.25, 0.25)
+	return _off(dir, tan(deg_to_rad(deg * r * _rng.randf_range(0.85, 1.15))), a)
 
 
 func _jitter(dir: Vector3, deg: float) -> Vector3:
 	if deg <= 0.0:
 		return dir
-	var r := deg_to_rad(deg) * sqrt(_rng.randf())
-	var a := _rng.randf() * TAU
+	return _off(dir, tan(deg_to_rad(deg) * _rng.randf()), _rng.randf() * TAU)
+
+
+static func _off(dir: Vector3, by: float, a: float) -> Vector3:
 	var side := dir.cross(Vector3.UP).normalized()
 	if side.length() < 0.5:
 		side = Vector3.RIGHT
 	var up := side.cross(dir).normalized()
-	return (dir + (side * cos(a) + up * sin(a)) * tan(r)).normalized()
+	return (dir + (side * cos(a) + up * sin(a)) * by).normalized()
 
 
-## One pellet: camera ray, then the walkers, then a muzzle check.
-func _pellet(from: Vector3, dir: Vector3, muzzle: Vector3, gun: String) -> void:
-	var g := WeaponDefs.get_def(gun)
-	var rng_m := float(g.range)
-	var space := get_world_3d().direct_space_state
+## One pellet: camera ray, then the walkers, then a muzzle check. Returns
+## where it ended.
+func _pellet(from: Vector3, dir: Vector3, muzzle: Vector3, gun: String) -> Vector3:
 	# start the ray level with Adi so things between him and the camera don't count
-	var skip := maxf(0.0, (world.player.global_position - from).dot(dir))
-	var start := from + dir * skip
-	var q := PhysicsRayQueryParameters3D.create(start, start + dir * rng_m, SHOT_MASK, [world.player.get_rid()])
-	var hit := space.intersect_ray(q)
-	var dist := rng_m if hit.is_empty() else start.distance_to(hit.position)
+	var start := from + dir * maxf(0.0, (world.player.global_position - from).dot(dir))
+	var info := _trace(start, dir, WeaponDefs.reach(gun))
+	if info.is_empty():
+		return start + dir * WeaponDefs.reach(gun)
+	if info.has("target"):
+		_hit_target(info.target)
+		return info.pos
+	# walls between the muzzle and the point stop the bullet there
+	var mq := PhysicsRayQueryParameters3D.create(muzzle, info.pos, 1, [world.player.get_rid()])
+	var block := get_world_3d().direct_space_state.intersect_ray(mq)
+	if not block.is_empty() and block.position.distance_to(info.pos) > 0.3:
+		fx.dust(block.position)
+		return block.position
+	_apply_hit(info, dir, muzzle.distance_to(info.pos), gun)
+	return info.pos
+
+
+## The first thing a shot from `start` meets within `reach` metres: {pos} and
+## one of target, friend, crowd, folk or collider. {} if it meets nothing.
+func _trace(start: Vector3, dir: Vector3, reach: float) -> Dictionary:
+	var q := PhysicsRayQueryParameters3D.create(start, start + dir * reach, SHOT_MASK, [world.player.get_rid()])
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	var dist := reach if hit.is_empty() else start.distance_to(hit.position)
 	var info := {}
 	if not hit.is_empty():
 		info = {"pos": hit.position, "collider": hit.collider, "normal": hit.normal}
@@ -340,8 +481,7 @@ func _pellet(from: Vector3, dir: Vector3, muzzle: Vector3, gun: String) -> void:
 			dist = fr.t
 	var tgt := _target_hit(start, dir, dist)
 	if not tgt.is_empty():
-		_hit_target(tgt)
-		return
+		return {"pos": tgt.pos, "target": tgt}
 	var cw: Dictionary = world.crowd.hit_test(start, dir, dist) if world.crowd else {}
 	if not cw.is_empty():
 		var j: String = Wardrobe.of(world.crowd.body_of(cw.i))[world.crowd._outfit[cw.i]].id
@@ -351,15 +491,95 @@ func _pellet(from: Vector3, dir: Vector3, muzzle: Vector3, gun: String) -> void:
 	var fk := folk.along(start, dir, dist)
 	if not fk.is_empty():
 		info = {"pos": fk.pos, "folk": fk.one}
-	if info.is_empty():
-		return
-	# walls between the muzzle and the point stop the bullet there
-	var mq := PhysicsRayQueryParameters3D.create(muzzle, info.pos, 1, [world.player.get_rid()])
-	var block := space.intersect_ray(mq)
-	if not block.is_empty() and block.position.distance_to(info.pos) > 0.3:
-		fx.dust(block.position)
-		return
-	_apply_hit(info, dir, muzzle.distance_to(info.pos), gun)
+	return info
+
+
+# ------------------------------------------------------------------ rockets
+
+## Off from the muzzle to where the crosshair points. Returns where it will
+## end if nothing gets in its way.
+func _launch(from: Vector3, fwd: Vector3, muzzle: Vector3, gun: String) -> Vector3:
+	var far := WeaponDefs.reach(gun)
+	var start := from + fwd * maxf(0.0, (world.player.global_position - from).dot(fwd))
+	var seen := _trace(start, fwd, far)
+	var aim: Vector3 = seen.pos if not seen.is_empty() else start + fwd * far
+	# a wall at his shoulder: it goes off there, not behind it
+	var chest: Vector3 = world.player.global_position + Vector3(0, 1.35, 0)
+	var q := PhysicsRayQueryParameters3D.create(chest, muzzle, 1, [world.player.get_rid()])
+	var wall := get_world_3d().direct_space_state.intersect_ray(q)
+	var out: Vector3 = chest if not wall.is_empty() else muzzle
+	var dir := (aim - out).normalized() if out.distance_to(aim) > 0.3 else fwd
+	rockets.launch(out, dir, gun, true, far)
+	var way := _trace(out, dir, far)
+	return way.pos if not way.is_empty() else out + dir * far
+
+
+## A rocket went off at `at`. A friend's only makes the noise here.
+func _bang(at: Vector3, dir: Vector3, gun: String, mine: bool) -> void:
+	_sfx("blast", at, 5.0)
+	var near: float = world._focus().distance_to(at)
+	if near < 30.0:
+		world.cam.bump(7.0 * (1.0 - near / 30.0))
+	if mine:
+		_blast(at - dir * 0.15, gun)
+
+
+func _blast(at: Vector3, gun: String) -> void:
+	var r := float(WeaponDefs.get_def(gun).blast)
+	for t in targets:
+		if not t.hit and t.pos.distance_to(at) < r * 0.6:
+			_hit_target(t)
+	# people already in Combat's hands, then everybody else in the street
+	var them: Array[Victim] = []
+	for v: Victim in pool + hostiles:
+		if v.in_use and v.global_position.distance_to(at) < r + 1.0:
+			them.append(v)
+	for one in folk.near(at, r):
+		if _reaches(at, one.xf.origin):
+			them.append(_knocked(one))
+	for v in them:
+		var mid := (v.ragdoll.hips_position() if v.ragdoll.is_simulating() else v.global_position + Vector3(0, 0.9, 0))
+		var d := maxf(0.0, mid.distance_to(at) - 0.5)
+		if d > r or not _reaches(at, v.global_position):
+			continue
+		var push := _shove(at, mid) * 60.0 * (1.0 - 0.7 * d / r)
+		_hurt_victim(v, WeaponDefs.damage(gun, d), push, "Chest", mid)
+	if world.online:
+		for hit: Dictionary in world.online.near_blast(at, r):
+			if _reaches(at, hit.pos - Vector3(0, 0.9, 0)):
+				world.online.blast_hit(hit.who, gun, maxf(0.0, hit.pos.distance_to(at) - 0.5), _shove(at, hit.pos))
+				hits += 1
+	var ball := SphereShape3D.new()
+	ball.radius = r * 0.7
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = ball
+	q.transform.origin = at
+	q.collision_mask = 2 | 8
+	for hit: Dictionary in get_world_3d().direct_space_state.intersect_shape(q, 12):
+		var body := hit.collider as Node3D
+		if body == null or body is Player:
+			continue
+		var way := _shove(at, body.global_position + Vector3(0, 0.6, 0))
+		if world.crashes.shot(body, body.global_position + Vector3(0, 0.8, 0) - way * 0.6, way, 60.0) and body is Vehicle and not (body as Vehicle).puppet:
+			(body as Vehicle).apply_impulse(way * (body as Vehicle).mass * 3.5, Vector3(0, -0.2, 0))
+	# and Adi himself: little hurt, a big push. A jump on top of it is a flight
+	var player: Player = world.player
+	var me := player.global_position + Vector3(0, 0.9, 0)
+	var d := maxf(0.0, me.distance_to(at) - 0.6)
+	if player.in_vehicle == null and d < r and _reaches(at, player.global_position):
+		player.throw(_shove(at, me) * WeaponDefs.BLAST_THROW * (1.0 - 0.6 * d / r))
+		damage_player(minf(WeaponDefs.damage(gun, d) * WeaponDefs.BLAST_SELF, hp - 1.0), at)
+
+
+## Which way a bang at `at` throws what is at `mid`: away, and always up a bit.
+static func _shove(at: Vector3, mid: Vector3) -> Vector3:
+	var to := mid - at
+	return ((to.normalized() if to.length() > 0.05 else Vector3.UP) + Vector3.UP * 0.45).normalized()
+
+
+## No wall between a bang and somebody standing at `feet`.
+func _reaches(at: Vector3, feet: Vector3) -> bool:
+	return _los(at + Vector3(0, 0.25, 0), feet + Vector3(0, 1.1, 0))
 
 
 func _apply_hit(info: Dictionary, dir: Vector3, dist: float, gun: String) -> void:
@@ -395,7 +615,7 @@ func _apply_hit(info: Dictionary, dir: Vector3, dist: float, gun: String) -> voi
 			world.npcs.retire_npc(npc)
 		elif world.crashes.shot(col, info.pos, dir, float(g.damage)):
 			hits += 1
-			hud.hit_marker(false)
+			felt(col, 0.0, info.pos, false, false)
 			return
 	if v == null:
 		fx.dust(info.pos)
@@ -407,17 +627,30 @@ func _apply_hit(info: Dictionary, dir: Vector3, dist: float, gun: String) -> voi
 		bone = _bone_for(part, info.pos, v)
 	else:
 		part = "head" if bone == "Head" else ("legs" if bone.contains("Leg") else "body")
-	var dmg := WeaponDefs.damage(gun, dist, part)
-	var imp := dir * float(g.push) * 11.0 / float(g.pellets)
-	var was := v.life
-	var res := v.hit(dmg, imp, bone, world.player.global_position)
 	hits += 1
 	_sfx("bullet_hit_body", info.pos, -2.0)
 	if blood:
 		fx.splat(Vector3(info.pos.x, v.global_position.y, info.pos.z) + dir * 0.4, 0.3)
+	_hurt_victim(v, WeaponDefs.damage(gun, dist, part), dir * float(g.push) * 11.0 / float(g.pellets), bone, info.pos, part == "head")
+
+
+func _hurt_victim(v: Victim, dmg: float, push: Vector3, bone: String, at: Vector3, head := false) -> void:
+	var was := v.life
+	var res := v.hit(dmg, push, bone, world.player.global_position)
 	last_hit_kill = res == "dead" and was != Victim.Life.DEAD
-	hud.hit_marker(last_hit_kill)
+	if was != Victim.Life.DEAD:
+		felt(v, dmg, at, head, last_hit_kill)
 	_crime_for_hit(v, res, was)
+
+
+## A shot of Adi's told: the mark on the crosshair, a sound for a hit, a head
+## or the last one, and the damage as a number that jumps off `who`.
+func felt(who: Object, dmg: float, at: Vector3, head: bool, kill: bool) -> void:
+	hud.hit_marker(kill, head)
+	if dmg > 0.0:
+		hud.number(who, dmg, at, head, kill)
+	if has_node("/root/Audio"):
+		get_node("/root/Audio").ui("hit_kill" if kill else ("hit_head" if head else "hit_tick"))
 
 
 func _crime_for_hit(v: Victim, res: String, was: int) -> void:
@@ -895,20 +1128,23 @@ func _cop_spawn_point() -> Vector3:
 
 
 ## Touch lock-on: the best target within `cone` degrees of `fwd`.
-func _lock_target(from: Vector3, fwd: Vector3, cone: float) -> Victim:
-	var best: Victim = null
+func _lock_target(from: Vector3, fwd: Vector3, cone: float) -> Node3D:
+	var best: Node3D = null
 	var best_s := -1.0
-	for v in hostiles + pool:
-		if not v.in_use or not v.is_alive():
-			continue
+	var far := minf(WeaponDefs.reach(arsenal.current), 120.0) if arsenal.current != "" else 50.0
+	var all: Array = (hostiles + pool).filter(func(v: Victim) -> bool: return v.in_use and v.is_alive())
+	if world.online:
+		all.append_array(world.online.in_play())
+	for v: Node3D in all:
 		var to := v.global_position + Vector3(0, 1.2, 0) - from
 		var d := to.length()
-		if d > 50.0:
+		if d > far:
 			continue
 		var c := fwd.dot(to / d)
 		if c < cos(deg_to_rad(cone)):
 			continue
-		var s := c - d * 0.002 + (1.0 if v.is_hostile() and v.armed != "" else (0.5 if v.is_hostile() else 0.0))
+		var vic := v as Victim
+		var s := c - d * 0.002 + (1.0 if vic == null or vic.is_hostile() and vic.armed != "" else (0.5 if vic.is_hostile() else 0.0))
 		if s > best_s:
 			best_s = s
 			best = v
@@ -1051,7 +1287,7 @@ func give(gun: String, rounds: int) -> void:
 	var g := WeaponDefs.get_def(gun)
 	world.hud.toast("%s: %s" % [g.name, g.desc], 4.0)
 	if not had and not world.cfg.is_touch():
-		world.hud.toast("Right mouse aims, left mouse fires, R reloads, Q swaps or puts it away", 5.0)
+		world.hud.toast("Hold left mouse to fire, right to zoom, R reloads, 1 to 6 or the wheel picks a gun, Q puts it away", 5.0)
 
 
 # ------------------------------------------------------------------ hospital
@@ -1109,43 +1345,78 @@ func near_lobo(p: Vector3) -> bool:
 	return _lobo != null and _flat(p).distance_to(_flat(_lobo.global_position)) < 3.0
 
 
-## E next to Lobo: what he sells, what it costs.
+const LOBO_SELLS := {
+	"Something small": ["revolver", "pistol", "machhar"],
+	"Something for close up": ["donali", "dhamaka"],
+	"Something with a long barrel": ["sarkari", "teen_patti", "doorbeen"],
+	"Something stupid": ["ladi", "rocket"],
+}
+
+
+## E next to Lobo: which shelf, then what is on it.
 func open_lobo() -> void:
-	var st: Object = world.state
-	var ids: Array[String] = []
-	var choices: Array = []
-	for gun in ["revolver", "pistol", "donali"]:
-		var g := WeaponDefs.get_def(gun)
-		if not arsenal.owned.has(gun):
-			ids.append("buy:" + gun)
-			choices.append({"text": "%s, ₹%d" % [g.name, int(g.price)]})
-	for gun in arsenal.owned:
-		var g := WeaponDefs.get_def(gun)
-		ids.append("ammo:" + gun)
-		choices.append({"text": "%d rounds for the %s, ₹%d" % [int(g.ammo_pack), g.name, int(g.ammo_price)]})
-	ids.append("")
-	choices.append({"text": "\"Nothing. Just looking.\""})
-	world.dialogue.open({"lines": [["Lobo", "Pinto's boy. Cash only, no receipts, and you never came here."],
-		["Lobo", "Bol. What do you need?"]], "choices": choices})
+	var picks: Array = []
+	for shelf: String in LOBO_SELLS:
+		if LOBO_SELLS[shelf].any(func(g: String) -> bool: return not arsenal.owned.has(g)):
+			picks.append([shelf, _lobo_shelf.bind(shelf)])
+	var fill := lobo_refill()
+	if fill > 0:
+		picks.append(["Rounds for everything I carry, ₹%d" % fill, _lobo_rounds])
+	picks.append(["\"Nothing. Just looking.\"", Callable()])
+	_ask_lobo([["Lobo", "Pinto's boy. Cash only, no receipts, and you never came here."],
+		["Lobo", "Bol. What do you need?"]], picks)
+
+
+func _ask_lobo(lines: Array, picks: Array) -> void:
+	world.dialogue.open({"lines": lines, "choices": picks.map(func(p: Array) -> Dictionary: return {"text": p[0]})})
 	world._dialog_cb = func(choice: int) -> void:
-		var pick: String = ids[choice] if choice >= 0 and choice < ids.size() else ""
-		if pick == "":
-			return
-		var gun := pick.get_slice(":", 1)
-		var g := WeaponDefs.get_def(gun)
-		var price := int(g.price) if pick.begins_with("buy:") else int(g.ammo_price)
-		if st.money < price:
-			world.hud.toast("Lobo laughs. \"Come back with ₹%d.\"" % price, 2.5)
-			return
-		st.money -= price
-		if pick.begins_with("buy:"):
-			arsenal.give(gun)
-			arsenal.draw(gun)
-			world.hud.toast("Bought the %s (−₹%d)" % [g.name, price], 2.5)
-		else:
-			arsenal.add_ammo(gun, int(g.ammo_pack))
-			world.hud.toast("+%d rounds (−₹%d)" % [int(g.ammo_pack), price], 2.0)
-		_sfx("gun_reload", world.player.global_position)
+		if choice >= 0 and choice < picks.size() and (picks[choice][1] as Callable).is_valid():
+			picks[choice][1].call()
+
+
+func _lobo_shelf(shelf: String) -> void:
+	var picks: Array = []
+	for gun: String in LOBO_SELLS[shelf]:
+		if not arsenal.owned.has(gun):
+			var g := WeaponDefs.get_def(gun)
+			picks.append(["%s, ₹%d" % [g.name, int(g.price)], _lobo_buy.bind(gun)])
+	picks.append(["\"Show me something else.\"", open_lobo])
+	_ask_lobo([["Lobo", "Bol. What do you need?"]], picks)
+
+
+## What a pack of rounds for each gun he carries comes to.
+func lobo_refill() -> int:
+	var sum := 0
+	for gun in arsenal.owned:
+		sum += int(WeaponDefs.get_def(gun).ammo_price)
+	return sum
+
+
+func _lobo_buy(gun: String) -> void:
+	var g := WeaponDefs.get_def(gun)
+	if not _lobo_paid(int(g.price)):
+		return
+	arsenal.give(gun)
+	arsenal.draw(gun)
+	world.hud.toast("Bought the %s (−₹%d). It is under key %d." % [g.name, int(g.price), int(g.slot)], 3.0)
+
+
+func _lobo_rounds() -> void:
+	var price := lobo_refill()
+	if not _lobo_paid(price):
+		return
+	for gun in arsenal.owned:
+		arsenal.add_ammo(gun, int(WeaponDefs.get_def(gun).ammo_pack))
+	world.hud.toast("Rounds for %d guns (−₹%d)" % [arsenal.owned.size(), price], 2.0)
+
+
+func _lobo_paid(price: int) -> bool:
+	if world.state.money < price:
+		world.hud.toast("Lobo laughs. \"Come back with ₹%d.\"" % price, 2.5)
+		return false
+	world.state.money -= price
+	_sfx("gun_reload", world.player.global_position)
+	return true
 
 
 func refresh_story() -> void:

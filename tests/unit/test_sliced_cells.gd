@@ -88,3 +88,25 @@ func test_a_browser_builds_only_the_streets_near_the_focus() -> void:
 	for b: Vector2i in had:
 		assert_true(s.loaded.has(b), "%s kept until well behind" % b)
 	s.reset()
+
+
+func test_driving_asks_for_the_streets_ahead_early() -> void:
+	var s := BlockStreamerScript.new()
+	add_child_autofree(s)
+	var root := Node3D.new()
+	add_child_autofree(root)
+	s.attach(root)
+	s.use_real_map()
+	s.source = "generate"
+	s.sliced = true
+	var at := Vector3(7.5 * MapData.CELL, 0, 21.0 * MapData.CELL + 10.0)
+	s.update_focus(at)
+	var ahead := Vector2i(7, 22)     # its edge is 190 m south
+	assert_does_not_have(s.wanted_near(), ahead)
+	for i in 200:
+		at.z += 0.25                 # 15 m/s at 60 frames
+		s.update_focus(at)
+	assert_has(s.wanted_near(), ahead, "asked for while still 140 m off")
+	s.update_focus(at + Vector3(600, 0, 0))
+	assert_eq(s._lead, Vector3.ZERO, "a teleport is not driving")
+	s.reset()

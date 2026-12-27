@@ -481,6 +481,18 @@ Kalbadevi or Colaba while driving. The aim is the feel, not a copy.
   compressed.
 
 
+## The water's edge (Dec 27 2026)
+
+- Nothing on foot or on wheels can get into the sea: `CityCell._shore_walls`
+  puts an invisible wall (layer 32, so the camera ignores it) along every
+  run of coast, beaches included.
+- The 2 m ground squares touching a sea wall are drawn low (`SHELF`), so they
+  no longer stick out past the parapet. Where grass or a plot lies between the
+  road and the water, the Sea Curve's own line carries the parapet.
+- A district the story has not opened is drawn as plain shapes, near or far,
+  so its land never shows as open sea.
+- `FishingBoats` anchors a few boats with fishers off the Sea Curve.
+
 ## Crashes and damage (Dec 23 2026)
 
 - `Vehicle._crash_check` finds a blow from the sudden change of speed plus

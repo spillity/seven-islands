@@ -33,7 +33,7 @@ static func build(segs: Array, o: Vector3, props: Array[MeshBuilder], life: Arra
 		var bas := Basis(dir, Vector3.UP, dir.cross(Vector3.UP))
 		var c := mid - out * DEPTH * 0.5
 		m.tile("concrete_foot", Vector2(2, 2))
-		m.box(c + Vector3(0, H * 0.5 - 0.1, 0), Vector3(len + 0.06, H + 0.2, DEPTH), CONCRETE, bas)
+		m.box(c + Vector3(0, H * 0.5 - 0.45, 0), Vector3(len + 0.06, H + 0.9, DEPTH), CONCRETE, bas)   # down to the shelf
 		m.tile()
 		solids.append([Transform3D(bas, c + Vector3(0, 0.6, 0)), Vector3(len, 1.5, DEPTH)])
 		# two uneven rows of tetrapods down to the water

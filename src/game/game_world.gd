@@ -2382,7 +2382,7 @@ func _update_hud(driving: bool, focus: Vector3) -> void:
 	var can := false
 	var label := "RIDE"
 	var talk := false
-	if not dialogue.is_open() and not rhythm.visible:
+	if not dialogue.is_open() and not rhythm.visible and not getting_in.active():
 		var gid := _nearest_giver(focus) if not runner.is_running() else ""
 		if gid != "":
 			var title: String = "ZipZap orders" if gid == "zipzap" else (str(moments.offer.title) if gid == "moment" else str(MissionDefs.by_id(gid).title))
@@ -2403,7 +2403,7 @@ func _update_hud(driving: bool, focus: Vector3) -> void:
 				can = true
 				label = "TALK"
 			elif v:
-				prompt = "E  ·  Ride the " + v.label().to_lower()
+				prompt = "E  ·  Get in: " + v.label() if not v.is_two_wheeler() else "E  ·  Get on: " + v.label()
 				can = true
 			elif online and online.get_in_prompt(player.global_position) != "":
 				prompt = online.get_in_prompt(player.global_position)
@@ -2413,7 +2413,7 @@ func _update_hud(driving: bool, focus: Vector3) -> void:
 				can = true
 				label = "STEAL"
 			elif c:
-				prompt = "E  ·  Take the %s     T  ·  Talk to the driver" % c.kind_name() if online == null else "E  ·  Take it"
+				prompt = "E  ·  Take the %s      T  ·  Talk to the driver" % c.kind_name() if online == null else "E  ·  Take it"
 				can = true
 				label = "TAKE"
 				talk = online == null

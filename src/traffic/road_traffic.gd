@@ -111,7 +111,7 @@ class Car:
 		var k := VehicleRoster.drive_kind(kind)
 		if not ResourceLoader.exists("res://data/vehicles/%s.tres" % k):
 			return "vehicle"
-		return VehicleProfile.for_kind(k).label.to_lower()
+		return VehicleProfile.for_kind(k).label
 
 
 var cars: Array[Car] = []

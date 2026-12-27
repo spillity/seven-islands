@@ -174,7 +174,7 @@ func _physics_process(delta: float) -> void:
 				_t = 0.0
 				step = Step.PULL if _driver() else Step.CLIMB
 				if step == Step.PULL:
-					p.body.set_state("strike")
+					p.body.acting().act("yank")
 				else:
 					_climb(p)
 		Step.PULL:
@@ -202,6 +202,7 @@ func _reach(p: Player, xf: Transform3D) -> void:
 	p.body.set_speed(0.0)
 	step = Step.OPEN
 	_t = 0.0
+	p.body.acting().act("door")
 	if not _profile().two_wheeler and not _kind() == "auto":
 		world.get_node("/root/Audio").sfx("door_open", p.global_position)
 

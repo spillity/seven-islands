@@ -23,6 +23,7 @@ signal downed(v: Victim)
 
 var body: Humanoid
 var ragdoll: Ragdoll
+var _reeled := false
 var _reel := Vector3.ZERO        ## m/s he is still stumbling along at
 var life := Life.ALIVE
 var mind := Mind.WALK
@@ -218,7 +219,7 @@ func hit(dmg: float, impulse: Vector3, bone := "Chest", from := Vector3.ZERO) ->
 ## Bumped, not run over: he is thrown a few steps and keeps his feet.
 func reel(push: Vector3) -> void:
 	_reel = Vector3(push.x, 0.0, push.z)
-	ragdoll.stumble(push * 22.0, "Chest", 0.7)
+	body.acting().act("recoil")
 	if not is_hostile():
 		mind = Mind.FLEE
 		_flee_t = 5.0
@@ -348,6 +349,12 @@ func tick(delta: float) -> void:
 	_reel = _reel.move_toward(Vector3.ZERO, 7.0 * delta)
 	if is_reeling():
 		want = _reel
+		# bent over the way he is thrown, catching himself step by step
+		var way := (basis.inverse() * _reel) * 0.1
+		body.lean(clampf(way.z, -0.4, 0.4), clampf(-way.x, -0.4, 0.4))
+	elif _reeled:
+		body.lean(0.0, 0.0)
+	_reeled = is_reeling()
 	velocity.x = want.x
 	velocity.z = want.z
 	velocity.y = -0.5 if is_on_floor() else velocity.y - 18.0 * delta

@@ -42,6 +42,10 @@ var _filling: Array = []           ## [{b, node, parts: Array[Node], t0}]
 ## With no baked cells a browser builds them a few milliseconds per frame.
 var sliced := OS.has_feature("web")
 const SLICE_USEC := 8000
+const SLICE_URGENT_USEC := 14000   ## while a street this close is still missing
+const URGENT_M := 100.0
+const SOLID_M := 45.0              ## settle() waits for the ground this far round
+var _focus := Vector3.ZERO
 var _job: CityCell.Job             ## the one cell being built
 var _job_cell := Vector2i.ZERO
 var _far_wait: Array[Vector2i] = []  ## far meshes to make, one per frame
@@ -148,6 +152,7 @@ func cell_for(pos: Vector3) -> Vector2i:
 
 ## Call every frame with the player (or camera) position.
 func update_focus(pos: Vector3) -> void:
+	_focus = pos
 	var cell := cell_for(pos)
 	if cell != current_cell:
 		current_cell = cell
@@ -155,12 +160,61 @@ func update_focus(pos: Vector3) -> void:
 	_poll()
 
 
+## Nearest first, so the street Adi stands in comes before the one behind it.
 func _near(cell: Vector2i) -> Array[Vector2i]:
-	return _loadable(BlockCoords.near_set(cell, blocks))
+	return _nearest_first(_loadable(BlockCoords.near_set(cell, blocks)))
 
 
 func _far(cell: Vector2i) -> Array[Vector2i]:
-	return _loadable(BlockCoords.far_set(cell, blocks))
+	return _nearest_first(_loadable(BlockCoords.far_set(cell, blocks)))
+
+
+func _nearest_first(set: Array[Vector2i]) -> Array[Vector2i]:
+	set.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return _away(a) < _away(b))
+	return set
+
+
+## Metres from the focus to the nearest edge of a cell, 0 inside it.
+func _away(b: Vector2i) -> float:
+	var lo := Vector2(b) * CityLayout.BLOCK
+	var p := Vector2(_focus.x, _focus.z)
+	return p.distance_to(p.clamp(lo, lo + Vector2.ONE * CityLayout.BLOCK))
+
+
+## Is there a street to stand on here (or nothing that will ever be built)?
+func has_ground(pos: Vector3) -> bool:
+	var b := cell_for(pos)
+	if real_map and not _cell_loadable(b):
+		return true
+	return loaded.has(b) and not _is_filling(b)
+
+
+## What has to be there before play goes on: everything, or in a browser only
+## the ground close by, with plain shapes standing in for the rest until built.
+func settle() -> void:
+	if not (sliced and real_map and source == "generate"):
+		flush()
+		return
+	for b in _near(current_cell):
+		if pending.has(b) and pending[b].has("build") and _away(b) <= SOLID_M:
+			_finish_build(b)
+	_fill_step(1000)
+	while not _far_wait.is_empty():
+		var w: Vector2i = _far_wait.pop_front()
+		if _away(w) < CityLayout.BLOCK * 1.5:
+			_place_far(w, CityCell.generate_far_mesh(w, world_seed))
+		else:
+			_far_wait.push_front(w)
+			break
+
+
+func _finish_build(b: Vector2i) -> void:
+	if _job == null or _job_cell != b:
+		_drop_job()
+		_job_cell = b
+		_job = CityCell.start(b, world_seed, SLICE_USEC)
+	_job.finish()
+	_take_job()
 
 
 func _loadable(set: Array[Vector2i]) -> Array[Vector2i]:
@@ -234,15 +288,23 @@ func _request(b: Vector2i) -> void:
 ## Moves the one cell under construction on by one slice.
 func _build_step() -> void:
 	if _job == null:
-		for b in pending:
-			if pending[b].has("build"):
-				_job_cell = b
-				_job = CityCell.start(b, world_seed, SLICE_USEC)
-				break
+		var best := Vector2i(-1, -1)
+		for b: Vector2i in pending:
+			if pending[b].has("build") and (best.x < 0 or _away(b) < _away(best)):
+				best = b
+		if best.x < 0:
+			return
+		_job_cell = best
+		_job = CityCell.start(best, world_seed, _slice_for(best))
 	elif _job.result == null:
+		_job.budget_usec = _slice_for(_job_cell)
 		_job.step()
 	if _job != null and _job.result != null:
 		_take_job()
+
+
+func _slice_for(b: Vector2i) -> int:
+	return SLICE_URGENT_USEC if _away(b) < URGENT_M else SLICE_USEC
 
 
 func _take_job() -> void:
@@ -264,11 +326,16 @@ func _drop_job() -> void:
 
 
 func _poll() -> void:
-	_build_step()
+	# one plain shape a frame; one standing in for a near street goes before
+	# the building of that street, so something shows at once
+	var shaped := false
 	if not _far_wait.is_empty():
 		var w: Vector2i = _far_wait.pop_front()
-		if not far_nodes.has(w) and _far(current_cell).has(w):
+		if not far_nodes.has(w) and _wants_far(w):
 			_place_far(w, CityCell.generate_far_mesh(w, world_seed))
+			shaped = not loaded.has(w) and pending.has(w)
+	if not shaped:
+		_build_step()
 	for b in pending.keys():
 		var info: Dictionary = pending[b]
 		if info.has("build"):
@@ -304,7 +371,7 @@ func _begin_fill(b: Vector2i, node: Node3D, t0: int) -> void:
 		root.add_child(node)
 	_filling.append({"b": b, "node": node, "parts": parts, "t0": t0})
 	max_resident = maxi(max_resident, loaded.size() + pending.size())
-	if far_nodes.has(b):
+	if far_nodes.has(b) and not sliced:
 		far_nodes[b].visible = false
 
 
@@ -328,6 +395,8 @@ func _fill_step(budget: int) -> void:
 			continue
 		if f.parts.is_empty():
 			_filling.pop_front()
+			if far_nodes.has(f.b):
+				far_nodes[f.b].visible = false
 			var ms: float = (Time.get_ticks_usec() - f.t0) / 1000.0
 			slowest_load_ms = maxf(slowest_load_ms, ms)
 			loads_done += 1
@@ -354,12 +423,7 @@ func flush() -> void:
 				continue             # waiting for another one let this one in
 			var info: Dictionary = pending[b]
 			if info.has("build"):
-				if _job == null or _job_cell != b:
-					_drop_job()
-					_job_cell = b
-					_job = CityCell.start(b, world_seed, SLICE_USEC)
-				_job.finish()
-				_take_job()
+				_finish_build(b)
 				continue
 			var ps: PackedScene = ResourceLoader.load_threaded_get(info.path)
 			pending.erase(b)
@@ -395,8 +459,21 @@ func _free_block(b: Vector2i) -> void:
 
 # ---------------------------------------------------------------- far ring
 
+## The far ring, and in a browser the near cells still waiting to be built.
+func _wants_far(b: Vector2i) -> bool:
+	if _far(current_cell).has(b):
+		return true
+	return sliced and real_map and _near(current_cell).has(b) and (not loaded.has(b) or _is_filling(b))
+
+
 func _retarget_far() -> void:
 	var want := _far(current_cell)
+	if sliced and real_map and source == "generate":
+		for b in _near(current_cell):
+			if not loaded.has(b) or _is_filling(b):
+				want.append(b)
+		want = _nearest_first(want)
+	_far_wait = _far_wait.filter(func(q): return want.has(q))
 	for b in far_nodes.keys():
 		if not want.has(b):
 			far_nodes[b].queue_free()
@@ -415,7 +492,7 @@ func _retarget_far() -> void:
 				if ResourceLoader.load_threaded_request(path, "Mesh") == OK:
 					far_pending[b] = path
 			"generate":
-				if sliced and real_map and loaded.size() > 0:
+				if sliced and real_map:
 					if not _far_wait.has(b):
 						_far_wait.append(b)
 					continue
@@ -444,7 +521,7 @@ func _place_far(b: Vector2i, m: Mesh) -> void:
 	mi.mesh = m
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.position = CityLayout.block_origin(b)
-	mi.visible = not loaded.has(b)
+	mi.visible = not loaded.has(b) or (sliced and _is_filling(b))
 	far_nodes[b] = mi
 	if root:
 		root.add_child(mi)

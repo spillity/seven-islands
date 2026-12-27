@@ -109,6 +109,22 @@ func _ready() -> void:
 		add_child(p)
 		_pool.append(p)
 	_load_barks()
+	if OS.has_feature("web"):
+		var late := preload("res://src/audio/late_sounds.gd").new()
+		late.audio = self
+		add_child(late)
+
+
+## The browser's late sounds are here: forget what was found missing, and ask
+## again for whatever should be playing.
+func sounds_arrived() -> void:
+	for id in _streams.keys():
+		_streams.erase(id)      # a field recording may now beat a made sound
+	_bed_name = ""
+	var playing := _music_name
+	if playing != "" and not _music.playing:
+		_music_name = ""
+		music(playing)
 
 
 func _make_buses() -> void:

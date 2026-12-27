@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Makes a web export fit Cloudflare's free plan (25 MB a file):
+"""Makes a web export (with sound.pck beside it, from sound_pack.gd) fit Cloudflare's free plan (25 MB a file):
 tools/web/pack.py EXPORT_FOLDER SITE_FOLDER
 
 The two big files are gzipped and cut into pieces; a few lines in the page put
@@ -13,7 +13,7 @@ shutil.rmtree(os.path.join(out, "site"), ignore_errors=True)
 site = os.path.join(out, "site")
 os.makedirs(site + "/p")
 parts = {}
-for f in ("index.pck", "index.wasm"):
+for f in ("index.pck", "index.wasm", "sound.pck"):
     z = gzip.compress(open(os.path.join(src, f), "rb").read(), 9, mtime=0)
     tag = hashlib.sha256(z).hexdigest()[:12]
     parts[f] = []

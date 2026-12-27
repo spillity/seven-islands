@@ -80,6 +80,7 @@ https://bta.bombay-adda.workers.dev, on the same free plan as a Worker with only
 files. `?room=QWERT` behind it fills in the room. To put a new version up:
 
     godot --headless --export-release Web /tmp/web/index.html
+    godot --headless -s res://tools/web/sound_pack.gd -- /tmp/web/sound.pck
     python3 tools/web/pack.py /tmp/web /tmp/bta
     cd /tmp/bta && npx wrangler deploy      # sign in and out as above
 

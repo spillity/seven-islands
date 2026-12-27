@@ -186,3 +186,18 @@ func test_station_stairs_climb_from_the_street_to_the_platform():
 	for i in climbers.size():
 		var f: Array = flights[i]
 		assert_almost_eq(climbers[i].global_position.y, TransitWorld.PLAT_Y, 0.1, "%s %s side %d: up on the platform" % [f[0].id, f[1].id, f[2]])
+
+
+func test_buses_out_of_sight_keep_to_their_timetable():
+	# far buses are moved on in bigger steps: they must get as far as before
+	var bs := BusService.new()
+	add_child_autofree(bs)
+	bs.setup(null)
+	var far := Vector3(-90000, 0, -90000)
+	var was := bs.buses.map(func(b: BusService.Bus) -> float: return b.s)
+	for n in 1800:
+		bs.update(1.0 / 60.0, far)
+	var mean := 0.0
+	for i in bs.buses.size():
+		mean += fposmod(bs.buses[i].s - was[i], bs.buses[i].route.length) / bs.buses.size()
+	assert_between(mean, 100.0, BusService.VMAX * 30.0, "metres in half a minute, stops included")

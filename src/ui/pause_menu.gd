@@ -10,7 +10,7 @@ const KEYS := [
 	["W A S D", "Walk, drive"], ["Shift", "Run"], ["Mouse", "Look around"],
 	["E, T", "Get in or take it, talk to a driver"], ["Space", "Jump. Driving: turn and hold to drift"], ["H", "Horn"],
 	["M", "Map"], ["C", "Take a photo"], ["R", "Radio (driving), reload (on foot)"],
-	["Q", "Take out or put away a gun"], ["Mouse buttons", "Right aims, left fires or punches"],
+	["1 to 6, wheel", "Pick a gun"], ["Q", "Gun away or out. Hold: all guns"], ["Mouse buttons", "Left fires or punches, right zooms"],
 	["J K, arrows", "Drum beats"], ["F7", "Street language"], ["F8", "Blood on or off"],
 ]
 ## The real recordings (art/audio/real/CREDITS.md has titles and links).

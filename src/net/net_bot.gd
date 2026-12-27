@@ -27,6 +27,7 @@ var _shots := {}
 var _stall := Vector2.ZERO
 var _next_stall := 0.0
 var _unseen := 0.0                 ## seconds a friend was riding something I could not see
+var gun := "pistol"                ## --net-gun=NAME: what the shooter fires
 var skip := 0.0                    ## --net-from=SECONDS: begin that far into the plan
 
 
@@ -40,6 +41,8 @@ func _init(g: Node, shots: String) -> void:
 			players = int(a.get_slice(",", 1))
 		elif a.begins_with("--net-stall="):
 			_stall = Vector2(float(a.get_slice("=", 1).get_slice(",", 0)), float(a.get_slice(",", 1)))
+		elif a.begins_with("--net-gun="):
+			gun = a.substr(10)
 		elif a.begins_with("--net-from="):
 			skip = float(a.substr(11))
 		elif a.begins_with("--net-log="):
@@ -312,7 +315,7 @@ func _be_shooter(t: float, delta: float) -> void:
 			game._teleport(_clear_spot(d.here(), 5.0))
 	elif t < 62.0 and online.kills == 0:
 		if _begin("shoot", delta):
-			game.combat.arsenal.current = "pistol"
+			game.combat.arsenal.current = gun
 		var to: Vector3 = d.global_position + Vector3(0, 1.1, 0) - game.player.global_position - Vector3(0, 1.4, 0)
 		var far := Vector2(to.x, to.z).length()
 		if far > 9.0:

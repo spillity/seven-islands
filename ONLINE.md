@@ -58,6 +58,11 @@ decide what happened to that player.
   `--ride 7` is the other plan, a full room of 8: riders get on and off scooters
   and taxis while one friend shoots at the first. `--stall "biker:6,4"` freezes
   that copy for 4 s every 6 s, as a browser does while it loads streets.
+  `--gun rocket` has the shooter use another gun (names in `weapon_defs.gd`).
+  "The rider was never run over" is usually the bot driving past: run it again.
+* `-- --new-game --gun-bot [--gun-only=ladi,rocket] [--shots-out=DIR]` fires every
+  gun at three goons, prints shots, hits and time to the first fall, and tries a
+  rocket jump. The katta misses its mark often, by design.
 * A browser that loads says nothing for seconds. A friend's vehicle therefore
   stays until its owner, talking, leaves it out (`Online._follow`), and their
   name says "(loading)". Hits wait on the line until their game goes on.

@@ -295,6 +295,7 @@ func _ready() -> void:
 	touch.interact_pressed.connect(func(): _touch_interact = true)
 	touch.snap_pressed.connect(func(): _touch_snap = true)
 	touch.map_pressed.connect(func(): _touch_map = true)
+	touch.guns_pressed.connect(func() -> void: combat.wheel.open(true))
 	map_screen.close_pressed.connect(func(): _touch_map = true)
 	ui.add_child(map_screen)
 	hud.key_hints = not cfg.is_touch()
@@ -445,6 +446,8 @@ func _ready() -> void:
 		add_child(CopsBot.new(self, shots_out))
 	elif OS.get_cmdline_user_args().has("--key-bot"):   # driving moves on real key presses
 		add_child(KeyBot.new(self, shots_out))
+	elif OS.get_cmdline_user_args().has("--gun-bot"):   # every gun, on three goons
+		add_child(GunBot.new(self, shots_out))
 	elif OS.get_cmdline_user_args().has("--drive-bot"):   # street driving test
 		add_child(DriveBot.new(self, shots_out))
 	elif DisplayServer.get_name() != "headless" and not cfg.is_touch():
@@ -454,7 +457,7 @@ func _ready() -> void:
 			PauseMenu.window_set = true
 			PauseMenu.apply_window(cfg)
 	if online:
-		hud.toast("Right mouse aims, left mouse fires, Q changes gun, E gets in with a friend.", 6.0)
+		hud.toast("1 to 6 or the mouse wheel takes out a gun, hold Q to see them all. E gets in with a friend.", 6.0)
 	elif state.completed.is_empty():
 		hud.toast("June. Girgaon. Aai wants a word.", 5.0)
 
@@ -1572,6 +1575,7 @@ func _process(delta: float) -> void:
 	cam.target = player.in_vehicle if driving else player
 	if crashes.is_adi_down():
 		cam.target = crashes.eye()
+	combat.pre_look(input, busy or online != null and crashes.is_adi_down())
 	if not reel.active and not extras.busy():
 		cam.update_camera(delta, input.look)
 	player.camera_yaw = cam.yaw
@@ -1726,7 +1730,7 @@ func _gather_input(_delta: float) -> void:
 	if bot:
 		bot.step(input)
 		return
-	if has_node("DriveBot") or has_node("CopsBot") or has_node("CrashFilm") or has_node("TryBot"):
+	if has_node("DriveBot") or has_node("CopsBot") or has_node("CrashFilm") or has_node("TryBot") or has_node("GunBot"):
 		return                  # it sets the controls itself
 	var keep_interact := input.interact
 	InputSetup.read_desktop(input)

@@ -120,6 +120,7 @@ var film_set: FilmSet
 var ride: HailedRide               ## Adi in the back of a hailed auto or taxi
 var online: Online                 ## friends in the same city (src/net/); null in the story
 var combat: Combat                 ## guns, health, ragdolls (src/combat/)
+var getting_in: GettingIn          ## Adi at a car door
 var crashes: Crashes               ## knocked-loose traffic, wrecks, thrown riders
 var transit: Transit               ## buses, trains, stops and stations (src/transit/)
 var _meter_obj := false            ## the HUD objective belongs to Meter Down
@@ -361,6 +362,8 @@ func _ready() -> void:
 	_refresh_givers()
 	ShaderWarmup.start(cam.camera)
 	add_child(PeopleRate.new())
+	getting_in = GettingIn.new(self)
+	add_child(getting_in)
 	var passing := TrafficSound.new()
 	passing.world = self
 	add_child(passing)
@@ -1359,6 +1362,7 @@ func _recover_vehicles() -> void:
 
 
 func _teleport(p: Vector3) -> void:
+	getting_in.cancel()
 	var far := _focus().distance_to(p) > 50.0
 	if player.in_vehicle:
 		var v := player.in_vehicle
@@ -1399,7 +1403,7 @@ func _process(delta: float) -> void:
 	_gather_input(delta)
 	_update_navigation(delta)
 	_update_map_screen(delta)
-	var busy := dialogue.is_open() or rhythm.visible or reel.active or map_screen.visible or cutscene.active or extras.busy() \
+	var busy: bool = getting_in.active() or dialogue.is_open() or rhythm.visible or reel.active or map_screen.visible or cutscene.active or extras.busy() \
 		or online != null and (pause_menu.visible or online.dead > 0.0)
 	if busy:
 		input.move = Vector2.ZERO
@@ -1433,6 +1437,10 @@ func _process(delta: float) -> void:
 		elif player.in_vehicle or nearest_vehicle(player.global_position) or not transit.try_interact():   # transit: stops and platforms
 			_toggle_vehicle()
 		driving = player.in_vehicle != null
+	elif input.talk and not driving and online == null:
+		var near := traffic.nearest_car(player.global_position, ENTER_RANGE + 0.5) if nearest_vehicle(player.global_position) == null else null
+		if near:
+			_talk_to_driver(near)
 	if snap_now and runner.step_type() == "snap":
 		take_photo()
 	if driving and input.horn and not _horn_was:
@@ -1717,6 +1725,11 @@ func _toggle_vehicle() -> void:
 			player.exit_vehicle()
 		return
 	var v := nearest_vehicle(player.global_position)
+	var by_hand := online == null and not autoplay
+	if v and by_hand:
+		var w := crashes.wreck_of(v)
+		getting_in.board(v, w != null and w.driver != null)
+		return
 	if v:
 		if crashes.claim(v):
 			commit_crime(1)
@@ -1727,12 +1740,46 @@ func _toggle_vehicle() -> void:
 		return
 	if heat.level >= 2:
 		var u := police.stealable(player.global_position)
+		if u and by_hand:
+			getting_in.board_jeep(u)
+			return
 		if u:
 			_steal_police_jeep(u)
 			return
 	var c := traffic.nearest_car(player.global_position, ENTER_RANGE + 0.5)
-	if c:
+	if c and by_hand:
+		getting_in.board_car(c, true)
+	elif c:
 		_talk_to_driver(c)
+
+
+## The street's body of a vehicle gives way to a drivable one, its driver
+## still at the wheel (GettingIn deals with him).
+func take_over(c: RoadTraffic.Car, u: PoliceChase.Unit) -> Vehicle:
+	if u != null:
+		var jeep := _add_borrowed("police_jeep", 0, police.take(u))
+		jeep.stolen = true
+		heat.crime(3)
+		hud.toast("पुलिस की गाड़ी?! अब तो गया तू।", 3.0)
+		return jeep
+	_make_room()
+	var kind := VehicleRoster.drive_kind(c.kind)
+	if kind == VehicleRoster.LEGACY.get(c.kind, c.kind) and c.driver != null:
+		return crashes._take_car(c, kind)
+	var info := traffic.take(c)
+	return _add_borrowed(kind, info.variant, info.xform)
+
+
+func stole(v: Vehicle) -> void:
+	v.stolen = true
+	commit_crime(1)
+	heat.stolen(v.get_instance_id(), v.label().to_lower())
+	_shout_thief()
+
+
+## Something that moves Adi about by itself is on.
+func scene_running() -> bool:
+	return dialogue.is_open() or rhythm.visible or reel.active or cutscene.active or extras.busy()
 
 
 # ------------------------------------------------------------------ other people's vehicles
@@ -1770,7 +1817,10 @@ func _talk_to_driver(c: RoadTraffic.Car) -> void:
 		match pick:
 			"pay":
 				state.money -= fee
-				_swap_into(c, false)
+				if autoplay:
+					_swap_into(c, false)
+				else:
+					getting_in.board_car(c, false)
 				hud.toast("ठीक है, पर गाड़ी वापस लाना! (−₹%d)" % fee, 2.5)
 			"hail":
 				var km := Fares.real_km(player.global_position.distance_to(hail_to))
@@ -1780,6 +1830,9 @@ func _talk_to_driver(c: RoadTraffic.Car) -> void:
 				else:
 					_start_ride(c, hail_to)
 			"take":
+				if not autoplay:
+					getting_in.board_car(c, true)
+					return
 				commit_crime(1)
 				_swap_into(c, true)
 				heat.stolen(player.in_vehicle.get_instance_id(), player.in_vehicle.label().to_lower())
@@ -1799,9 +1852,7 @@ func _swap_into(c: RoadTraffic.Car, stolen: bool) -> void:
 
 
 func _add_borrowed(kind: String, mesh_variant: int, xf: Transform3D) -> Vehicle:
-	var old := vehicles.filter(func(x): return x.borrowed and x != player.in_vehicle)
-	if old.size() >= MAX_BORROWED:
-		_drop_vehicle(old[0])
+	_make_room()
 	var v := Vehicle.create(kind, mesh_variant)
 	v.borrowed = true
 	add_child(v)
@@ -1811,6 +1862,12 @@ func _add_borrowed(kind: String, mesh_variant: int, xf: Transform3D) -> Vehicle:
 	crashes.watch(v)
 	vehicles.append(v)
 	return v
+
+
+func _make_room() -> void:
+	var old := vehicles.filter(func(x): return x.borrowed and x != player.in_vehicle)
+	if old.size() >= MAX_BORROWED:
+		_drop_vehicle(old[0])
 
 
 func _drop_vehicle(v: Vehicle) -> void:
@@ -2324,6 +2381,7 @@ func _update_hud(driving: bool, focus: Vector3) -> void:
 	var prompt := ""
 	var can := false
 	var label := "RIDE"
+	var talk := false
 	if not dialogue.is_open() and not rhythm.visible:
 		var gid := _nearest_giver(focus) if not runner.is_running() else ""
 		if gid != "":
@@ -2355,9 +2413,10 @@ func _update_hud(driving: bool, focus: Vector3) -> void:
 				can = true
 				label = "STEAL"
 			elif c:
-				prompt = "E  ·  Talk to the driver" if online == null else "E  ·  Take it"
+				prompt = "E  ·  Take the %s     T  ·  Talk to the driver" % c.kind_name() if online == null else "E  ·  Take it"
 				can = true
-				label = "TALK"
+				label = "TAKE"
+				talk = online == null
 			elif transit.prompt != "":   # transit: at a stop or on a platform
 				prompt = transit.prompt
 				can = true
@@ -2368,6 +2427,9 @@ func _update_hud(driving: bool, focus: Vector3) -> void:
 	var mode := "car" if driving else "foot"
 	if touch.armed != combat.arsenal.has_any():
 		touch.armed = combat.arsenal.has_any()
+		touch.queue_redraw()
+	if touch.can_talk != talk:
+		touch.can_talk = talk
 		touch.queue_redraw()
 	if touch.mode != mode or touch.can_enter != can or touch.enter_label != label:
 		touch.mode = mode

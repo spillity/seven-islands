@@ -12,6 +12,7 @@ signal map_pressed
 
 var mode := "foot"          ## "foot" or "car"
 var can_enter := false
+var can_talk := false       ## a driver to have a word with
 var enter_label := "RIDE"   ## RIDE near a vehicle, START near a mission giver
 var snap_mode := false      ## photo step: shows the camera shutter button
 var look_sensitivity := 0.006
@@ -21,6 +22,7 @@ var _fire_was := false
 var _cycle_edge := false
 
 var _jump_edge := false
+var _talk_edge := false
 
 var _stick_touch := -1
 var _stick_origin := Vector2.ZERO
@@ -54,6 +56,8 @@ func _layout() -> void:
 		"sprint": {"rect": r.call(right - 170, bottom - 190, 130, 130), "label": "RUN", "mode": "foot"},
 		"enter": {"rect": r.call(right - 300, bottom - 140, 110, 110), "label": "RIDE", "mode": "foot_enter"},
 		"jump": {"rect": r.call(right - 430, bottom - 140, 110, 110), "label": "JUMP", "mode": "foot"},
+		"talk": {"rect": r.call(right - 300, bottom - 260, 110, 80), "label": "TALK", "mode": "foot_talk"},
+		"drift": {"rect": r.call(right - 320, bottom - 300, 130, 110), "label": "DRIFT", "mode": "car"},
 		"snap": {"rect": r.call(right - 300, bottom - 300, 110, 110), "label": "SNAP", "mode": "snap"},
 		"gas": {"rect": r.call(right - 170, bottom - 250, 130, 200), "label": "GAS", "mode": "car"},
 		"brake": {"rect": r.call(right - 320, bottom - 170, 130, 120), "label": "BRAKE", "mode": "car"},
@@ -77,6 +81,8 @@ func _visible_button(k: String) -> bool:
 	var m: String = _buttons[k].mode
 	if m == "foot_enter":
 		return mode == "foot" and can_enter
+	if m == "foot_talk":
+		return mode == "foot" and can_talk
 	if m == "snap":
 		return snap_mode
 	if m == "always":
@@ -107,6 +113,8 @@ func _input(event: InputEvent) -> void:
 						aim_on = not aim_on
 					elif k == "jump":
 						_jump_edge = true
+					elif k == "talk":
+						_talk_edge = true
 					elif k == "gun":
 						_cycle_edge = true
 					queue_redraw()
@@ -168,6 +176,9 @@ func apply(out: PlayerInput) -> void:
 	out.cycle_gun = out.cycle_gun or _cycle_edge
 	_cycle_edge = false
 	out.jump = out.jump or _jump_edge
+	out.talk = out.talk or _talk_edge
+	_talk_edge = false
+	out.handbrake = out.handbrake or _held("drift")
 	_jump_edge = false
 	out.look += _look_accum
 	_look_accum = Vector2.ZERO

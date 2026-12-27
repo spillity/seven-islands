@@ -107,6 +107,12 @@ class Car:
 	var shape: BoxShape3D
 	var shape_node: CollisionShape3D
 
+	func kind_name() -> String:
+		var k := VehicleRoster.drive_kind(kind)
+		if not ResourceLoader.exists("res://data/vehicles/%s.tres" % k):
+			return "vehicle"
+		return VehicleProfile.for_kind(k).label.to_lower()
+
 
 var cars: Array[Car] = []
 var focus := Vector3.ZERO

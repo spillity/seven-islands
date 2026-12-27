@@ -7,6 +7,7 @@ var move := Vector2.ZERO      ## on foot: x = right, y = forward, length <= 1
 var look := Vector2.ZERO      ## camera delta this frame, in radians (x yaw, y pitch)
 var sprint := false
 var interact := false         ## edge: true for one frame when enter/exit is pressed
+var talk := false             ## edge: a word with a driver instead of taking his car
 var jump := false             ## edge, on foot
 var throttle := 0.0           ## 0..1
 var brake := 0.0              ## 0..1 (also reverse when stopped)
@@ -24,6 +25,7 @@ var swap_shoulder := false    ## edge
 
 func clear_edges() -> void:
 	interact = false
+	talk = false
 	jump = false
 	look = Vector2.ZERO
 	fire_pressed = false
@@ -37,6 +39,7 @@ func clear() -> void:
 	look = Vector2.ZERO
 	sprint = false
 	interact = false
+	talk = false
 	jump = false
 	throttle = 0.0
 	brake = 0.0
@@ -56,6 +59,7 @@ func copy_from(o: PlayerInput) -> void:
 	look = o.look
 	sprint = o.sprint
 	interact = o.interact
+	talk = o.talk
 	jump = o.jump
 	throttle = o.throttle
 	brake = o.brake

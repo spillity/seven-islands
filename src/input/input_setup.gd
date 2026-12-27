@@ -9,6 +9,7 @@ const ACTIONS := {
 	"move_right": [KEY_D, KEY_RIGHT],
 	"sprint": [KEY_SHIFT],
 	"interact": [KEY_F, KEY_E],
+	"talk": [KEY_T],
 	"horn": [KEY_H],
 	"handbrake": [KEY_SPACE],
 	"jump": [KEY_SPACE],
@@ -43,6 +44,7 @@ func read_desktop(out: PlayerInput) -> void:
 	out.move = v
 	out.sprint = Input.is_action_pressed("sprint")
 	out.interact = Input.is_action_just_pressed("interact")
+	out.talk = Input.is_action_just_pressed("talk")
 	out.horn = Input.is_action_pressed("horn")
 	out.jump = Input.is_action_just_pressed("jump")
 	# at the wheel each hand and foot is its own: get_vector would take a third

@@ -441,7 +441,9 @@ func _draw_pointed(u: float) -> void:
 		return
 	var p := _to_screen(Vector2(pin.pos.x, pin.pos.z))
 	draw_arc(p, 17 * u, 0, TAU, 28, Color.WHITE, 3 * u)
-	_text(p + Vector2(0, -24 * u), String(pin.title), int(18 * u), Color.WHITE)
+	# a friend's pin has its name on it already
+	if not (online and givers.any(func(g): return g.pos == pin.pos)):
+		_text(p + Vector2(0, -24 * u), String(pin.title), int(18 * u), Color.WHITE)
 
 
 func _draw_icon(p: Vector2, icon: String, r: float, col: Color) -> void:

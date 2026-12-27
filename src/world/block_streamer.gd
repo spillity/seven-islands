@@ -51,7 +51,13 @@ const SOLID_M := 45.0              ## settle() waits for the ground this far rou
 ## Street detail is not drawn much past 110 m anyway.
 const REACH_M := 100.0
 const KEEP_M := 140.0
-const FAR_M := 300.0               ## plain shapes past this are behind the fog
+const FAR_M := 260.0               ## plain shapes past this are behind the fog
+## A street takes a few seconds to build, so the ones ahead are asked for as
+## if Adi were already this much farther on.
+const LEAD_FRAMES := 240.0         ## about 4 s of travel
+const LEAD_M := 90.0
+const JUMP_M := 20.0               ## a move this long in one frame is a teleport
+var _lead := Vector3.ZERO
 var _wanted: Array[Vector2i] = []  ## _near() as last asked for
 var _far_job: CityCell.Job         ## the one plain shape being made
 var _far_job_cell := Vector2i.ZERO
@@ -139,6 +145,7 @@ func reset() -> void:
 	_drop_far_job()
 	_far_wait.clear()
 	_wanted.clear()
+	_lead = Vector3.ZERO
 	pending.clear()
 	queued.clear()
 	_filling.clear()
@@ -164,6 +171,12 @@ func cell_for(pos: Vector3) -> Vector2i:
 
 ## Call every frame with the player (or camera) position.
 func update_focus(pos: Vector3) -> void:
+	var step := pos - _focus
+	step.y = 0.0
+	if not step.is_finite() or step.length() > JUMP_M:
+		_lead = Vector3.ZERO
+	else:
+		_lead = _lead.lerp((step * LEAD_FRAMES).limit_length(LEAD_M), 0.05)
 	_focus = pos
 	var cell := cell_for(pos)
 	if cell != current_cell:
@@ -187,7 +200,10 @@ func _set_changed() -> bool:
 func _within(b: Vector2i, r: float) -> bool:
 	var lo := Vector2(b) * CityLayout.BLOCK - Vector2.ONE * r
 	var hi := Vector2(b + Vector2i.ONE) * CityLayout.BLOCK + Vector2.ONE * r
-	return _focus.x >= lo.x and _focus.x <= hi.x and _focus.z >= lo.y and _focus.z <= hi.y
+	for p: Vector3 in [_focus, _focus + _lead]:
+		if p.x >= lo.x and p.x <= hi.x and p.z >= lo.y and p.z <= hi.y:
+			return true
+	return false
 
 
 ## Nearest first, so the street Adi stands in comes before the one behind it.

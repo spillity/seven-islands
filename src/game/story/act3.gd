@@ -81,7 +81,7 @@ static func last_pankhudi() -> Dictionary:
 
 static func raw_local() -> Dictionary:
 	return {
-		"id": "a3_rhea", "title": "Raw Local", "strand": "Creator", "type": "Dares",
+		"id": "a3_rhea", "light": "dusk", "title": "Raw Local", "strand": "Creator", "type": "Dares",
 		"giver": "Rhea", "start": MissionDefs.at("waterfront_palace", -8.0, 6.0), "reward": 250,
 		"month": 8, "requires": ["a2_sona"],
 		"steps": [
@@ -175,7 +175,7 @@ static func raw_local() -> Dictionary:
 
 static func dock_pass() -> Dictionary:
 	return {
-		"id": "a3_dock", "weather": {"rain": 0.6, "dark": 0.45}, "title": "Dock Pass", "strand": "Fixer", "type": "Drive",
+		"id": "a3_dock", "light": "dusk", "weather": {"rain": 0.6, "dark": 0.45}, "title": "Dock Pass", "strand": "Fixer", "type": "Drive",
 		"giver": "Pinto", "start": MissionDefs.at("colaba_tip", -6.0, -8.0), "reward": 400,
 		"month": 8, "requires": ["a2_sona"],
 		"steps": [
@@ -255,7 +255,7 @@ static func dock_pass() -> Dictionary:
 
 static func pani_raat() -> Dictionary:
 	return {
-		"id": "a3_paniraat", "weather": {"rain": 0.45, "dark": 0.3}, "title": "Pani Raat", "strand": "Extra", "type": "Tentpole",
+		"id": "a3_paniraat", "light": "dusk", "weather": {"rain": 0.45, "dark": 0.3}, "title": "Pani Raat", "strand": "Extra", "type": "Tentpole",
 		"giver": "Juhi", "start": MissionDefs.at("the_terminus", 8.0, 10.0), "reward": 3000,
 		"month": 8, "requires": ["a3_dock", "a3_rhea"],
 		"steps": [

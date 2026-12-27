@@ -156,7 +156,7 @@ static func wrong_bus() -> Dictionary:
 	var hotel := MissionDefs.at("waterfront_palace", 0.0, 6.0)
 	var gate := MissionDefs.at("stadium")
 	return {
-		"id": "a4_bus", "title": "The Wrong Bus", "strand": "Fixer", "type": "Tentpole",
+		"id": "a4_bus", "light": "dusk", "title": "The Wrong Bus", "strand": "Fixer", "type": "Tentpole",
 		"giver": "Pinto", "start": hotel, "reward": 5000,
 		"month": 9, "requires": ["a4_kit"],
 		"steps": [
@@ -291,7 +291,7 @@ static func wrong_bus() -> Dictionary:
 
 static func open_top() -> Dictionary:
 	return {
-		"id": "a4_parade", "title": "Open Top", "strand": "Home", "type": "Parade",
+		"id": "a4_parade", "light": "dusk", "title": "Open Top", "strand": "Home", "type": "Parade",
 		"giver": "Juhi", "start": MissionDefs.at("nariman_point", -4.0, 0.0), "reward": 0,
 		"month": 9, "requires": ["a4_bus"], "sets": ["hero"],
 		"steps": [

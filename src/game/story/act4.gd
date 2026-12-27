@@ -14,7 +14,7 @@ static func missions() -> Array[Dictionary]:
 
 static func mandal_night() -> Dictionary:
 	return {
-		"id": "a4_dhol", "title": "Mandal Night", "strand": "Dhol", "type": "Rhythm",
+		"id": "a4_dhol", "light": "dusk", "title": "Mandal Night", "strand": "Dhol", "type": "Rhythm",
 		"giver": "Bhau", "start": MissionDefs.at("mills"), "reward": 300,
 		"month": 9, "requires": ["a3_cost"],
 		"steps": [
@@ -161,7 +161,7 @@ static func visarjan() -> Dictionary:
 	var sea := MissionDefs.sight("chowpatty") + Vector3(-30, 0, 220)
 	var beach := MissionDefs.sight("chowpatty") + Vector3(0, 0, 45)
 	return {
-		"id": "a4_visarjan", "title": "Visarjan", "strand": "Home", "type": "Finale",
+		"id": "a4_visarjan", "light": "dusk", "title": "Visarjan", "strand": "Home", "type": "Finale",
 		"giver": "Bhau", "start": MissionDefs.at("mills"), "reward": 15000,
 		"month": 9, "requires": ["a4_aai", "a4_dhol", "a4_parade"], "final": true, "sets": ["hero"],
 		"steps": [

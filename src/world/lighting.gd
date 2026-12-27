@@ -2,7 +2,7 @@ class_name Lighting
 extends RefCounted
 ## The painted dusk over the whole city: LaneLight's sun, fill, haze and sky,
 ## with the sun low over the sea in the west. No screen-wide grade: the colours
-## in the data are the colours on screen.
+## in the data are the colours on screen. Weather and Daylight change it from here.
 
 ## Where the sun stands: low over the sea.
 const TO_SUN := Vector3(-0.78, 0.42, 0.46)

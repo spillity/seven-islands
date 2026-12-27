@@ -17,6 +17,8 @@ const ENV := {"ambient_light_color": Color(1.0, 0.90, 0.80), "ambient_light_ener
 var _sun: DirectionalLight3D
 var _q0: Quaternion
 var _q1: Quaternion
+var _dusk_q: Quaternion          ## the city's sun at dusk
+var _day := 0.0
 var _k := 0.0
 
 
@@ -24,6 +26,7 @@ var _k := 0.0
 func _init(sun: DirectionalLight3D, turn := Basis.IDENTITY) -> void:
 	_sun = sun
 	_q0 = sun.basis.get_rotation_quaternion()
+	_dusk_q = _q0
 	_q1 = (turn * Basis.looking_at(-TO_SUN.normalized(), Vector3.UP)).get_rotation_quaternion()
 
 
@@ -32,7 +35,18 @@ func blend(k: float) -> void:
 	if is_equal_approx(k, _k):
 		return
 	_k = k
-	_sun.basis = Basis(_q0.slerp(_q1, k))
+	_turn()
+
+
+## 1 in the afternoon, 0 at dusk. The lane's own sun belongs to the dusk.
+func set_hour(day: float) -> void:
+	_day = day
+	_q0 = _dusk_q.slerp(Basis.looking_at(-Daylight.TO_SUN.normalized(), Vector3.UP).get_rotation_quaternion(), day)
+	_turn()
+
+
+func _turn() -> void:
+	_sun.basis = Basis(_q0.slerp(_q1, _k * (1.0 - _day)))
 
 
 static func painted_sky() -> Sky:

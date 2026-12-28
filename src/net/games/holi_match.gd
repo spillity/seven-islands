@@ -373,7 +373,7 @@ func _say(w: NetPack.Writer) -> void:
 	w.u8(winner + 1)
 	w.u8(1 if matka_there else 0)
 	for i in PLACES:
-		w.u8(scores[i])
+		w.u16(scores[i])
 		w.u8(ammo[i])
 		w.u8(1 if matka_full[i] else 0)
 		for k in 4:
@@ -399,7 +399,7 @@ func _hear(r: NetPack.Reader) -> void:
 	winner = r.u8() - 1
 	matka_there = r.u8() == 1
 	for i in PLACES:
-		scores[i] = r.u8()
+		scores[i] = r.u16()
 		ammo[i] = r.u8()
 		matka_full[i] = r.u8() == 1
 		paint_of[i] = Vector4(r.u8(), r.u8(), r.u8(), r.u8()) / 200.0

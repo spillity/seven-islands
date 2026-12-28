@@ -352,3 +352,18 @@ func test_a_good_shot_beats_the_keeper_about_as_often_as_not() -> void:
 		into += 1 if m.phase == FootballMatch.GOAL else 0
 	gut.p("KEEPER let in %d of 60" % into)
 	assert_between(into, 15, 48)
+
+
+## His own slide and kick were not to be seen: a skeleton that updates with no
+## time gone by switched a fresh move off again, unless there was a bat in hand.
+func test_a_move_just_begun_is_not_switched_off() -> void:
+	var h := Humanoid.create(0)
+	add_child_autofree(h)
+	var pose := SportPose.on(h)
+	pose.show_act(SportPose.TACKLE, 0.01)
+	pose._process_modification_with_delta(0.0)
+	assert_true(pose.active)
+	pose._process_modification_with_delta(0.2)
+	pose.show_act(SportPose.NONE, 0.0)
+	pose._process_modification_with_delta(0.2)
+	assert_false(pose.active, "and it stops when the move is over")

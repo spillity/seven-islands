@@ -434,6 +434,10 @@ func _ready() -> void:
 		add_child(TransitBot.new(self, shots_out))
 	elif OS.get_cmdline_user_args().has("--perf-bot") or OS.get_cmdline_user_args().has("--perf-bot=stop") or OS.get_cmdline_user_args().has("--perf-bot=light"):   # what a frame costs here
 		add_child(PerfBot.new(self))
+	elif Array(OS.get_cmdline_user_args()).any(func(a: String) -> bool: return a.begins_with("--gfx-bot=")):   # pictures and costs
+		for a: String in OS.get_cmdline_user_args():
+			if a.begins_with("--gfx-bot="):
+				add_child(GfxBot.new(self, a.substr(10)))
 	elif OS.get_cmdline_user_args().has("--crash-bot"):   # collision soak
 		add_child(CrashBot.new(self))
 	elif OS.get_cmdline_user_args().has("--hit-bot"):   # does everyone react when hit?

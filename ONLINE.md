@@ -81,6 +81,14 @@ call begins or joins a match; joining takes you there.
 - `SportPose` plays the moves (bat, bowl, dive) on top of anybody's skeleton,
   `GroundSet` is the stumps, lines, goals and boards.
 
+Cricket keys: hold Space for power and let go as the ball arrives (held too long,
+the bat comes down by itself, late); A, S or D has to match the side the ball
+lands on (`CricketMatch.reads`). The rope is an oval, 48 by 40 m. Football keys:
+WASD, Shift to sprint, Space for a slide tackle, hold Q to shoot and P to pass
+the way you face; it has its own view up the pitch, so W is always towards their
+goal. Computer players stand off whoever has the ball and go in now and then
+(`STAND_OFF`, `ROOM`).
+
 Both chunks go last in a packet and carry their own length, so `PROTO` stayed
 the same: a copy from before them reads everything else as usual.
 

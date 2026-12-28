@@ -130,15 +130,45 @@ func test_timing_is_what_makes_a_shot() -> void:
 	rules.free()
 	var b := CricketMatch.delivery(50.0, 0.1, -3.5, 0.5, 0.0, r)
 	var best := b.passes_z(CricketMatch.MEETS) - CricketMatch.SWING_T
-	assert_eq(CricketMatch.strike(b, best, 0.0, false, 0.0, r).q, 1.0)
-	assert_eq(CricketMatch.strike(b, best - 0.4, 0.0, false, 0.0, r).q, 0.0)
-	var ground: BallFlight = CricketMatch.strike(b, best, 0.0, false, 0.0, r).flight
-	var high: BallFlight = CricketMatch.strike(b, best, 0.0, true, 0.0, r).flight
-	assert_gt(high.first_bounce, 1.2, "a lofted shot stays up")
-	assert_gt(ground.v0.z, 15.0, "straight back past the bowler")
-	var right: BallFlight = CricketMatch.strike(b, best, 60.0, false, 0.0, r).flight
-	assert_lt(right.v0.x, -10.0, "right on the batter's screen is -x")
+	assert_eq(CricketMatch.strike(b, best, 0, 0.3, 0.0, r).q, 1.0)
+	assert_eq(CricketMatch.strike(b, best - 0.4, 0, 0.3, 0.0, r).q, 0.0)
+	var ground: BallFlight = CricketMatch.strike(b, best, 0, 0.4, 0.0, r).flight
+	var high: BallFlight = CricketMatch.strike(b, best, 0, 1.0, 0.0, r).flight
+	assert_gt(high.first_bounce, 1.5, "all the power goes up")
+	assert_lt(ground.first_bounce, 0.7, "a little of it does not")
+	assert_gt(high.v0.z, ground.v0.z + 5.0, "a longer hold hits harder")
 	assert_lt(CricketMatch.hits_stumps(CricketMatch.delivery(50.0, 0.15, -5.4, 0.5, 0.0, r)), INF)
+
+
+func test_the_key_has_to_match_where_the_ball_lands() -> void:
+	var rules := CricketMatch.new()
+	var r := rules._ball_rules()
+	rules.free()
+	for k in 3:
+		var b := CricketMatch.delivery(50.0, CricketMatch.LANE_X[k], -3.5, 0.5, 0.0, r)
+		assert_eq(CricketMatch.lane_of(b), k - 1)
+		var best := b.passes_z(CricketMatch.MEETS) - CricketMatch.SWING_T
+		for side in [-1, 0, 1]:
+			var s := CricketMatch.strike(b, best, side, 0.5, 0.0, r)
+			assert_eq(s.q, [1.0, 0.2, 0.0][absi(side - k + 1)], "ball %d, key %d" % [k - 1, side])
+			if side == k - 1 and side != 0:
+				assert_eq(signf(s.flight.v0.x), -float(side), "and goes that way: right on the screen is -x")
+
+
+func test_only_a_full_well_timed_swing_clears_the_rope() -> void:
+	var rules := CricketMatch.new()
+	var r := rules._ball_rules()
+	rules.free()
+	for k in 3:
+		var b := CricketMatch.delivery(50.0, CricketMatch.LANE_X[k], -3.5, 0.5, 0.0, r)
+		var best := b.passes_z(CricketMatch.MEETS) - CricketMatch.SWING_T
+		var carry := func(power: float, late: float) -> float:
+			var f: BallFlight = CricketMatch.strike(b, best + late, k - 1, power, 0.0, r).flight
+			var p := f.at(f.t0 + f.first_bounce)
+			return (Vector2(p.x, p.z) / CricketMatch.ROPE).length()
+		assert_gt(carry.call(1.0, 0.0), 1.0, "six")
+		assert_lt(carry.call(0.8, 0.0), 1.0)
+		assert_lt(carry.call(1.0, 0.07), 1.0)
 
 
 func test_a_whole_cricket_match_with_computer_players() -> void:
@@ -167,6 +197,46 @@ func test_a_whole_football_match_with_computer_players() -> void:
 	for p in m.places:
 		assert_lte(absf(p.pos.x), 16.0)
 		assert_lte(absf(p.pos.z), 25.0)
+
+
+## A friend stands about with the ball or without it: nobody hangs on his arm.
+func test_computer_players_give_people_room() -> void:
+	var d := desk()
+	var m: FootballMatch = _alone(d, GroundGames.FOOTBALL, 0)
+	_play_out(d, m, FootballMatch.PLAY)
+	var near := [0, 0]
+	var ticks := [0, 0]
+	var crowd := 0
+	for k in 900:
+		if m.phase != FootballMatch.PLAY:
+			d.step(m, 0.1)
+			continue
+		var mine := k % 300 < 150
+		if mine and m.holder != 0 and k % 30 == 0:
+			m.give_ball(0)
+		d.step(m, 0.1)
+		var with_it := 0 if m.holder == 0 else 1
+		ticks[with_it] += 1
+		var n := 0
+		for i in range(1, 6):
+			if i != m.holder and m.where(i).distance_to(m.where(0)) < 2.0:
+				n += 1
+		near[with_it] += 1 if n > 0 else 0
+		crowd = maxi(crowd, n)
+	gut.p("ROOM near %s of %s, most at once %d" % [near, ticks, crowd])
+	assert_lt(float(near[0]) / ticks[0], 0.35, "with the ball: one goes in now and then")
+	assert_lt(float(near[1]) / ticks[1], 0.25, "without it")
+
+
+func test_a_slide_takes_the_ball_and_the_man_goes_down() -> void:
+	var d := desk()
+	var m: FootballMatch = _alone(d, GroundGames.FOOTBALL, 0)
+	_play_out(d, m, FootballMatch.PLAY)
+	m.give_ball(1)
+	m.places[1].pos = m.where(0) + Vector3(0, 0, 2.0)
+	m._told(0, FootballMatch.SLIDE, Vector3.ZERO, Vector3.ZERO, d.t, 1)
+	assert_eq(m.holder, 0)
+	assert_gt(float(m._down.get(1, 0.0)), m.age())
 
 
 func test_friends_take_places_in_turn_and_the_ninth_waits() -> void:
@@ -263,3 +333,22 @@ func test_the_pause_menu_lists_every_game() -> void:
 	menu.choose(0)
 	assert_eq(menu.ids()[0], "resume")
 	d.online.games = null
+
+
+## He used to stop every ball his body was near, whatever he had decided.
+func test_a_good_shot_beats_the_keeper_about_as_often_as_not() -> void:
+	var d := desk()
+	var m: FootballMatch = _alone(d, GroundGames.FOOTBALL, 0)
+	var into := 0
+	for n in 60:
+		m._kick_off()
+		m._line_up()
+		m._to(FootballMatch.PLAY)
+		for i in range(1, 6):                 # everybody but the keepers out of the way
+			m.places[i].pos = Vector3(-13, 0, -10.0 - i)
+		var from := Vector3(0, 0.12, 12)
+		m._kick(0, from, BallFlight.lob(from, Vector3(-1.7 if n % 2 == 0 else 1.7, 0.9, 24), 21.0), d.t)
+		d.step(m, 1.0)
+		into += 1 if m.phase == FootballMatch.GOAL else 0
+	gut.p("KEEPER let in %d of 60" % into)
+	assert_between(into, 15, 48)

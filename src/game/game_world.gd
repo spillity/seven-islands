@@ -2573,8 +2573,9 @@ func _update_hud(driving: bool, focus: Vector3) -> void:
 			prompt = "C  ·  Take photo" if prompt == "" else prompt
 	hud.prompt = prompt if not cfg.is_touch() else ""
 	var mode := "car" if driving else "foot"
-	if touch.armed != combat.arsenal.has_any():
-		touch.armed = combat.arsenal.has_any()
+	var buttons: bool = combat.arsenal.has_any() or online != null and online.games.mine() is FootballMatch      # to shoot and pass
+	if touch.armed != buttons:
+		touch.armed = buttons
 		touch.queue_redraw()
 	if touch.can_talk != talk:
 		touch.can_talk = talk

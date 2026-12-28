@@ -149,6 +149,14 @@ func keys(rows: Array, u: float) -> void:
 		x += _wide(r[1], fs) + 30 * u
 
 
+## One key drawn where it means something, lit if it is the one chosen.
+func cap(p: Vector2, t: String, u: float, lit: bool) -> void:
+	var s := (30.0 if lit else 24.0) * u
+	var fs := int(s * 0.72)
+	draw_rect(Rect2(p - Vector2(s, s) * 0.5, Vector2(s, s)), Color(0.98, 0.85, 0.45) if lit else Color(GameHud.CREAM, 0.8))
+	draw_string(_font, p + Vector2(-_wide(t, fs) * 0.5, fs * 0.36), t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0.1, 0.07, 0.05))
+
+
 ## The bar of a shot or a ball being bowled: `lo` to `hi` is the good part.
 func power(v: float, u: float, lo: float, hi: float) -> void:
 	var vs := get_viewport_rect().size

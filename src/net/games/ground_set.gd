@@ -9,6 +9,7 @@ const WOOD := Color(0.78, 0.60, 0.36)
 var _near: Node3D                      ## the bowler's stumps
 var _far: Node3D
 var stands: StadiumStand
+var _crowd: ShaderMaterial
 static var _skin: Texture2D
 
 
@@ -64,11 +65,12 @@ func _cricket() -> void:
 	_put(m, false).position.y = 0.036
 	# the rope: orange and white, thick enough to see from the crease
 	var rope := MeshBuilder.new()
-	var n := 72
+	var n := 120
+	var far := CricketMatch.ROPE
 	for i in n:
 		var a := i * TAU / n
 		var b := (i + 1) * TAU / n
-		rope.beam(Vector3(cos(a), 0, sin(a)) * 28.0 + Vector3(0, 0.08, 0), Vector3(cos(b), 0, sin(b)) * 28.0 + Vector3(0, 0.08, 0), 0.13,
+		rope.beam(Vector3(cos(a) * far.x, 0.08, sin(a) * far.y), Vector3(cos(b) * far.x, 0.08, sin(b) * far.y), 0.13,
 			Color(0.95, 0.50, 0.16) if i % 2 == 0 else CHALK)
 	_put(rope)
 	stands = StadiumStand.new()
@@ -156,6 +158,38 @@ func _football() -> void:
 	_put(g)
 	for s: float in [-1.0, 1.0]:
 		_net(s)
+	_neighbours()
+
+
+## People from the lanes around, along both long sides.
+func _neighbours() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_custom_data = true
+	mm.use_colors = true
+	mm.mesh = StadiumStand.figure()
+	mm.instance_count = 72
+	for i in 72:
+		var s := -1.0 if i % 2 == 0 else 1.0
+		var p := Vector3(s * (FootballMatch.HALF.x + rng.randf_range(0.7, 2.3)), 0, -19.5 + (i / 2) * 1.1 + rng.randf_range(-0.35, 0.35))
+		mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, atan2(-s, rng.randf_range(-0.3, 0.3))).scaled(Vector3.ONE * rng.randf_range(0.88, 1.04)), p))
+		mm.set_instance_color(i, Color.WHITE)
+		mm.set_instance_custom_data(i, Color(StadiumStand.SHIRTS[rng.randi() % StadiumStand.SHIRTS.size()], rng.randf()))
+	_crowd = StadiumStand.crowd_paint()
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = mm
+	mi.material_override = _crowd
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+
+
+## They jump about after a goal.
+func cheer() -> void:
+	if _crowd != null and is_inside_tree():
+		_crowd.set_shader_parameter("cheer", 1.0)
+		create_tween().tween_property(_crowd, "shader_parameter/cheer", 0.0, 1.5).set_delay(2.8)
 
 
 func _board(m: MeshBuilder, body: StaticBody3D, c: Vector3, size: Vector3, col: Color) -> void:

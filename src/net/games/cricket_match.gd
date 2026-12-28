@@ -18,11 +18,19 @@ const LONGEST := 6                 ## balls in a row before somebody else has a 
 const STUMPS := 8.0
 const CREASE := 6.9
 const MEETS := -6.4                ## z where bat meets ball
-const ROPE := 28.0
+const ROPE := Vector2(48.0, 40.0)  ## m from the middle, square and straight: the stands begin 4 m on
 const RUNUP_T := 1.15
 const SWING_T := 0.10              ## s from the press to the bat being there
 const RUN_T := 2.3
 const REACH_X := 0.95              ## m either side: past it is a wide
+const FULL_T := 0.9                ## s of holding for all the power there is
+const HANGS_ON := 0.11             ## s late: a bat still held back comes down by itself
+const IN_THE_AIR := 0.6            ## power from which the ball goes up
+## Where a ball lands: left, middle or right on the batter's screen, which is
+## +x to -x. A, S and D. The middle one is between these two.
+const LANES := [0.33, -0.20]
+const LANE_KEYS := ["A", "S", "D"]
+const LANE_X := [0.64, 0.065, -0.52]
 const TOP := [12.0, 17.5]          ## m/s, slowest and quickest ball
 const SAID := {Call.DOT: "NO RUN", Call.FOUR: "FOUR!", Call.SIX: "SIX!", Call.WIDE: "WIDE", Call.BOWLED: "BOWLED!",
 	Call.CAUGHT: "CAUGHT!", Call.ONE_TIP: "ONE TIP, ONE HAND! OUT!", Call.RUN_OUT: "RUN OUT!"}
@@ -62,6 +70,9 @@ var _rope_t := INF                 ## when this hit reaches the rope
 ## what is on my screen
 var _aim := Vector2(0.12, -3.4)    ## where I mean to pitch it: x, z
 var _pull := -1.0                  ## how long I have held the button, bowling
+var _held_back := -1.0             ## 0..1 power in the bat, -1 while I do not hold it
+var _pick := 0                     ## the side I mean to play: -1 left, 0 middle, 1 right
+var _strips: Array[MeshInstance3D] = []
 var _swung := 0                    ## seq of the ball I last swung at
 var _said := ""                    ## how my timing was
 var _said_t := -99.0
@@ -96,10 +107,18 @@ func _ready() -> void:
 	_spot2 = flat_disc(0.2, Color(0.92, 0.12, 0.08, 0.8))
 	add_child(_spot)
 	add_child(_spot2)
+	for k in 3:
+		var strip := flat_disc(0.1, Color.WHITE)
+		var quad := PlaneMesh.new()
+		quad.size = Vector2(0.5, 5.6)
+		strip.mesh = quad
+		strip.position = Vector3(LANE_X[k], 0.062, -2.9)
+		add_child(strip)
+		_strips.append(strip)
 
 
 func _ball_rules() -> Dictionary:
-	return {"radius": 0.07, "bounce": 0.6, "drag": 6.5, "grip": 0.88}
+	return {"radius": 0.07, "bounce": 0.6, "drag": 8.0, "grip": 0.84}
 
 
 func _begin() -> void:
@@ -185,7 +204,7 @@ func _home(i: int) -> Dictionary:
 	if i == keeper:
 		return {"pos": Vector3(0.15, 0, -12.0), "yaw": PI}
 	var rest := range(PLACES).filter(func(j: int) -> bool: return not batting_side(j) and j != bowler and j != keeper)
-	var p := Vector3(15.0, 0, 2.0) if rest.find(i) == 0 else Vector3(-14.0, 0, 9.0)
+	var p := Vector3(23.0, 0, 6.0) if rest.find(i) == 0 else Vector3(-21.0, 0, 15.0)
 	return {"pos": p, "yaw": yaw_to(-p)}
 
 
@@ -241,29 +260,52 @@ static func delivery(t: float, x: float, z: float, pace: float, swing: float, ru
 	return BallFlight.make(t, from, v, rules.merged({"curve": ax, "turn": ax * 0.35}, true))
 
 
-## Bat meets ball, or not. `t` is when the button went down, `aim` degrees to
-## the right of straight. {q: 0 missed .. 1 perfect, late: seconds, flight}
-static func strike(b: BallFlight, t: float, aim: float, loft: bool, luck: float, rules: Dictionary) -> Dictionary:
+## Which side of the pitch a ball lands on, as the batter sees it: -1 left,
+## 0 middle, 1 right.
+static func lane_of(b: BallFlight) -> int:
+	var x := _lands(b)
+	return -1 if x > LANES[0] else (1 if x < LANES[1] else 0)
+
+
+static func _lands(b: BallFlight) -> float:
+	return b.at(b.t0 + b.first_bounce).x if b.first_bounce < INF else b.p0.x
+
+
+## Is `side` the right key for it? On the line between two, either will do.
+static func reads(b: BallFlight, side: int) -> bool:
+	var x := _lands(b)
+	return lane_of(b) == side or side <= 0 and side + lane_of(b) == -1 and absf(x - LANES[0]) < 0.06 \
+		or side >= 0 and side + lane_of(b) == 1 and absf(x - LANES[1]) < 0.06
+
+
+## Bat meets ball, or not. `t` is when the bat was let go, `side` the key held
+## (-1 left, 0 middle, 1 right), `power` 0..1. The right side sends it that way
+## off the middle of the bat, the next one along edges it, the far one misses.
+## {q: 0 missed .. 1 perfect, late: seconds, flight}
+static func strike(b: BallFlight, t: float, side: int, power: float, luck: float, rules: Dictionary) -> Dictionary:
 	var meets := b.passes_z(MEETS)
 	if meets == INF:
 		return {"q": 0.0, "late": 0.0}
 	var late := t + SWING_T - meets
 	var at := b.at(meets)
 	var e := absf(late)
-	if e > 0.20 or absf(at.x) > REACH_X + 0.1 or at.y > 2.0:
+	var right := reads(b, side)
+	if e > 0.20 or absf(at.x) > (REACH_X + 0.4 if right else REACH_X) or at.y > 2.0 or not right and absi(side - lane_of(b)) > 1:
 		return {"q": 0.0, "late": late}
-	var q := 1.0 if e < 0.045 else (0.82 if e < 0.085 else (0.55 if e < 0.14 else 0.2))
+	# a big swing has to be better timed
+	var q := 1.0 if e < lerpf(0.055, 0.04, power) else (0.82 if e < 0.085 else (0.55 if e < 0.14 else 0.2))
+	if not right:
+		q = 0.2
 	# early drags it to the left, late slices it to the right
-	var way := aim + late * 260.0 + luck * 7.0
+	var way := side * 46.0 + late * 260.0 + luck * 7.0
 	var v: Vector3
 	if q < 0.3:
 		way = (150.0 if late > 0.0 else -150.0) + luck * 20.0     # off the edge
-		v = Vector3(0, 3.2 + luck, 11.0)
-	elif loft:
-		v = Vector3(0, 6.2 + q * 3.4, 9.0 + q * 10.5)
+		v = Vector3(0, 3.2 + luck, 8.0 + power * 4.0)
 	else:
-		v = Vector3(0, 1.0 + (1.0 - q) * 4.0, 8.0 + q * 12.5)
-	v = v.rotated(Vector3.UP, -deg_to_rad(way)) * (1.0 + luck * 0.05)
+		# bad timing takes the pace off it, not the height
+		v = Vector3(0, 0.8 + power * power * 10.4 + (1.0 - q) * 2.5, (7.0 + power * 16.6) * lerpf(0.2, 1.0, q))
+	v = v.rotated(Vector3.UP, -deg_to_rad(way)) * (1.0 + luck * 0.04)
 	at.y = maxf(at.y, 0.2)
 	return {"q": q, "late": late, "flight": BallFlight.make(maxf(meets, t), at, v, rules)}
 
@@ -372,10 +414,8 @@ func _next_ball() -> void:
 
 
 func _computer_bowls() -> void:
-	var want := _rng.randfn(-0.03, 0.26)      # where it would pass the stumps
-	var z := _rng.randf_range(-5.2, -1.4)
-	var x := lerpf(0.5, want, (7.2 - z) / (7.2 + STUMPS))
-	_bowl(x, z, _rng.randf_range(0.1, 0.8), _rng.randf_range(-0.8, 0.8))
+	var x: float = LANE_X[_rng.randi() % 3] + _rng.randf_range(-0.13, 0.13)
+	_bowl(x, _rng.randf_range(-5.2, -1.8), _rng.randf_range(0.1, 0.8), _rng.randf_range(-0.4, 0.4))
 
 
 func _bowl(x: float, z: float, pace: float, swing: float) -> void:
@@ -396,21 +436,11 @@ func _plan_shot() -> void:
 	if meets == INF or absf(at.x) > REACH_X:
 		return
 	var need := float(target() - score[batting]) / maxf(balls_left(), 1.0) if innings == 1 else 1.4
-	var loft := _rng.randf() < clampf(0.16 + need * 0.13, 0.15, 0.7)
-	var best := 0.0
-	var room := -1.0
-	for k in 7:
-		var way := -54.0 + k * 18.0
-		var dir := Vector3(0, 0, 1).rotated(Vector3.UP, -deg_to_rad(way))
-		var gap := _rng.randf() * 0.5
-		var nearest := INF
-		for i in PLACES:
-			if not batting_side(i):
-				nearest = minf(nearest, dir.angle_to((_home(i).pos if i != bowler else Vector3(0.5, 0, 6)) - Vector3(0, 0, MEETS)))
-		if nearest + gap > room:
-			room = nearest + gap
-			best = way
-	_plan = {"t": meets - SWING_T + _rng.randfn(0.0, 0.072), "aim": best, "loft": loft, "luck": _rng.randf_range(-1.0, 1.0)}
+	var big := _rng.randf() < clampf(0.12 + need * 0.12, 0.12, 0.7)
+	var side := lane_of(flight)
+	if _rng.randf() < 0.12:
+		side = _rng.randi_range(-1, 1)
+	_plan = {"t": meets - SWING_T + _rng.randfn(0.0, 0.066), "side": side, "power": _rng.randf_range(0.7, 1.0) if big else _rng.randf_range(0.2, 0.65), "luck": _rng.randf_range(-1.0, 1.0)}
 
 
 func _told(i: int, op: int, a: Vector3, b: Vector3, t: float, n: int) -> void:
@@ -453,8 +483,8 @@ func _run() -> void:
 func _rule_play(t: float) -> void:
 	# the computer batter's swing
 	if not _plan.is_empty() and t >= _plan.t:
-		var s := strike(flight, _plan.t, _plan.aim, _plan.loft, _plan.luck, _ball_rules())
-		do_act(striker, SportPose.LOFT if _plan.loft else SportPose.SWING, _plan.t)
+		var s := strike(flight, _plan.t, _plan.side, _plan.power, _plan.luck, _ball_rules())
+		do_act(striker, SportPose.LOFT if _plan.power >= IN_THE_AIR else SportPose.SWING, _plan.t)
 		_plan = {}
 		if s.has("flight"):
 			_struck(s.flight)
@@ -486,7 +516,7 @@ func _rule_play(t: float) -> void:
 		more = false
 	if holder == NOBODY and _throw_t == 0.0:
 		if not _judged:
-			_rope_t = flight.when(func(p: Vector3) -> bool: return Vector2(p.x, p.z).length() > ROPE)
+			_rope_t = flight.when(func(p: Vector3) -> bool: return (Vector2(p.x, p.z) / ROPE).length() > 1.0)
 			_judged = true
 		if t >= _rope_t:
 			var six := t - _hit_t < flight.first_bounce
@@ -812,30 +842,36 @@ func _show(_delta: float) -> void:
 		_spot.position = Vector3(_aim.x, 0.07, _aim.y)
 		var x := lerpf(0.5, _aim.x, (7.2 + STUMPS) / (7.2 - _aim.y))
 		_spot2.position = Vector3(x, 0.07, -STUMPS + 0.3)
-	elif facing_it:
+	for k in 3:
+		_strips[k].visible = me >= 0 and me == striker and (phase in [SETUP, READY] or facing_it)
+		(_strips[k].material_override as StandardMaterial3D).albedo_color = Color(TEAM_COLOURS[0], 0.5) if k == _pick + 1 else Color(1, 1, 1, 0.13)
+	if facing_it:
 		var p := flight.at(flight.t0 + flight.first_bounce)
 		_spot.position = Vector3(p.x, 0.07, p.z)
 
 
 # ------------------------------------------------------------------ my turn
 
-## Degrees to the right, from the keys: straight if none.
-static func aim_of(move: Vector2) -> float:
-	if move.length() < 0.2:
-		return 0.0
-	if move.y < -0.5 and absf(move.x) < 0.3:
-		return 118.0                   # late, behind point
-	return rad_to_deg(atan2(move.x, maxf(move.y, 0.0) + 0.55)) if move.y > 0.2 else signf(move.x) * 62.0
-
-
 func _play(delta: float, inp: PlayerInput) -> void:
 	var me := my_place()
 	var t := age()
-	if me == striker and phase in [RUNUP, PLAY] and not hit and _swung != seq and flight != null and t > flight.t0 - 0.25:
-		var loft := inp.jump or inp.aim
-		if inp.fire_pressed or loft:
-			_swing(t, aim_of(inp.move), loft)
+	if me == striker and phase in [RUNUP, PLAY] and not hit and _swung != seq and flight != null:
+		if absf(inp.move.x) > 0.4:
+			_pick = int(signf(inp.move.x))
+		elif inp.move.y < -0.4:
+			_pick = 0
+		var meets := flight.passes_z(MEETS)
+		var too_long := meets < INF and t >= meets - SWING_T + HANGS_ON
+		if (inp.jump_held or inp.fire) and not too_long:
+			_held_back = minf(maxf(_held_back, 0.0) + delta / FULL_T, 1.0)
+		elif _held_back >= 0.0:
+			if t > flight.t0 - 0.1:
+				_swing(t, _pick, _held_back)
+			_held_back = -1.0            # let go before the ball was bowled: no harm done
 			return
+	elif me != striker or phase != PLAY:
+		_held_back = -1.0
+		_pick = 0
 	if phase == PLAY and (me == striker or me == partner and places[striker].who == 0) and hit and (inp.jump or inp.interact or inp.fire_pressed) and t > _hit_shown() + 0.3:
 		ask(RUN_ON)
 	if me == bowler and phase == READY:
@@ -864,14 +900,19 @@ func _hit_shown() -> float:
 	return flight.t0 if flight != null else 0.0
 
 
-func _swing(t: float, aim: float, loft: bool) -> void:
-	var s := strike(flight, t, aim, loft, _rng.randf_range(-1.0, 1.0), _ball_rules())
+func _swing(t: float, side: int, power: float) -> void:
+	var loft := power >= IN_THE_AIR
+	var s := strike(flight, t, side, power, _rng.randf_range(-1.0, 1.0), _ball_rules())
 	_swung = seq
 	_i_do(SportPose.LOFT if loft else SportPose.SWING, t)
 	_said_t = t
 	var late: float = s.late
-	_said = "MISSED: " + ("TOO EARLY" if late < 0.0 else "TOO LATE") if s.q == 0.0 else \
-		("PERFECT!" if s.q == 1.0 else ("A LITTLE " if s.q > 0.7 else "") + ("EARLY" if late < 0.0 else "LATE"))
+	if not reads(flight, side) and absf(late) < 0.20:
+		_said = "WRONG SIDE: THAT WAS %s" % LANE_KEYS[lane_of(flight) + 1]
+	elif s.q == 0.0:
+		_said = "MISSED: " + ("TOO EARLY" if late < 0.0 else "TOO LATE")
+	else:
+		_said = "PERFECT!" if s.q == 1.0 else ("A LITTLE " if s.q > 0.7 else "") + ("EARLY" if late < 0.0 else "LATE")
 	var n := (1 if loft else 0) | (2 if s.has("flight") else 0)
 	var f: BallFlight = s.get("flight")
 	if f != null:
@@ -891,8 +932,9 @@ func eye(delta: float) -> Dictionary:
 		return {}
 	var b := ball_at(age())
 	if me == striker or me == partner:
-		var at := Vector3(-0.15, 2.15, -11.0)
-		var want := Vector3(0, 0.7, 5.0)
+		# over the batter's right shoulder, so that he hides none of the three sides
+		var at := Vector3(-0.75, 2.75, -11.6) if me == striker else Vector3(-0.15, 2.15, -11.0)
+		var want := Vector3(-0.05, 0.2, 5.0)
 		if hit and phase in [PLAY, CALL]:
 			want = b + Vector3(0, 0.5, 0)
 			at = Vector3(-0.15, 4.8, -15.0)
@@ -945,7 +987,8 @@ func paint(h: Control, u: float) -> void:
 	var t: bool = h.touch
 	if me == striker:
 		if phase in [SETUP, READY, RUNUP] or phase == PLAY and not hit:
-			h.keys([["FIRE" if t else "Left mouse", "Hit along the ground"], ["JUMP" if t else "Space", "Hit it in the air"], ["Stick" if t else "A  D  S", "Aim left, right, behind"]], u)
+			h.keys([["Hold JUMP" if t else "Hold Space", "Power. Let go to hit"], ["Stick" if t else "A  S  D", "Left, middle, right: where the ball lands"]], u)
+			_paint_lanes(h, u)
 		elif phase == PLAY:
 			h.keys([["JUMP" if t else "Space", "Run!"]], u)
 	elif me == partner:
@@ -962,6 +1005,16 @@ func paint(h: Control, u: float) -> void:
 		h.keys([["", "You are fielding. Run to the ball: you catch it if you are under it."]], u)
 		if hit and phase == PLAY:
 			h.arrow(ball_at(age()), self, u)
+
+
+## A, S and D at the far end of their strips, and the power while I hold it.
+func _paint_lanes(h: Control, u: float) -> void:
+	for k in 3:
+		var p: Vector2 = h.see(global_transform * Vector3(LANE_X[k], 0.1, 0.15))
+		if p != Vector2.INF:
+			h.cap(p, "<^>"[k] if h.touch else LANE_KEYS[k], u, k == _pick + 1)
+	if _held_back >= 0.0:
+		h.power(_held_back, u, IN_THE_AIR, 1.0)
 
 
 # ------------------------------------------------------------------ on the line

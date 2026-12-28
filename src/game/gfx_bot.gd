@@ -30,6 +30,7 @@ var _ticks := 0
 var _costs := {}
 var _drawn := 0
 var _from := 0
+var _at := Vector3.ZERO       ## where he was put for this spot
 
 
 func _init(g: Node, out: String) -> void:
@@ -48,6 +49,10 @@ func _ready() -> void:
 	game.cfg.auto_picture = false
 	if OS.get_cmdline_user_args().has("--gfx-dusk"):
 		game.weather.light.ask("dusk", true)
+	# a new game is June, when only Girgaon is open: elsewhere there is no street
+	# to stand on, and he is "rescued" back home
+	for d: Dictionary in MapData.get_map().districts:
+		d.month = 0
 	_next()
 
 
@@ -70,6 +75,7 @@ func _next() -> void:
 		p = map.walk_pos(road.e, 1.0, road.s, 0.0)
 		var d: Vector3 = road.dir * (-1.0 if spot[1] else 1.0)
 		game.cam.yaw = atan2(-d.x, -d.z)
+	_at = p
 	game._teleport(p + Vector3(0, 0.2, 0))
 	game.cam.pitch = 0.0
 	game.cam.snap()
@@ -95,6 +101,11 @@ func _process(_delta: float) -> void:
 	if _drawn <= TIMED:
 		return
 	var spot: String = _names[_i]
+	var gone: float = Vector2(game.player.global_position.x - _at.x, game.player.global_position.z - _at.z).length()
+	if gone > 10.0:          # a picture of somewhere else must not pass for this spot
+		push_error("GFX %s: Adi is %.0f m from the spot, not pictured" % [spot, gone])
+		_next()
+		return
 	get_viewport().get_texture().get_image().save_jpg(_out.path_join(spot + ".jpg"), 0.9)
 	_costs[spot] = {
 		"soft_ms": snappedf((Time.get_ticks_usec() - _from) / 1000.0 / TIMED, 1.0),

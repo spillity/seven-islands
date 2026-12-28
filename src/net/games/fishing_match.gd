@@ -28,8 +28,8 @@ const COLOURS := KiteMatch.COLOURS
 ## [name on the map, near which point of the shore, which way the water is (yaw)]
 const SPOTS := [
 	["Darya Darwaza", Vector3(1975.0, 0.0, 5938.0), -PI / 2.0],
-	["Sea Curve", Vector3(1164.0, 0.0, 4472.0), 2.214],
-	["Machhi Bandar", Vector3(1545.0, 0.0, 6486.0), 2.498],
+	["Sea Curve", Vector3(1163.2, 0.0, 4470.9), 2.214],
+	["Machhi Bandar", Vector3(1611.0, 0.0, 6511.0), -2.642],
 ]
 ## name, lightest and heaviest in kg, how often, how hard it fights 0..1, colours of back and belly
 const FISH := [
@@ -517,7 +517,7 @@ static func rod_mesh() -> ArrayMesh:
 		m.beam(Vector3(0, -0.4, 0), Vector3(0, -1.5, 0), 0.030, Color(0.72, 0.52, 0.28))
 		m.beam(Vector3(0, -1.5, 0), Vector3(0, -ROD, 0), 0.016, Color(0.86, 0.68, 0.40))
 		m.box(Vector3(0, -0.12, 0.07), Vector3(0.07, 0.10, 0.10), Color(0.75, 0.18, 0.14))
-		_meshes["rod"] = m.build(GroundSet.paint())
+		_meshes["rod"] = m.build(GroundSet.paint(true))
 	return _meshes["rod"]
 
 
@@ -555,7 +555,7 @@ static func fish_mesh(which: int) -> ArrayMesh:
 		m.face(Vector3(deep * 0.24, 0.08, 0), Vector3(deep * 0.24, -0.06, 0), Vector3(deep * 0.42, -0.08, 0), Vector3(deep * 0.34, 0.02, 0), back.darkened(0.2), true)
 		for s: float in [-1.0, 1.0]:
 			m.box(Vector3(0.015, 0.17, s * 0.032), Vector3(0.022, 0.022, 0.012), Color(0.06, 0.05, 0.05))
-	_meshes[which] = m.build(GroundSet.paint())
+	_meshes[which] = m.build(GroundSet.paint(true))
 	return _meshes[which]
 
 
@@ -601,7 +601,7 @@ static func _float_mesh() -> ArrayMesh:
 		m.box(Vector3(0, 0.05, 0), Vector3(0.15, 0.12, 0.15), Color(0.95, 0.94, 0.90))
 		m.box(Vector3(0, 0.16, 0), Vector3(0.15, 0.12, 0.15), Color(0.92, 0.16, 0.10))
 		m.beam(Vector3(0, 0.2, 0), Vector3(0, 0.44, 0), 0.03, Color(0.98, 0.55, 0.12))
-		_meshes["float"] = m.build(GroundSet.paint())
+		_meshes["float"] = m.build(GroundSet.paint(true))
 	return _meshes["float"]
 
 
@@ -722,7 +722,7 @@ func paint(h: Control, u: float) -> void:
 	var r := rods[me]
 	if r.does == SHOW:
 		h.big(str(FISH[r.fish][0]).to_upper(), u, gold if r.fish != CHAPPAL else GameHud.CREAM)
-		h.small(Vector2(vs.x * 0.5, vs.y * 0.44), "%.1f kg" % r.kg if r.fish != CHAPPAL else "Well, it weighs something", u)
+		h.small(Vector2(vs.x * 0.5, vs.y * 0.25), "%.1f kg" % r.kg if r.fish != CHAPPAL else "Well, it weighs something", u)
 	elif r.does == BITE:
 		h.big("NOW!", u, Color(1.0, 0.42, 0.2))
 	elif t - _says_t < 1.8:

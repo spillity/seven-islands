@@ -418,6 +418,7 @@ var _score := ""
 var _over_t := 0.0
 var _pressed := false
 var _shot_plan := {}
+var _holds := false
 
 
 ## Gets a match up or joins it, and plays to the end.
@@ -443,6 +444,7 @@ func _be_angler(t: float, delta: float) -> void:
 
 func _play_match(kind: int, t: float, delta: float) -> void:
 	var m: GroundMatch = online.games.matches[kind]
+	_holds = false
 	var first := online.link.id == 1 and t < 20.0
 	if m.my_place() < 0 and _score == "" and t > 1.0 and (first and not m.on() or m.on()) and _tick % 30 == 0:
 		note("asks to play")
@@ -474,6 +476,14 @@ func _play_match(kind: int, t: float, delta: float) -> void:
 		_strike_coins(m)
 	elif m is FishingMatch:
 		_fish(m)
+	_holds = game.input.fire and (m is KiteMatch or m is CarromMatch or m is FishingMatch)
+
+
+## A match takes the trigger from the input every frame, a hand on the mouse
+## gives it back every frame, and I only think 30 times a second.
+func _process(_delta: float) -> void:
+	if _holds:
+		game.input.fire = true
 
 
 func _score_of(m: GroundMatch) -> String:
@@ -512,7 +522,7 @@ func _strike_coins(m: CarromMatch) -> void:
 	var v: Vector2 = _shot_plan.v
 	var off: float = _shot_plan.x - m._my_x
 	inp.move.x = clampf(off * 20.0, -1.0, 1.0) if m._pull < 0.0 else 0.0
-	inp.look.x = (Vector2.UP.angle_to(v) - m._my_way) / 0.45
+	m._my_way = Vector2.UP.angle_to(v)      # not by the mouse: a look I set here counts once for every frame drawn until my next turn
 	if absf(off) < 0.01 and m.age() - m.phase_t > 1.5:
 		inp.fire = m._pull < 0.0 or CarromMatch.speed_of(m.charge()) < v.length()
 		inp.fire_pressed = m._pull < 0.0        # until a frame has seen it: they can be slow

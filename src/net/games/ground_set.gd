@@ -28,12 +28,14 @@ func _put(m: MeshBuilder, shadows := true) -> MeshInstance3D:
 	return mi
 
 
-static func paint() -> StandardMaterial3D:
+## `faced`: for faces built both ways (MeshBuilder.face with `both`), which otherwise
+## fight each other for the same spot and come out striped.
+static func paint(faced := false) -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
 	mat.vertex_color_use_as_albedo = true
 	mat.vertex_color_is_srgb = true
 	mat.roughness = 0.9
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.cull_mode = BaseMaterial3D.CULL_BACK if faced else BaseMaterial3D.CULL_DISABLED
 	return mat
 
 

@@ -429,7 +429,7 @@ func _table() -> void:
 	for k in 8:
 		_flat(m, Vector2.from_angle(k * TAU / 8.0) * 0.05, Vector2.from_angle(k * TAU / 8.0) * 0.145, 0.008, red if k % 2 == 0 else ink)
 	var mi := MeshInstance3D.new()
-	mi.mesh = m.build(GroundSet.paint())
+	mi.mesh = m.build(GroundSet.paint(true))
 	mi.position.y = TOP
 	mi.visibility_range_end = 90.0
 	add_child(mi)
@@ -466,7 +466,7 @@ static func _coin(col: Color, r: float) -> ArrayMesh:
 			var lo := Vector3(0, rings[k][1], 0)
 			var hi := Vector3(0, rings[k + 1][1], 0)
 			m.face(b * rings[k][0] + lo, a * rings[k][0] + lo, a * rings[k + 1][0] + hi, b * rings[k + 1][0] + hi, rings[k + 1][2], true)
-	return m.build(GroundSet.paint())
+	return m.build(GroundSet.paint(true))
 
 
 func frame(delta: float) -> void:

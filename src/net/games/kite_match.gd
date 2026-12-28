@@ -428,7 +428,7 @@ static func paper(col: Color) -> ArrayMesh:
 	m.beam(s, n, 0.05, Color(0.45, 0.32, 0.18))
 	m.beam(w, Vector3(0, 0.42, 0), 0.045, Color(0.45, 0.32, 0.18))
 	m.beam(Vector3(0, 0.42, 0), e, 0.045, Color(0.45, 0.32, 0.18))
-	var mat := GroundSet.paint()
+	var mat := GroundSet.paint(true)
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED      # tissue with the sun behind it
 	_papers[col] = m.build(mat)
 	return _papers[col]

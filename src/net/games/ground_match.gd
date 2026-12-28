@@ -71,6 +71,7 @@ var _was_in := -1
 var _rng := RandomNumberGenerator.new()
 var _dressed_f := -1
 var _grounded := false
+var on_the_way := "On the way to the ground"
 var lowest := -INF                 ## m: turf that is drawn above what the feet feel
 var paint_y := 0.035               ## rings and shadows, above whatever is painted there
 var _silent := 0.0                 ## s since the umpire last said how things stand
@@ -381,6 +382,7 @@ func _busy_place(_i: int) -> bool: return false      ## not the moment to give t
 func _order_in(t: int) -> Array: return [t, t + 2, t + 4, t + 6]
 func _show(_delta: float) -> void: pass
 func paint(_hud: Control, _u: float) -> void: pass
+func gather_secs() -> float: return 12.0 if not online.friends.is_empty() else 5.0
 func eye(_delta: float) -> Dictionary: return {}     ## {at, to, fov}: my camera, {} for the usual one
 
 

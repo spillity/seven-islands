@@ -2536,7 +2536,7 @@ func _update_hud(driving: bool, focus: Vector3) -> void:
 			can = true
 			label = "PAY"
 		elif driving:
-			prompt = "E  ·  Get off" if absf(player.in_vehicle.speed()) < 3.0 else ""
+			prompt = "E  ·  Get off" if absf(player.in_vehicle.speed()) < 3.0 and not (online and online.games.mine() != null) else ""
 		else:
 			var v := nearest_vehicle(player.global_position)
 			var c := traffic.nearest_car(player.global_position, ENTER_RANGE + 0.5) if v == null else null

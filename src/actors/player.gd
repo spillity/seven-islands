@@ -46,6 +46,7 @@ var gun_pace := 1.0            ## how the gun in hand changes his speed
 var _thrown := 0.0             ## s left of flying off a blast, without brakes
 var outfit := {}               ## who to look like, before he enters the tree; {} = Adi
 var passenger := false         ## Online: riding along in a friend's vehicle
+var foot_pace := 0.0           ## m/s a game has him run at, 0 = as he likes (TrainDash)
 var held := false              ## a match says where he stands (GroundMatch)
 
 
@@ -95,6 +96,8 @@ func _physics_process(delta: float) -> void:
 	var spd := SPRINT if input.sprint else WALK
 	if m.length() > 0.95 and not input.sprint:
 		spd = lerpf(WALK, SPRINT, 0.25)
+	if foot_pace > 0.0:
+		spd = foot_pace
 	if aiming:
 		spd = (GUN_SPRINT if input.sprint else GUN_RUN) * gun_pace
 	var was := Vector3(velocity.x, 0, velocity.z)

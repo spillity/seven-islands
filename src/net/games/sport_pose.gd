@@ -8,9 +8,9 @@ extends SkeletonModifier3D
 ## rig's "L_" bones are the ones on that right-hand side.)
 
 enum { NONE, STANCE, BACKLIFT, SWING, LOFT, CARRY, BOWL, THROW, CATCH, CHEER, SAD, READY, KICK, TACKLE, DIVE_L, DIVE_R, HOLD, HOLD_UP, STRIKE, DRUM,
-	KITE = 40, KITE_PULL, CARROM, FLICK, ROD, CAST, REEL, SHOW }      ## 17 to 39 belong to Holi and dahi handi
+	KITE = 40, KITE_PULL, CARROM, FLICK, ROD, CAST, REEL, SHOW, HANG = 60, HANG_OUT, HANG_IN }      ## 17 to 39 belong to Holi and dahi handi
 
-const LOOPS := [STANCE, BACKLIFT, CARRY, READY, HOLD, HOLD_UP, KITE, CARROM, ROD, REEL]
+const LOOPS := [STANCE, BACKLIFT, CARRY, READY, HOLD, HOLD_UP, KITE, CARROM, ROD, REEL, HANG, HANG_OUT, HANG_IN]
 const ARM := [[7, 8, 9], [11, 12, 13]]       ## right, left: upper, lower, hand
 const LEG := [[14, 15, 16], [17, 18, 19]]
 const FADE := 0.10
@@ -35,6 +35,9 @@ const MOVES := {
 		[0.42, {"yaw": 22.0, "lean": Vector3(-12, 0, 0), "head": -16.0, "r": Vector3(-0.24, 1.72, 0.12), "l": Vector3(-0.30, 1.68, 0.02), "bat": Vector3(-0.3, -0.2, -0.95), "ll": Vector3(24, -6, 10), "rl": Vector3(-22, -26, 8)}],
 		[0.75, {"yaw": 14.0, "lean": Vector3(-6, 0, 0), "head": -10.0, "r": Vector3(-0.24, 1.66, 0.14), "l": Vector3(-0.30, 1.62, 0.04), "bat": Vector3(-0.3, -0.1, -0.95), "ll": Vector3(16, -6, 8), "rl": Vector3(-14, -18, 8)}],
 	],
+	HANG: [[0.0, {"r": Vector3(0.34, 1.72, 0.06), "l": Vector3(-0.36, 1.05, 0.14), "head": 10.0, "rl": Vector3(4, -10, 4), "ll": Vector3(14, -26, 10)}]],
+	HANG_OUT: [[0.0, {"r": Vector3(0.44, 1.78, 0.02), "l": Vector3(-0.72, 1.62, 0.34), "head": 22.0, "lean": Vector3(4, 0, -14), "rl": Vector3(2, -8, 4), "ll": Vector3(-14, -24, 34)}]],
+	HANG_IN: [[0.0, {"hip": Vector3(0.10, -0.12, 0), "r": Vector3(0.20, 1.50, 0.16), "l": Vector3(0.10, 1.44, 0.24), "head": -14.0, "lean": Vector3(14, 0, 12), "rl": Vector3(28, -48, 4), "ll": Vector3(24, -46, 2)}]],
 	CARRY: [[0.0, {"r": Vector3(0.32, 0.92, 0.26), "bat": Vector3(-0.1, -0.35, 0.95)}]],
 	BOWL: [      # 1.15 s of run-up; the ball goes at the end of it
 		[0.0, {}], [0.78, {"r": Vector3(0.16, 1.24, 0.30), "l": Vector3(0.0, 1.24, 0.34)}],

@@ -132,6 +132,37 @@ places without a friend played by the computer.
 `SportPose` 40 and up are their moves. `tests/unit/test_small_games.gd` plays
 whole matches; `try_online.py --match kites|carrom|fishing --players a,b`.
 
+## City races and the local train dash
+
+Both are `RoamMatch` (`src/net/games/roam_match.gd`), a `GroundMatch` that goes
+through the city: no ball, no teams, one `Run` a place, nobody gets in once it
+has set off, and computer players only fill up to 5 or 6. Kinds 9 and 10, no new
+packet types, `PROTO` unchanged. They start from the pause menu, J, or E at
+their pin.
+
+* **City race** (`city_race.gd`). Keys 1 to 5 vote for a course while it gathers
+  (`race_course.gd`: hatchbacks, autos, scooters, taxis, motorbikes; each course
+  is worked out from the map alike on every computer). Everybody gets the same
+  vehicle. Sliding, sitting in a rival's wind and slipping past traffic fill the
+  chai meter, Shift burns it. A dabba holds one thing, E uses it: chai (speed),
+  kela (a peel on the road) or Horn OK please (spins whoever is near). Whoever
+  is behind gets the better ones. Gas in the last 0.75 s before CHALO is a
+  perfect start; T puts you back on the road. Everybody's own computer drives
+  them and tells the umpire when they crossed the line. The umpire moves the
+  computer racers along the line; they ease off or hurry with the friends' place.
+* **Train dash** (`train_dash.gd`). Rides a real timetabled local, which the
+  room's clock keeps the same for all. When it stops, run up the platform (Shift
+  spends dum, Space jumps luggage, chai gives dum, click shoves) and get in as
+  far forward as you dare: miss it and an auto drops you at the back of the next
+  platform. In the door it is a rhythm game: D in from the pole, A out for the
+  vada pav, Space to hold; eight in a row moves you one door forward. Hop off at
+  the second stop to get further up, or stay. At the third jump while it brakes
+  (under 6.5 m/s is clean) and run for the exit. The umpire only gives out doors
+  and runs the computer players. Platforms squeezed by a road are left out.
+
+`tests/unit/test_roam_games.gd` plays both in seconds, and `tools/net/try_online.py
+--match race --course 0..4` or `--match dash` with `--players a,b` for real.
+
 ## Adding an activity
 
 Races, train dash, Holi, kites, football, cricket, boats and fishing, dahi handi

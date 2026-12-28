@@ -10,8 +10,8 @@ extends DriveBot
 ## biker gets on the scooter they began with and rides about, now and then in
 ## another vehicle, while the gunner stands by the road and shoots at them as
 ## they pass. "cricketer" and "footballer" play one whole match and note the
-## score they see (try_online.py --match), and so do "kiter", "caromer" and
-## "angler". `--net-stall=EVERY,SECONDS` freezes that copy again and again, as
+## score they see (try_online.py --match), and so do "kiter", "caromer",
+## "angler", "racer" and "dasher". `--net-stall=EVERY,SECONDS` freezes that copy again and again, as
 ## a browser does while it loads a street.
 ## "caster" and "mark" (try_online.py --players caster,mark) try the cheat
 ## codes: the caster uses each one, the mark stands there and takes it, and at
@@ -49,6 +49,8 @@ func _init(g: Node, shots: String) -> void:
 			_stall = Vector2(float(a.get_slice("=", 1).get_slice(",", 0)), float(a.get_slice(",", 1)))
 		elif a.begins_with("--net-gun="):
 			gun = a.substr(10)
+		elif a.begins_with("--net-course="):
+			course = int(a.substr(13))
 		elif a.begins_with("--net-from="):
 			skip = float(a.substr(11))
 		elif a.begins_with("--net-log="):
@@ -109,7 +111,7 @@ func _physics_process(delta: float) -> void:
 					note("picture %d: giant %.1f %s dance %.1f" % [at, game.player.body.skeleton.scale.x, str(online.friends.values().map(func(f: NetPlayer) -> float: return f.big)), online.cheats.dance_t])
 	if OS.has_feature("web") and _tick % 150 == 0:
 		note("hp %d fell %d, vehicle unseen %.1f s, fps %d" % [int(game.combat.hp), online.downs, _unseen, Engine.get_frames_per_second()])
-	if role.rstrip("0123456789") in ["cricketer", "footballer", "reveller", "govinda", "kiter", "caromer", "angler"]:
+	if role.rstrip("0123456789") in ["cricketer", "footballer", "reveller", "govinda", "kiter", "caromer", "angler", "racer", "dasher"]:
 		return                      # done when the match is
 	if t > (97.0 if role == "gunner" else 85.0):     # the room is on the gunner's computer
 		note("done")
@@ -417,6 +419,8 @@ func _be_shooter(t: float, delta: float) -> void:
 var _score := ""
 var _over_t := 0.0
 var _pressed := false
+var _lat := 0.0
+var course := 0                    ## --net-course=N: what the racers vote for
 var _shot_plan := {}
 var _holds := false
 
@@ -428,6 +432,14 @@ func _be_cricketer(t: float, delta: float) -> void:
 
 func _be_footballer(t: float, delta: float) -> void:
 	_play_match(GroundGames.FOOTBALL, t, delta)
+
+
+func _be_racer(t: float, delta: float) -> void:
+	_play_match(GroundGames.RACE, t, delta)
+
+
+func _be_dasher(t: float, delta: float) -> void:
+	_play_match(GroundGames.DASH, t, delta)
 
 
 func _be_kiter(t: float, delta: float) -> void:
@@ -468,6 +480,10 @@ func _play_match(kind: int, t: float, delta: float) -> void:
 		game.get_viewport().get_texture().get_image().save_jpg("%s/%s_%04d.jpg" % [out_dir, role, _tick / 30], 0.85)
 	if m is CricketMatch:
 		_bat_and_bowl(m)
+	elif m is CityRace:
+		_race(m, delta)
+	elif m is TrainDash:
+		_dash(m)
 	elif m is FootballMatch:
 		_kick_about(m)
 	elif m is KiteMatch:
@@ -491,6 +507,8 @@ func _process(_delta: float) -> void:
 
 
 func _score_of(m: GroundMatch) -> String:
+	if m is RoamMatch:
+		return _so_far(m)
 	if m is CricketMatch:
 		return str([m.score, m.wkts, m.balls, m.innings])
 	if m is KiteMatch:
@@ -605,6 +623,103 @@ func _keep_time(m: HandiMatch) -> void:
 		inp.jump = absf(HandiMatch.swing_at(m.age() - m.phase_t)) < 0.15
 	else:
 		inp.interact = m.pots[me] > 0 and _tick % 90 == 0
+
+
+## Nothing until it is over: then who came where, which all must agree on.
+func _so_far(m: RoamMatch) -> String:
+	if m.phase != m.result_phase():
+		return _score
+	return str(m.order().map(func(i: int) -> Array: return [m.called(i), "out" if m.runs[i].out else snappedf(m.runs[i].fin - m.go_t, 0.1)]))
+
+
+## Drives the course as somebody with a keyboard would, with real physics.
+func _race(m: CityRace, delta: float) -> void:
+	var inp: PlayerInput = game.input
+	var me := m.my_place()
+	if m.phase == RoamMatch.GATHER:
+		inp.gun_slot = course + 1 if m.votes[me] == 0 else 0
+		return
+	if m.course == null or m.phase == m.result_phase() or not m.in_it(me):
+		return
+	inp.throttle = 1.0 if m.phase == CityRace.RACE and m.age() > m.go_t - 0.4 else 0.0
+	var v: Vehicle = game.player.in_vehicle
+	if not m.started() or v == null or not m.now_playing(me):
+		return
+	var s := m.runs[me].s
+	var sp := v.speed()
+	var half := maxf(m.course.half_at(s) - 1.2, 0.8)
+	if _tick % 5 == 0:
+		m.runs[me].v = sp
+		m.runs[me].lat = _lat
+		_lat = m._way_round(me, clampf(_lat * 0.9, -half, half), half)
+	var to: Vector3 = (m.course.at(s + 5.0 + sp * 0.5, _lat)[0] as Vector3) - v.global_position
+	to.y = 0.0
+	var err := (-v.global_basis.z).signed_angle_to(to.normalized(), Vector3.UP)
+	inp.steer = clampf(-err * 2.4, -1.0, 1.0)
+	var want := m.course.pace(s, v.profile.grip_cap * 0.55, v.profile.brake * 0.45)
+	if m.runs[me].mind.get("stop", false):
+		want = minf(want, 5.0)
+	inp.throttle = 1.0 if sp < want else 0.0
+	inp.brake = 1.0 if sp > want + 1.5 else 0.0
+	inp.sprint = m.chai > 0.5 or m.burning and want > sp
+	inp.interact = m.item != CityRace.NOTHING and _tick % 45 == 0
+	_stuck = _stuck + delta if absf(sp) < 1.0 else 0.0
+	if _stuck > 2.5:
+		_stuck = 0.0
+		inp.talk = true
+		var q := PhysicsShapeQueryParameters3D.new()
+		q.shape = BoxShape3D.new()
+		q.shape.size = Vector3(3.0, 1.0, 7.0)
+		q.collision_mask = v.collision_mask
+		q.exclude = [v.get_rid()]
+		q.transform = v.global_transform.translated(Vector3(0, 0.6, 0))
+		note("stuck at %d m, %.1f off the line, wants %.1f, heading off %.1f, stop %s, %s, against %s" % [s, m.course.along(v.global_position, s).y, want, err, m.runs[me].mind.get("stop", false), str(v.global_position.round()), str(game.get_world_3d().direct_space_state.intersect_shape(q).map(func(h: Dictionary) -> String: return str(h.collider.name)))])
+	if _tick % 150 == 0:
+		note("racing %d m, %.0f m/s, chai %.2f, place %d, others %s" % [s, sp, m.chai, m.rank(me), str(m.players().map(func(i: int) -> int: return int(m.runs[i].s)))])
+
+
+## Runs up the platforms, rides on the beat, jumps off as it slows down.
+func _dash(m: TrainDash) -> void:
+	var inp: PlayerInput = game.input
+	var me := m.my_place()
+	if m.phase != TrainDash.RUN_P or not m.now_playing(me) or not m.started():
+		return
+	var t := m.age()
+	var seat := m.my_seat()
+	var what := "seat %d" % seat if seat > 0 else "on foot at %d" % m._at
+	if what != _doing:
+		_doing = what
+		note("%s, %.0f m, train %.0f m/s, dum %.2f, place %d, others %s seats %s" % [what, m.runs[me].s, m.train_speed(t), m.dum, m.rank(me),
+			str(m.players().map(func(i: int) -> int: return int(m.runs[i].s))), str(Array(m.doors))])
+	if seat > 0:
+		if m.can_jump():
+			var last := t > m.dep(1)
+			inp.jump = _tick % 4 == 0 and m.train_speed(t) < 6.3 and (last or seat < 14 and t < m.arr(1) + 1.0)
+			return
+		for n: Dictionary in m._notes:
+			if not n.done and absf(n.t - t) < 0.06 and (int(n.t * 2.0) % 9 != 0):
+				inp.move.x = [1.0, -1.0, 0.0][n.kind]
+				inp.jump = n.kind == TrainDash.HOLD_ON
+		return
+	if t < m._hold_t:
+		return
+	var x := m.x_of(m.runs[me].s, m._at)
+	if _tick % 90 == 0:
+		note("at x %.0f, %.1f across, %s, train leaves in %.0f" % [x, m.runs[me].lat, str(game.player.global_position.round()), m.dep(m._at) - t])
+	var lat: float = m.runs[me].lat
+	var to := 6.0
+	for b: Array in m.things(m._at).bags:
+		if b[0] > x and b[0] < x + 2.2 and absf(b[1] - lat) < 1.0:
+			inp.jump = _tick % 3 == 0
+	inp.sprint = m.dum > 0.3
+	var ahead := 6.0
+	if m._at < 2 and (m.dep(m._at) - t < 4.0 or m.runs[me].s > m.door_dist(TrainDash.Q_MOST, t) - 1.0):
+		to = 5.2
+		var q := m._door_near(m.runs[me].s, t)
+		if q >= 0:
+			ahead = clampf(m.door_dist(q, t) - m.runs[me].s, -3.0, 3.0)
+		inp.interact = m.boardable() >= 0
+	_walk_to(m.spot_at(m.runs[me].s + ahead, to), inp.sprint)
 
 
 func _bat_and_bowl(m: CricketMatch) -> void:

@@ -35,7 +35,7 @@ func _draw() -> void:
 		if m != null:
 			m.paint(self, u)
 		return
-	if m.phase == GroundMatch.GATHER:
+	if m.phase == GroundMatch.GATHER and not m is RoamMatch:
 		var left := games.until_start(m)
 		big(m.title.to_upper(), u, Color(0.98, 0.85, 0.45))
 		var n := m.humans().size()
@@ -51,7 +51,7 @@ func _card() -> void:
 	draw_rect(Rect2(Vector2.ZERO, vs), Color(0.09, 0.06, 0.05))
 	var m := games.mine()
 	centred(vs * 0.5, m.title.to_upper() if m != null else "", int(60 * u), Color(0.98, 0.85, 0.45))
-	centred(vs * 0.5 + Vector2(0, 40 * u), "On the way to the ground" + ".".repeat(1 + int(games.arriving * 3.0) % 3), int(20 * u), Color(GameHud.CREAM, 0.85))
+	centred(vs * 0.5 + Vector2(0, 40 * u), (m.on_the_way if m != null else "") + ".".repeat(1 + int(games.arriving * 3.0) % 3), int(20 * u), Color(GameHud.CREAM, 0.85))
 
 
 func centred(p: Vector2, t: String, fs: int, col: Color) -> void:

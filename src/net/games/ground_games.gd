@@ -11,6 +11,8 @@ const HANDI := 4                     ## dahi handi
 const KITES := 5
 const CARROM := 6
 const FISHING := 7
+const RACE := 9                    ## through the city, so not in AT
+const DASH := 10
 ## Where each is played. Cricket bowls along the stadium's long strip with the
 ## sun behind the batter's camera.
 const AT := {CRICKET: [Vector3(1495.54, 0.09, 5043.6), -1.5416 + PI], FOOTBALL: [Vector3(1489.0, 0.09, 4922.0), 0.217],
@@ -67,6 +69,12 @@ func setup(o: Online) -> void:
 			s.setup("cricket" if kind == CRICKET else "football")
 			m.add_child(s)
 			_sets[kind] = s
+	for m: RoamMatch in [CityRace.new(), TrainDash.new()]:
+		var kind := RACE if m is CityRace else DASH
+		matches[kind] = m
+		world.add_child(m)
+		m.set_up(self, kind, Transform3D.IDENTITY, 0.1, null)
+		m._begin()
 	_cam = Camera3D.new()
 	_cam.name = "MatchCamera"
 	_cam.near = 0.15
@@ -90,7 +98,7 @@ static func _new(kind: int) -> GroundMatch:
 
 ## The middle of a game's ground, now.
 func at(kind: int) -> Vector3:
-	return matches[kind].global_position
+	return matches[kind].home if matches[kind] is RoamMatch else matches[kind].global_position
 
 
 func ground_set(kind: int) -> GroundSet:
@@ -110,6 +118,8 @@ func watching() -> GroundMatch:
 	var best: GroundMatch = null
 	var least := 60.0
 	for k: int in matches:                 # Holi and the kites are neighbours: the nearer one
+		if matches[k] is RoamMatch:
+			continue
 		var d: float = world._focus().distance_to(at(k))
 		if matches[k].on() and d < least:
 			least = d
@@ -118,7 +128,7 @@ func watching() -> GroundMatch:
 
 
 func until_start(m: GroundMatch) -> float:
-	return maxf((12.0 if not online.friends.is_empty() else 5.0) - (m.age() - m.phase_t), 0.0)
+	return maxf(m.gather_secs() - (m.age() - m.phase_t), 0.0)
 
 
 # ------------------------------------------------------------------ every tick
@@ -127,7 +137,7 @@ func _physics_process(delta: float) -> void:
 	for k: int in matches:
 		var m: GroundMatch = matches[k]
 		m.tick(delta)
-		if m.my_place() >= 0 and m._was_in >= 0:
+		if AT.has(k) and m.my_place() >= 0 and m._was_in >= 0:
 			_away_t = _away_t + delta if world._focus().distance_to(at(k)) > AWAY else 0.0
 			if _away_t > 1.5:
 				_away_t = 0.0
@@ -154,7 +164,7 @@ func _arrive(delta: float) -> void:
 		return
 	var m := mine()
 	arriving += delta
-	var ready := m != null and BlockStreamer.has_ground(m.global_position) and m.dressed()
+	var ready := m != null and BlockStreamer.has_ground(m.global_position if AT.has(m.kind) else world._focus()) and m.dressed()
 	_calm = _calm + 1 if ready else 0
 	if m == null or arriving > ARRIVE_MOST or arriving > ARRIVE_LEAST and _calm > 5:
 		arriving = 0.0
@@ -188,6 +198,8 @@ func take_input(delta: float, inp: PlayerInput, busy: bool) -> bool:
 	if m == null or m._was_in < 0:
 		return false
 	if m.phase == GroundMatch.GATHER:
+		if m is RoamMatch and not busy:
+			(m as RoamMatch)._gather(inp)
 		if inp.interact and not busy and m.age() - m.phase_t > 0.5:
 			m.start_or_join()
 	elif not busy and arriving <= 0.0:
@@ -222,6 +234,9 @@ func camera(delta: float) -> bool:
 		_cam.global_transform = want
 		_cam.fov = e.fov
 		_cam.current = true
+	elif e.get("hard", false):              # goes along with something quick
+		_cam.global_transform = want
+		_cam.fov = e.fov
 	else:
 		_cam.global_transform = Transform3D(want.basis, _cam.global_position.lerp(at, k)) if _cam.global_position.distance_to(at) < 12.0 else want
 		_cam.fov = lerpf(_cam.fov, e.fov, k)
@@ -239,8 +254,8 @@ func drop_camera() -> void:
 ## What E would do here, for the line on the screen.
 func near_ground(p: Vector3) -> int:
 	var best := 0
-	for k: int in AT:                      # Holi and the kites are neighbours: the nearer one
-		if matches[k].is_near(p, NEAR[k]) and (best == 0 or p.distance_to(at(k)) < p.distance_to(at(best))):
+	for k: int in matches:                      # Holi and the kites are neighbours: the nearer one
+		if matches[k].is_near(p, NEAR.get(k, 7.0)) and (best == 0 or p.distance_to(at(k)) < p.distance_to(at(best))):
 			best = k
 	return best
 
@@ -265,10 +280,17 @@ func interact(p: Vector3) -> bool:
 
 func pins() -> Array:
 	var out: Array = []
-	for k: int in AT:
+	for k: int in matches:
 		for g: Array in matches[k].grounds():
 			out.append({"pos": g[0], "title": g[1], "kind": "ground", "colour": PIN})
 	return out
+
+
+## Racers driven by the computer are in the way of my traffic.
+func add_obstacles(out: Array) -> void:
+	for m: GroundMatch in matches.values():
+		if m is RoamMatch:
+			(m as RoamMatch).add_obstacles(out)
 
 
 # ------------------------------------------------------------------ on the line

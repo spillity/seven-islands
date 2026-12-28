@@ -370,9 +370,44 @@ static func _rear(f: Facade, s: Dictionary) -> void:
 			var ledge := hash(f.bd.seed_v + i * 13 + k) % 3 == 0
 			for fl in range(1, f.floors):
 				_window(f, Transform3D(basis, Vector3(p.x, fl * fh + 1.2, p.y)), 0.7, 0.95, false, not ledge)
+		# a side wall with no neighbour stands in full view of the street
+		if (i == s.hi and f.bd.open_right) or (i == pts.size() - 1 and f.bd.open_left):
+			_dress_blank(f, s, a, dir, len, basis, n)
 		for k in maxi(2, int(len / 4.0)):
 			var p := a + dir * f.rng.randf_range(0.4, maxf(0.5, len - 0.4))
 			_streak(f.detail, p, dir, f.h - 0.14, f.rng.randf_range(0.2, 0.6), f.rng.randf_range(0.5, 2.6), s.wall)
+
+
+## What breaks up a bare side wall at street level: a floor ledge, barred
+## windows and a back door, a drain pipe and a hand-painted advert. Picks by
+## hash, so the building's `rng` stays in step.
+static func _dress_blank(f: Facade, s: Dictionary, a: Vector2, dir: Vector2, len: float, basis: Basis, n: int) -> void:
+	if len < 3.0:
+		return
+	var det := f.detail
+	var fh := Facade.FLOOR_H
+	var out := Vector2(-dir.y, dir.x)
+	var pick := hash(f.bd.seed_v * 11 + int(out.x * 3.0))
+	var mid := a + dir * len * 0.5
+	det.tile("plaster", Vector2(2, 2))
+	det.box(_v(mid + out * 0.06, fh), Vector3(len - 0.1, 0.14, 0.12), _dirt(s.wall, 0.45), basis)
+	for k in n:
+		var p := a + dir * (len * (k + 0.5) / n)
+		var what := (pick >> (k * 2)) % 4
+		if what == 0:
+			det.tile("win_louvre", Vector2.ONE, Vector2.ZERO, true, true)
+			det.box(_v(p + out * 0.03, 1.2), Vector3(1.0, 2.1, 0.06), Areas.shade(f.wood, 1.7), basis)
+		else:
+			det.tile("win_%d" % (6 + what % 2), Vector2.ONE, Vector2.ZERO, true, true)
+			det.box(_v(p + out * 0.03, 1.65), Vector3(1.05, 1.1, 0.06), Facade.SASH, basis)
+	det.tile()
+	det.box(_v(a + dir * (0.45 if pick & 1 else len - 0.45) + out * 0.08, f.h * 0.5), Vector3(0.12, f.h, 0.12), IRON, basis)
+	# painted straight on the lime and faded by the sun
+	var aw := minf(len - 1.4, 4.4)
+	var board: int = (pick >> 7) % SignTiles.COUNT
+	f.boards.tile_rect(SignTiles.RECTS[board], Vector2.ONE, Vector2.ZERO, true, true)
+	f.boards.box(_v(mid + out * 0.012, fh - 0.12 - aw * 0.125), Vector3(aw, aw * 0.25, 0.024), Color(0.86, 0.78, 0.70), basis)
+	f.boards.tile()
 
 
 ## The closed parapet: dirtiest just over the band and along the coping.

@@ -468,7 +468,7 @@ func _play_match(kind: int, t: float, delta: float) -> void:
 	elif m is CityRace:
 		_race(m, delta)
 	elif m is TrainDash:
-		pass
+		_dash(m)
 	else:
 		_kick_about(m)
 
@@ -524,6 +524,50 @@ func _race(m: CityRace, delta: float) -> void:
 		note("stuck at %d m, %.1f off the line, wants %.1f, heading off %.1f, stop %s, %s, against %s" % [s, m.course.along(v.global_position, s).y, want, err, m.runs[me].mind.get("stop", false), str(v.global_position.round()), str(game.get_world_3d().direct_space_state.intersect_shape(q).map(func(h: Dictionary) -> String: return str(h.collider.name)))])
 	if _tick % 150 == 0:
 		note("racing %d m, %.0f m/s, chai %.2f, place %d, others %s" % [s, sp, m.chai, m.rank(me), str(m.players().map(func(i: int) -> int: return int(m.runs[i].s)))])
+
+
+## Runs up the platforms, rides on the beat, jumps off as it slows down.
+func _dash(m: TrainDash) -> void:
+	var inp: PlayerInput = game.input
+	var me := m.my_place()
+	if m.phase != TrainDash.RUN_P or not m.now_playing(me) or not m.started():
+		return
+	var t := m.age()
+	var seat := m.my_seat()
+	var what := "seat %d" % seat if seat > 0 else "on foot at %d" % m._at
+	if what != _doing:
+		_doing = what
+		note("%s, %.0f m, train %.0f m/s, dum %.2f, place %d, others %s seats %s" % [what, m.runs[me].s, m.train_speed(t), m.dum, m.rank(me),
+			str(m.players().map(func(i: int) -> int: return int(m.runs[i].s))), str(Array(m.seats))])
+	if seat > 0:
+		if m.can_jump():
+			var last := t > m.dep(1)
+			inp.jump = _tick % 4 == 0 and m.train_speed(t) < 6.3 and (last or seat < 14 and t < m.arr(1) + 1.0)
+			return
+		for n: Dictionary in m._notes:
+			if not n.done and absf(n.t - t) < 0.06 and (int(n.t * 2.0) % 9 != 0):
+				inp.move.x = [1.0, -1.0, 0.0][n.kind]
+				inp.jump = n.kind == TrainDash.HOLD_ON
+		return
+	if t < m._hold_t:
+		return
+	var x := m.x_of(m.runs[me].s, m._at)
+	if _tick % 90 == 0:
+		note("at x %.0f, %.1f across, %s, train leaves in %.0f" % [x, m.runs[me].lat, str(game.player.global_position.round()), m.dep(m._at) - t])
+	var lat: float = m.runs[me].lat
+	var to := 6.0
+	for b: Array in m.things(m._at).bags:
+		if b[0] > x and b[0] < x + 2.2 and absf(b[1] - lat) < 1.0:
+			inp.jump = _tick % 3 == 0
+	inp.sprint = m.dum > 0.3
+	var ahead := 6.0
+	if m._at < 2 and (m.dep(m._at) - t < 4.0 or m.runs[me].s > m.door_dist(TrainDash.Q_MOST, t) - 1.0):
+		to = 5.2
+		var q := m._door_near(m.runs[me].s, t)
+		if q >= 0:
+			ahead = clampf(m.door_dist(q, t) - m.runs[me].s, -3.0, 3.0)
+		inp.interact = m.boardable() >= 0
+	_walk_to(m.spot_at(m.runs[me].s + ahead, to), inp.sprint)
 
 
 func _bat_and_bowl(m: CricketMatch) -> void:

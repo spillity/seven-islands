@@ -185,3 +185,32 @@ static func load_on_head(kind: int) -> MeshInstance3D:
 	mi.scale = Vector3.ONE * 0.75
 	mi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_INHERIT
 	return mi
+
+
+## Somebody's cutting chai, set down on the platform.
+static func cup() -> Node3D:
+	var m := MeshBuilder.new()
+	for q in 3:
+		m.box(Vector3(0, 0.16, 0), Vector3(0.24, 0.32, 0.14), Color(0.72, 0.42, 0.18), Basis(Vector3.UP, q * PI / 3.0), false, false)
+		m.box(Vector3(0, 0.34, 0), Vector3(0.27, 0.05, 0.157), Color(0.95, 0.90, 0.80), Basis(Vector3.UP, q * PI / 3.0), false, false)
+	var root := Node3D.new()
+	root.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	root.add_child(_node(m))
+	var ring := GroundMatch.flat_disc(0.55, Color(1.0, 0.82, 0.3, 0.7), 0.7)
+	ring.visible = true
+	ring.position.y = 0.04
+	root.add_child(ring)
+	return root
+
+
+## A vada pav held out on a bamboo stick, `h` m up.
+static func treat(h: float) -> Node3D:
+	var m := MeshBuilder.new()
+	m.beam(Vector3.ZERO, Vector3(0, h, 0), 0.08, BAMBOO)
+	m.box(Vector3(0, h, 0), Vector3(0.5, 0.04, 0.5), Color(0.93, 0.90, 0.80), Basis.IDENTITY, false, false)
+	var n := _node(m)
+	var v := vada_pav()
+	v.scale = Vector3.ONE * 1.15
+	v.position.y = h + 0.04
+	n.add_child(v)
+	return n

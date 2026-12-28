@@ -81,7 +81,13 @@ func _before(a: int, b: int) -> bool:
 		return x.fin > 0.0
 	if x.fin > 0.0 and x.fin != y.fin:
 		return x.fin < y.fin
-	return x.s > y.s if x.s != y.s else a < b
+	var fa := _far(a)
+	var fb := _far(b)
+	return fa > fb if fa != fb else a < b
+
+
+func _far(i: int) -> float:        ## m, for who is ahead of whom
+	return runs[i].s
 
 
 func rank(i: int) -> int:
@@ -276,7 +282,8 @@ func _hear(r: NetPack.Reader) -> void:
 	go_t = go
 	for i: int in rows:
 		var a: Array = rows[i]
-		runs[i].fin = a[0]
+		if a[0] > 0.0 or places[i].who != link.id or age() > runs[i].fin + 4.0:
+			runs[i].fin = a[0]          # else it has not heard yet that I am in
 		runs[i].out = a[1] != 0
 		runs[i].hit = a[2]
 		runs[i].by = mini(a[3], PLACES)

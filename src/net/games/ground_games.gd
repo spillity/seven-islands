@@ -200,6 +200,9 @@ func camera(delta: float) -> bool:
 		_cam.global_transform = want
 		_cam.fov = e.fov
 		_cam.current = true
+	elif e.get("hard", false):              # goes along with something quick
+		_cam.global_transform = want
+		_cam.fov = e.fov
 	else:
 		_cam.global_transform = Transform3D(want.basis, _cam.global_position.lerp(at, k)) if _cam.global_position.distance_to(at) < 12.0 else want
 		_cam.fov = lerpf(_cam.fov, e.fov, k)

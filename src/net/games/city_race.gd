@@ -236,7 +236,6 @@ func _way_round(i: int, like: float, half: float) -> float:
 	var r := runs[i]
 	var reach := 8.0 + r.v * 1.1
 	var fr := course.at(r.s)
-	var left := Vector3((fr[1] as Vector3).z, 0, -(fr[1] as Vector3).x)
 	var taken: Array = []               # [lat, half width]
 	var see := func(p: Vector3, w: float) -> void:
 		var d := p - (fr[0] as Vector3)
@@ -256,13 +255,26 @@ func _way_round(i: int, like: float, half: float) -> float:
 		if k != i and runs[k].s > r.s and runs[k].s < r.s + 9.0:
 			taken.append([runs[k].lat, 1.7])
 	r.mind.stop = false
-	if taken.is_empty() or left == Vector3.ZERO:
+	# posts and stalls, where the street is built
+	var space := get_world_3d().direct_space_state
+	var shut := []
+	for k in 9:
+		var la := lerpf(-half - 0.6, half + 0.6, k / 8.0)
+		var a: Vector3 = course.at(r.s + 1.5, la)[0]
+		var b: Vector3 = course.at(r.s + 7.0 + r.v * 0.4, la)[0]
+		var up := Vector3(0, 0.8, 0)
+		shut.append(not space.intersect_ray(PhysicsRayQueryParameters3D.create(a + up, b + up, 1)).is_empty())
+	if taken.is_empty() and not shut.has(true):
 		return like
 	var best := r.lat
 	var cost := INF
 	for k in 9:
 		var at := lerpf(-half - 0.6, half + 0.6, k / 8.0)
 		var c := absf(at - r.lat) * 0.6 + absf(at - like) * 0.3
+		if shut[k]:
+			c += 12.0
+		elif k > 0 and shut[k - 1] or k < 8 and shut[k + 1]:
+			c += 6.0
 		for t: Array in taken:
 			if absf(t[0] - at) < t[1]:
 				c += 20.0 * (1.5 - absf(t[0] - at) / t[1])

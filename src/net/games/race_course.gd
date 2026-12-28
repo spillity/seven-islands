@@ -9,11 +9,11 @@ const ALL := [
 	{"title": "Sea Curve Sprint", "ride": "hatch", "what": "Small cars, flat out along the sea",
 		"via": [[1266, 5576], [830, 4100], [430, 4256]]},
 	{"title": "Auto Derby", "ride": "auto", "what": "Three wheels round the lanes of Girgaon",
-		"via": [[1240, 4196], [1500, 4130], [1670, 4340], [1664, 4530], [1560, 4554], [1240, 4196]]},
+		"via": [[1240, 4196], [1500, 4130], [1670, 4340], [1664, 4530], [1560, 4554], [1240, 4196]], "posts": [[1504.8, 4131.6]]},
 	{"title": "Colaba Scooter Dash", "ride": "scooter", "what": "Scooters, from the fountain down the causeway",
 		"via": [[1796, 5370], [1740, 6000], [1030, 6780]]},
 	{"title": "Kaali-Peeli Cup", "ride": "taxi", "what": "Taxis, from Grant Road to the great station",
-		"via": [[1193, 3754], [1500, 4130], [1670, 4530], "the_terminus"]},
+		"via": [[1193, 3754], [1500, 4130], [1670, 4530], "the_terminus"], "posts": [[1504.8, 4131.6]]},
 	{"title": "Worli Bike Run", "ride": "motorbike", "what": "Motorbikes, up the sea face to the village",
 		"via": [[745, 2840], "worli_seaface", "worli_village"], "cut": 2372.0},
 ]
@@ -69,6 +69,11 @@ func _make(d: Dictionary) -> void:
 				raw.append(fr[0] + Vector2(f.y, -f.x) * off)
 				half.append(map.e_w[st.x] * 0.5)
 	_smooth(raw, half)
+	for q: Array in d.get("posts", []):     # signal posts on a corner: well round them
+		for i in pts.size():
+			var off := pts[i] - Vector2(q[0], q[1])
+			if off.length() < 3.6:
+				pts[i] += off.normalized() * (3.6 - off.length())
 	if d.has("cut"):                   # the road goes on over the water there
 		var keep := floori(float(d.cut) / STEP)
 		pts = pts.slice(0, keep)
@@ -92,7 +97,7 @@ func _make(d: Dictionary) -> void:
 
 ## Corners of the map are sharp: pull them round, then space the points evenly.
 func _smooth(raw: PackedVector2Array, half: PackedFloat32Array) -> void:
-	for pass_i in 8:
+	for pass_i in 5:
 		var was := raw.duplicate()
 		for i in range(1, raw.size() - 1):
 			raw[i] = was[i] * 0.5 + (was[i - 1] + was[i + 1]) * 0.25

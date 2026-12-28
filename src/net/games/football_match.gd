@@ -23,6 +23,7 @@ const SLIDE_T := 0.5                   ## s along the ground
 const SLIDE_FAR := 3.8                 ## m
 const SLIDE_UP := 0.8                  ## s until he is on his feet again
 const SLIDE_REACH := 1.4
+const SLIDE_AGAIN := 1.8               ## s from one to the next: miss, and he is past you
 const STAND_OFF := 3.0                 ## m a computer player keeps from whoever has the ball, until he goes in
 const ROOM := 6.5                      ## m the rest of them leave around the ball
 const HOME := [Vector3(0, 0, -5.5), Vector3(-7, 0, -8), Vector3(7, 0, -10), Vector3(0, 0, -22.8)]
@@ -411,13 +412,13 @@ func _keepers(t: float) -> void:
 	if _save.went:
 		places[kp].pos.x = move_toward(places[kp].pos.x, _save.x - signf(_save.gap) * 0.5, get_physics_process_delta_time() * 4.0)
 	if t >= _save.at and _save.stops:
-		var hard := ball_vel(t).length() > 15.0 or absf(_save.gap) > 1.2
+		var hard := ball_vel(t).length() > 20.0 or absf(_save.gap) > 1.3
 		var x: float = _save.x
 		var line: float = _save.line
 		_save = {}
 		_last = kp
 		if hard:                           # round the post, more or less
-			send_ball(Vector3(x, 0.8, line), Vector3(signf(x) * 6.0, 2.5, -signf(line) * 5.0), t)
+			send_ball(Vector3(x, 0.8, line), Vector3(signf(x) * 10.0, 2.5, -signf(line) * 3.5), t)
 			before = null
 			_cool[kp] = t + 0.6
 		else:
@@ -483,8 +484,10 @@ func _chaser(which: int, t: float) -> int:
 			continue
 		var d := where(i).distance_to(b)
 		if places[i].who > 0:
-			if d < 7.5:
-				return NOBODY              # it is theirs: nobody runs at their elbow
+			# it is theirs: nobody runs at their elbow. But a friend who has been
+			# passed by whoever has the ball needs somebody behind him.
+			if d < 7.5 and (holder == NOBODY or (where(i).z - b.z) * attack(which) < 0.5):
+				return NOBODY
 			continue
 		if not _free(i, t):
 			d += 3.0
@@ -504,7 +507,7 @@ func _chase(i: int, p: Place, t: float, delta: float) -> void:
 	elif holder != NOBODY:                 # get between him and the goal
 		var back := Vector3(-to.x * 0.4, 0, -attack(team(i)) * HALF.y - to.z).normalized()
 		# he waits for his moment, then goes in once
-		to += back * (0.3 if _free(i, t) and t - held_t > 0.8 else (STAND_OFF if ball_at(t).distance_to(Vector3(0, 0, -attack(team(i)) * HALF.y)) > 13.0 else 1.7))
+		to += back * (0.3 if _free(i, t) and t - held_t > 0.6 else (STAND_OFF if ball_at(t).distance_to(Vector3(0, 0, -attack(team(i)) * HALF.y)) > 13.0 else 1.7))
 	to.y = 0.0
 	steer(p, to, 6.1, delta, ball_at(t))
 
@@ -635,6 +638,10 @@ func _pass(i: int, j: int) -> void:
 	var v := _pass_to(from, j)
 	places[i].yaw = yaw_to(v)
 	_kick(i, from, v, age())
+	if is_keeper(i):                       # nobody waits at his toes for it
+		for k in PLACES:
+			if team(k) != team(i) and where(k).distance_to(where(i)) < 5.0:
+				_cool[k] = age() + 0.9
 
 
 func _shoot(i: int, aim: Vector3, speed: float) -> void:
@@ -745,8 +752,10 @@ func eye(_delta: float) -> Dictionary:
 	if phase == GOAL and scorer != NOBODY and age() - phase_t > 0.9:
 		var s := where(scorer)
 		# from the middle's side of him, never through the net
-		var dir := Vector3(-s.x, 0, -s.z + 0.01).normalized().rotated(Vector3.UP, (age() - phase_t) * 0.35 - 0.8)
-		return {"at": s + dir * 4.8 + Vector3(0, 1.9, 0), "to": s + Vector3(0, 1.15, 0), "fov": 46.0}
+		var dir := Vector3(-s.x, 0, -s.z + 0.01).normalized().rotated(Vector3.UP, (age() - phase_t) * 0.35 - 1.5)
+		var from := s + dir * 4.8 + Vector3(0, 1.9, 0)
+		from.z = clampf(from.z, -21.0, 21.0)
+		return {"at": from, "to": s + Vector3(0, 1.15, 0), "fov": 46.0}
 	var way := attack(team(me))
 	var w := where(me)
 	var b := ball_at(age())
@@ -799,7 +808,7 @@ func _play(delta: float, inp: PlayerInput) -> void:
 			_mine_first({"holder": me})
 			ask(SLIDE, Vector3.ZERO, Vector3.ZERO, t, 1)
 			return
-	elif slide and t >= _my_cool:
+	elif slide and t >= _my_cool and t - _slide_t > SLIDE_AGAIN:
 		_slide_t = t
 		_slide_from = Vector3(w.x, 0, w.z)
 		_slide_dir = _my_way()

@@ -82,22 +82,25 @@ vec3 dabs(vec3 base) {
 	}
 	if (grime > 0.001 && an.y < 0.5) {
 		// limewash keeps its colour in the evening sun
-		base = max(mix(vec3(dot(base, vec3(0.3, 0.6, 0.1))), base, 1.0 + 0.2 * grime), vec3(0.0));
+		base = max(mix(vec3(dot(base, vec3(0.3, 0.6, 0.1))), base, 1.0 + 0.3 * grime), vec3(0.0));
 		// the painted lane's own mould, worn lime and rain runs; a second, wider
 		// reading of the mould keeps the tile from repeating down a street
 		vec3 w = texture(weather, p * vec2(1.0, -1.0) / 12.0).rgb;
 		float wide = texture(weather, p * vec2(1.0, -1.0) / 41.0 + 0.31).g;
 		// lime laid on in coats: broad, soft patches, some warmer and some cooler
-		base *= mix(0.93, 1.09, w.g) * mix(vec3(0.95, 0.97, 1.02), vec3(1.04, 1.0, 0.95), smoothstep(0.3, 0.7, wide));
-		// the splash zone, ragged at its top; half as strong on kerbs (below 0.15 m)
-		float foot = (1.0 - smoothstep(0.3, 1.2 + 2.0 * w.g, v_obj.y)) * mix(0.5, 1.0, smoothstep(0.1, 0.2, v_obj.y));
+		base *= mix(0.93, 1.09, w.g) * mix(vec3(1.02, 0.98, 0.94), vec3(1.09, 1.0, 0.88), smoothstep(0.3, 0.7, wide));
+		// kerb faces (the kerb tiles) take half of the foot shading, walls all of it
+		bool kerb = (v_tile.y == 6.0 && v_tile.x > 0.5 && v_tile.x < 3.5) || (v_tile.y == 3.0 && v_tile.x == 5.0);
+		float lift = kerb ? 0.5 : 1.0;
+		// the splash zone, ragged at its top
+		float foot = (1.0 - smoothstep(0.3, 1.2 + 2.0 * w.g, v_obj.y)) * lift;
 		// mould gathers low down and only here and there above; rain runs everywhere
 		float d = w.r * smoothstep(0.34, 0.66, wide) * (0.5 + 0.5 * foot) + w.b * 0.38 + foot * 0.35;
 		// towers and glass are newer than the monsoon
 		d *= mix(1.0, 0.25, smoothstep(24.0, 34.0, v_obj.y)) * (1.0 - smoothstep(0.0, 0.12, base.b - base.r));
 		base *= mix(vec3(1.0), vec3(0.56, 0.49, 0.45), clamp(d * grime * 1.1, 0.0, 0.8));
 		// painted shade where the wall meets the ground
-		base *= mix(vec3(1.0), vec3(0.72, 0.68, 0.72), (1.0 - smoothstep(0.15, 0.9, v_obj.y)) * mix(0.5, 1.0, step(0.155, v_obj.y)));
+		base *= mix(vec3(1.0), vec3(0.74, 0.68, 0.67), (1.0 - smoothstep(0.15, 0.9, v_obj.y)) * lift);
 	}
 	return base * clamp(1.0 + ((s.r - 0.5) * 0.7 + (s.g - 0.5) * 0.3) * dab * 1.5, 0.3, 1.9);
 }

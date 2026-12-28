@@ -178,11 +178,11 @@ func test_a_dash_is_run_and_won_by_the_computer_players() -> void:
 	_run(m, 30.0, TrainDash.RUN_P)
 	var me := m.my_place()
 	_run(m, m.dep(0) - m.age() + 5.0)
-	var aboard := m.players().filter(func(i: int) -> bool: return m.seats[i] > 0)
+	var aboard := m.players().filter(func(i: int) -> bool: return m.doors[i] > 0)
 	assert_gt(aboard.size(), 2, "most of them caught it")
-	var doors := aboard.map(func(i: int) -> int: return m.seats[i])
-	for d: int in doors:
-		assert_eq(doors.count(d), 1, "one to a door")
+	var taken := aboard.map(func(i: int) -> int: return m.doors[i])
+	for d: int in taken:
+		assert_eq(taken.count(d), 1, "one to a door")
 	_run(m, 400.0, m.result_phase())
 	assert_eq(m.phase, m.result_phase())
 	assert_true(m.runs[me].out)
@@ -200,14 +200,14 @@ func test_a_seat_is_given_to_one_and_a_streak_moves_you_up() -> void:
 	var p := m.players()
 	m._told(p[0], TrainDash.BOARD, Vector3.ZERO, Vector3.ZERO, 0.0, 6)
 	m._told(p[1], TrainDash.BOARD, Vector3.ZERO, Vector3.ZERO, 0.0, 6)
-	assert_eq(m.seats[p[0]], 7)
-	assert_eq(m.seats[p[1]], 6, "the next one back")
+	assert_eq(m.doors[p[0]], 7)
+	assert_eq(m.doors[p[1]], 6, "the next one back")
 	m._told(p[1], TrainDash.LEAP, Vector3.ZERO, Vector3.ZERO, 0.0, 0)
-	assert_eq(m.seats[p[1]], 8, "past whoever hangs there")
+	assert_eq(m.doors[p[1]], 8, "past whoever hangs there")
 	m._told(p[0], TrainDash.BOARD, Vector3.ZERO, Vector3.ZERO, 0.0, 250)
-	assert_eq(m.seats[p[0]], 7)
+	assert_eq(m.doors[p[0]], 7)
 	m._told(p[0], TrainDash.OFF, Vector3.ZERO, Vector3.ZERO, 0.0, 0)
-	assert_eq(m.seats[p[0]], 0)
+	assert_eq(m.doors[p[0]], 0)
 
 
 func test_everybody_hears_the_same_and_somebody_else_can_go_on() -> void:
@@ -241,7 +241,7 @@ func test_everybody_hears_the_same_and_somebody_else_can_go_on() -> void:
 		assert_almost_eq(b.go_t, a.go_t, 0.01)
 		assert_almost_eq(b.runs[3].fin, 77.5, 0.01)
 		if a is TrainDash:
-			assert_eq((b as TrainDash).seats, (a as TrainDash).seats)
+			assert_eq((b as TrainDash).doors, (a as TrainDash).doors)
 			assert_eq([(b as TrainDash).li, (b as TrainDash).k, (b as TrainDash).dir], [(a as TrainDash).li, (a as TrainDash).k, (a as TrainDash).dir])
 		else:
 			assert_eq((b as CityRace).peels.size(), (a as CityRace).peels.size())

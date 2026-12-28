@@ -30,6 +30,14 @@ var _hit_seen := 0.0
 var _lines: Array = []             ## [text, since, colour]: big words on my screen
 
 
+func grounds() -> Array:
+	return [[home, title]]
+
+
+func is_near(p: Vector3, r: float) -> bool:
+	return p.distance_to(home) < r
+
+
 func crew() -> int:                ## friends and computer players in all
 	return 5
 

@@ -39,10 +39,10 @@ var li := 0                        ## the train
 var k := 0
 var dir := 1
 var st0 := 0                       ## number of the first station on its line
-var seats := PackedByteArray([0, 0, 0, 0, 0, 0, 0, 0])   ## door + 1, 0 = on their feet
+var doors := PackedByteArray([0, 0, 0, 0, 0, 0, 0, 0])   ## door + 1, 0 = on their feet
 var dum := 0.0
 var streak := 0
-var _said_seat := [0, -1.0]        ## what I have done about my seat, until the umpire has caught up
+var _said_door := [0, -1.0]        ## what I have done about my seat, until the umpire has caught up
 var _seat_was := 0
 var _slow_t := 0.0                 ## still picking myself up until then
 var _slow_most := 0.0
@@ -97,7 +97,7 @@ func at_most() -> float:
 
 func _begin() -> void:
 	super()
-	seats.fill(0)
+	doors.fill(0)
 	_things = {}
 
 
@@ -235,7 +235,7 @@ static func roomy(l: TransitNet.Line, st: Dictionary, side: int) -> bool:
 ## Whoever waits for the train at the next platform is behind everybody in it.
 func _far(i: int) -> float:
 	var s := runs[i].s
-	if phase == RUN_P and seats[i] == 0:
+	if phase == RUN_P and doors[i] == 0:
 		var j := platform_of(s)
 		if j > 0 and age() < arr(j):
 			return minf(s, door_dist(0, age()) - 5.0)
@@ -285,41 +285,41 @@ func _told(i: int, op: int, _a: Vector3, _b: Vector3, t: float, n: int) -> void:
 		BOARD:
 			_seat(i, n)
 		OFF:
-			seats[i] = 0
+			doors[i] = 0
 		LEAP:
 			_leap(i)
 		DONE:
 			if now_playing(i):
 				runs[i].fin = clampf(t, go_t + 1.0, age() + 1.0)
-				seats[i] = 0
+				doors[i] = 0
 		SHOVE:
-			if n < PLACES and in_it(n) and seats[n] == 0 and seats[i] == 0:
+			if n < PLACES and in_it(n) and doors[n] == 0 and doors[i] == 0:
 				_knock(n, i)
 
 
 func _taken(q: int) -> bool:
-	return seats.has(q + 1)
+	return doors.has(q + 1)
 
 
 ## Door q, or the nearest free one behind it.
 func _seat(i: int, q: int) -> void:
 	q = clampi(q, 0, Q_MOST)
-	if seats[i] > 0 or not now_playing(i):
+	if doors[i] > 0 or not now_playing(i):
 		return
 	for d in range(0, Q_MOST + 1):
 		for s: int in [q - d, q + d]:
 			if s >= 0 and s <= Q_MOST and not _taken(s):
-				seats[i] = s + 1
+				doors[i] = s + 1
 				return
 
 
 ## One door forward, past whoever hangs in it.
 func _leap(i: int) -> void:
-	if seats[i] == 0:
+	if doors[i] == 0:
 		return
-	for q in range(seats[i], Q_MOST + 1):        # seats[i] is the number of the next door
+	for q in range(doors[i], Q_MOST + 1):        # doors[i] is the number of the next door
 		if not _taken(q):
-			seats[i] = q + 1
+			doors[i] = q + 1
 			return
 
 
@@ -328,7 +328,7 @@ func _run_it(delta: float) -> void:
 		if age() > phase_t + gather_secs():
 			_pick_field()
 			_things = {}
-			seats.fill(0)
+			doors.fill(0)
 			if not _pick_train(9.0):
 				close()
 				return
@@ -337,8 +337,8 @@ func _run_it(delta: float) -> void:
 	for i: int in players():
 		if places[i].who == 0:
 			_run_one(i, delta)
-		elif seats[i] > 0 and age() > arr(2) + 6.0:
-			seats[i] = 0                         # end of the line for whoever is asleep
+		elif doors[i] > 0 and age() > arr(2) + 6.0:
+			doors[i] = 0                         # end of the line for whoever is asleep
 	if age() > go_t + 3.0 and _all_done(30.0):
 		for i: int in players():
 			if runs[i].fin > 0.0:
@@ -347,7 +347,7 @@ func _run_it(delta: float) -> void:
 				runs[i].out = true
 			else:
 				runs[i].fin = maxf(age(), arr(2)) + maxf(dist(2, EXIT_X) - maxf(runs[i].s, dist(2, 20.0)), 0.5) / PACE
-			seats[i] = 0
+			doors[i] = 0
 		_to(result_phase())
 
 
@@ -369,8 +369,8 @@ func _run_one(i: int, delta: float) -> void:
 		r.v = move_toward(r.v, 0.0, 6.0 * delta)
 		r.s = minf(r.s + r.v * delta, dist(2, HALF - 1.0))
 		return
-	if seats[i] > 0:
-		var q := seats[i] - 1
+	if doors[i] > 0:
+		var q := doors[i] - 1
 		r.s = door_dist(q, t)
 		r.v = train_speed(t)
 		r.lat = TransitMeshes.CAR_W * 0.5 + TransitNet.TRACK_OFF
@@ -384,7 +384,7 @@ func _run_one(i: int, delta: float) -> void:
 			return
 		var off: bool = j == 2 and (r.v <= m.jump or t > arr(2)) and t > arr(1) or j == 1 and m.hop and q < 13 and r.v <= m.jump and t < arr(1) + 1.0 and t > dep(0)
 		if off:
-			seats[i] = 0
+			doors[i] = 0
 			r.lat = EDGE + 0.8
 			m.lane = _rng.randf_range(0.1, 0.9)
 			if r.v > CLEAN:
@@ -418,7 +418,7 @@ func _run_one(i: int, delta: float) -> void:
 				to = lo
 				var gap := door_dist(q, t) - r.s
 				if absf(gap) < 0.9 and r.lat < lo + 1.0 and train_speed(t) < HOP_ON:
-					seats[i] = q + 1
+					doors[i] = q + 1
 					m.leap = t + _rng.randf_range(12.0, 22.0)
 					m.jump = _rng.randf_range(3.0, 8.0)
 					return
@@ -438,7 +438,7 @@ func _run_one(i: int, delta: float) -> void:
 	r.lat = clampf(move_toward(r.lat, to, 2.4 * delta), lo, maxf(hi, lo))
 	if _rng.randf() < 0.012:                 # elbows out
 		for o: int in players():
-			if o != i and seats[o] == 0 and absf(runs[o].s - r.s - 0.6) < 1.0 and absf(runs[o].lat - r.lat) < 1.0:
+			if o != i and doors[o] == 0 and absf(runs[o].s - r.s - 0.6) < 1.0 and absf(runs[o].lat - r.lat) < 1.0:
 				_knock(o, i)
 				break
 	if j == 2 and x_of(r.s, 2) >= EXIT_X:
@@ -477,11 +477,11 @@ func my_seat() -> int:
 	var me := my_place()
 	if me < 0:
 		return 0
-	if age() < _said_seat[1]:              # I have jumped, and the umpire has yet to hear of it
-		if seats[me] != 0:
+	if age() < _said_door[1]:              # I have jumped, and the umpire has yet to hear of it
+		if doors[me] != 0:
 			return 0
-		_said_seat[1] = -1.0
-	return seats[me]
+		_said_door[1] = -1.0
+	return doors[me]
 
 
 func _new_phase(was: int) -> void:
@@ -509,7 +509,7 @@ func _new_phase(was: int) -> void:
 func _line_me_up(me: int) -> void:
 	dum = 0.5
 	streak = 0
-	_said_seat = [0, -1.0]
+	_said_door = [0, -1.0]
 	_seat_was = 0
 	_slow_t = 0.0
 	_hold_t = 0.0
@@ -794,7 +794,7 @@ func _play(_delta: float, inp: PlayerInput) -> void:
 	inp.jump = false
 	if can_jump():
 		if now[2] and not _keys[2] or inp.interact:
-			_said_seat = [0, t + 6.0]
+			_said_door = [0, t + 6.0]
 			ask(OFF)
 	else:
 		for kind in 3:
@@ -825,7 +825,7 @@ func _shove(me: int) -> void:
 	var best := -1
 	var near := SHOVE_R
 	for i: int in players():
-		if i == me or seats[i] > 0:
+		if i == me or doors[i] > 0:
 			continue
 		var d := Vector2(runs[i].s - runs[me].s, runs[i].lat - runs[me].lat)
 		if d.x > -0.5 and d.length() < near:
@@ -851,16 +851,16 @@ func _bodies() -> void:
 		if places[i].who > 0:
 			if places[i].who != link.id:
 				var f: NetPlayer = online.friends.get(places[i].who)
-				if seats[i] > 0:
-					r.s = door_dist(seats[i] - 1, age())
+				if doors[i] > 0:
+					r.s = door_dist(doors[i] - 1, age())
 				elif f != null and f.visible:
 					var at := measure(f.here())
 					r.s = at.x
 					r.lat = at.y
 			continue
 		if not ruling():
-			if seats[i] > 0:
-				r.s = door_dist(seats[i] - 1, age())
+			if doors[i] > 0:
+				r.s = door_dist(doors[i] - 1, age())
 			else:
 				_follow_word(i)
 		_walk_body(i, r)
@@ -893,7 +893,7 @@ func _walk_body(i: int, r: Run) -> void:
 		world.add_child(h)
 		_bod[i] = h
 	var h: Humanoid = _bod[i]
-	if seats[i] > 0:
+	if doors[i] > 0:
 		h.set_speed(0.0)
 		return                                 # _carry has them
 	var y := TransitWorld.PLAT_Y
@@ -997,7 +997,7 @@ func _show(delta: float) -> void:
 			b = world.player.body if mine else f.body if f != null and f.visible else null
 		if b == null:
 			continue
-		var seat := my_seat() if mine else seats[i]
+		var seat := my_seat() if mine else doors[i]
 		if seat > 0 and phase == RUN_P:
 			var how := Vector2(_lean, _dip) if mine else _their_lean(i)
 			_carry(b, seat - 1, how.x, how.y)
@@ -1110,7 +1110,7 @@ func _say_more(w: NetPack.Writer) -> void:
 	w.u8(1 if dir > 0 else 0)
 	w.u8(st0)
 	for i in PLACES:
-		w.u8(seats[i])
+		w.u8(doors[i])
 
 
 func _hear_more(r: NetPack.Reader) -> void:
@@ -1132,7 +1132,7 @@ func _hear_more(r: NetPack.Reader) -> void:
 	k = no
 	dir = d
 	st0 = s
-	seats = list
+	doors = list
 
 
 # ------------------------------------------------------------------ on the screen

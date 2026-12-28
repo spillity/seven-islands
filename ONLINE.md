@@ -108,6 +108,30 @@ and computer players, E at the place, the pause menu, J after a friend's call).
 `tests/unit/test_party_games.gd` plays both in seconds, and
 `tools/net/try_online.py --match holi|handi --players a,b` plays them for real.
 
+## Kites, carrom and fishing
+
+Three more in the same frame (`GroundMatch`), begun and joined the same way,
+places without a friend played by the computer.
+
+- **Kites** (`kite_match.gd`, kind 5), Chowpatty, 8 places, everyone for
+  themselves, 2:30. W A S D fly, left mouse hauls the string in (and saws; it
+  takes breath), right mouse lets it out. The kites fly on one flat sheet of
+  sky, so two strings cross or they do not. Each flies its own kite and says
+  where it is; the umpire alone wears strings down and gives the points
+  (2 a cut, 1 for catching a loose kite). Gusts come from the room's clock.
+- **Carrom** (`carrom_match.gd`, `carrom_sim.gd`, kind 6), the yard by Adi's
+  building, 4 places. A strike is one message: every computer rolls the same
+  discs in the same fixed steps from it, and the umpire's board is the last word.
+  22 s without a strike and the computer strikes for you.
+- **Fishing** (`fishing_match.gd`, kind 7), a 3 minute contest, heaviest basket
+  wins. From the shore only: Darya Darwaza, Sea Curve and Machhi Bandar
+  (`SPOTS`; places are found along the quay by the map's water). Cast, strike
+  when the float goes under, reel without tearing the line. My own bites and
+  fights are mine to work out, the umpire is told what was landed.
+
+`SportPose` 40 and up are their moves. `tests/unit/test_small_games.gd` plays
+whole matches; `try_online.py --match kites|carrom|fishing --players a,b`.
+
 ## City races and the local train dash
 
 Both are `RoamMatch` (`src/net/games/roam_match.gd`), a `GroundMatch` that goes

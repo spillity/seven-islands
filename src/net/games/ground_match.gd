@@ -13,7 +13,7 @@ extends Node3D
 ## Everything is in the ground's own metres: x across, z along, this node in
 ## the middle. Even places are team 0, odd ones team 1.
 
-enum Kind { NONE, CRICKET, FOOTBALL, HOLI, HANDI }
+enum Kind { NONE, CRICKET, FOOTBALL, HOLI, HANDI, KITES, CARROM, FISHING }
 enum { JOIN = 1, LEAVE, START }    ## ops; each game has its own from 10
 
 const PLACES := 8
@@ -189,6 +189,15 @@ func body_of(i: int) -> Humanoid:
 	return f.body if f != null and f.visible and not f.is_down() else null
 
 
+## Where it is played, for the map: [[place, name]]; and whether `p` is a place to begin it.
+func grounds() -> Array:
+	return [[global_position, title]]
+
+
+func is_near(p: Vector3, r: float) -> bool:
+	return p.distance_to(global_position) < r
+
+
 static func yaw_to(d: Vector3) -> float:
 	return atan2(-d.x, -d.z)
 
@@ -215,6 +224,7 @@ func close() -> void:
 	umpire = 0
 	_left()
 	for p in places:
+		_empty_hands(p.who)
 		_undress(p)
 		p.who = 0
 	_clear()
@@ -233,6 +243,14 @@ func _clear() -> void:
 		p.mind = {}
 		p.track = NetTrack.new()
 	_begin()
+
+
+## A friend who plays no more puts away what they held.
+func _empty_hands(id: int) -> void:
+	var f: NetPlayer = online.friends.get(id)
+	if f != null and f.body != null:
+		SportPose.on(f.body).show_act(0, 0.0)
+		SportPose.on(f.body).give(null)
 
 
 func _undress(p: Place) -> void:
@@ -268,6 +286,7 @@ func _let_go(id: int) -> void:
 	places[i].pos = where(i)
 	places[i].pos.y = 0.0
 	places[i].who = 0
+	_empty_hands(id)
 	places[i].mind = {}
 	if holder == i:
 		held_t = age()
@@ -356,6 +375,9 @@ func _play(_delta: float, _inp: PlayerInput) -> void: pass     ## my controls
 func _say(_w: NetPack.Writer) -> void: pass
 func _hear(_r: NetPack.Reader) -> void: pass
 func _ball_rules() -> Dictionary: return {}
+func _overheard(_i: int, _op: int, _a: Vector3, _b: Vector3, _t: float, _n: int) -> void: pass   ## what a friend asks the umpire, on every computer
+func seats() -> int: return PLACES                   ## a game may use only the first few places
+func shirt_of(i: int) -> Color: return TEAM_COLOURS[team(i)]
 func _busy_place(_i: int) -> bool: return false      ## not the moment to give this place to a friend
 func _order_in(t: int) -> Array: return [t, t + 2, t + 4, t + 6]
 func _show(_delta: float) -> void: pass
@@ -485,14 +507,14 @@ func _bodies() -> void:
 	var near: bool = world._focus().distance_to(global_position) < SEEN
 	if near:
 		settle_height()
-	for i in PLACES:
+	for i in seats():
 		var p := places[i]
 		if not near:
 			if p.ring != null:
 				_undress(p)
 			continue
 		if p.ring == null:
-			p.ring = flat_disc(0.55, Color(TEAM_COLOURS[team(i)], 0.85), 0.42)
+			p.ring = flat_disc(0.55, Color(shirt_of(i), 0.85), 0.42)
 			add_child(p.ring)
 		if p.who == 0:
 			_computer_body(i, p)
@@ -512,7 +534,7 @@ func _bodies() -> void:
 
 ## Is everybody who should be on the ground drawn there?
 func dressed() -> bool:
-	return range(PLACES).all(func(i: int) -> bool: return places[i].who > 0 or places[i].body != null)
+	return range(seats()).all(func(i: int) -> bool: return places[i].who > 0 or places[i].body != null)
 
 
 func _in_hand(_i: int, _pose: SportPose) -> void:
@@ -524,7 +546,7 @@ func _computer_body(i: int, p: Place) -> void:
 		if _dressed_f == Engine.get_process_frames():
 			return                       # one new person a frame
 		_dressed_f = Engine.get_process_frames()
-		p.body = Humanoid.create(0, outfit(i))
+		p.body = Humanoid.create(0, outfit(i, shirt_of(i)))
 		p.body.set_shadows(true)
 		add_child(p.body)
 		p.body.position = p.pos
@@ -542,11 +564,11 @@ func _computer_body(i: int, p: Place) -> void:
 	p.body.set_speed(p.speed)
 
 
-static func outfit(i: int) -> Dictionary:
+static func outfit(i: int, shirt: Color = TEAM_COLOURS[i % 2]) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 40 + i * 7
 	var o := Wardrobe.dressed(DRESSED[i][0], DRESSED[i][1], rng).duplicate(true)
-	o.cols[1] = TEAM_COLOURS[team(i)]
+	o.cols[1] = shirt
 	o.cols[4] = Color(0.86, 0.85, 0.82)
 	o.prop = ""
 	o.walk = "easy"
@@ -750,6 +772,7 @@ func hear(r: NetPack.Reader, f: NetPlayer, t: float) -> void:
 		var p := places[i]
 		var a: Array = rows[i]
 		if p.who != a[0]:
+			_empty_hands(p.who)
 			if a[0] != 0:
 				_undress(p)
 			p.who = a[0]

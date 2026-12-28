@@ -7,9 +7,10 @@ extends SkeletonModifier3D
 ## Body space here: x to the person's right, y up from the feet, z ahead. (The
 ## rig's "L_" bones are the ones on that right-hand side.)
 
-enum { NONE, STANCE, BACKLIFT, SWING, LOFT, CARRY, BOWL, THROW, CATCH, CHEER, SAD, READY, KICK, TACKLE, DIVE_L, DIVE_R, HOLD, HOLD_UP, STRIKE, DRUM, HANG = 60, HANG_OUT, HANG_IN }
+enum { NONE, STANCE, BACKLIFT, SWING, LOFT, CARRY, BOWL, THROW, CATCH, CHEER, SAD, READY, KICK, TACKLE, DIVE_L, DIVE_R, HOLD, HOLD_UP, STRIKE, DRUM,
+	KITE = 40, KITE_PULL, CARROM, FLICK, ROD, CAST, REEL, SHOW, HANG = 60, HANG_OUT, HANG_IN }      ## 17 to 39 belong to Holi and dahi handi
 
-const LOOPS := [STANCE, BACKLIFT, CARRY, READY, HOLD, HOLD_UP, HANG, HANG_OUT, HANG_IN]
+const LOOPS := [STANCE, BACKLIFT, CARRY, READY, HOLD, HOLD_UP, KITE, CARROM, ROD, REEL, HANG, HANG_OUT, HANG_IN]
 const ARM := [[7, 8, 9], [11, 12, 13]]       ## right, left: upper, lower, hand
 const LEG := [[14, 15, 16], [17, 18, 19]]
 const FADE := 0.10
@@ -98,6 +99,24 @@ const MOVES := {
 		[0.45, {"lean": Vector3(8, 0, 0), "r": Vector3(0.26, 1.00, 0.32), "l": Vector3(-0.24, 0.94, 0.32)}],
 		[0.60, {"r": Vector3(0.36, 1.22, 0.30), "l": Vector3(-0.30, 0.94, 0.30)}],
 	],
+	KITE: [[0.0, {"lean": Vector3(-9, 0, 0), "r": Vector3(0.10, 1.42, 0.44), "l": Vector3(-0.14, 1.06, 0.30)}]],
+	KITE_PULL: [      # hand over hand
+		[0.0, {"lean": Vector3(-6, 0, 0), "r": Vector3(0.08, 1.56, 0.50), "l": Vector3(-0.14, 1.06, 0.26)}],
+		[0.16, {"lean": Vector3(-14, 0, 0), "r": Vector3(0.24, 1.08, 0.16), "l": Vector3(-0.08, 1.50, 0.50)}],
+		[0.32, {"lean": Vector3(-14, 0, 0), "r": Vector3(0.08, 1.56, 0.50), "l": Vector3(-0.24, 1.06, 0.16)}]],
+	CARROM: [[0.0, {"lean": Vector3(24, 0, 0), "r": Vector3(0.10, 0.93, 0.50), "l": Vector3(-0.30, 0.92, 0.42)}]],
+	FLICK: [
+		[0.0, {"lean": Vector3(24, 0, 0), "r": Vector3(0.10, 0.93, 0.44), "l": Vector3(-0.30, 0.92, 0.42)}],
+		[0.08, {"lean": Vector3(27, 0, 0), "r": Vector3(0.08, 0.95, 0.60), "l": Vector3(-0.30, 0.92, 0.42)}],
+		[0.40, {"lean": Vector3(24, 0, 0), "r": Vector3(0.10, 0.96, 0.52), "l": Vector3(-0.30, 0.92, 0.42)}]],
+	ROD: [[0.0, {"r": Vector3(0.14, 1.04, 0.32), "l": Vector3(0.02, 0.96, 0.22), "bat": Vector3(-0.05, 0.62, 0.80)}]],
+	CAST: [
+		[0.0, {"lean": Vector3(-10, 0, 0), "r": Vector3(0.22, 1.52, 0.02), "l": Vector3(0.10, 1.40, 0.10), "bat": Vector3(0.1, 0.70, -0.75)}],
+		[0.18, {"lean": Vector3(12, 0, 0), "r": Vector3(0.12, 1.36, 0.50), "l": Vector3(0.02, 1.22, 0.38), "bat": Vector3(-0.05, 0.45, 0.90)}],
+		[0.55, {"lean": Vector3(4, 0, 0), "r": Vector3(0.14, 1.04, 0.36), "l": Vector3(0.02, 0.96, 0.26), "bat": Vector3(-0.05, 0.55, 0.85)}]],
+	REEL: [[0.0, {"hip": Vector3(0, -0.10, 0), "lean": Vector3(-16, 0, 0), "r": Vector3(0.12, 1.20, 0.34), "l": Vector3(0.0, 1.02, 0.24), "bat": Vector3(-0.05, 0.66, 0.75), "rl": Vector3(28, -34, 10), "ll": Vector3(14, -26, 10)}]],
+	SHOW: [[0.0, {"r": Vector3(0.20, 1.16, 0.42), "l": Vector3(-0.20, 1.16, 0.42), "bat": Vector3(-1.0, 0.0, 0.0)}],
+		[3.0, {"r": Vector3(0.20, 1.24, 0.42), "l": Vector3(-0.20, 1.24, 0.42), "bat": Vector3(-1.0, 0.0, 0.0)}]],
 }
 
 var act := NONE

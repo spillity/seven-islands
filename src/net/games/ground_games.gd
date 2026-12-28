@@ -1,18 +1,24 @@
 class_name GroundGames
 extends Node
-## Cricket in the stadium and football on the ground behind it, for whoever is
-## in the room (ONLINE.md). Holds the two matches, and is the only thing the
+## The games people play in places of their own (cricket, Holi, kites, carrom...),
+## for whoever is in the room (ONLINE.md). Holds the matches, and is the only thing the
 ## rest of the game talks to about them.
 
 const CRICKET := 1
 const FOOTBALL := 2
 const HOLI := 3
 const HANDI := 4                     ## dahi handi
+const KITES := 5
+const CARROM := 6
+const FISHING := 7
 ## Where each is played. Cricket bowls along the stadium's long strip with the
 ## sun behind the batter's camera.
 const AT := {CRICKET: [Vector3(1495.54, 0.09, 5043.6), -1.5416 + PI], FOOTBALL: [Vector3(1489.0, 0.09, 4922.0), 0.217],
-	HOLI: [Vector3(867.8, 0.09, 4163.9), -0.75], HANDI: [Vector3(913.0, 0.09, 3643.1), 0.0]}
-const NEAR := {CRICKET: 40.0, FOOTBALL: 27.0, HOLI: 22.0, HANDI: 14.0}      ## m from the middle where E begins a game
+	HOLI: [Vector3(867.8, 0.09, 4163.9), -0.75], HANDI: [Vector3(913.0, 0.09, 3643.1), 0.0],
+	KITES: [Vector3(852.0, 0.1, 4192.0), 2.705],              # Chowpatty, facing the sea
+	CARROM: [Vector3(1178.4, 0.0, 4155.2), 0.0],              # the yard beside Adi's building
+	FISHING: [Vector3(1975.0, 0.0, 5938.0), -PI / 2.0]}       # the quay at Darya Darwaza; FishingMatch.SPOTS has the others
+const NEAR := {CRICKET: 40.0, FOOTBALL: 27.0, HOLI: 22.0, HANDI: 14.0, KITES: 16.0, CARROM: 3.6, FISHING: 9.0}      ## m from the middle where E begins a game
 const AWAY := 95.0                 ## m: further off than this somebody has left
 const PIN := Color(0.55, 0.85, 0.35)
 const INVITE_FOR := 25.0
@@ -39,25 +45,22 @@ func setup(o: Online) -> void:
 	name = "GroundGames"
 	process_physics_priority = 12      # after the player has moved
 	for kind: int in AT:
-		var m: GroundMatch
-		match kind:
-			CRICKET: m = CricketMatch.new()
-			FOOTBALL: m = FootballMatch.new()
-			HOLI: m = HoliMatch.new()
-			_: m = HandiMatch.new()
-		var xf := Transform3D(Basis(Vector3.UP, AT[kind][1]), AT[kind][0])
+		var m := _new(kind)
+		var ball_r := 0.1
 		var mat := StandardMaterial3D.new()
 		if kind == CRICKET:                 # a tennis ball
+			ball_r = 0.075
 			mat.albedo_color = Color(0.80, 0.93, 0.22)
 			mat.emission_enabled = true
 			mat.emission = Color(0.35, 0.42, 0.06)
 		elif kind == FOOTBALL:
+			ball_r = 0.13
 			mat.albedo_texture = GroundSet.football_skin()
 		mat.roughness = 0.8
 		matches[kind] = m
-		m.name = {CRICKET: "Cricket", FOOTBALL: "Football", HOLI: "Holi", HANDI: "DahiHandi"}[kind]
+		m.name = {CRICKET: "Cricket", FOOTBALL: "Football", HOLI: "Holi", HANDI: "DahiHandi", KITES: "Kites", CARROM: "Carrom", FISHING: "Fishing"}[kind]
 		world.add_child(m)
-		m.set_up(self, kind, xf, 0.075 if kind == CRICKET else 0.13, mat)
+		m.set_up(self, kind, Transform3D(Basis(Vector3.UP, AT[kind][1]), AT[kind][0]), ball_r, mat)
 		m._begin()
 		if kind == CRICKET or kind == FOOTBALL:     # the others draw their own things
 			var s := GroundSet.new()
@@ -74,6 +77,22 @@ func setup(o: Online) -> void:
 	online.hud.get_parent().add_child(_hud)
 
 
+static func _new(kind: int) -> GroundMatch:
+	match kind:
+		CRICKET: return CricketMatch.new()
+		HOLI: return HoliMatch.new()
+		HANDI: return HandiMatch.new()
+		FOOTBALL: return FootballMatch.new()
+		KITES: return KiteMatch.new()
+		CARROM: return CarromMatch.new()
+	return FishingMatch.new()
+
+
+## The middle of a game's ground, now.
+func at(kind: int) -> Vector3:
+	return matches[kind].global_position
+
+
 func ground_set(kind: int) -> GroundSet:
 	return _sets[kind]
 
@@ -88,10 +107,14 @@ func mine() -> GroundMatch:
 
 ## A match I stand beside without playing.
 func watching() -> GroundMatch:
-	for k: int in matches:
-		if matches[k].on() and world._focus().distance_to(AT[k][0]) < 60.0:
-			return matches[k]
-	return null
+	var best: GroundMatch = null
+	var least := 60.0
+	for k: int in matches:                 # Holi and the kites are neighbours: the nearer one
+		var d: float = world._focus().distance_to(at(k))
+		if matches[k].on() and d < least:
+			least = d
+			best = matches[k]
+	return best
 
 
 func until_start(m: GroundMatch) -> float:
@@ -105,7 +128,7 @@ func _physics_process(delta: float) -> void:
 		var m: GroundMatch = matches[k]
 		m.tick(delta)
 		if m.my_place() >= 0 and m._was_in >= 0:
-			_away_t = _away_t + delta if world._focus().distance_to(AT[k][0]) > AWAY else 0.0
+			_away_t = _away_t + delta if world._focus().distance_to(at(k)) > AWAY else 0.0
 			if _away_t > 1.5:
 				_away_t = 0.0
 				m.leave()
@@ -116,7 +139,7 @@ func _process(delta: float) -> void:
 	_invite_t -= delta
 	for k: int in matches:
 		if _sets.has(k):
-			_sets[k].visible = world._focus().distance_to(AT[k][0]) < 260.0
+			_sets[k].visible = world._focus().distance_to(at(k)) < 260.0
 		matches[k].frame(delta)
 	var j := Input.is_physical_key_pressed(KEY_J)
 	if j and not _j_was and _invite_t > 0.0 and mine() == null:
@@ -215,10 +238,11 @@ func drop_camera() -> void:
 
 ## What E would do here, for the line on the screen.
 func near_ground(p: Vector3) -> int:
-	for k: int in AT:
-		if p.distance_to(AT[k][0]) < NEAR[k]:
-			return k
-	return 0
+	var best := 0
+	for k: int in AT:                      # Holi and the kites are neighbours: the nearer one
+		if matches[k].is_near(p, NEAR[k]) and (best == 0 or p.distance_to(at(k)) < p.distance_to(at(best))):
+			best = k
+	return best
 
 
 func prompt(p: Vector3) -> String:
@@ -242,7 +266,8 @@ func interact(p: Vector3) -> bool:
 func pins() -> Array:
 	var out: Array = []
 	for k: int in AT:
-		out.append({"pos": AT[k][0], "title": matches[k].title, "kind": "ground", "colour": PIN})
+		for g: Array in matches[k].grounds():
+			out.append({"pos": g[0], "title": g[1], "kind": "ground", "colour": PIN})
 	return out
 
 
@@ -281,5 +306,10 @@ func hear_ask(r: NetPack.Reader, f: NetPlayer) -> void:
 	var b := Vector3(r.f32(), r.f32(), r.f32())
 	var t := r.u32() / 1000.0
 	var n := r.u8()
-	if not r.bad and matches.has(kind) and matches[kind].ruling():
-		matches[kind]._op(f.id, op, a, b, t, n)
+	if r.bad or not matches.has(kind):
+		return
+	var m: GroundMatch = matches[kind]
+	if m.on() and m.place_of(f.id) >= 0:
+		m._overheard(m.place_of(f.id), op, a, b, t, n)
+	if m.ruling():
+		m._op(f.id, op, a, b, t, n)

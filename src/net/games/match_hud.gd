@@ -39,7 +39,7 @@ func _draw() -> void:
 		var left := games.until_start(m)
 		big(m.title.to_upper(), u, Color(0.98, 0.85, 0.45))
 		var n := m.humans().size()
-		small(Vector2(vs.x * 0.5, vs.y * 0.44), "%d of 8 here. Computer players fill the rest. Starting in %d" % [n, ceili(left)], u)
+		small(Vector2(vs.x * 0.5, vs.y * 0.44), "%d of %d here. Computer players fill the rest. Starting in %d" % [n, m.seats(), ceili(left)], u)
 		keys([["E", "Start now"]], u)
 	m.paint(self, u)
 
@@ -89,6 +89,27 @@ func score_line(u: float, a: String, ga: int, ca: Color, b: String, gb: int, cb:
 	centred(Vector2(c + 145 * u, 45 * u), b, int(22 * u), GameHud.CREAM)
 	centred(Vector2(c, 43 * u), "%d  -  %d" % [ga, gb], int(30 * u), Color(0.98, 0.85, 0.45))
 	centred(Vector2(c, 65 * u), clock, int(16 * u), Color(GameHud.CREAM, 0.8))
+
+
+## Everybody and their points, down the left: [[name, points, colour, is it me]].
+func table(u: float, head: String, rows: Array) -> void:
+	var r := Rect2(Vector2(16, 14) * u, Vector2(262, 36 + rows.size() * 25) * u)
+	draw_rect(r, GameHud.INK)
+	draw_rect(Rect2(r.position, Vector2(4 * u, r.size.y)), GameHud.TEAL)
+	_text(r.position + Vector2(14, 23) * u, head, int(16 * u), Color(GameHud.CREAM, 0.8))
+	for i in rows.size():
+		var y := (49 + i * 25) * u
+		if rows[i][3]:
+			draw_rect(Rect2(r.position + Vector2(6 * u, y - 19 * u), Vector2(r.size.x - 8 * u, 25 * u)), Color(GameHud.CREAM, 0.14))
+		draw_rect(Rect2(r.position + Vector2(14 * u, y - 13 * u), Vector2(13, 13) * u), rows[i][2])
+		_text(r.position + Vector2(36 * u, y), rows[i][0], int(18 * u), GameHud.CREAM)
+		_text(r.position + Vector2(r.size.x - 14 * u - _wide(rows[i][1], int(18 * u)), y), rows[i][1], int(18 * u), Color(0.98, 0.85, 0.45))
+
+
+## Where a point of the world is on the screen, INF if it is behind.
+func see(p: Vector3) -> Vector2:
+	var cam := get_viewport().get_camera_3d()
+	return Vector2.INF if cam == null or cam.is_position_behind(p) else cam.unproject_position(p)
 
 
 func big(t: String, u: float, col: Color) -> void:

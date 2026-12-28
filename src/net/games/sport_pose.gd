@@ -220,7 +220,9 @@ func _process_modification_with_delta(delta: float) -> void:
 		_shown = act
 	_w = move_toward(_w, 1.0 if act != NONE else 0.0, delta / FADE)
 	if _w <= 0.0:
-		active = prop != null
+		# a skeleton may update with no time gone by: a move that has only just
+		# begun is no reason to stop
+		active = prop != null or act != NONE
 		if prop != null:
 			_hang_prop()
 		return

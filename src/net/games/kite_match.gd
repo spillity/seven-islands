@@ -70,7 +70,7 @@ func _ready() -> void:
 	title = "Kite fighting"
 
 
-func colour_of(i: int) -> Color:
+func shirt_of(i: int) -> Color:
 	return COLOURS[i]
 
 

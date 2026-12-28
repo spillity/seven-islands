@@ -29,7 +29,7 @@ const COLOURS := KiteMatch.COLOURS
 const SPOTS := [
 	["Darya Darwaza", Vector3(1975.0, 0.0, 5938.0), -PI / 2.0],
 	["Sea Curve", Vector3(1163.2, 0.0, 4470.9), 2.214],
-	["Machhi Bandar", Vector3(1611.0, 0.0, 6511.0), -2.642],
+	["Machhi Bandar", Vector3(1611.6, 0.0, 6512.2), -2.642],
 ]
 ## name, lightest and heaviest in kg, how often, how hard it fights 0..1, colours of back and belly
 const FISH := [
@@ -93,7 +93,7 @@ func _ready() -> void:
 	title = "Fishing contest"
 
 
-func colour_of(i: int) -> Color:
+func shirt_of(i: int) -> Color:
 	return COLOURS[i]
 
 
@@ -258,8 +258,8 @@ func best() -> Array:
 
 func _land(i: int, which: int, kg: float) -> void:
 	var r := rods[i]
-	kg = clampf(kg, 0.05, FISH[which][2])
-	r.total += kg
+	kg = snappedf(clampf(kg, 0.1, FISH[which][2]), 0.1)      # as the table shows it, so nobody loses by a hidden gram
+	r.total = snappedf(r.total + kg, 0.1)
 	r.count += 1
 	if kg > r.best:
 		r.best = kg

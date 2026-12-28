@@ -1,21 +1,24 @@
 class_name GroundGames
 extends Node
-## Cricket in the stadium and football on the ground behind it, for whoever is
-## in the room (ONLINE.md). Holds the two matches, and is the only thing the
+## The games people play in places of their own (cricket, Holi, kites, carrom...),
+## for whoever is in the room (ONLINE.md). Holds the matches, and is the only thing the
 ## rest of the game talks to about them.
 
 const CRICKET := 1
 const FOOTBALL := 2
+const HOLI := 3
+const HANDI := 4                     ## dahi handi
 const KITES := 5
 const CARROM := 6
 const FISHING := 7
 ## Where each is played. Cricket bowls along the stadium's long strip with the
 ## sun behind the batter's camera.
 const AT := {CRICKET: [Vector3(1495.54, 0.09, 5043.6), -1.5416 + PI], FOOTBALL: [Vector3(1489.0, 0.09, 4922.0), 0.217],
+	HOLI: [Vector3(867.8, 0.09, 4163.9), -0.75], HANDI: [Vector3(913.0, 0.09, 3643.1), 0.0],
 	KITES: [Vector3(852.0, 0.1, 4192.0), 2.705],              # Chowpatty, facing the sea
 	CARROM: [Vector3(1178.4, 0.0, 4155.2), 0.0],              # the yard beside Adi's building
 	FISHING: [Vector3(1975.0, 0.0, 5938.0), -PI / 2.0]}       # the quay at Darya Darwaza; FishingMatch.SPOTS has the others
-const NEAR := {CRICKET: 40.0, FOOTBALL: 27.0, KITES: 16.0, CARROM: 3.6, FISHING: 9.0}      ## m from the middle where E begins a game
+const NEAR := {CRICKET: 40.0, FOOTBALL: 27.0, HOLI: 22.0, HANDI: 14.0, KITES: 16.0, CARROM: 3.6, FISHING: 9.0}      ## m from the middle where E begins a game
 const AWAY := 95.0                 ## m: further off than this somebody has left
 const PIN := Color(0.55, 0.85, 0.35)
 const INVITE_FOR := 25.0
@@ -55,11 +58,11 @@ func setup(o: Online) -> void:
 			mat.albedo_texture = GroundSet.football_skin()
 		mat.roughness = 0.8
 		matches[kind] = m
-		m.name = {CRICKET: "Cricket", FOOTBALL: "Football", KITES: "Kites", CARROM: "Carrom", FISHING: "Fishing"}[kind]
+		m.name = {CRICKET: "Cricket", FOOTBALL: "Football", HOLI: "Holi", HANDI: "DahiHandi", KITES: "Kites", CARROM: "Carrom", FISHING: "Fishing"}[kind]
 		world.add_child(m)
 		m.set_up(self, kind, Transform3D(Basis(Vector3.UP, AT[kind][1]), AT[kind][0]), ball_r, mat)
 		m._begin()
-		if kind in [CRICKET, FOOTBALL]:
+		if kind == CRICKET or kind == FOOTBALL:     # the others draw their own things
 			var s := GroundSet.new()
 			s.setup("cricket" if kind == CRICKET else "football")
 			m.add_child(s)
@@ -77,6 +80,8 @@ func setup(o: Online) -> void:
 static func _new(kind: int) -> GroundMatch:
 	match kind:
 		CRICKET: return CricketMatch.new()
+		HOLI: return HoliMatch.new()
+		HANDI: return HandiMatch.new()
 		FOOTBALL: return FootballMatch.new()
 		KITES: return KiteMatch.new()
 		CARROM: return CarromMatch.new()
@@ -102,10 +107,14 @@ func mine() -> GroundMatch:
 
 ## A match I stand beside without playing.
 func watching() -> GroundMatch:
-	for k: int in matches:
-		if matches[k].on() and world._focus().distance_to(at(k)) < 60.0:
-			return matches[k]
-	return null
+	var best: GroundMatch = null
+	var least := 60.0
+	for k: int in matches:                 # Holi and the kites are neighbours: the nearer one
+		var d: float = world._focus().distance_to(at(k))
+		if matches[k].on() and d < least:
+			least = d
+			best = matches[k]
+	return best
 
 
 func until_start(m: GroundMatch) -> float:
@@ -229,10 +238,11 @@ func drop_camera() -> void:
 
 ## What E would do here, for the line on the screen.
 func near_ground(p: Vector3) -> int:
-	for k: int in AT:
-		if matches[k].is_near(p, NEAR[k]):
-			return k
-	return 0
+	var best := 0
+	for k: int in AT:                      # Holi and the kites are neighbours: the nearer one
+		if matches[k].is_near(p, NEAR[k]) and (best == 0 or p.distance_to(at(k)) < p.distance_to(at(best))):
+			best = k
+	return best
 
 
 func prompt(p: Vector3) -> String:

@@ -13,7 +13,7 @@ extends Node3D
 ## Everything is in the ground's own metres: x across, z along, this node in
 ## the middle. Even places are team 0, odd ones team 1.
 
-enum Kind { NONE, CRICKET, FOOTBALL }
+enum Kind { NONE, CRICKET, FOOTBALL, HOLI, HANDI, KITES, CARROM, FISHING }
 enum { JOIN = 1, LEAVE, START }    ## ops; each game has its own from 10
 
 const PLACES := 8
@@ -376,7 +376,7 @@ func _hear(_r: NetPack.Reader) -> void: pass
 func _ball_rules() -> Dictionary: return {}
 func _overheard(_i: int, _op: int, _a: Vector3, _b: Vector3, _t: float, _n: int) -> void: pass   ## what a friend asks the umpire, on every computer
 func seats() -> int: return PLACES                   ## a game may use only the first few places
-func colour_of(i: int) -> Color: return TEAM_COLOURS[team(i)]
+func shirt_of(i: int) -> Color: return TEAM_COLOURS[team(i)]
 func _busy_place(_i: int) -> bool: return false      ## not the moment to give this place to a friend
 func _order_in(t: int) -> Array: return [t, t + 2, t + 4, t + 6]
 func _show(_delta: float) -> void: pass
@@ -512,7 +512,7 @@ func _bodies() -> void:
 				_undress(p)
 			continue
 		if p.ring == null:
-			p.ring = flat_disc(0.55, Color(colour_of(i), 0.85), 0.42)
+			p.ring = flat_disc(0.55, Color(shirt_of(i), 0.85), 0.42)
 			add_child(p.ring)
 		if p.who == 0:
 			_computer_body(i, p)
@@ -544,7 +544,7 @@ func _computer_body(i: int, p: Place) -> void:
 		if _dressed_f == Engine.get_process_frames():
 			return                       # one new person a frame
 		_dressed_f = Engine.get_process_frames()
-		p.body = Humanoid.create(0, outfit(i, colour_of(i)))
+		p.body = Humanoid.create(0, outfit(i, shirt_of(i)))
 		p.body.set_shadows(true)
 		add_child(p.body)
 		p.body.position = p.pos
@@ -562,7 +562,7 @@ func _computer_body(i: int, p: Place) -> void:
 	p.body.set_speed(p.speed)
 
 
-static func outfit(i: int, shirt: Color) -> Dictionary:
+static func outfit(i: int, shirt: Color = TEAM_COLOURS[i % 2]) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 40 + i * 7
 	var o := Wardrobe.dressed(DRESSED[i][0], DRESSED[i][1], rng).duplicate(true)

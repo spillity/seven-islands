@@ -61,7 +61,7 @@ func seats() -> int:
 	return SEATS
 
 
-func colour_of(i: int) -> Color:
+func shirt_of(i: int) -> Color:
 	return COLOURS[i % SEATS]
 
 

@@ -434,6 +434,7 @@ func add_obstacles(out: Array) -> void:
 		var f: NetPlayer = friends[id]
 		if f.visible and f.ride == null and not f.is_down():
 			out.append({"pos": f.global_position, "vel": Vector3.ZERO, "radius": 0.6})
+	games.add_obstacles(out)
 
 
 func add_threats(out: Array) -> void:

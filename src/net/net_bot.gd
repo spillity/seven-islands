@@ -10,7 +10,8 @@ extends DriveBot
 ## biker gets on the scooter they began with and rides about, now and then in
 ## another vehicle, while the gunner stands by the road and shoots at them as
 ## they pass. "cricketer" and "footballer" play one whole match and note the
-## score they see (try_online.py --match). `--net-stall=EVERY,SECONDS` freezes that copy again and again, as
+## score they see (try_online.py --match); "racer" and "dasher" do the same in a
+## city race and a train dash. `--net-stall=EVERY,SECONDS` freezes that copy again and again, as
 ## a browser does while it loads a street.
 ## "caster" and "mark" (try_online.py --players caster,mark) try the cheat
 ## codes: the caster uses each one, the mark stands there and takes it, and at
@@ -48,6 +49,8 @@ func _init(g: Node, shots: String) -> void:
 			_stall = Vector2(float(a.get_slice("=", 1).get_slice(",", 0)), float(a.get_slice(",", 1)))
 		elif a.begins_with("--net-gun="):
 			gun = a.substr(10)
+		elif a.begins_with("--net-course="):
+			course = int(a.substr(13))
 		elif a.begins_with("--net-from="):
 			skip = float(a.substr(11))
 		elif a.begins_with("--net-log="):
@@ -108,7 +111,7 @@ func _physics_process(delta: float) -> void:
 					note("picture %d: giant %.1f %s dance %.1f" % [at, game.player.body.skeleton.scale.x, str(online.friends.values().map(func(f: NetPlayer) -> float: return f.big)), online.cheats.dance_t])
 	if OS.has_feature("web") and _tick % 150 == 0:
 		note("hp %d fell %d, vehicle unseen %.1f s, fps %d" % [int(game.combat.hp), online.downs, _unseen, Engine.get_frames_per_second()])
-	if role.begins_with("cricketer") or role.begins_with("footballer"):
+	if role.begins_with("cricketer") or role.begins_with("footballer") or role.begins_with("racer") or role.begins_with("dasher"):
 		return                      # done when the match is
 	if t > (97.0 if role == "gunner" else 85.0):     # the room is on the gunner's computer
 		note("done")
@@ -416,6 +419,8 @@ func _be_shooter(t: float, delta: float) -> void:
 var _score := ""
 var _over_t := 0.0
 var _pressed := false
+var _lat := 0.0
+var course := 0                    ## --net-course=N: what the racers vote for
 
 
 ## Gets a match up or joins it, and plays to the end.
@@ -425,6 +430,14 @@ func _be_cricketer(t: float, delta: float) -> void:
 
 func _be_footballer(t: float, delta: float) -> void:
 	_play_match(GroundGames.FOOTBALL, t, delta)
+
+
+func _be_racer(t: float, delta: float) -> void:
+	_play_match(GroundGames.RACE, t, delta)
+
+
+func _be_dasher(t: float, delta: float) -> void:
+	_play_match(GroundGames.DASH, t, delta)
 
 
 func _play_match(kind: int, t: float, delta: float) -> void:
@@ -443,7 +456,7 @@ func _play_match(kind: int, t: float, delta: float) -> void:
 			note("never got in")
 			game.quit_game(5)
 		return
-	var now := str([m.score, m.wkts, m.balls, m.innings] if m is CricketMatch else m.goals)
+	var now := str([m.score, m.wkts, m.balls, m.innings] if m is CricketMatch else m.goals if m is FootballMatch else _so_far(m))
 	if m.phase != GroundMatch.OVER and now != _score:
 		_score = now
 		note("score %s umpire %d seq place %d" % [now, m.umpire, m.my_place()])
@@ -452,8 +465,65 @@ func _play_match(kind: int, t: float, delta: float) -> void:
 		game.get_viewport().get_texture().get_image().save_jpg("%s/%s_%04d.jpg" % [out_dir, role, _tick / 30], 0.85)
 	if m is CricketMatch:
 		_bat_and_bowl(m)
+	elif m is CityRace:
+		_race(m, delta)
+	elif m is TrainDash:
+		pass
 	else:
 		_kick_about(m)
+
+
+## Nothing until it is over: then who came where, which all must agree on.
+func _so_far(m: RoamMatch) -> String:
+	if m.phase != m.result_phase():
+		return _score
+	return str(m.order().map(func(i: int) -> Array: return [m.called(i), "out" if m.runs[i].out else snappedf(m.runs[i].fin - m.go_t, 0.1)]))
+
+
+## Drives the course as somebody with a keyboard would, with real physics.
+func _race(m: CityRace, delta: float) -> void:
+	var inp: PlayerInput = game.input
+	var me := m.my_place()
+	if m.phase == RoamMatch.GATHER:
+		inp.gun_slot = course + 1 if m.votes[me] == 0 else 0
+		return
+	if m.course == null or m.phase == m.result_phase() or not m.in_it(me):
+		return
+	inp.throttle = 1.0 if m.phase == CityRace.RACE and m.age() > m.go_t - 0.4 else 0.0
+	var v: Vehicle = game.player.in_vehicle
+	if not m.started() or v == null or not m.now_playing(me):
+		return
+	var s := m.runs[me].s
+	var sp := v.speed()
+	var half := maxf(m.course.half_at(s) - 1.2, 0.8)
+	if _tick % 5 == 0:
+		m.runs[me].v = sp
+		m.runs[me].lat = _lat
+		_lat = m._way_round(me, clampf(_lat * 0.9, -half, half), half)
+	var to: Vector3 = (m.course.at(s + 5.0 + sp * 0.5, _lat)[0] as Vector3) - v.global_position
+	to.y = 0.0
+	var err := (-v.global_basis.z).signed_angle_to(to.normalized(), Vector3.UP)
+	inp.steer = clampf(-err * 2.4, -1.0, 1.0)
+	var want := m.course.pace(s, v.profile.grip_cap * 0.55, v.profile.brake * 0.45)
+	if m.runs[me].mind.get("stop", false):
+		want = minf(want, 5.0)
+	inp.throttle = 1.0 if sp < want else 0.0
+	inp.brake = 1.0 if sp > want + 1.5 else 0.0
+	inp.sprint = m.chai > 0.5 or m.burning and want > sp
+	inp.interact = m.item != CityRace.NOTHING and _tick % 45 == 0
+	_stuck = _stuck + delta if absf(sp) < 1.0 else 0.0
+	if _stuck > 2.5:
+		_stuck = 0.0
+		inp.talk = true
+		var q := PhysicsShapeQueryParameters3D.new()
+		q.shape = BoxShape3D.new()
+		q.shape.size = Vector3(3.0, 1.0, 7.0)
+		q.collision_mask = v.collision_mask
+		q.exclude = [v.get_rid()]
+		q.transform = v.global_transform.translated(Vector3(0, 0.6, 0))
+		note("stuck at %d m, %.1f off the line, wants %.1f, heading off %.1f, stop %s, %s, against %s" % [s, m.course.along(v.global_position, s).y, want, err, m.runs[me].mind.get("stop", false), str(v.global_position.round()), str(game.get_world_3d().direct_space_state.intersect_shape(q).map(func(h: Dictionary) -> String: return str(h.collider.name)))])
+	if _tick % 150 == 0:
+		note("racing %d m, %.0f m/s, chai %.2f, place %d, others %s" % [s, sp, m.chai, m.rank(me), str(m.players().map(func(i: int) -> int: return int(m.runs[i].s)))])
 
 
 func _bat_and_bowl(m: CricketMatch) -> void:

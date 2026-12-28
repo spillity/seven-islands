@@ -6,6 +6,8 @@ extends Node
 
 const CRICKET := 1
 const FOOTBALL := 2
+const RACE := 9                    ## through the city, so not in AT
+const DASH := 10
 ## Where each is played. Cricket bowls along the stadium's long strip with the
 ## sun behind the batter's camera.
 const AT := {CRICKET: [Vector3(1495.54, 0.09, 5043.6), -1.5416 + PI], FOOTBALL: [Vector3(1489.0, 0.09, 4922.0), 0.217]}
@@ -55,6 +57,12 @@ func setup(o: Online) -> void:
 		s.setup("cricket" if kind == CRICKET else "football")
 		m.add_child(s)
 		_sets[kind] = s
+	for m: RoamMatch in [CityRace.new(), TrainDash.new()]:
+		var kind := RACE if m is CityRace else DASH
+		matches[kind] = m
+		world.add_child(m)
+		m.set_up(self, kind, Transform3D.IDENTITY, 0.1, null)
+		m._begin()
 	_cam = Camera3D.new()
 	_cam.name = "MatchCamera"
 	_cam.near = 0.15
@@ -80,13 +88,13 @@ func mine() -> GroundMatch:
 ## A match I stand beside without playing.
 func watching() -> GroundMatch:
 	for k: int in matches:
-		if matches[k].on() and world._focus().distance_to(AT[k][0]) < 60.0:
+		if AT.has(k) and matches[k].on() and world._focus().distance_to(AT[k][0]) < 60.0:
 			return matches[k]
 	return null
 
 
 func until_start(m: GroundMatch) -> float:
-	return maxf((12.0 if not online.friends.is_empty() else 5.0) - (m.age() - m.phase_t), 0.0)
+	return maxf(m.gather_secs() - (m.age() - m.phase_t), 0.0)
 
 
 # ------------------------------------------------------------------ every tick
@@ -95,7 +103,7 @@ func _physics_process(delta: float) -> void:
 	for k: int in matches:
 		var m: GroundMatch = matches[k]
 		m.tick(delta)
-		if m.my_place() >= 0 and m._was_in >= 0:
+		if AT.has(k) and m.my_place() >= 0 and m._was_in >= 0:
 			_away_t = _away_t + delta if world._focus().distance_to(AT[k][0]) > AWAY else 0.0
 			if _away_t > 1.5:
 				_away_t = 0.0
@@ -106,7 +114,8 @@ func _process(delta: float) -> void:
 	_arrive(delta)
 	_invite_t -= delta
 	for k: int in matches:
-		_sets[k].visible = world._focus().distance_to(AT[k][0]) < 260.0
+		if _sets.has(k):
+			_sets[k].visible = world._focus().distance_to(AT[k][0]) < 260.0
 		matches[k].frame(delta)
 	var j := Input.is_physical_key_pressed(KEY_J)
 	if j and not _j_was and _invite_t > 0.0 and mine() == null:
@@ -121,7 +130,7 @@ func _arrive(delta: float) -> void:
 		return
 	var m := mine()
 	arriving += delta
-	var ready := m != null and BlockStreamer.has_ground(m.global_position) and m.dressed()
+	var ready := m != null and BlockStreamer.has_ground(m.global_position if AT.has(m.kind) else world._focus()) and m.dressed()
 	_calm = _calm + 1 if ready else 0
 	if m == null or arriving > ARRIVE_MOST or arriving > ARRIVE_LEAST and _calm > 5:
 		arriving = 0.0
@@ -155,6 +164,8 @@ func take_input(delta: float, inp: PlayerInput, busy: bool) -> bool:
 	if m == null or m._was_in < 0:
 		return false
 	if m.phase == GroundMatch.GATHER:
+		if m is RoamMatch and not busy:
+			(m as RoamMatch)._gather(inp)
 		if inp.interact and not busy and m.age() - m.phase_t > 0.5:
 			m.start_or_join()
 	elif not busy and arriving <= 0.0:
@@ -208,6 +219,9 @@ func near_ground(p: Vector3) -> int:
 	for k: int in AT:
 		if p.distance_to(AT[k][0]) < NEAR[k]:
 			return k
+	for k: int in matches:
+		if matches[k] is RoamMatch and p.distance_to(matches[k].home) < 7.0:
+			return k
 	return 0
 
 
@@ -233,7 +247,17 @@ func pins() -> Array:
 	var out: Array = []
 	for k: int in AT:
 		out.append({"pos": AT[k][0], "title": matches[k].title, "kind": "ground", "colour": PIN})
+	for m: GroundMatch in matches.values():
+		if m is RoamMatch:
+			out.append({"pos": (m as RoamMatch).home, "title": m.title, "kind": "ground", "colour": PIN})
 	return out
+
+
+## Racers driven by the computer are in the way of my traffic.
+func add_obstacles(out: Array) -> void:
+	for m: GroundMatch in matches.values():
+		if m is RoamMatch:
+			(m as RoamMatch).add_obstacles(out)
 
 
 # ------------------------------------------------------------------ on the line

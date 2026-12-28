@@ -33,6 +33,7 @@ void vertex() {
 	v_kind = floor(CUSTOM0.g * 16.0 + 0.5);
 	float carried = floor((1.0 - COLOR.a) * 16.0 + 0.5);
 	int code = int(INSTANCE_CUSTOM.b + 0.5);
+	v_up = VERTEX.y;            // the rest pose's height, before the skinning
 	if (UV2.x > 0.5 && abs(UV2.x - carried) > 0.5) {
 		VERTEX = vec3(0.0);     // somebody else's bag: collapse it
 	} else {
@@ -71,7 +72,6 @@ void vertex() {
 		VERTEX = vec3(dot(m0, p), dot(m1, p), dot(m2, p));
 		NORMAL = normalize(vec3(dot(m0.xyz, NORMAL), dot(m1.xyz, NORMAL), dot(m2.xyz, NORMAL)));
 	}
-	v_up = VERTEX.y;
 	int slot = int(CUSTOM0.r * 8.0 + 0.5);
 	v_dye = vec3(1.0);
 	if (slot == 1) v_dye = skin_dyes[code % 8];
@@ -84,9 +84,7 @@ void vertex() {
 
 void fragment() {
 	vec3 alb = paint_person(COLOR.rgb, UV);
-	vec3 rim;
-	finish_person(alb, rim, NORMAL, VIEW, VIEW_MATRIX[1].xyz);
+	v_rim = finish_person(alb, NORMAL, VIEW, VIEW_MATRIX[1].xyz);
 	ALBEDO = alb;
-	EMISSION = rim;
 	ROUGHNESS = 1.0;
 }

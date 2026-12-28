@@ -6,7 +6,6 @@ shader_type spatial;
 // + 4096 * skin tone index, y = trouser colour + 4096 * phase step.
 render_mode cull_back, diffuse_lambert, specular_disabled;
 #include "res://src/art/dusk.gdshaderinc"
-#include "res://src/art/soft_light.gdshaderinc"
 #include "res://src/art/figure_light.gdshaderinc"
 
 const float TONES[4] = float[](0.86, 0.94, 1.0, 1.08);
@@ -37,9 +36,17 @@ void vertex() {
 
 void fragment() {
 	vec3 alb = dusk_tint(COLOR.rgb * v_tint);
-	vec3 rim;
-	figure_light(alb, rim, NORMAL, VIEW, VIEW_MATRIX[1].xyz);
+	v_rim = figure_light(alb, NORMAL, VIEW, VIEW_MATRIX[1].xyz);
 	ALBEDO = alb;
-	EMISSION = rim;
 	ROUGHNESS = 0.85;
+}
+
+// The painted look's soft wrap (soft_light.gdshaderinc), with the figure's own.
+void light() {
+	float w = clamp((dot(NORMAL, LIGHT) + 0.25) / 1.25, 0.0, 1.0);
+	float d = w * w * (1.5 - 0.5 * w);
+	DIFFUSE_LIGHT += d * ATTENUATION * LIGHT_COLOR / PI;
+	if (LIGHT_IS_DIRECTIONAL) {
+		DIFFUSE_LIGHT += figure_sun(ALBEDO, d * vec3(ATTENUATION), 0.22) * LIGHT_COLOR / PI;
+	}
 }

@@ -25,6 +25,9 @@ void vertex() {
 	v_objn = NORMAL;
 	vec2 span = floor(UV2 / 64.0);
 	v_tile = vec4(UV2 - span * 64.0, max(span, vec2(1.0)));
+#ifdef ATLAS_VERTEX_MORE
+	ATLAS_VERTEX_MORE      // a shader that moves some of its vertices
+#endif
 }
 #endif
 

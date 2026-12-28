@@ -603,6 +603,7 @@ func _place_givers() -> void:
 			var outfit = Humanoid.giver_outfit(g)
 			h = Humanoid.create(0, outfit)
 			h.name = "Giver_" + g
+			h.add_to_group(ShoulderCamera.BYSTANDERS)
 			add_child(h)
 			giver_npcs[g] = h
 		var pos: Vector3 = m.start

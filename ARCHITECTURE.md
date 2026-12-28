@@ -437,7 +437,9 @@ layer 512 (`CityCell.SHADE_LAYER`) that only `ShoulderCamera` meets, leaf cards
 fade out within 2.6 m of the lens, or about 7 m round the crosshair with a gun
 up (`city_cutout.gdshader`, global `leaf_clear`), and garden walls
 from `Facade.compound` are solid. Shop awnings are drawn in the cutout mesh,
-and `city_cutout.gdshader` leaves one out whole while the camera is under it.
+and `city_cutout.gdshader` rolls one back to its wall, smoothly, as the camera
+comes under it. A person within 1 m of the lens is not drawn (the
+`ShoulderCamera.BYSTANDERS` group, and `crowd.gdshader`).
 Pictures and costs of a change to the look: `tools/art/GFX_ROUNDS.md`. Places given by `MissionDefs.at` are moved
 out of front yards to the footpath (`MapData.out_of_yard`). Awning and wall
 bodies are part of the cell, so rebake after changing them.

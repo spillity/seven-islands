@@ -64,6 +64,7 @@ func _dress(variant: int) -> void:
 		body.free()
 	dressed_by = _rng.randi() & 0xffff
 	body = somebody(variant, dressed_by)
+	body.add_to_group(ShoulderCamera.BYSTANDERS)
 	add_child(body)
 	walk_speed = body.walk_pace() * _rng.randf_range(0.9, 1.1)
 	_habit = body.idle_style

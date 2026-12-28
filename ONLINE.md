@@ -159,6 +159,9 @@ their pin.
   the second stop to get further up, or stay. At the third jump while it brakes
   (under 6.5 m/s is clean) and run for the exit. The umpire only gives out doors
   and runs the computer players. Platforms squeezed by a road are left out.
+  Holding forward follows a platform round its bend. `SHUT` and `LATE` in
+  `train_dash.gd` name the platforms with a building across them: after a map
+  change near a station, run along its platforms again.
 
 `tests/unit/test_roam_games.gd` plays both in seconds, and `tools/net/try_online.py
 --match race --course 0..4` or `--match dash` with `--players a,b` for real.

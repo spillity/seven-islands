@@ -454,7 +454,8 @@ func _build_station(l: TransitNet.Line, st: Dictionary) -> void:
 				STONE, "stone", [Vector2(s / 2.0, 0), Vector2(sb / 2.0, 0), Vector2(sb / 2.0, PLAT_Y / 2.0), Vector2(s / 2.0, PLAT_Y / 2.0)])
 			var pm := (pa + pb) * 0.5 + (la + lb) * 0.5 * (e0 + e1) * 0.5
 			_solid(Transform3D(Basis.looking_at(pb - pa, Vector3.UP), pm + Vector3(0, PLAT_Y * 0.5, 0)),
-				Vector3(e1 - e0, PLAT_Y, sb - s + 0.05))
+				# as long as its outer edge, or there is a hole at every bend
+				Vector3(e1 - e0, PLAT_Y, maxf(sb - s, (pb + lb * e1).distance_to(pa + la * e1)) + 0.3))
 			if absf(platform_edge(l, st, sb + 0.1, side) - e1) > 0.1 or absf(platform_edge(l, st, s - 0.1, side) - e1) > 0.1:
 				m.tile("stone", Vector2(2, 2))       # the end faces of a step in the edge
 				m.box(pm + Vector3(0, PLAT_Y * 0.5 - 0.02, 0), Vector3(e1 - e0 - 0.04, PLAT_Y - 0.04, sb - s), STONE, Basis.looking_at(pb - pa, Vector3.UP), false, false)

@@ -23,9 +23,14 @@ void vertex() {
 	else if (slot == 5) v_dye = dye_shoes;
 	else if (slot == 6) v_dye = dye_accent;
 	VERTEX += jaw * (1.0 - COLOR.a);
+	v_up = VERTEX.y;
 }
 
 void fragment() {
-	ALBEDO = paint_person(COLOR.rgb, UV);
+	vec3 alb = paint_person(COLOR.rgb, UV);
+	vec3 rim;
+	finish_person(alb, rim, NORMAL, VIEW, VIEW_MATRIX[1].xyz);
+	ALBEDO = alb;
+	EMISSION = rim;
 	ROUGHNESS = 1.0;
 }

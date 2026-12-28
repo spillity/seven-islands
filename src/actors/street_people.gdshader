@@ -7,6 +7,7 @@ shader_type spatial;
 render_mode cull_back, diffuse_lambert, specular_disabled;
 #include "res://src/art/dusk.gdshaderinc"
 #include "res://src/art/soft_light.gdshaderinc"
+#include "res://src/art/figure_light.gdshaderinc"
 
 const float TONES[4] = float[](0.86, 0.94, 1.0, 1.08);
 
@@ -35,6 +36,10 @@ void vertex() {
 }
 
 void fragment() {
-	ALBEDO = dusk_tint(COLOR.rgb * v_tint);
+	vec3 alb = dusk_tint(COLOR.rgb * v_tint);
+	vec3 rim;
+	figure_light(alb, rim, NORMAL, VIEW, VIEW_MATRIX[1].xyz);
+	ALBEDO = alb;
+	EMISSION = rim;
 	ROUGHNESS = 0.85;
 }

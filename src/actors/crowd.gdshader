@@ -71,6 +71,7 @@ void vertex() {
 		VERTEX = vec3(dot(m0, p), dot(m1, p), dot(m2, p));
 		NORMAL = normalize(vec3(dot(m0.xyz, NORMAL), dot(m1.xyz, NORMAL), dot(m2.xyz, NORMAL)));
 	}
+	v_up = VERTEX.y;
 	int slot = int(CUSTOM0.r * 8.0 + 0.5);
 	v_dye = vec3(1.0);
 	if (slot == 1) v_dye = skin_dyes[code % 8];
@@ -82,6 +83,10 @@ void vertex() {
 }
 
 void fragment() {
-	ALBEDO = paint_person(COLOR.rgb, UV);
+	vec3 alb = paint_person(COLOR.rgb, UV);
+	vec3 rim;
+	finish_person(alb, rim, NORMAL, VIEW, VIEW_MATRIX[1].xyz);
+	ALBEDO = alb;
+	EMISSION = rim;
 	ROUGHNESS = 1.0;
 }

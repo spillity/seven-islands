@@ -1,9 +1,9 @@
 // The painted look's light: soft wrap past the terminator, no highlights, and
-// shade that takes the blue of the sky so a wall turned from the sun reads as
-// painted rather than dirty. Include at the end of a matte shader. Needs
+// shade lifted a little towards warm violet, so a wall turned from the sun
+// reads as painted rather than dirty. Include at the end of a matte shader. Needs
 // `soft_wrap` in 0..1.
 uniform float soft_wrap = 0.25;
-uniform vec3 shade_fill = vec3(0.030, 0.062, 0.140);   // per unit of sun
+uniform vec3 shade_fill = vec3(0.055, 0.050, 0.085);   // per unit of sun
 
 void light() {
 	float w = clamp((dot(NORMAL, LIGHT) + soft_wrap) / (1.0 + soft_wrap), 0.0, 1.0);

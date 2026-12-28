@@ -4,7 +4,7 @@
 #ifndef DUSK_INC
 #define DUSK_INC
 uniform vec3 dusk = vec3(0.89, 0.73, 0.65);
-uniform float dusk_depth = 1.17;
+uniform float dusk_depth = 1.2;
 
 vec3 dusk_tint(vec3 c) {
 	return pow(max(c, vec3(0.0)), vec3(dusk_depth)) * dusk;

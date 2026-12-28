@@ -15,9 +15,9 @@ const ASKED := 6.0                 ## seconds to change for a mission
 
 const TO_SUN := Vector3(-0.62, 0.95, 0.42)
 const SUN := {"light_color": Color(1.0, 0.90, 0.74), "light_energy": 1.55, "shadow_blur": 1.2}
-const ENV := {"ambient_light_color": Color(0.73, 0.82, 1.0), "ambient_light_energy": 1.0,
+const ENV := {"ambient_light_color": Color(0.83, 0.83, 0.94), "ambient_light_energy": 0.95,
 	"adjustment_contrast": 1.1, "adjustment_brightness": 1.0, "adjustment_saturation": 1.08,
-	"fog_light_color": Color(0.69, 0.76, 0.87), "fog_depth_begin": 40.0, "fog_depth_curve": 1.2}
+	"fog_light_color": Color(0.83, 0.77, 0.73), "fog_depth_begin": 40.0, "fog_depth_curve": 1.2}
 
 var share := 1.0
 var clock := 0.0

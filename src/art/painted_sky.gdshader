@@ -7,15 +7,15 @@ uniform vec3 top : source_color = vec3(0.56, 0.50, 0.86);
 uniform vec3 upper : source_color = vec3(0.80, 0.58, 0.84);
 uniform vec3 mid : source_color = vec3(0.95, 0.62, 0.70);
 uniform vec3 low : source_color = vec3(1.0, 0.68, 0.48);
-uniform vec3 haze : source_color = vec3(0.71, 0.49, 0.62);      // the fog's colour, below the horizon
+uniform vec3 haze : source_color = vec3(0.81, 0.54, 0.53);      // the fog's colour, below the horizon
 uniform vec3 cloud : source_color = vec3(1.0, 0.68, 0.42);
 
 uniform float day : hint_range(0.0, 1.0) = 0.0;                 // 1: a blue afternoon with clouds
 uniform vec3 to_sun = vec3(-0.5, 0.8, 0.35);
 uniform vec3 day_top : source_color = vec3(0.25, 0.43, 0.77);
 uniform vec3 day_upper : source_color = vec3(0.45, 0.64, 0.90);
-uniform vec3 day_low : source_color = vec3(0.74, 0.83, 0.93);
-uniform vec3 day_haze : source_color = vec3(0.71, 0.78, 0.88);
+uniform vec3 day_low : source_color = vec3(0.80, 0.83, 0.88);
+uniform vec3 day_haze : source_color = vec3(0.85, 0.80, 0.77);
 uniform vec3 cloud_lit : source_color = vec3(1.0, 0.97, 0.92);
 uniform vec3 cloud_shade : source_color = vec3(0.68, 0.70, 0.78);
 
@@ -82,14 +82,16 @@ void sky() {
 		c = mix(c, upper, smoothstep(0.28, 0.42, el));
 		c = mix(c, top, smoothstep(0.35, 0.50, el));
 		// long brushed clouds, lit gold from below and mauve on top
-		vec2 flat_p = EYEDIR.xz / (max(EYEDIR.y, 0.0) + 0.16);
-		vec2 uv = vec2(dot(flat_p, vec2(0.89, 0.45)) * 0.9, dot(flat_p, vec2(-0.45, 0.89)) * 3.6);
-		float brush = texture(strokes, uv * vec2(0.22, 0.12)).r - 0.5;
-		float n = vn(uv + 3.0) * 0.52 + vn(uv * 2.3 + 9.0) * 0.31 + vn(uv * 5.1) * 0.17 + brush * 0.10;
-		float under = vn(uv + vec2(3.0, 3.45)) * 0.52 + vn(uv * 2.3 + vec2(9.0, 10.0)) * 0.31 + vn(uv * 5.1 + vec2(0.0, 2.3)) * 0.17 + brush * 0.10;
-		float m = smoothstep(0.50, 0.68, n) * smoothstep(0.08, 0.2, el) * (1.0 - smoothstep(0.55, 0.95, el));
-		vec3 tone = mix(cloud * vec3(0.80, 0.66, 1.02), cloud * vec3(1.08, 1.06, 0.95), clamp(0.5 + (n - under) * 3.5, 0.0, 1.0));
-		c = mix(c, tone, m * 0.9);
+		if (el > 0.08) {
+			vec2 flat_p = EYEDIR.xz / (max(EYEDIR.y, 0.0) + 0.16);
+			vec2 uv = vec2(dot(flat_p, vec2(0.89, 0.45)) * 0.9, dot(flat_p, vec2(-0.45, 0.89)) * 3.6);
+			float brush = texture(strokes, uv * vec2(0.22, 0.12)).r - 0.5;
+			float body = vn(uv + 3.0);
+			float n = body * 0.52 + vn(uv * 2.3 + 9.0) * 0.31 + vn(uv * 5.1) * 0.17 + brush * 0.10;
+			float m = smoothstep(0.50, 0.68, n) * smoothstep(0.08, 0.2, el) * (1.0 - smoothstep(0.55, 0.95, el));
+			float lit = clamp(0.5 + (body - vn(uv + vec2(3.0, 3.45))) * 2.0, 0.0, 1.0);
+			c = mix(c, mix(cloud * vec3(0.80, 0.66, 1.02), cloud * vec3(1.08, 1.06, 0.95), lit), m * 0.9);
+		}
 		// the warm side of the sky, round the low sun
 		float sun = max(dot(EYEDIR, to_sun), 0.0);
 		float clear = smoothstep(0.02, 0.2, low.r - low.b);          // none under a rain cloud
@@ -103,7 +105,8 @@ void sky() {
 	if (el < 0.09 && el > -0.02) {
 		vec3 air = mix(haze, day_haze, day);
 		vec3 deep = mix(upper, day_top, day) * 0.72;
-		vec2 far = skyline(az, el);
+		// open sea lies to the west (-x): no far city out there
+		vec2 far = skyline(az, el) * smoothstep(-0.45, 0.2, EYEDIR.x);
 		c = mix(c, mix(air, deep, 0.16), far.x);
 		c = mix(c, mix(air, deep, 0.32), far.y);
 		c = mix(c, air, smoothstep(0.018, -0.015, el));      // their feet are lost in the haze

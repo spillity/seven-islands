@@ -1002,7 +1002,9 @@ static func _stall(m: MeshBuilder, b: MeshBuilder, xf: Transform3D, kind: String
 	for x: float in [-0.72, 0.72]:
 		l.box(Vector3(x, 1.5, -0.4), Vector3(0.06, 1.0, 0.06), Palette.POLE)
 	l.tile("tarp", Vector2(1.2, 1.2))
-	l.box(Vector3(0, 2.15, -0.2), Vector3(1.9, 0.05, 1.7), (Palette.TARP if rng.randf() < 0.5 else Palette.SIGNS[rng.randi() % Palette.SIGNS.size()]) * 1.1, Basis(Vector3.RIGHT, 0.3), false, false)
+	var roof: Color = (Palette.TARP if rng.randf() < 0.5 else Palette.SIGNS[rng.randi() % Palette.SIGNS.size()]) * 1.1
+	l.box(Vector3(0, 2.15, -0.2), Vector3(1.9, 0.05, 1.7), roof, Basis(Vector3.RIGHT, 0.3), false, false)
+	AreaProps.scallops(l, -0.95, 0.95, 2.42, -1.02, roof * 0.85, 7)
 	l.tile()
 	l.box(Vector3(0, 1.02, -0.05), Vector3(1.45, 0.04, 0.9), Color(0.85, 0.85, 0.82))
 	match kind:

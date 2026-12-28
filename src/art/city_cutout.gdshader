@@ -1,14 +1,36 @@
 shader_type spatial;
 render_mode cull_disabled, diffuse_lambert, specular_disabled;
-#include "res://src/art/city.gdshaderinc"
-global uniform float leaf_clear;    // metres of leaves cleared round the crosshair while a gun is up
-#include "res://src/art/soft_light.gdshaderinc"
-
 // Shop awnings are drawn here too, marked in the vertex alpha (Facade.awning):
 // below 0.6 sloping cloth, saying how far out the hem is ((a - 0.1) * 4 m);
 // 0.65 the hanging valance, whose foot is cut into scallops. The struts are
-// marked as cloth. Everything else has alpha 1. On an awning UV.x is metres from the
-// awning's middle, and UV.y carries 4 * (rib spacing in cm) on top.
+// marked as cloth. Everything else has alpha 1. On an awning UV.x is metres
+// from the awning's middle, and UV.y carries 4 * (rib spacing in cm + 200 *
+// (reach out in dm - 10)) on top.
+
+// An awning rolls back to its wall as the camera comes under it: it would fill
+// the screen with one flat sheet. It moves with the camera's distance, so it
+// glides as Adi walks, and everything used here is the same all over one
+// awning. Returns how far this vertex goes.
+vec3 roll_up(vec3 world, vec3 normal, vec2 uv, float kind, vec3 cam) {
+	float code = floor((uv.y + 3.0) / 4.0);
+	float seg = mod(code, 200.0) * 0.01;
+	float reach = floor(code / 200.0) * 0.1 + 1.0;
+	vec3 to_cam = cam - world;
+	vec2 out_dir = normalize(normal.xz + vec2(1e-5));
+	float hem = kind < 0.6 ? (kind - 0.1) * 4.0 : 0.0;
+	float beyond = dot(to_cam.xz, out_dir) - hem;                        // past the hem, outward
+	float aside = dot(to_cam.xz, vec2(out_dir.y, -out_dir.x)) + uv.x;    // from its middle
+	float r = (1.0 - smoothstep(0.8, 2.2, beyond)) * step(-3.0, beyond)
+			* (1.0 - smoothstep(seg * 1.5 + 0.5, seg * 1.5 + 2.0, abs(aside)))
+			* (1.0 - smoothstep(2.9, 3.6, cam.y));
+	float share = r * clamp(1.0 - hem / (reach - 0.05), 0.0, 1.0);        // the wall edge stays
+	vec2 back = -out_dir * (reach - 0.2) * share;
+	return vec3(back.x, 0.48 * share, back.y);
+}
+#define ATLAS_VERTEX_MORE if (COLOR.a < 0.7) { VERTEX += roll_up((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz, NORMAL, UV, COLOR.a, CAMERA_POSITION_WORLD); }
+#include "res://src/art/city.gdshaderinc"
+global uniform float leaf_clear;    // metres of leaves cleared round the crosshair while a gun is up
+#include "res://src/art/soft_light.gdshaderinc"
 
 void fragment() {
 	// the big leaf tiles (4 x 4) can go further down the mips than the 32 px ones
@@ -22,18 +44,7 @@ void fragment() {
 	float depth = -VERTEX.z;
 	if (kind < 0.7) {
 		float code = floor((UV.y + 3.0) / 4.0);
-		float seg = code * 0.01;
-		// An awning goes, whole, when the camera is under it or at its hem: it
-		// would fill the screen with one flat sheet. Everything here is the same
-		// all over one awning, so it is never half there.
-		vec3 to_cam = CAMERA_POSITION_WORLD - (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
-		vec2 out_dir = normalize(v_objn.xz + vec2(1e-5));
-		float hem = kind < 0.6 ? (kind - 0.1) * 4.0 : 0.0;
-		float beyond = dot(to_cam.xz, out_dir) - hem;                        // past the hem, outward
-		float aside = dot(to_cam.xz, vec2(out_dir.y, -out_dir.x)) + UV.x;    // from its middle
-		if (beyond < 0.9 && beyond > -3.0 && abs(aside) < seg * 1.5 + 0.8 && CAMERA_POSITION_WORLD.y < 3.2) {
-			discard;
-		}
+		float seg = mod(code, 200.0) * 0.01;
 		float ribs = UV.x / seg + 1.5;      // 0..3, whole numbers on the ribs
 		if (kind < 0.6) {
 			// the cloth bellies between its ribs

@@ -356,9 +356,9 @@ func sign_board(trade: String, x: float, y: float, width: float, z := 0.12) -> i
 
 ## Cloth or tarp awning sloping out over the footpath. It goes into `cut`
 ## (two-sided, so one face each), where the shader bellies the cloth, cuts the
-## scallops and drops the whole thing when the camera is under it: the vertex
-## alpha says which part is which and the UVs say where on the awning
-## (city_cutout.gdshader).
+## scallops and rolls the thing back to the wall as the camera comes under it:
+## the vertex alpha says which part is which and the UVs say where on the
+## awning (city_cutout.gdshader).
 func awning(x: float, y: float, width: float, out: float, z := 0.0, col := Color(0, 0, 0, 0)) -> void:
 	var c := col
 	if c.a == 0.0:
@@ -374,7 +374,7 @@ func awning(x: float, y: float, width: float, out: float, z := 0.0, col := Color
 		var b := a + width / n
 		var da := 0.0 if k == 0 else 0.13
 		var db := 0.0 if k == n - 1 else 0.13
-		var code := roundf(width / n * 100.0)     # rib spacing in cm
+		var code := _awning_code(width / n, out)
 		cut.tile("tarp", Vector2(1.0, 1.2), Vector2(0, code * 4.0 * 1.2))
 		cut.face(Vector3(a, y - 0.42 - da, lo), Vector3(b, y - 0.42 - db, lo), Vector3(b, y + 0.1, z + 0.05), Vector3(a, y + 0.1, z + 0.05), c)
 		_mark(x, [0.1, 0.1, wall_a, wall_a])
@@ -389,7 +389,12 @@ func awning(x: float, y: float, width: float, out: float, z := 0.0, col := Color
 		for i in range(from, cut.verts.size()):
 			cut.normals[i] = Vector3.BACK
 			cut.colors[i].a = 0.1 + clampf(lo - cut.verts[i].z, 0.0, 1.9) * 0.25
-			cut.uvs[i] = Vector2(cut.verts[i].x - x, roundf(width / n * 100.0) * 4.0)
+			cut.uvs[i] = Vector2(cut.verts[i].x - x, _awning_code(width / n, out) * 4.0)
+
+
+## Rib spacing (cm) and reach (dm over 1 m) in one number, for the shader.
+func _awning_code(seg: float, out: float) -> float:
+	return roundf(seg * 100.0) + 200.0 * clampf(roundf(out * 10.0) - 10.0, 0.0, 30.0)
 
 
 ## Marks the four corners of the face just added to `cut`: `alpha` on each, and

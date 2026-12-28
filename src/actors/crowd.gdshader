@@ -80,6 +80,12 @@ void vertex() {
 	else if (slot == 4) v_dye = hair_dyes[code % 8];
 	else if (slot == 5) v_dye = shoes_dyes[(code >> 6) % 8];
 	else if (slot == 6) v_dye = accent_dyes[(code >> 3) % 8];
+	// Somebody right by the lens (within a metre over the ground) would fill
+	// the frame: not drawn at all.
+	vec3 from_them = CAMERA_POSITION_WORLD - MODEL_MATRIX[3].xyz;
+	if (dot(from_them.xz, from_them.xz) < 1.0 && from_them.y > -0.5 && from_them.y < 2.6) {
+		VERTEX = vec3(0.0);
+	}
 }
 
 void fragment() {

@@ -356,8 +356,9 @@ func sign_board(trade: String, x: float, y: float, width: float, z := 0.12) -> i
 
 ## Cloth or tarp awning sloping out over the footpath. It goes into `cut`
 ## (two-sided, so one face each), where the shader bellies the cloth, cuts the
-## scallops and clears the whole thing away when the camera is under it: the
-## vertex alpha says which part is which (city_cutout.gdshader).
+## scallops and drops the whole thing when the camera is under it: the vertex
+## alpha says which part is which and the UVs say where on the awning
+## (city_cutout.gdshader).
 func awning(x: float, y: float, width: float, out: float, z := 0.0, col := Color(0, 0, 0, 0)) -> void:
 	var c := col
 	if c.a == 0.0:
@@ -373,25 +374,34 @@ func awning(x: float, y: float, width: float, out: float, z := 0.0, col := Color
 		var b := a + width / n
 		var da := 0.0 if k == 0 else 0.13
 		var db := 0.0 if k == n - 1 else 0.13
-		cut.tile("tarp", Vector2(width / n, 1.2))
+		var code := roundf(width / n * 100.0)     # rib spacing in cm
+		cut.tile("tarp", Vector2(1.0, 1.2), Vector2(0, code * 4.0 * 1.2))
 		cut.face(Vector3(a, y - 0.42 - da, lo), Vector3(b, y - 0.42 - db, lo), Vector3(b, y + 0.1, z + 0.05), Vector3(a, y + 0.1, z + 0.05), c)
-		_mark([0.1, 0.1, wall_a, wall_a])
+		_mark(x, [0.1, 0.1, wall_a, wall_a])
 		cut.face(Vector3(a, y - 0.66 - da * 1.5, lo + 0.02), Vector3(b, y - 0.66 - db * 1.5, lo + 0.02),
 			Vector3(b, y - 0.42 - db, lo), Vector3(a, y - 0.42 - da, lo), Areas.shade(c, 0.8))
-		_mark([0.65, 0.65, 0.65, 0.65])
+		_mark(x, [0.65, 0.65, 0.65, 0.65])
 	cut.tile()
 	for s: float in [-0.48, 0.48]:
-		var from := cut.colors.size()
+		var from := cut.verts.size()
 		cut.beam(Vector3(x + width * s, y - 0.44, lo), Vector3(x + width * s, y - 0.95, z + 0.1), 0.05, wood)
-		for i in range(from, cut.colors.size()):
-			cut.colors[i].a = 0.72
+		# a strut goes with its cloth, so it is marked as cloth is
+		for i in range(from, cut.verts.size()):
+			cut.normals[i] = Vector3.BACK
+			cut.colors[i].a = 0.1 + clampf(lo - cut.verts[i].z, 0.0, 1.9) * 0.25
+			cut.uvs[i] = Vector2(cut.verts[i].x - x, roundf(width / n * 100.0) * 4.0)
 
 
-## Writes `alpha` on the four corners of the face just added to `cut`.
-func _mark(alpha: Array) -> void:
-	var from := cut.colors.size() - 4
+## Marks the four corners of the face just added to `cut`: `alpha` on each, and
+## u as metres from the awning's middle at x (exact, however the edge tilts).
+## The normal loses the lean the sag gives it: the shader reads which way the
+## awning faces from it.
+func _mark(x: float, alpha: Array) -> void:
+	var from := cut.verts.size() - 4
 	for i in 4:
 		cut.colors[from + i].a = alpha[i]
+		cut.uvs[from + i].x = cut.verts[from + i].x - x
+		cut.normals[from + i] = Vector3(0.0, cut.normals[from + i].y, cut.normals[from + i].z).normalized()
 
 
 ## Building entrance: dark passage, frame and a small name board.

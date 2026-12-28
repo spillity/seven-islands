@@ -24,8 +24,7 @@ const STATIONS := [
 	{"id": "koli", "name": "Koliwada FM 104", "tracks": ["radio_koli_1", "radio_koli_2", "radio_koli_3"]},
 ]
 const RADIO_KINDS := ["taxi", "hatch", "auto", "tempo", "police_jeep", "car", "suv", "bus"]
-const LOOPING := ["title_theme", "loop_chase", "loop_tension", "loop_explore_day", "loop_explore_night",
-	"loop_festival", "dhol_practice_100"]
+const LOOPING := ["loop_festival", "dhol_practice_100"]
 ## Places whose bed wins near them: [place id, bed, radius m]
 const ZONES := [["adi_chawl", "bed_chawl", 70.0], ["tanvi", "bed_chawl", 50.0],
 	["zipzap_hub", "bed_market_crowd", 90.0], ["kalbadevi", "bed_market_crowd", 90.0],
@@ -65,6 +64,7 @@ var world: Node = null
 var _streams := {}
 var _music: AudioStreamPlayer
 var _music_name := ""
+var _music_tween: Tween
 var _sting: AudioStreamPlayer
 var _voice: AudioStreamPlayer
 var _radio: AudioStreamPlayer
@@ -99,8 +99,8 @@ var _step_i := 0
 var _scan_t := 0.0
 var _duck := 0.0                 ## 0..1, dialogue ducking
 var _last_month := -1
+var _heat_mode := -1
 var _last_heat := 0
-var _music_want := ""
 var _in_radio_vehicle: Vehicle = null
 var _rng := RandomNumberGenerator.new()
 var _buttons: AudioButtons = null
@@ -355,12 +355,17 @@ func bark(category: String, pos: Vector3, cooldown := 3.0, provoke := 0.0) -> St
 
 
 # --- music -------------------------------------------------------------------
+# No background music: the street is the soundtrack. Only a mission's own
+# music plays (dhol, festival drums), and the radio when it is switched on.
 
 func music(id: String, fade := 1.5) -> void:
 	if id == _music_name:
 		return
 	_music_name = id
+	if _music_tween:
+		_music_tween.kill()       # or its last step would stop what starts now
 	var tw := create_tween()
+	_music_tween = tw
 	if _music.playing:
 		tw.tween_property(_music, "volume_db", -40.0, fade)
 	tw.tween_callback(func() -> void:
@@ -432,8 +437,8 @@ func attach_game(w: Node) -> void:
 	for z in ZONES:
 		_zone_pos.append([Places.pos(z[0]), z[1], z[2]])
 	if w.get("runner"):
-		w.runner.completed.connect(func(_m: Dictionary) -> void: sting("sting_mission_pass"))
-		w.runner.failed.connect(func(_m: Dictionary, _r: String) -> void: sting("sting_mission_fail"))
+		w.runner.completed.connect(func(_m: Dictionary) -> void: _mission_over("sting_mission_pass"))
+		w.runner.failed.connect(func(_m: Dictionary, _r: String) -> void: _mission_over("sting_mission_fail"))
 		w.runner.step_started.connect(_on_step)
 		w.runner.objective.connect(func(_t: String, _p: Vector3, has_pos: bool) -> void:
 			if has_pos:
@@ -464,11 +469,11 @@ func attach_game(w: Node) -> void:
 		_buttons = AudioButtons.new()
 		_buttons.audio = self
 		layer.add_child(_buttons)
-	music("title_theme", 0.5)
-	_music_want = "title_theme"
-	get_tree().create_timer(75.0).timeout.connect(func() -> void:
-		if _music_name == "title_theme":
-			music("", 4.0))
+
+
+func _mission_over(jingle: String) -> void:
+	sting(jingle)
+	music("", 2.0)
 
 
 func detach_game() -> void:
@@ -488,52 +493,43 @@ func _on_step(s: Dictionary) -> void:
 	var t: String = s.get("type", "")
 	if world and int(world.runner.step_index) == 0:
 		sting("sting_mission_start")
-	match t:
-		"chase", "run", "escape", "haul", "serve":
-			music("loop_chase", 0.6)
-		"rhythm":
-			music("", 0.3)
-			_music_name = ""
-			_music.stream = stream("dhol_practice_100")
-			_music.volume_db = 0.0
-			_music.pitch_scale = float(s.get("bpm", 100.0)) / 100.0
-			_music.play()
-			_music_name = "dhol_practice_100"
-		"tail", "sneak", "stall":
-			music("loop_tension", 1.0)
-		"talk", "cutscene":
-			if _music_name == "loop_chase":
-				music("loop_tension", 1.0)
-		_:
-			if _music_name in ["loop_chase", "dhol_practice_100"] and (world == null or int(world.heat.level) == 0):
-				music("loop_explore_day" if _rng.randf() < 0.5 else "", 2.0)
 	var mid := ""
 	if world and world.runner.get("mission") is Dictionary:
 		mid = String(world.runner.mission.get("id", ""))
-	if "visarjan" in mid or "finale" in mid:
+	if t == "rhythm":
+		_play_dhol(float(s.get("bpm", 100.0)))
+	elif "visarjan" in mid or "finale" in mid:
 		music("loop_festival", 1.5)
+	else:
+		music("", 1.0)
+
+
+func _play_dhol(bpm: float) -> void:
+	if _music_tween:
+		_music_tween.kill()
+	_music_name = "dhol_practice_100"
+	_music.stream = stream(_music_name)
+	_music.volume_db = 0.0
+	_music.pitch_scale = bpm / 100.0
+	_music.play()
 
 
 func _on_heat(level: int) -> void:
 	if level > _last_heat:
 		sting("sting_wanted")
 		sfx("whistle_police", _listener_pos() + Vector3(8, 0, 8))
-		music("loop_chase", 0.8)
 	elif level == 0 and _last_heat > 0:
 		sting("sting_cleared")
-		music("", 3.0)
 	_last_heat = level
 
 
-## They have lost him (hold your breath) or found him again.
+## They have found him again.
 func _on_heat_mode(mode: Heat.Mode) -> void:
 	if world == null or int(world.heat.level) == 0 or _last_heat == 0:
 		return
-	if mode == Heat.Mode.SEARCH:
-		music("loop_tension", 1.2)
-	elif mode == Heat.Mode.CHASE and _music_name == "loop_tension":
+	if mode == Heat.Mode.CHASE and _heat_mode == Heat.Mode.SEARCH:
 		sfx("whistle_police", _listener_pos() + Vector3(8, 0, 8))
-		music("loop_chase", 0.4)
+	_heat_mode = mode
 
 
 func radio_button() -> void:

@@ -65,11 +65,11 @@ func test_barks_respect_language_filter():
 
 func test_loops_and_engines_load():
 	var a := _audio()
-	for id in ["bed_city_traffic", "bed_sea", "loop_chase", "title_theme", "radio_bambai_1", "ident_gully"]:
+	for id in ["bed_city_traffic", "bed_sea", "loop_festival", "dhol_practice_100", "radio_bambai_1", "ident_gully"]:
 		var s: AudioStream = a.stream(id)
 		assert_not_null(s, id)
 	assert_true((a.stream("bed_sea") as AudioStreamOggVorbis).loop)
-	assert_true((a.stream("loop_chase") as AudioStreamOggVorbis).loop)
+	assert_true((a.stream("dhol_practice_100") as AudioStreamOggVorbis).loop)
 	for kind in VehicleAudio.ENGINES:
 		var set: String = VehicleAudio.ENGINES[kind][0]
 		assert_not_null(VehicleAudio.stream("engine_%s_idle" % set), kind)
@@ -156,3 +156,20 @@ func test_every_second_street_take_loops():
 	for bed in a.BEDS_WITH_B:
 		assert_true((a.stream(bed + "_b") as AudioStreamOggVorbis).loop, bed)
 	assert_true((a.stream("bed_causeway") as AudioStreamOggVorbis).loop)
+
+
+func test_no_background_music_only_a_missions_own():
+	var a := _audio()
+	assert_eq(a.radio_station, -1, "the radio starts off")
+	a._on_heat(2)
+	a._on_step({"type": "chase"})
+	a._on_heat(0)
+	assert_eq(a._music_name, "", "no chase or tension music")
+	a.music("loop_festival")
+	a._on_step({"type": "rhythm", "bpm": 100.0})
+	await wait_frames(5)
+	assert_eq(a._music_name, "dhol_practice_100")
+	assert_true(a._music.playing, "the dhol is not stopped by the fade before it")
+	a._mission_over("sting_mission_pass")
+	await wait_seconds(2.5)
+	assert_false(a._music.playing)

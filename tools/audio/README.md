@@ -17,7 +17,7 @@ No sample packs, soundfonts, film songs or religious recordings.
 | art/audio/*.wav | horns, siren | `python3 tools/audio/gen_horns.py` |
 | art/audio/sfx/ | engines (idle/drive loops per vehicle), crashes, skids, doors, footsteps, UI, phone, dhol hits | `tools/audio/sfx/gen_engines.py`, `gen_sfx.py` |
 | art/audio/amb/ | stereo beds (traffic, market, sea, chawl, night, rain, station) and one-shots (crows, koels, dogs, bells, trains, thunder) | `tools/audio/sfx/gen_ambience.py` |
-| art/audio/music/ | title theme, stings, chase/tension/explore/festival loops, dhol practice backing, 3 radio stations (9 tracks + idents) | `tools/audio/music/compose.py` |
+| art/audio/music/ | stings, dhol practice backing (the game has no background music: the title theme and chase/tension/explore loops the script also makes are not kept), 3 radio stations (9 tracks + idents) | `tools/audio/music/compose.py` |
 | art/audio/real/ | real recordings, mostly Mumbai; a file here replaces the one of the same name in amb/, music/ or sfx/ (those shadowed copies are not kept). `call_<place>_<n>` are real people heard in the street, five to a place; `bed_*_b` is a second take of a street bed | `tools/audio/field/cut_field.py` |
 | art/audio/voice/ | every story line, `<md5("Speaker|text")[:12]>.ogg` | `tools/audio/voice/gen_vox.py`, `gen_voices.py` |
 | art/audio/barks/ + data/audio/barks.json | NPC barks in Hindi/Marathi/English with Clean/Mild/Full levels | `tools/audio/voice/barks.py` + `gen_vox.py --barks` |

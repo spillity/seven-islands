@@ -58,7 +58,6 @@ func _ready() -> void:
 			PauseMenu.window_set = true
 			PauseMenu.apply_window(cfg)
 		_make_doll()
-		get_node("/root/Audio").music("title_theme", 0.5)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_turn_to("main")
 	var sent := code_in(str(JavaScriptBridge.eval("window.location.search"))) if OS.has_feature("web") else ""

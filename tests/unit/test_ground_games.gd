@@ -333,3 +333,22 @@ func test_the_pause_menu_lists_every_game() -> void:
 	menu.choose(0)
 	assert_eq(menu.ids()[0], "resume")
 	d.online.games = null
+
+
+## He used to stop every ball his body was near, whatever he had decided.
+func test_a_good_shot_beats_the_keeper_about_as_often_as_not() -> void:
+	var d := desk()
+	var m: FootballMatch = _alone(d, GroundGames.FOOTBALL, 0)
+	var into := 0
+	for n in 60:
+		m._kick_off()
+		m._line_up()
+		m._to(FootballMatch.PLAY)
+		for i in range(1, 6):                 # everybody but the keepers out of the way
+			m.places[i].pos = Vector3(-13, 0, -10.0 - i)
+		var from := Vector3(0, 0.12, 12)
+		m._kick(0, from, BallFlight.lob(from, Vector3(-1.7 if n % 2 == 0 else 1.7, 0.9, 24), 21.0), d.t)
+		d.step(m, 1.0)
+		into += 1 if m.phase == FootballMatch.GOAL else 0
+	gut.p("KEEPER let in %d of 60" % into)
+	assert_between(into, 15, 48)

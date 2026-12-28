@@ -266,6 +266,8 @@ func _rule_ball(t: float) -> void:
 	for i in PLACES:
 		if places[i].who > 0 and places[i].who != link.id or not _free(i, t):
 			continue                   # a friend says so when they have it
+		if not _save.is_empty() and _save.k == i:
+			continue                   # _keepers has made up his mind about this one
 		var w := where(i)
 		var d := Vector2(p.x - w.x, p.z - w.z).length()
 		if d > bd or d > REACH and places[i].who == 0 or p.y > (2.1 if is_keeper(i) else 1.2):
@@ -298,9 +300,9 @@ func _challenge(t: float) -> void:
 		if places[i].who > 0 or team(i) == team(holder) or is_keeper(i) or not _free(i, t):
 			continue
 		if Vector2(places[i].pos.x - b.x, places[i].pos.z - b.z).length() < 1.05:
-			_cool[i] = t + _rng.randf_range(1.8, 3.0)      # and stands off again
+			_cool[i] = t + _rng.randf_range(1.5, 2.6)      # and stands off again
 			if t - held_t > 0.7 and not is_keeper(holder):
-				_lunge(i, 0.4)
+				_lunge(i, 0.55)
 				return
 
 
@@ -392,7 +394,7 @@ func _keepers(t: float) -> void:
 				var gap := p.x - places[k].pos.x
 				var time := at - t
 				var reach := 0.75 + clampf(time - 0.2, 0.0, 0.5) * 3.2
-				var chance := 0.66 - maxf(v.length() - 15.0, 0.0) * 0.035 - absf(gap) * 0.16
+				var chance := 1.02 - maxf(v.length() - 15.0, 0.0) * 0.035 - absf(gap) * 0.16
 				_save = {"k": k, "at": at, "x": p.x, "y": p.y, "line": line, "gap": gap,
 					"stops": absf(gap) < reach and _rng.randf() < chance, "went": false}
 	if _save.is_empty():
@@ -502,21 +504,23 @@ func _chase(i: int, p: Place, t: float, delta: float) -> void:
 	elif holder != NOBODY:                 # get between him and the goal
 		var back := Vector3(-to.x * 0.4, 0, -attack(team(i)) * HALF.y - to.z).normalized()
 		# he waits for his moment, then goes in once
-		to += back * (0.3 if _free(i, t) and t - held_t > 1.2 else STAND_OFF)
+		to += back * (0.3 if _free(i, t) and t - held_t > 0.8 else (STAND_OFF if ball_at(t).distance_to(Vector3(0, 0, -attack(team(i)) * HALF.y)) > 13.0 else 1.7))
 	to.y = 0.0
-	steer(p, to, 5.7, delta, ball_at(t))
+	steer(p, to, 6.1, delta, ball_at(t))
 
 
 ## Where somebody without the ball is useful, and never on top of it.
 func _off_ball(i: int, b: Vector3, side: int) -> Vector3:
 	var to := _place_for(i, b, side)
 	var d := Vector3(to.x - b.x, 0, to.z - b.z)
-	if d.length() < ROOM:
+	var goal := Vector3(0, 0, -attack(team(i)) * HALF.y)
+	var room := ROOM if side == team(i) or b.distance_to(goal) > 14.0 else 2.6      # near his own goal he closes in
+	if d.length() < room:
 		if d.length() < 0.5:
 			d = Vector3(1 if i % 4 < 2 else -1, 0, 0)
-		to = Vector3(b.x, 0, b.z) + d.normalized() * ROOM
+		to = Vector3(b.x, 0, b.z) + d.normalized() * room
 		if absf(to.x) > HALF.x - 1.0:      # no room that way: round the other side
-			to.x = b.x - signf(to.x) * ROOM * 0.8
+			to.x = b.x - signf(to.x) * room * 0.8
 	for j in PLACES:                       # nor on top of a mate
 		var gap := to - where(j)
 		gap.y = 0.0
@@ -764,7 +768,7 @@ func _play(delta: float, inp: PlayerInput) -> void:
 		return
 	var b := ball_now()
 	var mine: bool = b[0] == me
-	(world.player as Player).foot_pace = PACE[1 if inp.sprint else 0] * (0.92 if mine else 1.0)
+	(world.player as Player).foot_pace = PACE[1 if inp.sprint else 0] * (0.85 if mine else 1.0)
 	# Q may be down before the ball gets here: let go as it does, first time
 	var shot := -1.0
 	if inp.shoot:

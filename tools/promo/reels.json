@@ -1,0 +1,25 @@
+{
+  "reel1_city": [
+    {"shot": "drone_marine", "at": 0.5, "secs": 3.0, "sound": "walk", "text": ["I'm building an open-world", "game set in Mumbai"]},
+    {"shot": "scooter", "at": 0.0, "secs": 3.0, "text": ["Ride through Girgaon"]},
+    {"shot": "taxi", "at": 2.0, "secs": 3.0, "text": ["Take a kaali-peeli out"]},
+    {"shot": "bike", "at": 0.0, "secs": 2.5, "text": ["Weave past the crowds"]},
+    {"shot": "walk", "at": 0.0, "secs": 2.0, "text": ["Or just walk the gullies"]},
+    {"shot": "drone_marine", "at": 1.5, "secs": 3.5, "sound": "taxi", "end": true, "text": ["FREE. NO INSTALL.", "PLAY IN YOUR COMPUTER'S BROWSER"]}
+  ],
+  "reel2_chaos": [
+    {"shot": "crash", "at": 0.0, "secs": 3.0, "text": ["No licence? No problem."]},
+    {"shot": "guns", "at": 1.0, "secs": 3.0, "text": ["Goons in your gully?"]},
+    {"shot": "guns", "at": 6.8, "secs": 3.0, "text": ["Answer with a Diwali rocket"]},
+    {"shot": "on_giant", "at": 2.8, "secs": 4.2, "text": ["Online cheat code: VADAPAV", "Become a giant"]},
+    {"shot": "drone_marine", "at": 1.0, "secs": 3.5, "sound": "scooter", "end": true, "text": ["FREE. NO INSTALL.", "PLAY IN YOUR COMPUTER'S BROWSER"]}
+  ],
+  "reel3_friends": [
+    {"shot": "on_cricket", "at": 1.5, "secs": 5.5, "text": ["Gully cricket", "with your friends"]},
+    {"shot": "on_football", "at": 2.5, "secs": 4.0, "text": ["Football on the maidan"]},
+    {"shot": "on_holi", "at": 0.3, "secs": 2.3, "text": ["Holi fights"]},
+    {"shot": "on_holi", "at": 3.8, "secs": 2.0, "text": ["Holi fights"]},
+    {"shot": "on_handi", "at": 2.0, "secs": 3.5, "text": ["Break the dahi handi"]},
+    {"shot": "drone_marine", "at": 0.8, "secs": 4.0, "sound": "walk", "end": true, "text": ["MAKE A ROOM, SEND THE CODE", "UP TO 8 PLAYERS", "FREE IN YOUR COMPUTER'S BROWSER"]}
+  ]
+}

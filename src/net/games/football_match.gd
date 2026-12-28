@@ -8,16 +8,23 @@ extends GroundMatch
 ## their own computer; taking it (TOUCH) and kicking it (SHOOT) are shown there
 ## at once and settled by the umpire.
 
-enum { TOUCH = 10, SHOOT, LUNGE, ASK_FOR_IT }
+enum { TOUCH = 10, SHOOT, SLIDE, ASK_FOR_IT }
 enum { KICKOFF = 1, PLAY, GOAL, RESULT }
 
 const HALF := Vector2(15.0, 24.0)
 const MOUTH := Vector2(2.1, 2.2)       ## half the width, and the height
 const LENGTH := 180.0
 const EXTRA := 60.0
-const COUNT_IN := 3.6
+const COUNT_IN := 3.0
 const REACH := 0.95
-const PULL_T := 0.75                   ## s of holding the button for a full shot
+const PULL_T := 0.7                    ## s of holding the key for a full shot or pass
+const PACE := [4.6, 7.0]               ## m/s, a friend jogging and sprinting; a little less with the ball
+const SLIDE_T := 0.5                   ## s along the ground
+const SLIDE_FAR := 3.8                 ## m
+const SLIDE_UP := 0.8                  ## s until he is on his feet again
+const SLIDE_REACH := 1.4
+const STAND_OFF := 3.0                 ## m a computer player keeps from whoever has the ball, until he goes in
+const ROOM := 6.5                      ## m the rest of them leave around the ball
 const HOME := [Vector3(0, 0, -5.5), Vector3(-7, 0, -8), Vector3(7, 0, -10), Vector3(0, 0, -22.8)]
 
 var goals := [0, 0]
@@ -30,6 +37,7 @@ var winner := -1                       ## team, 2 for a draw
 var _last := NOBODY                    ## who touched it last
 var _cool := {}                        ## place -> may not touch the ball until
 var _tried := {}
+var _down := {}                        ## place -> flat on his face until
 var _think := {}                       ## place -> when they next make up their mind
 var _go := {}                          ## place -> where a computer player means to go
 var _save := {}                        ## what the keeper will do about this shot
@@ -39,8 +47,19 @@ var _ask_t := -9.0
 var _vel: Array = []                   ## of friends, as the umpire sees them
 var _was: Array = []
 ## on my screen
-var _pull := -1.0
-var _aim_was := false
+var _pull := -1.0                      ## how long I have held Q, or
+var _roll := -1.0                      ## P
+var _pass_was := false
+var _slide_t := -9.0                   ## when I last went to ground
+var _slide_from := Vector3.ZERO
+var _slide_dir := Vector3.ZERO
+var _slide_won := false
+var _said := ""
+var _said_t := -9.0
+var _last_seen := NOBODY
+var _to_mate := NOBODY                 ## who a pass would go to
+var _trail: MeshInstance3D
+var _paper: CPUParticles3D
 var _my_cool := 0.0
 var _asked_seq := -1
 var _phase_seen := -1
@@ -49,6 +68,34 @@ var _kick_heard := 0
 
 func _ready() -> void:
 	title = "Football"
+	_trail = flat_disc(0.1, Color(1, 1, 1, 0.55))
+	_trail.mesh = ImmediateMesh.new()
+	(_trail.material_override as StandardMaterial3D).vertex_color_use_as_albedo = true
+	add_child(_trail)
+	_paper = CPUParticles3D.new()
+	_paper.emitting = false
+	_paper.one_shot = true
+	_paper.explosiveness = 0.9
+	_paper.amount = 70
+	_paper.lifetime = 2.6
+	_paper.direction = Vector3.UP
+	_paper.spread = 40.0
+	_paper.initial_velocity_min = 5.0
+	_paper.initial_velocity_max = 10.0
+	_paper.gravity = Vector3(0, -6, 0)
+	_paper.angular_velocity_min = -300.0
+	_paper.angular_velocity_max = 300.0
+	_paper.damping_min = 1.0
+	_paper.damping_max = 2.0
+	var bit := QuadMesh.new()
+	bit.size = Vector2(0.16, 0.1)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.vertex_color_use_as_albedo = true
+	bit.material = mat
+	_paper.mesh = bit
+	add_child(_paper)
 
 
 func _ball_rules() -> Dictionary:
@@ -79,6 +126,10 @@ func _begin() -> void:
 	_save_for = -1
 	_asking = NOBODY
 	_pull = -1.0
+	_roll = -1.0
+	_slide_t = -9.0
+	_last_seen = NOBODY
+	_down = {}
 	_phase_seen = -1
 	_vel = []
 	_was = []
@@ -107,7 +158,15 @@ func _home(i: int) -> Vector3:
 func stand(i: int) -> Dictionary:
 	if phase == KICKOFF or phase == GATHER:
 		return {"pos": _home(i), "yaw": yaw_to(Vector3(0, 0, attack(team(i))))}
+	if i == my_place() and _sliding() and phase == PLAY:
+		var u := clampf((age() - _slide_t) / SLIDE_T, 0.0, 1.0)
+		var p := _slide_from + _slide_dir * SLIDE_FAR * (1.0 - (1.0 - u) * (1.0 - u))
+		return {"pos": p.clamp(Vector3(0.5 - HALF.x, 0, 0.5 - HALF.y), Vector3(HALF.x - 0.5, 0, HALF.y - 0.5)), "yaw": yaw_to(_slide_dir), "exact": true}
 	return {}
+
+
+func _sliding() -> bool:
+	return age() - _slide_t < SLIDE_UP
 
 
 func time_left() -> float:
@@ -203,13 +262,13 @@ func _rule_ball(t: float) -> void:
 	if t < flight.t0:
 		return
 	var best := NOBODY
-	var bd := REACH
+	var bd := REACH if not _sliding() else SLIDE_REACH
 	for i in PLACES:
 		if places[i].who > 0 and places[i].who != link.id or not _free(i, t):
 			continue                   # a friend says so when they have it
 		var w := where(i)
 		var d := Vector2(p.x - w.x, p.z - w.z).length()
-		if d > bd or p.y > (2.1 if is_keeper(i) else 1.2):
+		if d > bd or d > REACH and places[i].who == 0 or p.y > (2.1 if is_keeper(i) else 1.2):
 			continue
 		if sp > 11.0 and places[i].who == 0 and not is_keeper(i):
 			if _tried.get(i, -1) == seq:
@@ -239,9 +298,9 @@ func _challenge(t: float) -> void:
 		if places[i].who > 0 or team(i) == team(holder) or is_keeper(i) or not _free(i, t):
 			continue
 		if Vector2(places[i].pos.x - b.x, places[i].pos.z - b.z).length() < 1.05:
-			_cool[i] = t + _rng.randf_range(0.9, 1.7)
-			if t - held_t > 0.5 and not is_keeper(holder):
-				_lunge(i, 0.28 if places[holder].who > 0 else 0.32)
+			_cool[i] = t + _rng.randf_range(1.8, 3.0)      # and stands off again
+			if t - held_t > 0.7 and not is_keeper(holder):
+				_lunge(i, 0.4)
 				return
 
 
@@ -280,7 +339,7 @@ func _goal(end: int) -> void:
 	_to(GOAL)
 
 
-func _told(i: int, op: int, a: Vector3, b: Vector3, t: float, _n: int) -> void:
+func _told(i: int, op: int, a: Vector3, b: Vector3, t: float, n: int) -> void:
 	if phase != PLAY:
 		return
 	var now := age()
@@ -292,11 +351,16 @@ func _told(i: int, op: int, a: Vector3, b: Vector3, t: float, _n: int) -> void:
 		SHOOT:
 			if holder == i or holder == NOBODY and _last == i:
 				_kick(i, a.clamp(Vector3(-15, 0.1, -24), Vector3(15, 2, 24)), b.limit_length(27.0), clampf(t, now - 0.4, now + 0.1))
-		LUNGE:
-			if _free(i, now):
-				_cool[i] = now + 0.8
-				var near := holder != NOBODY and ball_at(now).distance_to(where(i)) < 2.1
-				_lunge(i, 0.72 if near else 0.0)
+		SLIDE:
+			if n == 0:
+				do_act(i, SportPose.TACKLE)
+			elif holder != NOBODY and team(holder) != team(i) and not is_keeper(holder) and ball_at(now).distance_to(where(i)) < 3.0:
+				_cool[holder] = now + 1.3
+				if places[holder].who == 0:            # over he goes
+					_down[holder] = now + 1.15
+					do_act(holder, SportPose.DIVE_R if _rng.randf() < 0.5 else SportPose.DIVE_L)
+				give_ball(i)
+				_last = i
 		ASK_FOR_IT:
 			_asking = i
 			_ask_t = now
@@ -387,6 +451,9 @@ func _move_computers(delta: float) -> void:
 					to = p.pos
 			steer(p, to, 4.0, delta, b)
 			continue
+		if t < float(_down.get(i, 0.0)):
+			p.speed = move_toward(p.speed, 0.0, 12.0 * delta)
+			continue
 		if i == holder:
 			_with_ball(i, p, t, delta)
 		elif is_keeper(i):
@@ -399,7 +466,7 @@ func _move_computers(delta: float) -> void:
 		elif i == chasers[team(i)] and side != team(i):
 			_chase(i, p, t, delta)
 		else:
-			steer(p, _off_ball(i, b, side), 5.2, delta, b)
+			steer(p, _off_ball(i, b, side), 5.6, delta, b)
 		p.pos.x = clampf(p.pos.x, -HALF.x + 0.3, HALF.x - 0.3)
 		p.pos.z = clampf(p.pos.z, -HALF.y + 0.3, HALF.y - 0.3)
 
@@ -414,8 +481,8 @@ func _chaser(which: int, t: float) -> int:
 			continue
 		var d := where(i).distance_to(b)
 		if places[i].who > 0:
-			if d < 2.0:
-				return NOBODY
+			if d < 7.5:
+				return NOBODY              # it is theirs: nobody runs at their elbow
 			continue
 		if not _free(i, t):
 			d += 3.0
@@ -429,17 +496,36 @@ func _chase(i: int, p: Place, t: float, delta: float) -> void:
 	var to := ball_at(t)
 	if holder == NOBODY and flight != null:
 		var u := t
-		while u < t + 3.0 and Vector2(flight.at(u).x - p.pos.x, flight.at(u).z - p.pos.z).length() > (u - t) * 5.4 + 0.3:
+		while u < t + 3.0 and Vector2(flight.at(u).x - p.pos.x, flight.at(u).z - p.pos.z).length() > (u - t) * 5.7 + 0.3:
 			u += 0.1
 		to = flight.at(u)
 	elif holder != NOBODY:                 # get between him and the goal
-		to += Vector3(0, 0, -attack(team(i))) * 0.5
+		var back := Vector3(-to.x * 0.4, 0, -attack(team(i)) * HALF.y - to.z).normalized()
+		# he waits for his moment, then goes in once
+		to += back * (0.3 if _free(i, t) and t - held_t > 1.2 else STAND_OFF)
 	to.y = 0.0
-	steer(p, to, 5.3, delta, ball_at(t))
+	steer(p, to, 5.7, delta, ball_at(t))
 
 
-## Where somebody without the ball is useful.
+## Where somebody without the ball is useful, and never on top of it.
 func _off_ball(i: int, b: Vector3, side: int) -> Vector3:
+	var to := _place_for(i, b, side)
+	var d := Vector3(to.x - b.x, 0, to.z - b.z)
+	if d.length() < ROOM:
+		if d.length() < 0.5:
+			d = Vector3(1 if i % 4 < 2 else -1, 0, 0)
+		to = Vector3(b.x, 0, b.z) + d.normalized() * ROOM
+		if absf(to.x) > HALF.x - 1.0:      # no room that way: round the other side
+			to.x = b.x - signf(to.x) * ROOM * 0.8
+	for j in PLACES:                       # nor on top of a mate
+		var gap := to - where(j)
+		gap.y = 0.0
+		if j != i and team(j) == team(i) and gap.length() < 5.0:
+			to += (gap.normalized() if gap.length() > 0.3 else Vector3(0, 0, -attack(team(i)))) * (5.0 - gap.length())
+	return to.clamp(Vector3(1 - HALF.x, 0, 1 - HALF.y), Vector3(HALF.x - 1, 0, HALF.y - 1))
+
+
+func _place_for(i: int, b: Vector3, side: int) -> Vector3:
 	var way := attack(team(i))
 	var lane: float = [0.0, -8.0, 8.0, 0.0][i / 2] * way
 	if side == team(i):
@@ -486,7 +572,7 @@ func _with_ball(i: int, p: Place, t: float, delta: float) -> void:
 		_go[i] = p.pos + (goal - p.pos).normalized() * 5.0 + dodge
 	var go: Vector3 = _go.get(i, goal)
 	if not is_keeper(i):
-		steer(p, go, 5.2, delta)
+		steer(p, go, 5.1, delta)
 	else:
 		p.speed = 0.0
 
@@ -574,6 +660,28 @@ func _held_at(i: int, t: float) -> Vector3:
 	return Vector3(at.x, 0.115, at.z) + fwd * (0.42 + tap * 0.42)
 
 
+## A hard ball leaves a line in the air behind it.
+func _streak(t: float) -> void:
+	var im: ImmediateMesh = _trail.mesh
+	im.clear_surfaces()
+	var b := ball_now()
+	var cam := get_viewport().get_camera_3d()
+	_trail.visible = b[0] == NOBODY and b[1] != null and ball_vel(t).length() > 11.0 and cam != null
+	if not _trail.visible:
+		return
+	var f: BallFlight = b[1]
+	var eye_at := to_ground(cam.global_position)
+	im.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+	for k in 9:
+		var s := maxf(t - k * 0.022, f.t0)
+		var p := f.at(s)
+		var side := f.vel(s + 0.001).cross(eye_at - p).normalized() * 0.1 * (1.0 - k / 9.0)
+		for q: Vector3 in [p - side, p + side]:
+			im.surface_set_color(Color(1, 1, 1, 0.5 * (1.0 - k / 8.0)))
+			im.surface_add_vertex(q)
+	im.surface_end()
+
+
 func _show(_delta: float) -> void:
 	var t := age()
 	var b := ball_now()
@@ -581,6 +689,11 @@ func _show(_delta: float) -> void:
 	if f != null and b[0] == NOBODY and f.v0.length() > 4.0 and t >= f.t0 and _kick_heard != BallFlight.ms(f.t0):
 		_kick_heard = BallFlight.ms(f.t0)
 		sfx("football_kick", f.p0, clampf(f.v0.length() * 0.4 - 8.0, -8.0, 2.0))
+	_streak(t)
+	if _last != _last_seen:
+		if _last_seen != NOBODY and _last != NOBODY and is_keeper(_last) and team(_last) != team(_last_seen) and phase == PLAY:
+			_say_it("SAVED!")
+		_last_seen = _last
 	if phase != _phase_seen:
 		var was := _phase_seen
 		_phase_seen = phase
@@ -594,7 +707,12 @@ func _show(_delta: float) -> void:
 				if was == KICKOFF:
 					sfx("whistle_police", Vector3(0, 1.5, 0), -4.0)
 			GOAL:
-				sfx("gang_cheer", Vector3(0, 2, attack(0) * 10.0 if goals[0] > 0 else 0.0), 4.0)
+				var by := team(scorer) if not own_goal else 1 - team(scorer)
+				sfx("gang_cheer", Vector3(0, 2, attack(by) * 14.0), 5.0)
+				_paper.position = Vector3(0, 1.0, attack(by) * (HALF.y - 1.0))
+				_paper.color = TEAM_COLOURS[by]
+				_paper.restart()
+				games.ground_set(kind).cheer()
 				sfx("whistle_police", Vector3(0, 1.5, 0), -4.0)
 			RESULT:
 				sfx("whistle_police", Vector3(0, 1.5, 0), -2.0)
@@ -603,84 +721,148 @@ func _show(_delta: float) -> void:
 
 # ------------------------------------------------------------------ me
 
-func _look_dir() -> Vector3:
-	var d: Vector3 = global_basis.inverse() * -(world.cam.camera as Camera3D).global_basis.z
+## The way I am heading: the keys if I hold any, else the way my body faces.
+func _my_way() -> Vector3:
+	var move: Vector2 = world.input.move
+	var d: Vector3 = -(world.player as Player).body.global_basis.z
+	if move.length() > 0.3:
+		d = Basis(Vector3.UP, world.cam.yaw) * Vector3(move.x, 0, -move.y)
+	d = global_basis.inverse() * d
 	d.y = 0.0
 	return d.normalized()
+
+
+## From above and behind, up the pitch, so that W is always towards their goal
+## and nobody has to steer the view. Round the scorer when there is a goal.
+func eye(_delta: float) -> Dictionary:
+	var me := my_place()
+	if me < 0 or not phase in [KICKOFF, PLAY, GOAL]:
+		return {}
+	if phase == GOAL and scorer != NOBODY and age() - phase_t > 0.9:
+		var s := where(scorer)
+		# from the middle's side of him, never through the net
+		var dir := Vector3(-s.x, 0, -s.z + 0.01).normalized().rotated(Vector3.UP, (age() - phase_t) * 0.35 - 0.8)
+		return {"at": s + dir * 4.8 + Vector3(0, 1.9, 0), "to": s + Vector3(0, 1.15, 0), "fov": 46.0}
+	var way := attack(team(me))
+	var w := where(me)
+	var b := ball_at(age())
+	var f := w + (b - w).limit_length(14.0) * 0.38
+	f.x = clampf(f.x, -9.0, 9.0)
+	return {"at": Vector3(f.x, 8.0, f.z - way * 11.0), "to": Vector3(f.x, 0.4, f.z + way * 2.5), "fov": 52.0}
 
 
 func _play(delta: float, inp: PlayerInput) -> void:
 	var me := my_place()
 	var t := age()
-	var tap := inp.aim and not _aim_was
-	_aim_was = inp.aim
+	var slide := inp.jump
+	inp.jump = false                       # Space is a tackle here
+	var tap := inp.pass_ball and not _pass_was
+	_pass_was = inp.pass_ball
 	if phase != PLAY:
 		_pull = -1.0
+		_roll = -1.0
 		return
 	var b := ball_now()
-	if b[0] == me:
-		if inp.fire_pressed:
-			_pull = 0.0
-		elif _pull >= 0.0 and inp.fire:
-			_pull += delta
-		elif _pull >= 0.0:
-			var power := clampf(_pull / PULL_T, 0.0, 1.0)
-			_pull = -1.0
-			_i_shoot(power)
-		if tap or inp.interact:
-			_i_pass()
+	var mine: bool = b[0] == me
+	(world.player as Player).foot_pace = PACE[1 if inp.sprint else 0] * (0.92 if mine else 1.0)
+	# Q may be down before the ball gets here: let go as it does, first time
+	var shot := -1.0
+	if inp.shoot:
+		_pull = maxf(_pull, 0.0) + delta
+	else:
+		shot = _pull
+		_pull = -1.0
+	_to_mate = _mate_that_way(me) if mine else NOBODY
+	if mine:
+		if shot >= 0.0:
+			_i_shoot(clampf(shot / PULL_T, 0.0, 1.0))
+		elif tap:
+			_roll = 0.0
+		elif _roll >= 0.0 and inp.pass_ball:
+			_roll += delta
+		elif _roll >= 0.0:
+			_i_pass(clampf(_roll / PULL_T, 0.0, 1.0))
+			_roll = -1.0
 		return
-	_pull = -1.0
+	_roll = -1.0
+	var p := ball_at(t)
+	var w := where(me)
+	var d := Vector2(p.x - w.x, p.z - w.z).length()
+	if _sliding():
+		if not _slide_won and t - _slide_t < SLIDE_T + 0.1 and b[0] != NOBODY and team(b[0]) != team(me) and not is_keeper(b[0]) and d < SLIDE_REACH:
+			_slide_won = true
+			_say_it("GOT IT!")
+			_mine_first({"holder": me})
+			ask(SLIDE, Vector3.ZERO, Vector3.ZERO, t, 1)
+			return
+	elif slide and t >= _my_cool:
+		_slide_t = t
+		_slide_from = Vector3(w.x, 0, w.z)
+		_slide_dir = _my_way()
+		_slide_won = false
+		_my_cool = t
+		_i_do(SportPose.TACKLE)
+		ask(SLIDE)
+		return
 	if b[0] == NOBODY and b[1] != null and t >= _my_cool and t >= (b[1] as BallFlight).t0 and _asked_seq != seq:
-		var p := ball_at(t)
-		var w := where(me)
-		if Vector2(p.x - w.x, p.z - w.z).length() < REACH and p.y < (2.1 if is_keeper(me) else 1.2) and not ruling():
+		if d < (SLIDE_REACH if _sliding() else REACH) and p.y < (2.1 if is_keeper(me) else 1.2) and not ruling():
 			_asked_seq = seq
 			_mine_first({"holder": me})
 			ask(TOUCH)
 			return
-	if inp.fire_pressed and t >= _my_cool:
-		_my_cool = t + 0.8
-		_i_do(SportPose.TACKLE)
-		ask(LUNGE)
-	elif tap or inp.interact:
+	if tap:
 		ask(ASK_FOR_IT)
 
 
-## Where I look, helped into the goal if that is roughly where I look.
+func _say_it(what: String) -> void:
+	_said = what
+	_said_t = age()
+
+
+## The way I head, helped into the goal if that is roughly where it is.
 func _i_shoot(power: float) -> void:
 	var me := my_place()
 	var from := _foot(me)
-	var way := _look_dir()
+	var way := _my_way()
 	var line := attack(team(me)) * HALF.y
-	var speed := lerpf(12.0, 23.0, power)
+	var speed := lerpf(13.0, 25.0, power)
 	var v := way * speed + Vector3(0, 0.8 + power * 4.2, 0)
 	if way.z * line > 0.0:
 		var x := from.x + way.x / way.z * (line - from.z)
-		if absf(x) < 5.5:
-			x = signf(x) * minf(absf(x) * 0.62, 2.7)
+		if absf(x) < 7.0:
+			x = signf(x) * minf(absf(x) * 0.62, 2.6)
 			v = BallFlight.lob(from, Vector3(x, 0.25 + power * power * 1.95, line), speed)
 	_i_kick(from, v)
 
 
-func _i_pass() -> void:
-	var me := my_place()
-	var from := _foot(me)
-	var way := _look_dir()
-	var move: Vector2 = world.input.move
-	if move.length() > 0.3:
-		way = (global_basis.inverse() * (Basis(Vector3.UP, world.cam.yaw) * Vector3(move.x, 0, -move.y))).normalized()
+## The mate I face, or nobody.
+func _mate_that_way(me: int) -> int:
+	var from := where(me)
+	var way := _my_way()
 	var best := NOBODY
-	var good := -INF
+	var good := cos(deg_to_rad(38.0))
 	for j in PLACES:
 		if j == me or team(j) != team(me):
 			continue
 		var d := where(j) - from
-		var s := way.dot(d.normalized()) * 3.0 - d.length() * 0.05 - (0.8 if is_keeper(j) else 0.0)
+		d.y = 0.0
+		var s := way.dot(d.normalized()) - d.length() * 0.004
 		if s > good:
 			good = s
 			best = j
-	_i_kick(from, _pass_to(from, best))
+	return best
+
+
+## To the mate I face, else out into the open that way. Longer is harder.
+func _i_pass(power: float) -> void:
+	var me := my_place()
+	var from := _foot(me)
+	var j := _mate_that_way(me)
+	if j == NOBODY:
+		_i_kick(from, _my_way() * lerpf(8.0, 20.0, power))
+		return
+	var v := _pass_to(from, j)
+	_i_kick(from, Vector3(v.x, 0, v.z) * lerpf(1.0, 1.4, power) + Vector3(0, v.y, 0))
 
 
 func _i_kick(from: Vector3, v: Vector3) -> void:
@@ -713,12 +895,18 @@ func paint(h: Control, u: float) -> void:
 		return
 	var t: bool = h.touch
 	if ball_now()[0] == me:
-		h.keys([["FIRE" if t else "Left mouse", "Hold, then let go to shoot"], ["AIM" if t else "Right mouse", "Pass"], ["Shift", "Run"]] if not t else [["FIRE", "Hold to shoot"], ["AIM", "Pass"]], u)
-		if _pull >= 0.0:
-			h.power(clampf(_pull / PULL_T, 0.0, 1.0), u, 0.55, 0.9)
+		h.keys([["FIRE" if t else "Hold Q", "Shoot"], ["ZOOM" if t else "Hold P", "Pass the way you face"], ["RUN" if t else "Shift", "Sprint"]], u)
+		if _pull >= 0.0 or _roll >= 0.0:
+			h.power(clampf(maxf(_pull, _roll) / PULL_T, 0.0, 1.0), u, 0.55, 0.9)
 	else:
-		h.keys([["FIRE" if t else "Left mouse", "Tackle"], ["AIM" if t else "Right mouse", "Call for the ball"]], u)
+		h.keys([["JUMP" if t else "Space", "Slide tackle"], ["ZOOM" if t else "P", "Call for the ball"], ["RUN" if t else "Shift", "Sprint"]], u)
 	h.arrow(ball_at(age()), self, u)
+	if age() - _said_t < 1.2:
+		h.mid(_said, u, Color(0.6, 0.95, 0.6))
+	if ball_now()[0] == me and _to_mate != NOBODY:
+		var over: Vector2 = h.see(global_transform * (where(_to_mate) + Vector3(0, 2.15, 0)))
+		if over != Vector2.INF:
+			h.centred(over, "P", int(22 * u), Color(0.98, 0.85, 0.45))
 
 
 # ------------------------------------------------------------------ on the line

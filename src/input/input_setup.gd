@@ -15,6 +15,8 @@ const ACTIONS := {
 	"jump": [KEY_SPACE],
 	"reload": [KEY_R],
 	"cycle_gun": [KEY_Q],
+	"shoot": [KEY_Q],
+	"pass_ball": [KEY_P],
 	"swap_shoulder": [KEY_X],
 }
 
@@ -60,6 +62,9 @@ func read_desktop(out: PlayerInput) -> void:
 	out.talk = Input.is_action_just_pressed("talk")
 	out.horn = Input.is_action_pressed("horn")
 	out.jump = Input.is_action_just_pressed("jump")
+	out.jump_held = Input.is_action_pressed("jump")
+	out.shoot = Input.is_action_pressed("shoot")
+	out.pass_ball = Input.is_action_pressed("pass_ball")
 	# at the wheel each hand and foot is its own: get_vector would take a third
 	# off the gas and the steering whenever both keys are down
 	var pedals := Input.get_axis("move_back", "move_forward")

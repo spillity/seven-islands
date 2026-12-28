@@ -446,6 +446,7 @@ func _left() -> void:
 		return
 	_was_in = -1
 	world.player.held = false
+	world.player.foot_pace = 0.0
 	world.cam.sport = false
 	SportPose.on(world.player.body).show_act(0, 0.0)
 	SportPose.on(world.player.body).give(null)

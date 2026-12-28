@@ -728,9 +728,9 @@ func _bat_and_bowl(m: CricketMatch) -> void:
 	var now := m.age()
 	if me == m.striker and m.phase in [CricketMatch.RUNUP, CricketMatch.PLAY] and not m.hit and m.flight != null:
 		var at := m.flight.passes_z(CricketMatch.MEETS) - CricketMatch.SWING_T
-		if now > at - 0.02 and m._swung != m.seq:
-			inp.move = Vector2([-0.8, 0.0, 0.8][m.seq % 3], 0.6)
-			inp.fire_pressed = true
+		var side := CricketMatch.lane_of(m.flight)
+		inp.move = Vector2(side, 0.0 if side != 0 else -1.0)
+		inp.jump_held = now < at - 0.01 and now > at - [0.35, 0.8, 1.2][m.seq % 3]
 	elif me == m.striker and m.hit and m.run_t == 0.0 and m.runs < 1:
 		inp.jump = _tick % 20 == 0
 	elif me == m.bowler and m.phase == CricketMatch.READY:
@@ -746,12 +746,16 @@ func _kick_about(m: FootballMatch) -> void:
 		return
 	var inp: PlayerInput = game.input
 	var me := m.my_place()
-	if m.ball_now()[0] == me:
-		var goal := Vector3(0, 0, FootballMatch.attack(GroundMatch.team(me)) * FootballMatch.HALF.y)
-		var far := _walk_to(m.global_transform * goal, true)
-		inp.fire = far < 12.0 and _tick % 30 < 22
-		inp.fire_pressed = inp.fire and not _pressed
-		_pressed = inp.fire
-	else:
-		_walk_to(m.global_transform * m.ball_at(m.age() + 0.3), true)
+	var held: int = m.ball_now()[0]
+	var to := m.ball_at(m.age() + 0.3)
+	if held == me:
+		to = Vector3(0, 0, FootballMatch.attack(GroundMatch.team(me)) * FootballMatch.HALF.y)
+	var d := m.global_basis * (to - m.where(me))
+	# the match has its own view: the keys go by that
+	d = Basis(Vector3.UP, game.cam.yaw).inverse() * d
+	inp.move = Vector2(d.x, -d.z).normalized()
+	inp.sprint = true
+	inp.shoot = held == me and to.distance_to(m.where(me)) < 14.0 and _tick % 30 < 18
+	inp.pass_ball = held == me and to.distance_to(m.where(me)) > 22.0 and _tick % 60 < 10
+	inp.jump = held != me and held != GroundMatch.NOBODY and GroundMatch.team(held) != GroundMatch.team(me) and to.distance_to(m.where(me)) < 3.0 and _tick % 15 == 0
 

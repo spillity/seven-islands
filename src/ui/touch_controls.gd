@@ -174,6 +174,9 @@ func apply(out: PlayerInput) -> void:
 	out.fire_pressed = out.fire_pressed or (f and not _fire_was)
 	_fire_was = f
 	out.jump = out.jump or _jump_edge
+	out.jump_held = out.jump_held or _held("jump")
+	out.shoot = out.shoot or _held("fire")
+	out.pass_ball = out.pass_ball or _held("aim")
 	out.talk = out.talk or _talk_edge
 	_talk_edge = false
 	out.handbrake = out.handbrake or _held("drift")

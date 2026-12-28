@@ -144,13 +144,18 @@ func _people() -> void:
 			mm.set_instance_color(n, Color.WHITE)
 			mm.set_instance_custom_data(n, Color(SHIRTS[rng.randi() % SHIRTS.size()], rng.randf()))
 			n += 1
-	_mat = ShaderMaterial.new()
-	_mat.shader = load("res://src/net/games/stands.gdshader")
+	_mat = crowd_paint()
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = mm
 	mi.material_override = _mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
+
+
+static func crowd_paint() -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = load("res://src/net/games/stands.gdshader")
+	return m
 
 
 ## They jump about: `much` 0..1, for a few seconds.

@@ -23,6 +23,7 @@ static func build(f: Facade) -> void:
 				f.cage(x, y + 0.7, ww + 0.3, fl)
 			elif r < float(f.ar.cage) + float(f.ar.balcony) * 0.5:
 				f.balcony(x, y, f.bay_w - 0.3, 1.0, "railing", f.wall, fl)
+				f.shade_under(x, y, f.bay_w - 0.2)
 			if f.chance("ac"):
 				f.ac(x + ww * 0.5 + 0.42, y + 0.6)
 	f.stains()

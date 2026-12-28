@@ -111,11 +111,13 @@ static func _plan(f: Facade, seg := SEG) -> Dictionary:
 		"lo": lo, "hi": hi, "front": front, "arc_at": arc_at, "n": bays, "bw": (x1 - x0) / bays}
 
 
-## The area's colour when it is already a yellow or a cream, else an ochre.
+## The area's colour when it is already a yellow or a cream or was repainted,
+## else an ochre.
 static func _wall_colour(f: Facade) -> Color:
 	var c := f.wall
 	var g := c.g / maxf(c.r, 0.01)
-	if c.r > 0.72 and g > 0.73 and g < 0.99 and c.g - c.b > 0.09:
+	# (and keeps a repaint of any other light colour, see Facade.make)
+	if (c.r > 0.72 and g > 0.73 and g < 0.99 and c.g - c.b > 0.09) or (hash(f.bd.seed_v + 61) % 5 < 2 and c.v > 0.7):
 		return c
 	var t := float(hash(f.bd.seed_v + 43) & 0xFF) / 255.0
 	return Color(0.86, 0.66, 0.38).lerp(Color(0.93, 0.79, 0.54), t)

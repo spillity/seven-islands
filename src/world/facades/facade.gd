@@ -62,7 +62,11 @@ static func make(b: BlockGenerator.Building, area: Dictionary, r: RandomNumberGe
 	f.boards = bo
 	f.fronts = fr
 	f.spots = sp
+	# limewash pulls pale paint to ochre; two in five houses were repainted
+	# since and still show the area's own greens, blues and pinks
 	f.wall = Areas.wall(area, b.seed_v)
+	if hash(b.seed_v + 61) % 5 < 2:
+		f.wall = f.wall.lerp(Areas._wall(area, b.seed_v), 0.85)
 	var hs := hash(b.seed_v + 17)
 	f.trim = Areas.sooty(area.trim[hs % area.trim.size()])
 	f.wood = Areas.sooty(area.wood[(hs >> 6) % area.wood.size()])
@@ -168,6 +172,26 @@ func ledge(x: float, y: float, width: float, height: float, out: float, col: Col
 	b.tile()
 
 
+## Painted shade on the front wall under a slab whose underside is at `y`:
+## darkest against the slab, gone `drop` metres down. Two triangles.
+func shade_under(x: float, y: float, width: float, drop := 0.55) -> void:
+	# match the darkening `body` paints towards the ground
+	var foot := func(at: float) -> Color:
+		return Areas.shade(wall, lerpf(0.72, lerpf(0.72, 1.0, minf(h / 5.0, 1.0)), clampf(at / h, 0.0, 1.0)))
+	var x0 := x - width * 0.5
+	var x1 := x + width * 0.5
+	detail.tile("plaster", Vector2(2, 2))
+	detail.face(Vector3(x0, y - drop, 0.012), Vector3(x1, y - drop, 0.012), Vector3(x1, y, 0.012), Vector3(x0, y, 0.012), wall)
+	var n := detail.colors.size()
+	var low: Color = foot.call(y - drop)
+	var high := Areas.shade(foot.call(y), 0.55)
+	detail.colors[n - 4] = low
+	detail.colors[n - 3] = low
+	detail.colors[n - 2] = high
+	detail.colors[n - 1] = high
+	detail.tile()
+
+
 ## Dark monsoon streaks down the wall under the roof line.
 func stains() -> void:
 	if not chance("stain"):
@@ -229,6 +253,7 @@ func gallery(y: float, out: float, col: Color, floor_i: int, x := 0.0, width := 
 	detail.tile("plaster", Vector2(2, 2))
 	detail.box(Vector3(x, y + 0.08, out * 0.5), Vector3(gw, 0.16, out), Areas.shade(wall, 0.84))
 	detail.tile()
+	shade_under(x, y, gw, 0.6)
 	cut.tile("railing", Vector2(0.8, 0.95), Vector2(0, -0.14))
 	cut.box(Vector3(x, y + 0.62, out - 0.05), Vector3(gw, 0.95, 0.03), Areas.shade(col, 2.4) if timber else WHITE, Basis.IDENTITY, false, false)
 	cut.tile()

@@ -403,7 +403,7 @@ static func _dress_blank(f: Facade, s: Dictionary, a: Vector2, dir: Vector2, len
 	det.tile()
 	det.box(_v(a + dir * (0.45 if pick & 1 else len - 0.45) + out * 0.08, f.h * 0.5), Vector3(0.12, f.h, 0.12), IRON, basis)
 	# painted straight on the lime and faded by the sun
-	var aw := minf(len - 1.4, 4.4)
+	var aw := minf(len - 1.4, 3.2)          # any wider and it hangs down over the windows
 	var board: int = (pick >> 7) % SignTiles.COUNT
 	f.boards.tile_rect(SignTiles.RECTS[board], Vector2.ONE, Vector2.ZERO, true, true)
 	f.boards.box(_v(mid + out * 0.012, fh - 0.12 - aw * 0.125), Vector3(aw, aw * 0.25, 0.024), Color(0.86, 0.78, 0.70), basis)

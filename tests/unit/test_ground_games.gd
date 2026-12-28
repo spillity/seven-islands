@@ -246,3 +246,20 @@ func test_the_card_goes_even_if_the_ground_never_comes() -> void:
 		d.games._arrive(1.0 / 30.0)
 	assert_eq(d.games.arriving, 0.0)
 	d.done()
+
+
+func test_the_pause_menu_lists_every_game() -> void:
+	var d := desk()
+	var m := d.start(GroundGames.FOOTBALL)
+	d.online.games = d.games
+	var menu := PauseMenu.new()
+	menu.cfg = get_node("/root/Config")
+	add_child_autofree(menu)
+	menu.online = d.online
+	menu.choose(menu.ids().find("games"))
+	assert_eq(menu.items(), ["Back", "Football"] as Array[String])
+	m.open()
+	assert_string_contains(menu.items()[1], "on now")
+	menu.choose(0)
+	assert_eq(menu.ids()[0], "resume")
+	d.online.games = null

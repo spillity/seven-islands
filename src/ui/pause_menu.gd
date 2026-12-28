@@ -11,7 +11,7 @@ const KEYS := [
 	["E, T", "Get in or take it, talk to a driver"], ["Space", "Jump. Driving: turn and hold to drift"], ["H", "Horn"],
 	["M", "Map"], ["C", "Take a photo"], ["R", "Radio (driving), reload (on foot)"],
 	["1 to 6, wheel", "Pick a gun"], ["Q", "Gun away or out. Hold: all guns"], ["Mouse buttons", "Left fires or punches, right zooms"],
-	["J K, arrows", "Drum beats"], ["J", "Online: join a friend's match"], ["F7", "Street language"], ["F8", "Blood on or off"],
+	["J K, arrows", "Drum beats"], ["J", "Online: join a friend's game"], ["F7", "Street language"], ["F8", "Blood on or off"],
 ]
 ## The real recordings (art/audio/real/CREDITS.md has titles and links).
 const CREDITS := [
@@ -43,6 +43,7 @@ var _credits := false
 var missions: Array = []     ## [{id, title, stars, best, job?}] finished ones and the street jobs
 var tasks: Array = []        ## the three small tasks (SmallTasks.slots)
 var _log := false            ## the list of missions is open
+var _games := false          ## Online: the list of games is open
 var _pick := 0
 var _font: Font
 
@@ -61,6 +62,7 @@ func open() -> void:
 	_sel = 0
 	_credits = false
 	_log = false
+	_games = false
 	visible = true
 	get_tree().paused = online == null
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -76,13 +78,18 @@ func close() -> void:
 ## The rows of the menu, as ids: the mission ones only during a mission.
 func ids() -> Array[String]:
 	var out: Array[String] = ["resume"]
+	if online and _games:
+		out = ["back"]
+		for kind: int in online.games.matches:
+			out.append("game:%d" % kind)
+		return out
 	if online:
 		if not online.friends.is_empty():
 			out.append("friend")
 		if online.games.mine() != null:
 			out.append("stop_match")
 		else:
-			out.append_array(["cricket", "football"])
+			out.append("games")
 		out.append_array(["graphics", "steering", "screen", "room", "credits"])
 		return out
 	if mission != "":
@@ -96,18 +103,23 @@ func ids() -> Array[String]:
 
 
 func items() -> Array[String]:
-	var labels := {"friend": "Go to " + _friend_name(), "room": "Leave the room", "cricket": _game_name(GroundGames.CRICKET), "football": _game_name(GroundGames.FOOTBALL), "stop_match": "Leave the match", "resume": "Resume", "restart": "Restart mission", "missions": "Missions  ·  %d of %d stars" % [stars(), missions.size() * 3], "leave": "Quit mission",
+	var labels := {"friend": "Go to " + _friend_name(), "room": "Leave the room", "games": "Play a game", "back": "Back", "stop_match": "Leave the game", "resume": "Resume", "restart": "Restart mission", "missions": "Missions  ·  %d of %d stars" % [stars(), missions.size() * 3], "leave": "Quit mission",
 		"graphics": "Graphics: " + cfg.graphics_label(), "steering": "Steering: " + str(cfg.steering).capitalize(),
 		"screen": "Full screen: " + ("On" if cfg.fullscreen else "Off"),
 		"quit": "Save" if OS.has_feature("web") else "Save and quit", "credits": "Controls" if _credits else "Credits"}
 	var out: Array[String] = []
 	for id in ids():
-		out.append(labels[id])
+		out.append(_game_name(int(id.substr(5))) if id.begins_with("game:") else labels[id])
 	return out
 
 
 func choose(i: int) -> void:
-	match ids()[i]:
+	var id := ids()[i]
+	if id.begins_with("game:"):
+		close()
+		online.games.join(int(id.substr(5)))
+		return
+	match id:
 		"resume":
 			close()
 		"friend":
@@ -115,12 +127,9 @@ func choose(i: int) -> void:
 			close()
 			online.go_to(ids_now[_friend % ids_now.size()])
 			_friend += 1
-		"cricket":
-			close()
-			online.games.join(GroundGames.CRICKET)
-		"football":
-			close()
-			online.games.join(GroundGames.FOOTBALL)
+		"games", "back":
+			_games = id == "games"
+			_sel = 0
 		"stop_match":
 			close()
 			online.games.leave()
@@ -239,10 +248,8 @@ func _friend_name() -> String:
 
 
 func _game_name(kind: int) -> String:
-	if online == null:
-		return ""
 	var m: GroundMatch = online.games.matches[kind]
-	return ("Join the %s" if m.on() else "Play %s") % m.title.to_lower()
+	return m.title + ("  ·  on now, join" if m.on() else "")
 
 
 static var window_set := false     ## done once, when the program starts
@@ -261,6 +268,9 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		var n := items().size()
 		match event.physical_keycode:
+			KEY_ESCAPE when _games:
+				_games = false
+				_sel = 0
 			KEY_ESCAPE: close()
 			KEY_UP, KEY_W: _sel = posmod(_sel - 1, n)
 			KEY_DOWN, KEY_S: _sel = posmod(_sel + 1, n)
@@ -290,7 +300,7 @@ func _u() -> float:
 func _rect(i: int) -> Rect2:
 	var u := _u()
 	var s := get_viewport_rect().size
-	var step := 56.0 if ids().size() <= 8 else 49.0      # Online has the most rows
+	var step := clampf(440.0 / ids().size(), 36.0, 56.0)      # Online has the most rows
 	return Rect2(Vector2(s.x * 0.5 - 520 * u, s.y * 0.5 + (-110 + i * step) * u), Vector2(380, step - 6.0) * u)
 
 
@@ -310,7 +320,7 @@ func _draw() -> void:
 		var r := _rect(i)
 		draw_rect(r, Color(0.07, 0.05, 0.04, 0.85))
 		draw_rect(Rect2(r.position, Vector2((8 if i == _sel else 4) * u, r.size.y)), TEAL)
-		_text(r.position + Vector2(22, 33) * u, list[i], int(24 * u), CREAM if i == _sel else Color(CREAM, 0.75))
+		_text(r.position + Vector2(22 * u, r.size.y * 0.5 + 8 * u), list[i], int(24 * u), CREAM if i == _sel else Color(CREAM, 0.75))
 	if not tasks.is_empty():
 		_text(Vector2(s.x * 0.5 - 60 * u, mid + 255 * u), "Small jobs", int(18 * u), Color(0.98, 0.85, 0.45))
 		for i in tasks.size():

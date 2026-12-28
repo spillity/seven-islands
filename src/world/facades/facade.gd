@@ -354,28 +354,44 @@ func sign_board(trade: String, x: float, y: float, width: float, z := 0.12) -> i
 	return idx
 
 
-## Cloth or tarp awning sloping out over the footpath.
+## Cloth or tarp awning sloping out over the footpath. It goes into `cut`
+## (two-sided, so one face each), where the shader bellies the cloth, cuts the
+## scallops and clears the whole thing away when the camera is under it: the
+## vertex alpha says which part is which (city_cutout.gdshader).
 func awning(x: float, y: float, width: float, out: float, z := 0.0, col := Color(0, 0, 0, 0)) -> void:
 	var c := col
 	if c.a == 0.0:
 		c = Palette.TARP if rng.randf() < 0.5 else Areas.shade(Palette.SIGNS[rng.randi() % Palette.SIGNS.size()], 0.9)
 	var slope := Vector3(0, -0.6, out)
 	bd.shades.append([Transform3D(Basis(Vector3.RIGHT, atan2(0.6, out)), Vector3(x, y - 0.2, z + out * 0.5)), Vector3(width, 0.12, slope.length())])
-	detail.tile("tarp", Vector2(1.2, 1.2))
 	# the cloth sags between its ribs and the hem hangs uneven
 	var n := 3
 	var lo := z + out
+	var wall_a := 0.1 + minf(out - 0.05, 1.9) * 0.25    # metres in from the hem
 	for k in n:
 		var a := x + width * (float(k) / n - 0.5)
 		var b := a + width / n
 		var da := 0.0 if k == 0 else 0.13
 		var db := 0.0 if k == n - 1 else 0.13
-		detail.face(Vector3(a, y - 0.42 - da, lo), Vector3(b, y - 0.42 - db, lo), Vector3(b, y + 0.1, z + 0.05), Vector3(a, y + 0.1, z + 0.05), c, true)
-		detail.face(Vector3(a, y - 0.62 - da * 1.5, lo + 0.02), Vector3(b, y - 0.62 - db * 1.5, lo + 0.02),
-			Vector3(b, y - 0.42 - db, lo), Vector3(a, y - 0.42 - da, lo), Areas.shade(c, 0.8), true)
-	detail.tile()
+		cut.tile("tarp", Vector2(width / n, 1.2))
+		cut.face(Vector3(a, y - 0.42 - da, lo), Vector3(b, y - 0.42 - db, lo), Vector3(b, y + 0.1, z + 0.05), Vector3(a, y + 0.1, z + 0.05), c)
+		_mark([0.1, 0.1, wall_a, wall_a])
+		cut.face(Vector3(a, y - 0.66 - da * 1.5, lo + 0.02), Vector3(b, y - 0.66 - db * 1.5, lo + 0.02),
+			Vector3(b, y - 0.42 - db, lo), Vector3(a, y - 0.42 - da, lo), Areas.shade(c, 0.8))
+		_mark([0.65, 0.65, 0.65, 0.65])
+	cut.tile()
 	for s: float in [-0.48, 0.48]:
-		detail.beam(Vector3(x + width * s, y - 0.44, lo), Vector3(x + width * s, y - 0.95, z + 0.1), 0.05, wood)
+		var from := cut.colors.size()
+		cut.beam(Vector3(x + width * s, y - 0.44, lo), Vector3(x + width * s, y - 0.95, z + 0.1), 0.05, wood)
+		for i in range(from, cut.colors.size()):
+			cut.colors[i].a = 0.72
+
+
+## Writes `alpha` on the four corners of the face just added to `cut`.
+func _mark(alpha: Array) -> void:
+	var from := cut.colors.size() - 4
+	for i in 4:
+		cut.colors[from + i].a = alpha[i]
 
 
 ## Building entrance: dark passage, frame and a small name board.

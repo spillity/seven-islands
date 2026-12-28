@@ -65,7 +65,7 @@ NAACHO passes them by. A race can switch them off altogether:
 
 Gully cricket in Sagar Stadium and four-a-side football on the ground behind it
 (`src/net/games/`). Eight places each: friends take them as they join, computer
-players have the rest. E at the ground, the pause menu, or J after a friend's
+players have the rest. E at the ground, "Play a game" in the pause menu, or J after a friend's
 call begins or joins a match; joining takes you there.
 
 - `GroundGames` hangs in `Online`, holds both matches and is all the rest of

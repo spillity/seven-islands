@@ -60,7 +60,8 @@ static func build(segs: Array, o: Vector3, props: Array[MeshBuilder], life: Arra
 ## Four blunt concrete legs out from one centre.
 static func _tetrapod(m: MeshBuilder, p: Vector3, r: float, rng: RandomNumberGenerator) -> void:
 	var b := Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, rng.randf_range(-0.5, 0.5))
-	var col := Areas.shade(ROCK, rng.randf_range(0.82, 1.08))
+	# the lower, outer ones are wet and dark from the tide
+	var col := Areas.shade(ROCK, rng.randf_range(0.82, 1.08) * clampf(1.3 + p.y * 0.38, 0.6, 1.05))
 	m.tile("plaster", Vector2(1, 1))
 	for leg: Vector3 in [Vector3(0, 1, 0), Vector3(0.94, -0.33, 0), Vector3(-0.47, -0.33, 0.82), Vector3(-0.47, -0.33, -0.82)]:
 		m.beam(p, p + b * leg * r, 0.42 * r, col)

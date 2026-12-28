@@ -178,7 +178,7 @@ static func _gulmohar(m: MeshBuilder, cut: MeshBuilder, rng: RandomNumberGenerat
 	m.tile()
 	var c := Vector3(fork.x, 4.5, fork.z)
 	var r := Vector3(4.0, 1.7, 3.8)
-	_dome(cut, c, r, 32, 2.5, rng, Color(1.0, 0.28, 0.12), 0.45)
+	_dome(cut, c, r, 32, 2.5, rng, Color(0.86, 0.22, 0.09), 0.45)
 	_heart(cut, c, r, turn)
 	# blossom clusters: small bright flecks over the top and rim
 	cut.tile()
@@ -212,9 +212,10 @@ static func _dome(cut: MeshBuilder, c: Vector3, r: Vector3, n: int, s: float, rn
 		var out := (u / r).normalized()
 		out = (out + Vector3(rng.randf_range(-0.4, 0.4), rng.randf_range(-0.2, 0.4), rng.randf_range(-0.4, 0.4))).normalized()
 		var tint := _leaf_tint(rng) * lerpf(0.86, 1.0, clampf(up + 0.3, 0.0, 1.0))
-		if rng.randf() < share:
+		var flower := rng.randf() < share
+		if flower:
 			tint = accent
-		_card(cut, q, out, s * rng.randf_range(0.85, 1.2), tint, rng)
+		_card(cut, q, out, s * rng.randf_range(0.85, 1.2), tint, rng, "blossom" if flower else "")
 
 
 ## The dark inside of a crown, so no sky shows through its middle.
@@ -232,8 +233,9 @@ static func _heart(cut: MeshBuilder, c: Vector3, r: Vector3, turn: float) -> voi
 
 
 ## One square leaf card centred at q, its front to `out`.
-static func _card(cut: MeshBuilder, q: Vector3, out: Vector3, s: float, tint: Color, rng: RandomNumberGenerator) -> void:
-	cut.tile("leaves_%d" % (rng.randi() % 2), Vector2(s, s))
+static func _card(cut: MeshBuilder, q: Vector3, out: Vector3, s: float, tint: Color, rng: RandomNumberGenerator, tile := "") -> void:
+	var leaves := "leaves_%d" % (rng.randi() % 2)      # drawn either way, so trees keep their shape
+	cut.tile(leaves if tile == "" else tile, Vector2(s, s))
 	var side := Vector3.UP.cross(out)
 	side = side.normalized() if side.length_squared() > 0.001 else Vector3.RIGHT
 	var up := out.cross(side)
@@ -303,10 +305,12 @@ static func _heap(m: MeshBuilder, p: Vector3, r: float, h: float, col: Color, rn
 		var d := Vector3(cos(a), 0, sin(a))
 		rim.append(p + d * r)
 		mid.append(p + d * r * rng.randf_range(0.6, 0.78) + Vector3(0, h * rng.randf_range(0.6, 0.82), 0))
+	m.tile("produce", Vector2(0.3, 0.3))     # round fruit all over, at no triangles
 	for k in n:
 		var j := (k + 1) % n
 		m.face(rim[j], rim[k], mid[k], mid[j], col * rng.randf_range(0.82, 1.05))
 		m.face(mid[j], mid[k], top, top, col * rng.randf_range(0.92, 1.12))
+	m.tile()
 
 
 ## Round basket with a heap in it, base centre p.
@@ -317,21 +321,36 @@ static func _basket(m: MeshBuilder, p: Vector3, r: float, col: Color, rng: Rando
 	_heap(m, p + Vector3(0, 0.2, 0), r * 0.96, r * 0.75, col, rng, 6)
 
 
-## Four posts and a sheet roof, low at the front. Stripes of `cols` run from
-## back to front; a short valance hangs at the front edge.
+## A scalloped cloth edge hanging from y between x0 and x1: `n` round tongues,
+## seen from both sides.
+static func scallops(m: MeshBuilder, x0: float, x1: float, y: float, z: float, col: Color, n: int) -> void:
+	m.face(Vector3(x1, y - 0.09, z), Vector3(x0, y - 0.09, z), Vector3(x0, y, z), Vector3(x1, y, z), col, true)
+	var w := (x1 - x0) / n
+	for i in n:
+		var a := x0 + i * w
+		m.face(Vector3(a + w * 0.74, y - 0.17, z), Vector3(a + w * 0.26, y - 0.17, z), Vector3(a + 0.005, y - 0.09, z), Vector3(a + w - 0.005, y - 0.09, z), col, true)
+
+
+## Four posts and a sheet roof, low at the front, sagging between the posts.
+## Stripes of `cols` run from back to front; a scalloped valance hangs at the
+## front edge.
 static func _canopy(m: MeshBuilder, w: float, cols: Array, stripes: int, post: Color, valance := true) -> void:
 	for x: float in [-w * 0.5 + 0.04, w * 0.5 - 0.04]:
 		m.box(Vector3(x, 1.12, 0.52), Vector3(0.06, 2.24, 0.06), post)
 		m.box(Vector3(x, 1.02, -0.52), Vector3(0.05, 2.04, 0.05), post)
 	var sw := (w + 0.2) / stripes
+	var cuts := maxi(stripes, 6)       # a plain sheet is cut up too, to sag
+	var cw := (w + 0.2) / cuts
 	m.tile("tarp", Vector2(0.8, 0.8))
-	for k in stripes:
-		var x0 := -(w + 0.2) * 0.5 + k * sw
-		var x1 := x0 + sw
-		var col: Color = cols[k % cols.size()]
-		m.face(Vector3(x1, 2.02, -0.76), Vector3(x0, 2.02, -0.76), Vector3(x0, 2.3, 0.62), Vector3(x1, 2.3, 0.62), col, true)
+	for k in cuts:
+		var x0 := -(w + 0.2) * 0.5 + k * cw
+		var x1 := x0 + cw
+		var col: Color = cols[int((x0 + cw * 0.5 + (w + 0.2) * 0.5) / sw) % cols.size()]
+		var s0 := sin(PI * k / cuts) * 0.07
+		var s1 := sin(PI * (k + 1) / cuts) * 0.07
+		m.face(Vector3(x1, 2.02 - s1, -0.76), Vector3(x0, 2.02 - s0, -0.76), Vector3(x0, 2.3 - s0 * 0.4, 0.62), Vector3(x1, 2.3 - s1 * 0.4, 0.62), col, true)
 		if valance:
-			m.face(Vector3(x1, 1.86, -0.77), Vector3((x0 + x1) * 0.5, 1.8, -0.77), Vector3(x0, 2.03, -0.77), Vector3(x1, 2.03, -0.77), col * 0.92, true)
+			scallops(m, x0, x1, 2.02 - (s0 + s1) * 0.5, -0.772, col * 0.88, 1)
 	m.tile()
 
 

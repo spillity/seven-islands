@@ -5,6 +5,7 @@
 //   CUSTOM0.r  outfit slot / 8:  0 fixed colour, 1 skin, 2 top, 3 bottom, 4 hair, 5 shoes, 6 accent
 //   CUSTOM0.g  kind / 16: 0 cloth, 1 denim, 2 plaid, 3 skin, 4 hair, 5 leather, 6 eye, 7 metal, 8 brow, 9 strap
 #include "res://src/art/dusk.gdshaderinc"
+#include "res://src/art/figure_light.gdshaderinc"
 uniform sampler2D cloth_tex : filter_linear_mipmap, repeat_enable, hint_default_white;
 uniform sampler2D denim_tex : filter_linear_mipmap, repeat_enable, hint_default_white;
 uniform sampler2D plaid_tex : filter_linear_mipmap, repeat_enable, hint_default_white;
@@ -14,6 +15,7 @@ const float GAIN = 1.0 / 0.70;
 
 varying flat float v_kind;
 varying vec3 v_dye;
+varying float v_up;           // metres above the soles, as far as the shader can tell
 
 vec3 paint_person(vec3 paint, vec2 uv) {
 	vec3 base = paint * GAIN * v_dye;
@@ -40,6 +42,14 @@ vec3 paint_person(vec3 paint, vec2 uv) {
 	return dusk_tint(base);
 }
 
+// The last of the paint: the shade that gathers round the feet and seats them
+// on the ground, then the key and rim. Gives back the rim for v_rim.
+float finish_person(inout vec3 albedo, vec3 n, vec3 view, vec3 up) {
+	albedo *= 0.52 + 0.48 * smoothstep(0.0, 0.50, v_up);
+	if (v_kind > 5.5 && v_kind < 6.5) return 0.0;          // never the eyes
+	return figure_light(albedo, n, view, up);
+}
+
 // Soft light past the terminator, warm on skin. Only eyes and metal shine.
 void light() {
 	float ndl = dot(NORMAL, LIGHT);
@@ -51,6 +61,9 @@ void light() {
 		d += vec3(0.9, 0.25, 0.1) * clamp(w - max(ndl, 0.0), 0.0, 1.0) * 0.08;
 	}
 	DIFFUSE_LIGHT += d * ATTENUATION * LIGHT_COLOR / PI;
+	if (LIGHT_IS_DIRECTIONAL && (v_kind < 5.5 || v_kind > 6.5)) {
+		DIFFUSE_LIGHT += figure_sun(ALBEDO, d * vec3(ATTENUATION), skin ? 0.36 : 0.22) * LIGHT_COLOR / PI;
+	}
 	if (v_kind > 3.5 && v_kind < 4.5) {      // the sheen on oiled hair
 		float s = pow(clamp(dot(NORMAL, normalize(VIEW + LIGHT)), 0.0, 1.0), 9.0);
 		DIFFUSE_LIGHT += s * 1.6 * ATTENUATION * LIGHT_COLOR / PI;

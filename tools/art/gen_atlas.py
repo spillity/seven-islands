@@ -320,20 +320,9 @@ for x in range(1, T, 4):
 alpha[14:16, :] = 255
 place("railing", to_img(flat((60, 60, 58), 6, 2), alpha))
 
-# leaves: chunky square pixel clusters (cutout material). 2 variants.
-for k in range(2):
-    r = np.random.default_rng(10 + k)
-    al = np.zeros((T, T), np.float32)
-    col = np.zeros((T, T, 3), np.float32)
-    for y in range(0, T, 2):
-        for x in range(0, T, 2):
-            dd = (((x - 15) ** 2 + (y - 15) ** 2) ** 0.5) / 16
-            if r.random() > dd * 1.3 - 0.62 and r.random() < 0.97:
-                shade = 0.64 + 0.70 * r.random() ** 1.6 * (1 - y / T) + 0.1
-                base = np.array([[112, 116, 50], [80, 98, 46]][k], np.float32)
-                col[y:y + 2, x:x + 2] = np.clip(base * shade, 0, 255)
-                al[y:y + 2, x:x + 2] = 255
-    place("leaves_%d" % k, to_img(col, al))
+# leaves are drawn large at the foot of the atlas (see "leaves" near the end);
+# their old places stay empty so that no other tile moves
+_cursor[0] += 2
 
 # laundry pieces (own colour, small)
 for k, c in enumerate([(210, 60, 70), (60, 100, 200), (240, 200, 60), (236, 236, 230), (80, 160, 100), (220, 130, 170)]):
@@ -713,18 +702,139 @@ for x in range(T):
 for x in (0, 8, 16, 24):
     d.rectangle([x, 3, x, 28], fill=(210, 208, 200, 255))
 place("rail_deco", im)
-im = Image.new("RGBA", (T, T), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
-d.line([0, 16, 31, 16], fill=(96, 112, 52, 255), width=2)
-for x in range(1, 31, 2):
-    L = int(13 * np.sin((x + 3) / 36.0 * np.pi)) + 2
-    g = (70 + (x * 7) % 30, 112 + (x * 5) % 34, 44, 255)
-    d.line([x, 16, min(31, x + 4), 16 - L], fill=g); d.line([x, 16, min(31, x + 4), 16 + L], fill=g)
-place("frond", im)
+_cursor[0] += 1      # the palm frond is drawn large at the foot of the atlas
 im = Image.new("RGBA", (T, T), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
 d.rectangle([0, 0, 31, 12], fill=(238, 234, 226, 255))
 for x in range(0, T, 8):
     d.pieslice([x, 4, x + 7, 24], 0, 180, fill=(238, 234, 226, 255)); d.ellipse([x + 2, 6, x + 5, 9], fill=(0, 0, 0, 0))
 place("eave", im)
+
+# ------------------------------------------------------------------ leaves
+# A clump of pointed leaves on twigs for the cutout cards, 2 variants. The
+# cards are metres across, so these tiles are 128 px: at 32 px a leaf was a
+# square block. Drawn four times over size and scaled down for clean edges.
+def leaf_clump(k):
+    r = np.random.default_rng(10 + k)
+    S = 4 * 128
+    base = np.array([[104, 108, 47], [75, 92, 43]][k], np.float32)
+    im = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+
+    def leaf(cx, cy, ang, ln, wd, shade):
+        ax = np.array([np.cos(ang), np.sin(ang)]); sd = np.array([-ax[1], ax[0]])
+        c = np.array([cx, cy])
+        col = base * shade
+        half = [(-0.5, 0.0), (-0.3, 0.36), (-0.05, 0.5), (0.22, 0.36), (0.5, 0.0)]
+        for sign, lit_side in ((1.0, 1.08), (-1.0, 0.86)):       # folded along the midrib
+            pts = [tuple(c + ax * u * ln + sd * v * wd * sign) for u, v in half]
+            d.polygon(pts, fill=tuple(int(v) for v in np.clip(col * lit_side, 0, 255)) + (255,))
+        d.line([tuple(c - ax * ln * 0.45), tuple(c + ax * ln * 0.3)],
+               fill=tuple(int(v) for v in np.clip(col * 1.28, 0, 255)) + (255,), width=3)
+
+    # three layers, dark and deep first, lit leaves last and higher up
+    for layer, (count, reach, tone, lift) in enumerate(((70, 0.33, 0.62, 0.03), (80, 0.37, 0.88, 0.0), (55, 0.35, 1.14, -0.05))):
+        for i in range(count):
+            a = r.random() * 2 * np.pi
+            rad = np.sqrt(r.random()) * reach * S
+            x = S / 2 + np.cos(a) * rad
+            y = S / 2 + np.sin(a) * rad + lift * S
+            ang = a + r.uniform(-0.9, 0.9) if rad > 0.2 * S else r.random() * 2 * np.pi
+            ln = r.uniform(0.13, 0.19) * S
+            shade = tone * r.uniform(0.85, 1.18) * (1.14 - 0.3 * y / S)
+            leaf(x, y, ang, ln, ln * r.uniform(0.46, 0.6), shade)
+    # loose leaves standing out of the rim, so the edge of a crown is feathery
+    for i in range(34):
+        a = i * 2 * np.pi / 34 + r.uniform(-0.1, 0.1)
+        rad = r.uniform(0.37, 0.43) * S
+        ln = r.uniform(0.12, 0.16) * S
+        leaf(S / 2 + np.cos(a) * rad, S / 2 + np.sin(a) * rad, a + r.uniform(-0.5, 0.5), ln, ln * r.uniform(0.42, 0.55),
+             r.uniform(0.7, 1.1))
+    im = im.resize((128, 128), Image.LANCZOS)
+    px = np.asarray(im).astype(np.float32)
+    al = px[:, :, 3]
+    # colour under the holes too, or the smaller mips get dark fringes
+    rgb = np.where(al[:, :, None] > 8, px[:, :, :3], (px[:, :, :3][al > 200]).mean(axis=0))
+    return to_img(rgb, al)
+
+
+for k in range(2):
+    atlas.paste(leaf_clump(k), (k * 4 * T, 12 * T))
+    tiles["leaves_%d" % k] = (k * 4, 12, 4, 4)
+
+
+def palm_frond():
+    """A coconut frond, its point to the left: a rib and slender leaflets."""
+    r = np.random.default_rng(12)
+    W, H = 4 * 128, 4 * 64
+    im = Image.new("RGBA", (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+    mid = H / 2
+    for i in range(27):
+        x = 22 + i * 18.0
+        reach = (mid - 6) * (0.22 + 0.78 * np.sin((x + 40) / (W + 80) * np.pi))
+        for side in (-1, 1):
+            tip = (x - reach * 0.55 + r.uniform(-6, 6), mid + side * reach * r.uniform(0.86, 1.0))
+            g = r.uniform(0.82, 1.14) * (1.1 if side < 0 else 0.9)
+            col = tuple(int(min(255, v * g)) for v in (84, 124, 44)) + (255,)
+            d.polygon([(x - 5, mid), (x + 11, mid), ((x + tip[0]) / 2 + 9, (mid + tip[1]) / 2), tip,
+                       ((x + tip[0]) / 2 - 7, (mid + tip[1]) / 2)], fill=col)
+    d.line([2, mid, W, mid], fill=(128, 136, 62, 255), width=9)
+    px = np.asarray(im.resize((128, 64), Image.LANCZOS)).astype(np.float32)
+    al = px[:, :, 3]
+    rgb = np.where(al[:, :, None] > 8, px[:, :, :3], (px[:, :, :3][al > 200]).mean(axis=0))
+    return to_img(rgb, al)
+
+
+def blossom():
+    """Gulmohar in flower: a clump of small five-petalled heads, pale so the tree tints it."""
+    r = np.random.default_rng(13)
+    S = 4 * 128
+    im = Image.new("RGBA", (S, S), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+    for i in range(230):
+        a = r.random() * 2 * np.pi
+        rad = np.sqrt(r.random()) * 0.42 * S
+        x, y = S / 2 + np.cos(a) * rad, S / 2 + np.sin(a) * rad
+        tone = r.uniform(0.55, 1.05) * (1.12 - 0.3 * y / S)
+        col = np.array([255, 236, 224] if r.random() < 0.88 else [255, 255, 130], np.float32) * tone
+        col = tuple(int(v) for v in np.clip(col, 0, 255)) + (255,)
+        spin, p = r.random() * 7.0, r.uniform(10, 15)
+        for k in range(5):
+            b = spin + k * 2 * np.pi / 5
+            cx, cy = x + np.cos(b) * p, y + np.sin(b) * p
+            d.ellipse([cx - p * 0.68, cy - p * 0.68, cx + p * 0.68, cy + p * 0.68], fill=col)
+    px = np.asarray(im.resize((128, 128), Image.LANCZOS)).astype(np.float32)
+    al = px[:, :, 3]
+    rgb = np.where(al[:, :, None] > 8, px[:, :, :3], (px[:, :, :3][al > 200]).mean(axis=0))
+    return to_img(rgb, al)
+
+
+def produce():
+    """A heap seen close: round things lit from above with shade between. Pale,
+    so the stall's own colour makes it limes, onions, flour balls or blooms."""
+    r = np.random.default_rng(14)
+    S = 4 * 64
+    im = Image.new("RGB", (S, S), (118, 108, 104)); d = ImageDraw.Draw(im)
+    step, p = S // 4, S // 8 + 5
+    for j in range(4):
+        for i in range(4):
+            x = i * step + (j % 2) * step // 2 + int(r.integers(-4, 5))
+            y = j * step + int(r.integers(-4, 5))
+            t = r.uniform(0.86, 1.05)
+            for dx in (-S, 0, S):                   # it repeats
+                for dy in (-S, 0, S):
+                    for k, (k_r, lum, off) in enumerate(((1.0, 196, 0.0), (0.72, 238, 0.18), (0.24, 255, 0.45))):
+                        q = p * k_r
+                        cx, cy = x + dx - p * off * 0.6, y + dy - p * off
+                        v = int(min(255, lum * t))
+                        d.ellipse([cx - q, cy - q, cx + q, cy + q], fill=(v, v, v))
+    return im.resize((64, 64), Image.LANCZOS).convert("RGBA")
+
+
+atlas.paste(produce(), (8 * T, 14 * T))
+tiles["produce"] = (8, 14, 2, 2)
+atlas.paste(palm_frond(), (8 * T, 12 * T))
+tiles["frond"] = (8, 12, 4, 2)
+atlas.paste(blossom(), (12 * T, 12 * T))
+tiles["blossom"] = (12, 12, 4, 4)
 
 # ------------------------------------------------------------------ write
 os.makedirs(os.path.join(ROOT, "art"), exist_ok=True)

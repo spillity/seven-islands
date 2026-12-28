@@ -9,9 +9,9 @@ const TO_SUN := Vector3(0.62, 0.36, 0.70)
 
 const SUN := {"light_color": Color(1.0, 0.70, 0.46), "light_energy": 0.74, "shadow_bias": 0.12, "shadow_normal_bias": 2.5,
 	"shadow_blur": 1.6, "shadow_opacity": 1.0}
-const ENV := {"ambient_light_color": Color(1.0, 0.90, 0.80), "ambient_light_energy": 0.92, "tonemap_exposure": 1.0,
+const ENV := {"ambient_light_color": Color(1.0, 0.89, 0.82), "ambient_light_energy": 0.95, "tonemap_exposure": 1.0,
 	"adjustment_contrast": 1.05, "adjustment_brightness": 0.98, "adjustment_saturation": 1.0,
-	"fog_light_color": Color(0.78, 0.50, 0.50), "fog_light_energy": 1.0, "fog_depth_begin": 30.0, "fog_depth_end": 330.0,
+	"fog_light_color": Color(0.80, 0.52, 0.50), "fog_light_energy": 1.0, "fog_depth_begin": 30.0, "fog_depth_end": 330.0,
 	"fog_depth_curve": 0.9, "fog_sun_scatter": 0.0, "glow_intensity": 0.35, "glow_strength": 1.0, "glow_bloom": 0.02, "glow_hdr_threshold": 0.95}
 
 var _sun: DirectionalLight3D

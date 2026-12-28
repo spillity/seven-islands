@@ -855,6 +855,11 @@ static func _wire(m: MeshBuilder, a: Vector3, b: Vector3, sag: float) -> void:
 		prev = pt
 
 
+## Road paint at a spot, a little worn, as the centre dashes are.
+static func _worn_paint(at: Vector2) -> Color:
+	return Palette.MARKING.darkened(clampf(0.14 + 0.6 * CityCell._tone.get_noise_2d(at.x * 9.0, at.y * 9.0), 0.02, 0.34))
+
+
 ## Zebra crossing and stop line on edge e where it leaves the junction.
 static func _crossing(map: MapData, e: int, from_a: bool, r: float, o: Vector3, g: MeshBuilder) -> void:
 	var L := map.edge_length(e)
@@ -881,7 +886,7 @@ static func _crossing(map: MapData, e: int, from_a: bool, r: float, o: Vector3, 
 		var mid := (A + C2) * 0.5
 		if map.on_other_road(mid.x, mid.y, e):
 			continue
-		CityCell._flat(g, [Vector3(A.x, y, A.y) - o, Vector3(B.x, y, B.y) - o, Vector3(C2.x, y, C2.y) - o, Vector3(D.x, y, D.y) - o], Palette.MARKING)
+		CityCell._flat(g, [Vector3(A.x, y, A.y) - o, Vector3(B.x, y, B.y) - o, Vector3(C2.x, y, C2.y) - o, Vector3(D.x, y, D.y) - o], _worn_paint(mid))
 	# stop line across the approach lanes (left of the incoming traffic)
 	var ss := r + 4.6 if from_a else L - r - 4.6
 	var fs := map.edge_frame(e, ss)
@@ -895,7 +900,7 @@ static func _crossing(map: MapData, e: int, from_a: bool, r: float, o: Vector3, 
 	var B2 := ps + lin * (half - 0.2) - fwd * 0.2
 	var C3 := B2 + fwd * 0.4
 	var D2 := A2 + fwd * 0.4
-	CityCell._flat(g, [Vector3(A2.x, y, A2.y) - o, Vector3(B2.x, y, B2.y) - o, Vector3(C3.x, y, C3.y) - o, Vector3(D2.x, y, D2.y) - o], Palette.MARKING)
+	CityCell._flat(g, [Vector3(A2.x, y, A2.y) - o, Vector3(B2.x, y, B2.y) - o, Vector3(C3.x, y, C3.y) - o, Vector3(D2.x, y, D2.y) - o], _worn_paint((A2 + C3) * 0.5))
 
 
 ## Signal pole on the kerb of the lanes coming into the junction, its three
@@ -1002,7 +1007,9 @@ static func _stall(m: MeshBuilder, b: MeshBuilder, xf: Transform3D, kind: String
 	for x: float in [-0.72, 0.72]:
 		l.box(Vector3(x, 1.5, -0.4), Vector3(0.06, 1.0, 0.06), Palette.POLE)
 	l.tile("tarp", Vector2(1.2, 1.2))
-	l.box(Vector3(0, 2.15, -0.2), Vector3(1.9, 0.05, 1.7), (Palette.TARP if rng.randf() < 0.5 else Palette.SIGNS[rng.randi() % Palette.SIGNS.size()]) * 1.1, Basis(Vector3.RIGHT, 0.3), false, false)
+	var roof: Color = (Palette.TARP if rng.randf() < 0.5 else Palette.SIGNS[rng.randi() % Palette.SIGNS.size()]) * 1.1
+	l.box(Vector3(0, 2.15, -0.2), Vector3(1.9, 0.05, 1.7), roof, Basis(Vector3.RIGHT, 0.3), false, false)
+	AreaProps.scallops(l, -0.95, 0.95, 2.42, -1.02, roof * 0.85, 7)
 	l.tile()
 	l.box(Vector3(0, 1.02, -0.05), Vector3(1.45, 0.04, 0.9), Color(0.85, 0.85, 0.82))
 	match kind:

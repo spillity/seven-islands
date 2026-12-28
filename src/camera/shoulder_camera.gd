@@ -25,6 +25,12 @@ const LEAVES_CLEAR := 9.0        ## metres of leaves that thin out round the cro
 const FOV_FAST := 75.0           ## widens with speed so it feels fast
 const FAST := 24.0               ## m/s at which it is widest
 
+## People who are only passing by (and those waiting to give a job): one of
+## them right by the lens would fill the frame, so their body is not drawn while
+## this camera is the one looking. They stay where they are and bump as ever.
+const BYSTANDERS := &"bystanders"
+const LENS_M := 1.0              ## over the ground, from the lens to their middle
+
 var target: Node3D
 var in_car := false
 var on_bike := false
@@ -76,6 +82,20 @@ func _ready() -> void:
 	camera.far = 250.0
 	camera.current = true
 	arm.add_child(camera)
+
+
+func _process(_delta: float) -> void:
+	var eye := camera.global_position
+	for who: Node3D in get_tree().get_nodes_in_group(BYSTANDERS):
+		var was: bool = who.get_meta(&"at_lens", false)
+		var off := eye - who.global_position
+		var reach := LENS_M + (0.15 if was else 0.0)       # no flicker at the edge
+		var near := camera.current and off.y > -0.5 and off.y < 2.6 and Vector2(off.x, off.z).length_squared() < reach * reach
+		if near != was:
+			who.set_meta(&"at_lens", near)
+			# layers, so that whoever hides or shows them for other reasons is not overruled
+			for part: VisualInstance3D in who.find_children("*", "VisualInstance3D", true, false):
+				part.layers = 0 if near else 1
 
 
 func setup(far: float) -> void:

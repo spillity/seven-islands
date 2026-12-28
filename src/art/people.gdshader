@@ -23,9 +23,14 @@ void vertex() {
 	else if (slot == 5) v_dye = dye_shoes;
 	else if (slot == 6) v_dye = dye_accent;
 	VERTEX += jaw * (1.0 - COLOR.a);
+	// Skinned already, so a fallen body lies at its own feet's height: only the
+	// shoes are shaded by height.
+	v_up = slot == 5 ? VERTEX.y : 1.0;
 }
 
 void fragment() {
-	ALBEDO = paint_person(COLOR.rgb, UV);
+	vec3 alb = paint_person(COLOR.rgb, UV);
+	v_rim = finish_person(alb, NORMAL, VIEW, VIEW_MATRIX[1].xyz);
+	ALBEDO = alb;
 	ROUGHNESS = 1.0;
 }

@@ -26,6 +26,8 @@ const STYLE_NAMES := ["chawl", "art_deco", "colonial", "shop_house", "mill", "to
 const SKYLINE_STYLES := ["twin_towers", "ribbed_tower"]   ## seen from across the city, see LandmarkLayer
 const LIFE_PER_BUILDING := 5    ## most baked people one building gets
 const LIFE_PER_CELL := 124     ## most baked people on the buildings of one cell
+const ROAD_DUST := Color(0.70, 0.58, 0.43)   ## what gathers along the kerbs
+const WALL_SHADE := 0.55        ## how dark a kerb or sea wall gets at its foot
 const COAST_ROWS := 8          ## pixel rows of coast between two pauses of a sliced build
 const SHELF := 20              ## ground class: promenade pixel on the sea, drawn low
 const SHELF_Y := -0.7
@@ -38,6 +40,17 @@ static var _ground_style := {
 	MapData.G.RAIL: ["ballast", 2.0, Color(1, 1, 1)], MapData.G.PROM: ["dust", 3.0, Color(0.74, 0.68, 0.62)],
 	SHELF: ["stone", 2.0, Color(0.66, 0.62, 0.56)],
 }
+
+
+## Slow tone changes along roads and footpaths, so no street is one flat colour.
+static var _tone := _make_tone()
+
+
+static func _make_tone() -> FastNoiseLite:
+	var n := FastNoiseLite.new()
+	n.seed = 2611
+	n.frequency = 0.045
+	return n
 
 
 ## Awnings: nothing bumps into them, only the player's camera stays out.
@@ -448,9 +461,9 @@ static func _coast(map: MapData, o: Vector3, cls: PackedByteArray, j0: int, j1: 
 					2: a = Vector3(x0 + r, 0, z0 + r); b = Vector3(x0, 0, z0 + r)
 					3: a = Vector3(x0, 0, z0); b = Vector3(x0 + r, 0, z0)
 				if riser:
-					_wall(m, a, b, SHELF_Y, 0.0, Color(0.62, 0.58, 0.52))
+					_wall(m, a, b, SHELF_Y, 0.0, Color(0.62, 0.58, 0.52), WALL_SHADE)
 					continue
-				_wall(m, a, b, -SKIRT, SHELF_Y if v == SHELF else 0.0, Color(0.62, 0.58, 0.52))
+				_wall(m, a, b, -SKIRT, SHELF_Y if v == SHELF else 0.0, Color(0.62, 0.58, 0.52), WALL_SHADE)
 				var line := Vector2i(side, i if side < 2 else j)
 				if not runs.has(line):
 					runs[line] = []
@@ -526,7 +539,8 @@ static func _ground_rect(m: MeshBuilder, faces: PackedVector3Array, x0: float, z
 
 
 ## Vertical quad from a to b (ground points), y0..y1, facing left of a->b.
-static func _wall(m: MeshBuilder, a: Vector3, b: Vector3, y0: float, y1: float, col: Color) -> void:
+## `foot` darkens its lower edge, the shade where it meets what is below.
+static func _wall(m: MeshBuilder, a: Vector3, b: Vector3, y0: float, y1: float, col: Color, foot := 1.0) -> void:
 	var d := b - a
 	var L := d.length()
 	if L < 0.001:
@@ -539,7 +553,7 @@ static func _wall(m: MeshBuilder, a: Vector3, b: Vector3, y0: float, y1: float, 
 	for k in 4:
 		m.verts.append(pts[k])
 		m.normals.append(nrm)
-		m.colors.append(col)
+		m.colors.append(col if k >= 2 else Color(col.r * foot, col.g * foot, col.b * foot))
 		m.uvs.append(uvs[k] / m._tile_m)
 		m.uv2s.append(m._tile)
 	m.indices.append_array([base, base + 2, base + 1, base, base + 3, base + 2])
@@ -547,11 +561,17 @@ static func _wall(m: MeshBuilder, a: Vector3, b: Vector3, y0: float, y1: float, 
 
 ## Flat quad with world-planar UVs (corners in order around the quad).
 static func _flat(m: MeshBuilder, p: Array, col: Color) -> void:
+	_flat4(m, p, [col, col, col, col])
+
+
+## _flat with a colour for each corner: a soft shade across the quad.
+static func _flat4(m: MeshBuilder, p: Array, cols: Array) -> void:
 	var base := m.verts.size()
-	for q: Vector3 in p:
+	for k in p.size():
+		var q: Vector3 = p[k]
 		m.verts.append(q)
 		m.normals.append(Vector3.UP)
-		m.colors.append(col)
+		m.colors.append(cols[k])
 		m.uvs.append((Vector2(q.x, q.z) + m._uv_off) / m._tile_m)
 		m.uv2s.append(m._tile)
 	# keep the face pointing up whichever way the corners run
@@ -562,11 +582,11 @@ static func _flat(m: MeshBuilder, p: Array, col: Color) -> void:
 		m.indices.append_array([base, base + 2, base + 1, base, base + 3, base + 2])
 
 
-static func _disc(m: MeshBuilder, ctr: Vector3, rad: float, col: Color, sides := 12) -> void:
+static func _disc(m: MeshBuilder, ctr: Vector3, rad: float, col: Color, sides := 12, shade := 1.0) -> void:
 	var base := m.verts.size()
 	m.verts.append(ctr)
 	m.normals.append(Vector3.UP)
-	m.colors.append(col)
+	m.colors.append(Color(col.r * shade, col.g * shade, col.b * shade))
 	m.uvs.append((Vector2(ctr.x, ctr.z) + m._uv_off) / m._tile_m)
 	m.uv2s.append(m._tile)
 	for k in sides:
@@ -583,6 +603,116 @@ static func _disc(m: MeshBuilder, ctr: Vector3, rad: float, col: Color, sides :=
 
 # ------------------------------------------------------------------ roads
 
+## The painted cross-section of a carriageway `half` wide each side: offsets
+## from the centre line, how much tyre rubber and how much kerb dirt each gets,
+## and its own shade. Dust and shade along the kerbs, a soft worn band in every
+## lane, the paler crown between lanes.
+static func _road_profile(half: float) -> Array:
+	var us := PackedFloat32Array([-half, -half + 0.6])
+	var rubber := PackedFloat32Array([0.0, 0.0])
+	var dirt := PackedFloat32Array([0.6, 0.45])
+	var lift := PackedFloat32Array([0.62, 1.08])
+	var lanes := maxi(1, roundi(half * 2.0 / 3.6))
+	var lw := half * 2.0 / lanes
+	for i in lanes:
+		var c := -half + lw * (i + 0.5)
+		# one soft worn band down each lane, a paler crown between lanes
+		for mk: Array in [[0.0, 1.0, 1.0], [0.5, 0.0, 1.1]]:
+			var u: float = c + lw * float(mk[0])
+			if u <= us[us.size() - 1] + 0.05 or u >= half - 0.65:
+				continue
+			us.append(u)
+			rubber.append(mk[1])
+			dirt.append(0.0)
+			lift.append(mk[2])
+	us.append_array([half - 0.6, half])
+	rubber.append_array([0.0, 0.0])
+	dirt.append_array([0.45, 0.6])
+	lift.append_array([1.08, 0.62])
+	return [us, rubber, dirt, lift]
+
+
+## The carriageway through stations `ss`, one strip of vertices per station
+## shared by the quads either side. Within `trim` of a junction it goes plain,
+## to meet the junction disc and the crossing road.
+static func _road_ribbon(m: MeshBuilder, profile: Array, ss: PackedFloat32Array, cps: Array[Vector3], sides: Array[Vector3], o: Vector3, up: Vector3, col: Color, wear: float, live0: float, live1: float) -> void:
+	var us: PackedFloat32Array = profile[0]
+	var rubber: PackedFloat32Array = profile[1]
+	var dirt: PackedFloat32Array = profile[2]
+	var lift: PackedFloat32Array = profile[3]
+	var n := us.size()
+	var base := m.verts.size()
+	for t in ss.size():
+		var w := cps[t] + o
+		var live := ss[t] >= live0 - 0.01 and ss[t] <= live1 + 0.01
+		var tone := 1.0 + 0.3 * _tone.get_noise_2d(w.x, w.z)
+		var track := (0.22 + 0.12 * _tone.get_noise_2d(w.z + 300.0, w.x)) if live else 0.0
+		var left := wear * (1.0 + 0.8 * _tone.get_noise_2d(w.x * 3.0, w.z * 3.0)) if live else 0.0
+		var right := wear * (1.0 + 0.8 * _tone.get_noise_2d(w.z * 3.0, w.x * 3.0 + 900.0)) if live else 0.0
+		var plain := Color(col.r * tone, col.g * tone, col.b * tone)
+		var dusty := plain.lerp(ROAD_DUST, clampf(left, 0.0, 0.85))
+		var dusty_r := plain.lerp(ROAD_DUST, clampf(right, 0.0, 0.85))
+		for k in n:
+			var v := cps[t] + sides[t] * us[k] + up
+			var c := plain
+			if live:
+				if dirt[k] > 0.0:
+					c = plain.lerp(dusty if us[k] < 0.0 else dusty_r, dirt[k])
+				var f := lift[k] * (1.0 - track * rubber[k])
+				c = Color(c.r * f, c.g * f, c.b * f)
+			m.verts.append(v)
+			m.normals.append(Vector3.UP)
+			m.colors.append(c)
+			m.uvs.append((Vector2(v.x, v.z) + m._uv_off) / m._tile_m)
+			m.uv2s.append(m._tile)
+	for t in ss.size() - 1:
+		var i := base + t * n
+		for k in n - 1:
+			# the same winding as _flat gives a road: face up
+			m.indices.append_array([i + k, i + n + k, i + n + k + 1, i + k, i + n + k + 1, i + k + 1])
+
+
+## A soft round shade on a footpath under a pole or trunk at p: dark in the
+## middle, the footpath's own colour at the rim. `out` points away from the
+## road, `d` is how far p is from the kerb of a footpath `width` wide. The
+## shade is kept on the slab, never hanging over the road.
+static func _ground_shade(m: MeshBuilder, kit: Dictionary, p: Vector3, o: Vector3, rad: float, out: Vector3, d: float, width: float) -> void:
+	var ctr := p + Vector3(0, 0.005, 0)
+	m.tile(kit.foot_tile, StreetKit.tile_m(kit.foot_tile))
+	var col := _foot_col(kit, p + o)
+	var base := m.verts.size()
+	const SIDES := 8
+	for k in SIDES + 1:
+		var q := ctr
+		if k > 0:
+			var a := TAU * k / SIDES
+			q += Vector3(cos(a), 0, sin(a)) * rad
+			# pull the rim in to the slab's two edges: nothing over the road
+			var x := (q - ctr).dot(out)
+			q += out * (clampf(x, 0.02 - d, maxf(0.0, width - d)) - x)
+		# the slab fades from its kerb to the buildings: the rim must match it
+		var f := 1.0
+		if width <= MapData.FOOT + 0.01:
+			f = lerpf(1.1, 0.67, clampf((d + (q - ctr).dot(out)) / width, 0.0, 1.0))
+		if k == 0:
+			f *= 0.3
+		m.verts.append(q)
+		m.normals.append(Vector3.UP)
+		m.colors.append(Color(col.r * f, col.g * f, col.b * f))
+		m.uvs.append((Vector2(q.x, q.z) + m._uv_off) / m._tile_m)
+		m.uv2s.append(m._tile)
+	for k in SIDES:
+		# face up (the other way round from _disc)
+		m.indices.append_array([base, base + 1 + k, base + 1 + (k + 1) % SIDES])
+	m.tile()
+
+
+static func _foot_col(kit: Dictionary, w: Vector3) -> Color:
+	var c: Color = kit.foot_col
+	var tone := 1.0 + 0.16 * _tone.get_noise_2d(w.x * 0.35 + 50.0, w.z * 0.35)
+	return Color(c.r * tone, c.g * tone, c.b * tone)
+
+
 ## Every road edge piece whose midpoint is in this cell: carriageway, centre
 ## dashes, footpath slab with its painted kerb each side, lamps and trees on
 ## the big roads. Junction discs at nodes in the cell fill the corners.
@@ -597,6 +727,8 @@ static func _build_road(map: MapData, e: int, o: Vector3, m: MeshBuilder, faces:
 	var trim_b := map.node_radius(map.e_b[e]) + MapData.FOOT + 0.6 if map.node_degree(map.e_b[e]) > 1 else 0.0
 	var pieces := maxi(1, ceili(L / PIECE))
 	var step := L / pieces
+	var profile := _road_profile(half)
+	var wear := clampf(0.45 + float(kit.stain) * 0.8, 0.45, 0.9)
 	for k in pieces:
 		var s0 := k * step
 		var s1 := s0 + step
@@ -614,9 +746,7 @@ static func _build_road(map: MapData, e: int, o: Vector3, m: MeshBuilder, faces:
 			sides.append(Vector3(mt[1].x, 0, mt[1].y))
 		var up := Vector3(0, road_y(map, e), 0)
 		m.tile(kit.road_tile, StreetKit.tile_m(kit.road_tile))
-		for t in ss.size() - 1:
-			_flat(m, [cps[t] - sides[t] * half + up, cps[t + 1] - sides[t + 1] * half + up,
-				cps[t + 1] + sides[t + 1] * half + up, cps[t] + sides[t] * half + up], kit.road_col)
+		_road_ribbon(m, profile, ss, cps, sides, o, up, kit.road_col, wear, trim_a, L - trim_b)
 		m.tile()
 		var prng := RandomNumberGenerator.new()
 		prng.seed = hash(int(kit.seed) + k * 131)
@@ -650,29 +780,43 @@ static func _build_road(map: MapData, e: int, o: Vector3, m: MeshBuilder, faces:
 				for t in fp.size():
 					widths.append(_free_width(map, e, fp[t] + o, fsd[t] * side, half,
 						_prom_width(map, e, fss[t], side, half) if rank <= 1 and kit.sea_wall else _walk_width(map, fp[t] + o, fsd[t].normalized() * side, half, rank)))
-				for t in fp.size() - 1:
-					if fss[t + 1] - fss[t] < 0.05:
-						continue
-					if widths[t] < 0.4 or widths[t + 1] < 0.4:
-						continue      # another carriageway is right there
+				var t := 0
+				while t < fp.size() - 1:
+					if fss[t + 1] - fss[t] < 0.05 or widths[t] < 0.4 or widths[t + 1] < 0.4:
+						t += 1
+						continue      # nothing there, or another carriageway is right there
+					# a straight, even stretch is one slab, however many stations
+					# it has; the promenade keeps its pieces for SeaFront
+					var u := t + 1
+					if widths[t] <= MapData.FOOT + 0.01 and is_equal_approx(widths[u], widths[t]) and fsd[u].is_equal_approx(fsd[t]):
+						while u + 1 < fp.size() and is_equal_approx(widths[u + 1], widths[t]) and fsd[u + 1].is_equal_approx(fsd[t]):
+							u += 1
 					var ia := fp[t] + fsd[t] * side * half
-					var ib := fp[t + 1] + fsd[t + 1] * side * half
+					var ib := fp[u] + fsd[u] * side * half
 					var oa := fp[t] + fsd[t] * side * (half + widths[t])
-					var ob := fp[t + 1] + fsd[t + 1] * side * (half + widths[t + 1])
+					var ob := fp[u] + fsd[u] * side * (half + widths[u])
 					m.tile(kit.foot_tile, StreetKit.tile_m(kit.foot_tile))
 					var top := [ia + hk, ib + hk, ob + hk, oa + hk]
-					_flat(m, top, kit.foot_col)
+					var ca := _foot_col(kit, ia + o)
+					var cb := _foot_col(kit, ib + o)
+					if maxf(widths[t], widths[u]) <= MapData.FOOT + 0.01:
+						# pale and worn at the kerb, shaded where it meets the buildings
+						_flat4(m, top, [Color(ca.r * 1.1, ca.g * 1.1, ca.b * 1.1), Color(cb.r * 1.1, cb.g * 1.1, cb.b * 1.1),
+							Color(cb.r * 0.68, cb.g * 0.66, cb.b * 0.68), Color(ca.r * 0.68, ca.g * 0.66, ca.b * 0.68)])
+					else:
+						_flat4(m, top, [ca, cb, cb, ca])
 					faces.append_array([top[0], top[1], top[2], top[0], top[2], top[3]])
-					if kit.sea_wall and minf(widths[t], widths[t + 1]) > MapData.FOOT + 0.6:
-						prom.append([oa + hk, ob + hk, (fsd[t] + fsd[t + 1]).normalized() * side])
+					if kit.sea_wall and minf(widths[t], widths[u]) > MapData.FOOT + 0.6:
+						prom.append([oa + hk, ob + hk, (fsd[t] + fsd[u]).normalized() * side])
 					m.tile(kit.kerb_tile, Vector2(3, 0.3))
 					var kcol: Color = Palette.KERB if kit.kerb_tile == "kerb" else Color(0.92, 0.9, 0.88)
 					if side > 0.0:
-						_wall(m, ib, ia, 0.0, kh, kcol)
+						_wall(m, ib, ia, 0.0, kh, kcol, WALL_SHADE)
 					else:
-						_wall(m, ia, ib, 0.0, kh, kcol)
+						_wall(m, ia, ib, 0.0, kh, kcol, WALL_SHADE)
 					faces.append_array([ia, ib, ib + hk, ia, ib + hk, ia + hk])
 					m.tile()
+					t = u
 				# lamps and trees along the big roads, one chance per piece side
 				var mid_i := fp.size() / 2
 				var mp := (fp[0] + fp[fp.size() - 1]) * 0.5 if fp.size() == 2 else fp[mid_i]
@@ -688,6 +832,7 @@ static func _build_road(map: MapData, e: int, o: Vector3, m: MeshBuilder, faces:
 					var q := _quad_of(lp)
 					solids.append([Transform3D(Basis.IDENTITY, lp + Vector3(0, 1.5, 0)), Vector3(0.25, 3.0, 0.25)])
 					_lamp(props[q], lp, -ms * side, kit.lamp)
+					_ground_shade(m, kit, lp, o, 0.75, ms * side, 0.35, wmid)
 				# trees between the lamps
 				var ti := fp.size() / 4
 				var tw := widths[ti]
@@ -696,6 +841,7 @@ static func _build_road(map: MapData, e: int, o: Vector3, m: MeshBuilder, faces:
 						and map.off_road(tp + o, 0.6) and not map.near_rail(tp + o, 4.0):
 					busy.append(tp)
 					_plant(props, cuts, solids, tp, kit.tree_kind, rng.randf_range(0.62, 0.9) if rank >= 2 else rng.randf_range(0.8, 1.1), rng)
+					_ground_shade(m, kit, tp, o, 1.3, fsd[ti].normalized() * side, minf(MapData.FOOT, tw) - 0.7, tw)
 		# centre dashes on two-way roads, away from junctions (the kit
 		# decides: dashes, faded dashes, solid, double yellow or nothing)
 		if not map.e_oneway[e] and rank <= 2 and kit.centre == "dash":
@@ -710,7 +856,7 @@ static func _build_road(map: MapData, e: int, o: Vector3, m: MeshBuilder, faces:
 					var wb := Vector3(mb[1].x, 0, mb[1].y).normalized() * 0.08
 					var dm := (da + db) * 0.5 + o
 					if not map.on_other_road(dm.x, dm.z, e, 0.2):
-						_flat(m, [da - wa, db - wb, db + wb, da + wa], Palette.MARKING)
+						_flat(m, [da - wa, db - wb, db + wb, da + wa], Palette.MARKING.darkened(clampf(0.1 + 0.5 * _tone.get_noise_2d(dm.x * 4.0, dm.z * 4.0), 0.0, 0.3)))
 				sd += 6.0
 
 
@@ -728,7 +874,9 @@ static func _build_junctions(map: MapData, o: Vector3, m: MeshBuilder) -> void:
 				continue   # draw each node once, from its first edge
 			var jk := StreetKit.for_edge(map, e)
 			m.tile(jk.road_tile if jk.road_tile != "cobble" else "asphalt_patch", Vector2(4, 4))
-			_disc(m, Vector3(np.x, DISC_Y, np.y) - o, map.node_radius(nd) + 0.4, jk.road_col)
+			var tone := 1.0 + 0.2 * _tone.get_noise_2d(np.x, np.y)
+			var jc: Color = jk.road_col
+			_disc(m, Vector3(np.x, DISC_Y, np.y) - o, map.node_radius(nd) + 0.4, Color(jc.r * tone, jc.g * tone, jc.b * tone), 12, 0.88)
 			m.tile()
 
 
@@ -856,7 +1004,7 @@ static func _dress_road(map: MapData, e: int, s0: float, s1: float, live0: float
 				_:
 					var sz: float = {"pothole": rng.randf_range(0.6, 1.3), "oil_stain": rng.randf_range(0.8, 2.0),
 						"paan_stain": rng.randf_range(0.4, 0.8), "puddle": rng.randf_range(1.2, 2.8)}[sp[0]]
-					var col := Color(1, 1, 1) if sp[0] != "puddle" else Color(0.8, 0.82, 0.92)
+					var col := Color(1, 1, 1) if sp[0] != "puddle" else Color(0.48, 0.58, 0.66)
 					_decal(cuts[q], cc, sz, sp[0], col, DECAL_Y)
 	# bollards along the kerb (Fort, Colaba)
 	if float(kit.bollard) > 0.0 and rng.randf() < float(kit.bollard):

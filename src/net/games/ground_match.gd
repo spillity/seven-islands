@@ -13,7 +13,7 @@ extends Node3D
 ## Everything is in the ground's own metres: x across, z along, this node in
 ## the middle. Even places are team 0, odd ones team 1.
 
-enum Kind { NONE, CRICKET, FOOTBALL }
+enum Kind { NONE, CRICKET, FOOTBALL, HOLI, HANDI }
 enum { JOIN = 1, LEAVE, START }    ## ops; each game has its own from 10
 
 const PLACES := 8

@@ -16,7 +16,7 @@ ap.add_argument("--url", default="", help="a room server that is already running
 ap.add_argument("--port", type=int, default=8123)
 ap.add_argument("--start", default="", help="begin this many seconds into the bots' plan")
 ap.add_argument("--ride", type=int, nargs="?", const=1, default=0, help="the other plan: this many ride about, one more shoots at the first")
-ap.add_argument("--match", default="", help="cricket, football, race or dash: this many --players (names do not matter) play one match to the end")
+ap.add_argument("--match", default="", help="cricket, football, holi, handi, race or dash: this many --players (names do not matter) play one match to the end")
 ap.add_argument("--course", type=int, default=0, help="with --match race: which course the bots vote for, from 0")
 ap.add_argument("--stall", default="", help="ROLE:EVERY,SECONDS: that copy freezes again and again, like a browser loading streets")
 ap.add_argument("--gun", default="pistol", help="what the shooter fires, a name from weapon_defs.gd")
@@ -27,7 +27,7 @@ root = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 tmp = tempfile.mkdtemp(prefix="online_")
 roles = ["gunner", "biker"] + ["biker%d" % i for i in range(2, o.ride + 1)] if o.ride else o.players.split(",")
 if o.match:
-    roles = [{"cricket": "cricketer", "football": "footballer", "race": "racer", "dash": "dasher"}[o.match] + (str(i) if i else "") for i in range(len(roles))]
+    roles = [{"cricket": "cricketer", "football": "footballer", "holi": "reveller", "handi": "govinda", "race": "racer", "dash": "dasher"}[o.match] + (str(i) if i else "") for i in range(len(roles))]
 procs = {}
 for i, r in enumerate(roles):
     home = os.path.join(tmp, "home_" + r)

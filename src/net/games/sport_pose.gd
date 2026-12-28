@@ -7,9 +7,9 @@ extends SkeletonModifier3D
 ## Body space here: x to the person's right, y up from the feet, z ahead. (The
 ## rig's "L_" bones are the ones on that right-hand side.)
 
-enum { NONE, STANCE, BACKLIFT, SWING, LOFT, CARRY, BOWL, THROW, CATCH, CHEER, SAD, READY, KICK, TACKLE, DIVE_L, DIVE_R, HOLD, HANG = 60, HANG_OUT, HANG_IN }
+enum { NONE, STANCE, BACKLIFT, SWING, LOFT, CARRY, BOWL, THROW, CATCH, CHEER, SAD, READY, KICK, TACKLE, DIVE_L, DIVE_R, HOLD, HOLD_UP, STRIKE, DRUM, HANG = 60, HANG_OUT, HANG_IN }
 
-const LOOPS := [STANCE, BACKLIFT, CARRY, READY, HOLD, HANG, HANG_OUT, HANG_IN]
+const LOOPS := [STANCE, BACKLIFT, CARRY, READY, HOLD, HOLD_UP, HANG, HANG_OUT, HANG_IN]
 const ARM := [[7, 8, 9], [11, 12, 13]]       ## right, left: upper, lower, hand
 const LEG := [[14, 15, 16], [17, 18, 19]]
 const FADE := 0.10
@@ -84,6 +84,20 @@ const MOVES := {
 		[1.25, {}],
 	],
 	HOLD: [[0.0, {"r": Vector3(0.14, 1.12, 0.32), "l": Vector3(-0.06, 1.14, 0.34)}]],
+	HOLD_UP: [[0.0, {"lean": Vector3(6, 0, 0), "r": Vector3(0.62, 1.46, 0.06), "l": Vector3(-0.62, 1.46, 0.06), "rl": Vector3(8, -14, 9), "ll": Vector3(8, -14, 9)}]],
+	STRIKE: [      # both hands over the head and down onto the pot
+		[0.0, {"lean": Vector3(-10, 0, 0), "r": Vector3(0.12, 1.98, -0.10), "l": Vector3(-0.08, 1.98, -0.10)}],
+		[0.16, {"lean": Vector3(14, 0, 0), "r": Vector3(0.10, 1.78, 0.52), "l": Vector3(-0.10, 1.78, 0.52)}],
+		[0.34, {"lean": Vector3(20, 0, 0), "r": Vector3(0.10, 1.30, 0.55), "l": Vector3(-0.10, 1.30, 0.55)}],
+		[0.6, {}],
+	],
+	DRUM: [        # a dhol at the hip; played round and round (SportPose.show_act with the time wrapped)
+		[0.0, {"r": Vector3(0.36, 1.22, 0.30), "l": Vector3(-0.30, 0.94, 0.30)}],
+		[0.15, {"lean": Vector3(8, 0, 0), "r": Vector3(0.22, 0.96, 0.32), "l": Vector3(-0.38, 1.10, 0.30)}],
+		[0.30, {"r": Vector3(0.36, 1.10, 0.30), "l": Vector3(-0.30, 1.24, 0.28)}],
+		[0.45, {"lean": Vector3(8, 0, 0), "r": Vector3(0.26, 1.00, 0.32), "l": Vector3(-0.24, 0.94, 0.32)}],
+		[0.60, {"r": Vector3(0.36, 1.22, 0.30), "l": Vector3(-0.30, 0.94, 0.30)}],
+	],
 }
 
 var act := NONE

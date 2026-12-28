@@ -17,6 +17,7 @@ var title := "Keep the beat"
 var veil := 0.45                 ## how dark the picture behind gets
 var centre := 0.5                ## where the lanes stand, as a share of the width
 var touch := false               ## no keys to name on a phone
+var wrong := 0                   ## taps with no note there (dahi handi counts them)
 
 
 func _ready() -> void:
@@ -37,6 +38,7 @@ func open(step: Dictionary) -> void:
 	_last_result = ""
 	_result_t = 0.0
 	chart = RhythmChart.make(step.get("bpm", 100.0), step.get("bars", 8))
+	wrong = 0
 	visible = true
 
 
@@ -60,6 +62,7 @@ func _process(delta: float) -> void:
 func _tap(lane: int) -> void:
 	_pulse[lane] = 1.0
 	var ok := chart.tap(lane)
+	wrong += 0 if ok else 1
 	var audio := get_node_or_null("/root/Audio")
 	if audio:
 		audio.sfx(sounds[lane] if ok else "ui_back")
@@ -111,5 +114,7 @@ func _draw() -> void:
 		draw_arc(Vector2(lane_x[n.lane], y), 34 * u, 0, TAU, 24, Color(0.1, 0.06, 0.04), 3 * u)
 	if _result_t > 0.0:
 		draw_string(_font, Vector2(vs.x * centre - 50 * u, hit_y - 120 * u), _last_result, HORIZONTAL_ALIGNMENT_LEFT, -1, int(34 * u), Color(GameHud.CREAM, _result_t * 2.5))
+	if title == "":
+		return                   # somebody else's scoreboard is up there
 	var tally := "%s   %d hit  ·  %d missed" % [title, chart.hits, chart.misses]
 	draw_string(_font, Vector2(vs.x * centre - _font.get_string_size(tally, HORIZONTAL_ALIGNMENT_LEFT, -1, int(22 * u)).x * 0.5, 40 * u), tally, HORIZONTAL_ALIGNMENT_LEFT, -1, int(22 * u), GameHud.CREAM)

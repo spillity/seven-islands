@@ -111,7 +111,7 @@ func _physics_process(delta: float) -> void:
 					note("picture %d: giant %.1f %s dance %.1f" % [at, game.player.body.skeleton.scale.x, str(online.friends.values().map(func(f: NetPlayer) -> float: return f.big)), online.cheats.dance_t])
 	if OS.has_feature("web") and _tick % 150 == 0:
 		note("hp %d fell %d, vehicle unseen %.1f s, fps %d" % [int(game.combat.hp), online.downs, _unseen, Engine.get_frames_per_second()])
-	if role.begins_with("cricketer") or role.begins_with("footballer") or role.begins_with("racer") or role.begins_with("dasher"):
+	if ["cricketer", "footballer", "reveller", "govinda", "racer", "dasher"].any(func(r: String) -> bool: return role.begins_with(r)):
 		return                      # done when the match is
 	if t > (97.0 if role == "gunner" else 85.0):     # the room is on the gunner's computer
 		note("done")
@@ -456,7 +456,8 @@ func _play_match(kind: int, t: float, delta: float) -> void:
 			note("never got in")
 			game.quit_game(5)
 		return
-	var now := str([m.score, m.wkts, m.balls, m.innings] if m is CricketMatch else m.goals if m is FootballMatch else _so_far(m))
+	var now := str([m.score, m.wkts, m.balls, m.innings] if m is CricketMatch else m.goals if m is FootballMatch \
+		else m.scores if m is HoliMatch else m.level if m is HandiMatch else _so_far(m))
 	if m.phase != GroundMatch.OVER and now != _score:
 		_score = now
 		note("score %s umpire %d seq place %d" % [now, m.umpire, m.my_place()])
@@ -469,8 +470,65 @@ func _play_match(kind: int, t: float, delta: float) -> void:
 		_race(m, delta)
 	elif m is TrainDash:
 		_dash(m)
-	else:
+	elif m is FootballMatch:
 		_kick_about(m)
+	elif m is HoliMatch:
+		_pelt(m)
+	else:
+		_keep_time(m)
+
+
+func _be_reveller(t: float, delta: float) -> void:
+	_play_match(GroundGames.HOLI, t, delta)
+
+
+func _be_govinda(t: float, delta: float) -> void:
+	_play_match(GroundGames.HANDI, t, delta)
+
+
+var _wound := 0.0
+
+
+## Holi: walk up to the nearest of the others and let fly; empty, run to a drum.
+func _pelt(m: HoliMatch) -> void:
+	if m.phase != HoliMatch.PLAY:
+		return
+	var inp: PlayerInput = game.input
+	var me := m.my_place()
+	var at := m.where(me)
+	var foe := Vector3.INF
+	for i in GroundMatch.PLACES:
+		if GroundMatch.team(i) != GroundMatch.team(me) and at.distance_to(m.where(i)) < at.distance_to(foe):
+			foe = m.where(i)
+	if m.ammo[me] <= 0 and not m.matka_full[me]:
+		var tub: Vector3 = HoliMatch.TUBS[0]
+		for p: Vector3 in HoliMatch.TUBS:
+			if at.distance_to(p) < at.distance_to(tub):
+				tub = p
+		_walk_to(m.global_transform * tub, true)
+		_wound = 0.0
+		return
+	if at.distance_to(foe) > 10.0 and _wound == 0.0:
+		_walk_to(m.global_transform * foe, true)
+		return
+	game.cam.yaw = m.global_rotation.y + GroundMatch.yaw_to(foe - at)
+	_wound += 1.0 / Engine.physics_ticks_per_second
+	inp.fire = _wound < 0.55
+	if _wound > 1.1:
+		_wound = 0.0
+
+
+func _keep_time(m: HandiMatch) -> void:
+	if m._beat != null:
+		m._beat.autoplay = true
+	if m.phase != HandiMatch.PLAY:
+		return
+	var inp: PlayerInput = game.input
+	var me := m.my_place()
+	if m.at_top(GroundMatch.team(me)) and m.smasher(GroundMatch.team(me)) == me:
+		inp.jump = absf(HandiMatch.swing_at(m.age() - m.phase_t)) < 0.15
+	else:
+		inp.interact = m.pots[me] > 0 and _tick % 90 == 0
 
 
 ## Nothing until it is over: then who came where, which all must agree on.

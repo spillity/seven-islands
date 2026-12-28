@@ -1,17 +1,20 @@
 class_name GroundGames
 extends Node
-## Cricket in the stadium and football on the ground behind it, for whoever is
-## in the room (ONLINE.md). Holds the two matches, and is the only thing the
+## Every Online game (cricket, football, Holi, races and so on), for whoever is
+## in the room (ONLINE.md). Holds the matches, and is the only thing the
 ## rest of the game talks to about them.
 
 const CRICKET := 1
 const FOOTBALL := 2
+const HOLI := 3
+const HANDI := 4                     ## dahi handi
 const RACE := 9                    ## through the city, so not in AT
 const DASH := 10
 ## Where each is played. Cricket bowls along the stadium's long strip with the
 ## sun behind the batter's camera.
-const AT := {CRICKET: [Vector3(1495.54, 0.09, 5043.6), -1.5416 + PI], FOOTBALL: [Vector3(1489.0, 0.09, 4922.0), 0.217]}
-const NEAR := {CRICKET: 40.0, FOOTBALL: 27.0}      ## m from the middle where E begins a game
+const AT := {CRICKET: [Vector3(1495.54, 0.09, 5043.6), -1.5416 + PI], FOOTBALL: [Vector3(1489.0, 0.09, 4922.0), 0.217],
+	HOLI: [Vector3(867.8, 0.09, 4163.9), -0.75], HANDI: [Vector3(913.0, 0.09, 3643.1), 0.0]}
+const NEAR := {CRICKET: 40.0, FOOTBALL: 27.0, HOLI: 22.0, HANDI: 14.0}      ## m from the middle where E begins a game
 const AWAY := 95.0                 ## m: further off than this somebody has left
 const PIN := Color(0.55, 0.85, 0.35)
 const INVITE_FOR := 25.0
@@ -38,25 +41,31 @@ func setup(o: Online) -> void:
 	name = "GroundGames"
 	process_physics_priority = 12      # after the player has moved
 	for kind: int in AT:
-		var m: GroundMatch = CricketMatch.new() if kind == CRICKET else FootballMatch.new()
+		var m: GroundMatch
+		match kind:
+			CRICKET: m = CricketMatch.new()
+			FOOTBALL: m = FootballMatch.new()
+			HOLI: m = HoliMatch.new()
+			_: m = HandiMatch.new()
 		var xf := Transform3D(Basis(Vector3.UP, AT[kind][1]), AT[kind][0])
 		var mat := StandardMaterial3D.new()
 		if kind == CRICKET:                 # a tennis ball
 			mat.albedo_color = Color(0.80, 0.93, 0.22)
 			mat.emission_enabled = true
 			mat.emission = Color(0.35, 0.42, 0.06)
-		else:
+		elif kind == FOOTBALL:
 			mat.albedo_texture = GroundSet.football_skin()
 		mat.roughness = 0.8
 		matches[kind] = m
-		m.name = "Cricket" if kind == CRICKET else "Football"
+		m.name = {CRICKET: "Cricket", FOOTBALL: "Football", HOLI: "Holi", HANDI: "DahiHandi"}[kind]
 		world.add_child(m)
 		m.set_up(self, kind, xf, 0.075 if kind == CRICKET else 0.13, mat)
 		m._begin()
-		var s := GroundSet.new()
-		s.setup("cricket" if kind == CRICKET else "football")
-		m.add_child(s)
-		_sets[kind] = s
+		if kind == CRICKET or kind == FOOTBALL:     # the others draw their own things
+			var s := GroundSet.new()
+			s.setup("cricket" if kind == CRICKET else "football")
+			m.add_child(s)
+			_sets[kind] = s
 	for m: RoamMatch in [CityRace.new(), TrainDash.new()]:
 		var kind := RACE if m is CityRace else DASH
 		matches[kind] = m

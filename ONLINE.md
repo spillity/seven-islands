@@ -84,6 +84,61 @@ call begins or joins a match; joining takes you there.
 Both chunks go last in a packet and carry their own length, so `PROTO` stayed
 the same: a copy from before them reads everything else as usual.
 
+## Holi and dahi handi
+
+Both are `GroundMatch` games like cricket and football (eight places, friends
+and computer players, E at the place, the pause menu, J after a friend's call).
+
+- **Holi** (kind 3, on the green by Chowpatty, `holi_match.gd`): water balloons,
+  two minutes, two teams. Hold the button, let go to throw where you look; a
+  ring shows where it will burst. A splash is a point, a direct hit two, and it
+  colours whoever it wets (`holi_paint.gdshader`, a second skin). Six balloons,
+  blue drums fill them up, saris hung up stop them, and a gold matka in the
+  middle gives one throw that drenches everybody near. The umpire flies the
+  balloons and judges the hits.
+- **Dahi handi** (kind 4, a maidan among the chawls at Grant Road,
+  `handi_match.gd`): each team keeps the story's dhol beat (J and K) and its
+  pyramid climbs; misses make it sway and fall. Twelve beats in a row earn a pot
+  of water for the other pyramid (E). At four tiers one of the team stands on
+  top and swings at the pot (Space, when the mark is in the green). Every
+  computer judges its own beats and sends the count, so a slow line costs
+  nobody their timing.
+
+`PartyFx` makes their splashes. No new packet types; `PROTO` is unchanged.
+`tests/unit/test_party_games.gd` plays both in seconds, and
+`tools/net/try_online.py --match holi|handi --players a,b` plays them for real.
+
+## City races and the local train dash
+
+Both are `RoamMatch` (`src/net/games/roam_match.gd`), a `GroundMatch` that goes
+through the city: no ball, no teams, one `Run` a place, nobody gets in once it
+has set off, and computer players only fill up to 5 or 6. Kinds 9 and 10, no new
+packet types, `PROTO` unchanged. They start from the pause menu, J, or E at
+their pin.
+
+* **City race** (`city_race.gd`). Keys 1 to 5 vote for a course while it gathers
+  (`race_course.gd`: hatchbacks, autos, scooters, taxis, motorbikes; each course
+  is worked out from the map alike on every computer). Everybody gets the same
+  vehicle. Sliding, sitting in a rival's wind and slipping past traffic fill the
+  chai meter, Shift burns it. A dabba holds one thing, E uses it: chai (speed),
+  kela (a peel on the road) or Horn OK please (spins whoever is near). Whoever
+  is behind gets the better ones. Gas in the last 0.75 s before CHALO is a
+  perfect start; T puts you back on the road. Everybody's own computer drives
+  them and tells the umpire when they crossed the line. The umpire moves the
+  computer racers along the line; they ease off or hurry with the friends' place.
+* **Train dash** (`train_dash.gd`). Rides a real timetabled local, which the
+  room's clock keeps the same for all. When it stops, run up the platform (Shift
+  spends dum, Space jumps luggage, chai gives dum, click shoves) and get in as
+  far forward as you dare: miss it and an auto drops you at the back of the next
+  platform. In the door it is a rhythm game: D in from the pole, A out for the
+  vada pav, Space to hold; eight in a row moves you one door forward. Hop off at
+  the second stop to get further up, or stay. At the third jump while it brakes
+  (under 6.5 m/s is clean) and run for the exit. The umpire only gives out doors
+  and runs the computer players. Platforms squeezed by a road are left out.
+
+`tests/unit/test_roam_games.gd` plays both in seconds, and `tools/net/try_online.py
+--match race --course 0..4` or `--match dash` with `--players a,b` for real.
+
 ## Adding an activity
 
 Races, train dash, Holi, kites, football, cricket, boats and fishing, dahi handi

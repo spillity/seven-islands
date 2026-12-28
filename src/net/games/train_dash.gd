@@ -20,6 +20,11 @@ const HOLD_ON := 2
 
 const HALF := 95.0                 ## m, half a platform
 const LINE_X := -90.0              ## where they line up, and where the auto puts you
+## Platforms with a building across them: nobody could run through.
+const SHUT := ["sea dhulai_ghat -1", "mill kapda_mill 1", "dock godi_road 1", "dock kapas_green -1"]
+## And two with one across the back end only: these begin past it.
+const LATE := {"sea girgaon_halt 1": -45.0, "sea dhulai_ghat 1": -45.0}
+const KERB := 0.7                  ## m from an edge, and nobody goes nearer by just running on
 const EXIT_X := 91.0               ## the finish, on the last platform
 const EDGE := TransitNet.PLATFORM_EDGE
 const Q_MOST := 20                 ## the coaches in front of this door are first class, and full
@@ -32,6 +37,7 @@ const ROUGH := 10.0                ## and faster than this is a tumble
 const PERFECT := 0.12              ## s
 const GOOD := 0.27
 const STREAK := 8                  ## in a row, and you swing one door forward
+const YARD_MOST := 16              ## coaches standing about beside a platform
 const SHOVE_R := 1.7
 const CREW := 6
 
@@ -58,6 +64,9 @@ var _keys := [false, false, false]
 var _hit_things := {}
 var _cups := {}
 var _shove_t := -9.0
+var _heads := Vector3.ZERO         ## which way the platform went under me a moment ago
+var _stuck := 0.0                  ## s of running on the spot
+var _round := 0.0
 var _told_missed := -1
 var _nodes: Array = []             ## what stands on the platform I am on
 var _dressed_at := -1
@@ -172,6 +181,11 @@ func train_speed(t: float) -> float:
 	return st.speed if st.active else 0.0
 
 
+## Where the open part of platform j begins.
+func start_x(j: int) -> float:
+	return LATE.get("%s %s %d" % [_line().id, _station(j).id, dir], LINE_X)
+
+
 ## The world, `s` metres into the run and `lat` from the middle of the line, on the platform's side.
 func spot_at(s: float, lat: float, y := TransitWorld.PLAT_Y) -> Vector3:
 	var fr := TransitWorld.line_frame(_line(), clampf(float(_station(0).s) + dir * (s - HALF), 0.0, _line().length))
@@ -210,6 +224,8 @@ func _pick_train(soon: float) -> bool:
 					continue
 				if not [n, n + d, last].all(func(q: int) -> bool: return map.district_open(l.point(l.stations[q].s), tr.month) and roomy(l, l.stations[q], d)):
 					continue
+				if LATE.has("%s %s %d" % [l.id, l.stations[last].id, d]):
+					continue                     # from the last one everybody has to get off
 				var a: Array = tr.profiles[i].arrivals["%s:%d" % [l.stations[n].id, d]]
 				var no := ceili((age() + 3600.0 + soon - float(a[0])) / TrainService.HEADWAY - l.phase)
 				var t := tr.dep_time(i, no) + float(a[0]) - 3600.0
@@ -223,8 +239,18 @@ func _pick_train(soon: float) -> bool:
 	return best < INF
 
 
-## Some platforms are squeezed by a road, with a row of posts in what is left: no place to run.
+## Some platforms are squeezed by a road, with a row of posts in what is left,
+## or have a building in the way. And where a branch leaves the line it shares,
+## the platform goes on along the other line: no place to run.
 static func roomy(l: TransitNet.Line, st: Dictionary, side: int) -> bool:
+	if SHUT.has("%s %s %d" % [l.id, st.id, side]):
+		return false
+	if st.has("shared") and st.shared != l.id:
+		var o := TransitNet.get_net().line(st.shared)
+		for x: float in [-HALF, HALF]:
+			var p: Vector3 = TransitWorld.line_frame(l, clampf(float(st.s) + x, 0.0, l.length))[0]
+			if TransitNet.poly_project(o.pts, o.cum, Vector2(p.x, p.z)).y > 1.0:
+				return false
 	var tight := 0
 	for x in range(-92, 95, 5):
 		if TransitWorld.platform_edge(l, st, float(st.s) + x, side) - EDGE < 4.0:
@@ -250,7 +276,7 @@ func things(j: int) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([li, k, dir, j])
 	var out := {"bags": [], "cups": [], "coolies": []}
-	var x := LINE_X + 13.0
+	var x := start_x(j) + 13.0
 	var n := 0
 	while x < EXIT_X - 9.0:
 		var hi := wide(j, x) - 1.0
@@ -264,7 +290,7 @@ func things(j: int) -> Dictionary:
 		n += 1
 		x += rng.randf_range(11.5, 15.0)
 	for c in 3:
-		out.coolies.append([-45.0 + c * 42.0 + rng.randf_range(-6.0, 6.0), rng.randf() * TAU])
+		out.coolies.append([maxf(-45.0 + c * 42.0 + rng.randf_range(-6.0, 6.0), start_x(j) + 9.0), rng.randf() * TAU])
 	_things[j] = out
 	return out
 
@@ -382,7 +408,7 @@ func _run_one(i: int, delta: float) -> void:
 				if lead > -25.0:
 					_leap(i)
 			return
-		var off: bool = j == 2 and (r.v <= m.jump or t > arr(2)) and t > arr(1) or j == 1 and m.hop and q < 13 and r.v <= m.jump and t < arr(1) + 1.0 and t > dep(0)
+		var off: bool = j == 2 and (r.v <= m.jump or t > arr(2)) and t > arr(1) or j == 1 and m.hop and q < 13 and x > off_from(1) and r.v <= m.jump and t < arr(1) + 1.0 and t > dep(0)
 		if off:
 			doors[i] = 0
 			r.lat = EDGE + 0.8
@@ -396,7 +422,7 @@ func _run_one(i: int, delta: float) -> void:
 		r.v = 0.0
 		return
 	if j < 2 and t > dep(j) + 8.0:             # missed it
-		r.s = dist(j + 1, LINE_X)
+		r.s = dist(j + 1, start_x(j + 1))
 		m.wait = arr(j + 1) + 1.0
 		r.v = 0.0
 		return
@@ -434,7 +460,7 @@ func _run_one(i: int, delta: float) -> void:
 			elif t > m.air + 1.0 and _rng.randf() < 0.05:
 				m.lane = clampf(m.lane + (0.35 if b[1] < r.lat else -0.35), 0.0, 1.0)
 	r.v = move_toward(r.v, pace, 9.0 * delta)
-	r.s = clampf(r.s + r.v * delta, dist(j, LINE_X - 3.0), dist(j, HALF - 1.0))
+	r.s = clampf(r.s + r.v * delta, dist(j, start_x(j) - 3.0), dist(j, HALF - 1.0))
 	r.lat = clampf(move_toward(r.lat, to, 2.4 * delta), lo, maxf(hi, lo))
 	if _rng.randf() < 0.012:                 # elbows out
 		for o: int in players():
@@ -466,9 +492,10 @@ func _door_near(s: float, t: float, reach := 30.0) -> int:
 
 ## Two rows behind a line at the back end: (s, lat).
 func grid(n: int) -> Vector2:
-	var hi := wide(0, LINE_X) - 0.7
+	var from := start_x(0)
+	var hi := wide(0, from) - 0.7
 	var lo := EDGE + 1.0
-	return Vector2(dist(0, LINE_X - 1.6 * (n % 2)), lerpf(lo, maxf(hi, lo + 1.0), (n / 2) / 3.0))
+	return Vector2(dist(0, from - 1.6 * (n % 2)), lerpf(lo, maxf(hi, lo + 1.0), (n / 2) / 3.0))
 
 
 # ------------------------------------------------------------------ me
@@ -530,6 +557,7 @@ func _put_on(s: float, lat: float) -> void:
 	var p := spot_at(s, lat) + Vector3(0, 0.05, 0)
 	games.arriving = 0.001 if world._focus().distance_to(p) > 90.0 else 0.0
 	world._teleport(p, false)
+	_heads = Vector3.ZERO
 	var f := way(s)
 	world.cam.yaw = atan2(-f.x, -f.z)
 	world.cam.pitch = -0.12
@@ -582,13 +610,14 @@ func _put_me(me: int, delta: float) -> void:
 		shout("You missed it!", Color(1.0, 0.5, 0.3))
 		_hold_t = maxf(arr(_at + 1) + 1.0, t + 1.0)
 		_at += 1
-		_put_on(dist(_at, LINE_X), EDGE + 2.0)
+		_put_on(dist(_at, start_x(_at)), EDGE + 2.0)
 		return
 	if player.global_position.y < TransitWorld.PLAT_Y - 0.5:
 		_trip(1.0, "Off the edge!")
 		var hi := wide(_at, x)
 		world._teleport(spot_at(clampf(at.x, dist(_at, -HALF + 1.0), dist(_at, HALF - 1.0)), clampf(at.y, EDGE + 0.9, hi - 0.8)) + Vector3(0, 0.05, 0), false)
 		return
+	_keep_on(at, x, player, delta)
 	_run_into(x, at.y, player)
 	if _at == 2 and x >= EXIT_X:
 		runs[me].fin = t
@@ -605,6 +634,43 @@ func _put_me(me: int, delta: float) -> void:
 	if t < _slow_t:
 		pace = lerpf(PACE, 1.2, clampf((_slow_t - t) / maxf(_slow_most, 0.1) * 1.6, 0.0, 1.0))
 	player.foot_pace = pace
+
+
+## Platforms bend, some by thirty degrees, so the view turns with them: holding
+## forward goes on up the platform. Off the edge is only for somebody who heads
+## for the track, not for a runner who comes a little close.
+func _keep_on(at: Vector2, x: float, player: Player, delta: float) -> void:
+	var f := spot_at(at.x + 4.0, 0.0) - spot_at(at.x - 1.0, 0.0)
+	if f.length() < 1.0:
+		return
+	f = f.normalized()
+	if _heads != Vector3.ZERO:
+		world.cam.yaw += _heads.signed_angle_to(f, Vector3.UP)
+	_heads = f
+	var side := (spot_at(at.x, 1.0) - spot_at(at.x, 0.0)).normalized()
+	var inp: PlayerInput = world.input
+	var wish := Basis(Vector3.UP, world.cam.yaw) * Vector3(inp.move.x, 0, -inp.move.y)
+	var lo := EDGE + KERB
+	var hi := maxf(minf(wide(_at, x), wide(_at, x + 2.0)) - KERB, lo)
+	var push := 0.0
+	if at.y < lo and wish.dot(side) > -0.8:
+		push = minf(lo - at.y, 6.0 * delta)
+	elif at.y > hi:
+		push = -minf(at.y - hi, 6.0 * delta)
+	# head on into a post or a bench: round it, on the side with more room
+	if wish.dot(f) > 0.85 and player.velocity.length() < 1.5 and age() > _slow_t:
+		_stuck += delta
+		if _stuck > 0.25:
+			if _round == 0.0:
+				_round = 1.0 if at.y < (lo + hi) * 0.5 else -1.0
+			push = _round * 3.0 * delta
+			if at.y + push < lo or at.y + push > hi:
+				_round = -_round
+				push = 0.0
+	else:
+		_stuck = 0.0
+		_round = 0.0
+	player.global_position += side * push
 
 
 ## Luggage, coolies and chai.
@@ -679,6 +745,7 @@ func _get_off(jump: bool) -> void:
 	_at = platform_of(s)
 	var x := clampf(x_of(s, _at), -HALF + 1.0, HALF - 1.0)
 	world._teleport(spot_at(dist(_at, x), EDGE + 0.9) + Vector3(0, 0.1, 0), false)
+	_heads = Vector3.ZERO
 	var f := way(s)
 	player.body.basis = Basis(Vector3.UP, atan2(-f.x, -f.z))
 	player.velocity = f * minf(v, 7.0)
@@ -814,11 +881,17 @@ func boardable() -> int:
 	return _door_near(runs[me].s, t, 2.4)
 
 
+## From where along platform j somebody can get off on to it.
+func off_from(j: int) -> float:
+	return start_x(j) if start_x(j) > LINE_X else 2.0 - HALF
+
+
 ## Platform beside my door, and the train slow enough to think about it.
 func can_jump() -> bool:
 	var t := age()
 	var j := 1 if t < dep(1) else 2
-	return t > dep(j - 1) + 10.0 and absf(x_of(door_dist(my_seat() - 1, t), j)) < HALF - 2.0
+	var x := x_of(door_dist(my_seat() - 1, t), j)
+	return t > dep(j - 1) + 10.0 and x > off_from(j) and x < HALF - 2.0
 
 
 func _shove(me: int) -> void:
@@ -1065,6 +1138,7 @@ func _dress(j: int) -> void:
 		var hi := wide(j, EXIT_X)
 		RaceProps.dress_gate(g, (hi - EDGE) * 0.5, "EXIT", true)
 		g.global_position = spot_at(dist(j, EXIT_X), (hi + EDGE) * 0.5)
+	_fill_yard(j)
 	for c in here.coolies.size():
 		var h := Humanoid.create(c * 3 + 1)
 		world.add_child(h)
@@ -1072,6 +1146,44 @@ func _dress(j: int) -> void:
 		h.add_child(bag)
 		bag.position = Vector3(0, 1.72, 0)
 		_coolies.append(h)
+
+
+## Some stations look out over an empty rail yard: trains stand there.
+func _fill_yard(j: int) -> void:
+	var map := MapData.get_map()
+	var tw: TransitWorld = world.transit.world
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([_station(j).id, dir, "yard"])
+	var cols: Array = TransitNet.get_net().lines.map(func(l: TransitNet.Line) -> Color: return l.color)
+	var most := 0.0
+	for x in range(-90, 91, 10):
+		most = maxf(most, wide(j, x))
+	var n := 0
+	for row in 3:
+		var lat := most + 5.0 + row * 5.2
+		var col: Color = cols[rng.randi() % cols.size()]
+		var gap := rng.randi() % 10
+		for c in 10:
+			var s := dist(j, -103.0 + c * 22.0 + row * 4.0)
+			if c == gap or n >= YARD_MOST:
+				continue
+			var at := Transform3D(Basis.looking_at(spot_at(s + 5.0, lat) - spot_at(s - 5.0, lat), Vector3.UP), spot_at(s, lat, 0.12))
+			var free := true
+			for z: float in [-10.0, -5.0, 0.0, 5.0, 10.0]:
+				for a: float in [-2.5, 2.5]:
+					var p := at * Vector3(a, 0, z)
+					if map.ground_at(p.x, p.z) != MapData.G.RAIL or tw._other_line_near(p, "", 6.5) \
+							or TransitNet.poly_project(_line().pts, _line().cum, Vector2(p.x, p.z)).y < most + 1.0:       # where it bends
+						free = false
+			if not free:
+				continue
+			n += 1
+			var car := MeshInstance3D.new()
+			car.mesh = TransitMeshes.train_car(col, 0, false, false, 0.0, c % 2)
+			car.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			world.add_child(car)
+			car.global_transform = at
+			_nodes.append(car)
 
 
 func _stand(n: Node3D, j: int, x: float, lat: float) -> void:

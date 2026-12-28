@@ -269,3 +269,40 @@ func test_rubbish_on_the_line_is_not_believed() -> void:
 		m.hear(NetPack.Reader.new(bytes), f, m.age())
 		assert_lt(m.li, 3)
 		assert_between(m.st0 + m.dir * 2, 0, m._line().stations.size() - 1)
+
+
+func test_every_platform_of_a_dash_can_be_run_along() -> void:
+	var m: TrainDash = _game(TrainDash.new(), GroundGames.DASH)
+	var seen := {}
+	for t in range(0, 480, 9):
+		m.link.room_age = float(t)
+		m._pick_train(9.0)
+		for j in 3:
+			var key := "%s %s %d" % [m._line().id, m._station(j).id, m.dir]
+			assert_false(TrainDash.SHUT.has(key), key)
+			assert_ne(key, "dock nal_bazaar -1", "its platform is on the other line")
+			seen[key] = true
+		assert_eq(m.start_x(2), TrainDash.LINE_X, "everybody has to get off at the last one")
+	assert_gt(seen.size(), 9, "not the same few every time")
+
+
+func test_the_view_turns_with_a_platform_that_bends() -> void:
+	var m: TrainDash = _game(TrainDash.new(), GroundGames.DASH)
+	var player: Player = m.world.player
+	m.li = 1                                   # Nal Bazaar bends by 26 degrees
+	m.dir = 1
+	m.st0 = 2
+	var g := m.grid(0)
+	var p := m.spot_at(g.x, g.y)
+	var f := m.way(g.x)
+	m.world.cam.yaw = atan2(-f.x, -f.z)
+	m.world.input.move = Vector2(0, 1)
+	player.velocity = f * 5.0
+	for k in 700:                              # straight ahead, whichever way that is now
+		p += Basis(Vector3.UP, m.world.cam.yaw) * Vector3.FORWARD * 0.25
+		player.global_position = p
+		var at := m.measure(p)
+		m._keep_on(at, m.x_of(at.x, 0), player, 1.0 / 30.0)
+		p = player.global_position
+		assert_between(at.y, TrainDash.EDGE + 0.3, m.wide(0, m.x_of(at.x, 0)))
+	assert_gt(m.x_of(m.measure(p).x, 0), 80.0)

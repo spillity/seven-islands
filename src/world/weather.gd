@@ -237,12 +237,17 @@ func _light(k: float) -> void:
 	_sky.set_shader_parameter("day", clear)
 	_sky.set_shader_parameter("to_sun", _sun.basis.z)
 	var wm := _water.material_override as ShaderMaterial
+	var sea := SeaFront.water()
+	sea.set_shader_parameter("to_sun", _sun.basis.z)
+	sea.set_shader_parameter("wet", k)
+	sea.set_shader_parameter("light", night)
 	for s: String in SKY_WET:
 		var c := _shade((_dry["sky_" + s] as Color).lerp(SKY_WET[s], k), night)
 		_sky.set_shader_parameter(s, c)
 		for r: String in REFLECT:
 			if REFLECT[r] == s:
 				wm.set_shader_parameter(r, c)
+				sea.set_shader_parameter(r, c)
 
 
 static func _shade(c: Color, by: float) -> Color:

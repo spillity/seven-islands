@@ -15,6 +15,28 @@ const ROCK := Color(0.66, 0.65, 0.62)
 const SIT := ["sit_m", "sit_f", "sit_old", "sit_phone", "sit_f", "sit_m"]
 const FLAT_SEAT := 0.07         ## how deep a sitter sinks on to a seat, as at the bus stops
 
+static var _water: ShaderMaterial
+
+
+## The open sea's material (src/art/sea.gdshader); Weather keeps it to the hour.
+static func water() -> ShaderMaterial:
+	if _water == null:
+		_water = ShaderMaterial.new()
+		_water.shader = load("res://src/art/sea.gdshader")
+		_water.set_shader_parameter("strokes", load("res://art/lane/strokes.png"))
+	return _water
+
+
+## One sheet of sea under the whole of a map `size` metres across.
+static func ocean(size: Vector2) -> MeshInstance3D:
+	var m := MeshBuilder.new()
+	m.quad(-3000, -3000, size.x + 3000, size.y + 3000, BlockGenerator.WATER_Y, Color.WHITE)
+	var sea := MeshInstance3D.new()
+	sea.name = "Sea"
+	sea.mesh = m.build(water())
+	sea.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return sea
+
 
 static func build(segs: Array, o: Vector3, props: Array[MeshBuilder], life: Array[MeshBuilder], solids: Array) -> int:
 	var sat := 0

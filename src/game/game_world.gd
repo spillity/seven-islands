@@ -490,14 +490,7 @@ func _skip_to(id: String) -> void:
 ## inland edges where the street data stops.
 func _build_sea_and_edges() -> void:
 	var map := MapData.get_map()
-	var sea := MeshBuilder.new()
-	sea.tile("water", Vector2(6, 6))
-	sea.quad(-3000, -3000, map.size.x + 3000, map.size.y + 3000, BlockGenerator.WATER_Y, Color.WHITE)
-	var water := MeshInstance3D.new()
-	water.name = "Sea"
-	water.mesh = sea.build(WorldMaterials.world())
-	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(water)
+	add_child(SeaFront.ocean(map.size))
 	var z0 := INF
 	var z1 := -INF
 	for d in map.districts:

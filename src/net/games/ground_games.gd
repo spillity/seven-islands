@@ -6,10 +6,13 @@ extends Node
 
 const CRICKET := 1
 const FOOTBALL := 2
+const HOLI := 3
+const HANDI := 4                     ## dahi handi
 ## Where each is played. Cricket bowls along the stadium's long strip with the
 ## sun behind the batter's camera.
-const AT := {CRICKET: [Vector3(1495.54, 0.09, 5043.6), -1.5416 + PI], FOOTBALL: [Vector3(1489.0, 0.09, 4922.0), 0.217]}
-const NEAR := {CRICKET: 40.0, FOOTBALL: 27.0}      ## m from the middle where E begins a game
+const AT := {CRICKET: [Vector3(1495.54, 0.09, 5043.6), -1.5416 + PI], FOOTBALL: [Vector3(1489.0, 0.09, 4922.0), 0.217],
+	HOLI: [Vector3(867.8, 0.09, 4163.9), -0.75], HANDI: [Vector3(913.0, 0.09, 3643.1), 0.0]}
+const NEAR := {CRICKET: 40.0, FOOTBALL: 27.0, HOLI: 22.0, HANDI: 14.0}      ## m from the middle where E begins a game
 const AWAY := 95.0                 ## m: further off than this somebody has left
 const PIN := Color(0.55, 0.85, 0.35)
 const INVITE_FOR := 25.0
@@ -36,25 +39,31 @@ func setup(o: Online) -> void:
 	name = "GroundGames"
 	process_physics_priority = 12      # after the player has moved
 	for kind: int in AT:
-		var m: GroundMatch = CricketMatch.new() if kind == CRICKET else FootballMatch.new()
+		var m: GroundMatch
+		match kind:
+			CRICKET: m = CricketMatch.new()
+			FOOTBALL: m = FootballMatch.new()
+			HOLI: m = HoliMatch.new()
+			_: m = HandiMatch.new()
 		var xf := Transform3D(Basis(Vector3.UP, AT[kind][1]), AT[kind][0])
 		var mat := StandardMaterial3D.new()
 		if kind == CRICKET:                 # a tennis ball
 			mat.albedo_color = Color(0.80, 0.93, 0.22)
 			mat.emission_enabled = true
 			mat.emission = Color(0.35, 0.42, 0.06)
-		else:
+		elif kind == FOOTBALL:
 			mat.albedo_texture = GroundSet.football_skin()
 		mat.roughness = 0.8
 		matches[kind] = m
-		m.name = "Cricket" if kind == CRICKET else "Football"
+		m.name = {CRICKET: "Cricket", FOOTBALL: "Football", HOLI: "Holi", HANDI: "DahiHandi"}[kind]
 		world.add_child(m)
 		m.set_up(self, kind, xf, 0.075 if kind == CRICKET else 0.13, mat)
 		m._begin()
-		var s := GroundSet.new()
-		s.setup("cricket" if kind == CRICKET else "football")
-		m.add_child(s)
-		_sets[kind] = s
+		if kind == CRICKET or kind == FOOTBALL:     # the others draw their own things
+			var s := GroundSet.new()
+			s.setup("cricket" if kind == CRICKET else "football")
+			m.add_child(s)
+			_sets[kind] = s
 	_cam = Camera3D.new()
 	_cam.name = "MatchCamera"
 	_cam.near = 0.15
@@ -106,7 +115,8 @@ func _process(delta: float) -> void:
 	_arrive(delta)
 	_invite_t -= delta
 	for k: int in matches:
-		_sets[k].visible = world._focus().distance_to(AT[k][0]) < 260.0
+		if _sets.has(k):
+			_sets[k].visible = world._focus().distance_to(AT[k][0]) < 260.0
 		matches[k].frame(delta)
 	var j := Input.is_physical_key_pressed(KEY_J)
 	if j and not _j_was and _invite_t > 0.0 and mine() == null:

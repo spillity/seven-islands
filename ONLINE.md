@@ -65,7 +65,7 @@ NAACHO passes them by. A race can switch them off altogether:
 
 Gully cricket in Sagar Stadium and four-a-side football on the ground behind it
 (`src/net/games/`). Eight places each: friends take them as they join, computer
-players have the rest. E at the ground, the pause menu, or J after a friend's
+players have the rest. E at the ground, "Play a game" in the pause menu, or J after a friend's
 call begins or joins a match; joining takes you there.
 
 - `GroundGames` hangs in `Online`, holds both matches and is all the rest of
@@ -83,6 +83,30 @@ call begins or joins a match; joining takes you there.
 
 Both chunks go last in a packet and carry their own length, so `PROTO` stayed
 the same: a copy from before them reads everything else as usual.
+
+## Holi and dahi handi
+
+Both are `GroundMatch` games like cricket and football (eight places, friends
+and computer players, E at the place, the pause menu, J after a friend's call).
+
+- **Holi** (kind 3, on the green by Chowpatty, `holi_match.gd`): water balloons,
+  two minutes, two teams. Hold the button, let go to throw where you look; a
+  ring shows where it will burst. A splash is a point, a direct hit two, and it
+  colours whoever it wets (`holi_paint.gdshader`, a second skin). Six balloons,
+  blue drums fill them up, saris hung up stop them, and a gold matka in the
+  middle gives one throw that drenches everybody near. The umpire flies the
+  balloons and judges the hits.
+- **Dahi handi** (kind 4, a maidan among the chawls at Grant Road,
+  `handi_match.gd`): each team keeps the story's dhol beat (J and K) and its
+  pyramid climbs; misses make it sway and fall. Twelve beats in a row earn a pot
+  of water for the other pyramid (E). At four tiers one of the team stands on
+  top and swings at the pot (Space, when the mark is in the green). Every
+  computer judges its own beats and sends the count, so a slow line costs
+  nobody their timing.
+
+`PartyFx` makes their splashes. No new packet types; `PROTO` is unchanged.
+`tests/unit/test_party_games.gd` plays both in seconds, and
+`tools/net/try_online.py --match holi|handi --players a,b` plays them for real.
 
 ## Adding an activity
 

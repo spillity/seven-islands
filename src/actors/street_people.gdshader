@@ -35,6 +35,10 @@ void vertex() {
 }
 
 void fragment() {
+	// one standing right at the lens would fill the frame (VERTEX is in view space)
+	if (dot(VERTEX, VERTEX) < 0.81) {
+		discard;
+	}
 	vec3 alb = dusk_tint(COLOR.rgb * v_tint);
 	v_rim = figure_light(alb, NORMAL, VIEW, VIEW_MATRIX[1].xyz);
 	ALBEDO = alb;

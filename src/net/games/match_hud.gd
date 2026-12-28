@@ -21,6 +21,9 @@ func _process(_delta: float) -> void:
 
 func _draw() -> void:
 	var w := games.world
+	if games.arriving > 0.0:
+		_card()
+		return
 	if w.map_screen.visible or w.pause_menu.visible:
 		return
 	touch = w.cfg.is_touch()
@@ -39,6 +42,16 @@ func _draw() -> void:
 		small(Vector2(vs.x * 0.5, vs.y * 0.44), "%d of 8 here. Computer players fill the rest. Starting in %d" % [n, ceili(left)], u)
 		keys([["E", "Start now"]], u)
 	m.paint(self, u)
+
+
+## Over everything while the ground is being built.
+func _card() -> void:
+	var vs := get_viewport_rect().size
+	var u := minf(vs.x / 1280.0, vs.y / 720.0)
+	draw_rect(Rect2(Vector2.ZERO, vs), Color(0.09, 0.06, 0.05))
+	var m := games.mine()
+	centred(vs * 0.5, m.title.to_upper() if m != null else "", int(60 * u), Color(0.98, 0.85, 0.45))
+	centred(vs * 0.5 + Vector2(0, 40 * u), "On the way to the ground" + ".".repeat(1 + int(games.arriving * 3.0) % 3), int(20 * u), Color(GameHud.CREAM, 0.85))
 
 
 func centred(p: Vector2, t: String, fs: int, col: Color) -> void:

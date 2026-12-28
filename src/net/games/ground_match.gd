@@ -69,6 +69,7 @@ var _guess := {}                   ## what my own touch did, until the umpire ha
 var _own_act := [0, -99.0]
 var _was_in := -1
 var _rng := RandomNumberGenerator.new()
+var _dressed_f := -1
 var _grounded := false
 var lowest := -INF                 ## m: turf that is drawn above what the feet feel
 var paint_y := 0.035               ## rings and shadows, above whatever is painted there
@@ -407,7 +408,9 @@ func _came_in(i: int) -> void:
 	world.combat.arsenal.holster()
 	world.hud.clear_toasts()
 	var at := spot(i)                  # not `places`: there I am still where I came from
-	world._teleport(global_transform * (at + Vector3(0, 0.3, 0)))
+	var to := global_transform * (at + Vector3(0, 0.05, 0))
+	games.arriving = 0.001 if world._focus().distance_to(to) > 50.0 else 0.0
+	world._teleport(to, false)
 	settle_height()
 	world.cam.yaw = global_rotation.y + yaw_to(-at)
 	world.cam.sport = true
@@ -447,7 +450,7 @@ func _keep_me_up() -> void:
 func _put_me(i: int, delta: float) -> void:
 	var player: Player = world.player
 	var s := stand(i)
-	player.held = not s.is_empty()
+	player.held = not s.is_empty() or games.arriving > 0.0      # nothing to stand on yet
 	if s.is_empty():
 		return
 	var at := to_ground(player.global_position)
@@ -505,12 +508,20 @@ func _bodies() -> void:
 		_in_hand(i, pose)
 
 
+## Is everybody who should be on the ground drawn there?
+func dressed() -> bool:
+	return range(PLACES).all(func(i: int) -> bool: return places[i].who > 0 or places[i].body != null)
+
+
 func _in_hand(_i: int, _pose: SportPose) -> void:
 	pass
 
 
 func _computer_body(i: int, p: Place) -> void:
 	if p.body == null:
+		if _dressed_f == Engine.get_process_frames():
+			return                       # one new person a frame
+		_dressed_f = Engine.get_process_frames()
 		p.body = Humanoid.create(0, outfit(i))
 		p.body.set_shadows(true)
 		add_child(p.body)

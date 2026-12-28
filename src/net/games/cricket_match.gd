@@ -801,6 +801,7 @@ func _show(_delta: float) -> void:
 			sfx("stumps", Vector3(0, 0.5, -STUMPS if call == Call.BOWLED else STUMPS), 2.0)
 		if call in [Call.FOUR, Call.SIX, Call.BOWLED, Call.CAUGHT, Call.ONE_TIP, Call.RUN_OUT]:
 			sfx("gang_cheer", Vector3(0, 2, 0), 2.0 if call != Call.SIX else 5.0)
+			games.ground_set(kind).stands.cheer(1.0 if call == Call.SIX else 0.75)
 	games.ground_set(kind).stumps_down(phase == CALL and call in [Call.BOWLED, Call.RUN_OUT], call == Call.RUN_OUT)
 	var me := my_place()
 	var bowling := me >= 0 and me == bowler and phase == READY

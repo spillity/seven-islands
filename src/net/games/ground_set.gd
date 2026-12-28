@@ -8,6 +8,7 @@ const WOOD := Color(0.78, 0.60, 0.36)
 
 var _near: Node3D                      ## the bowler's stumps
 var _far: Node3D
+var stands: StadiumStand
 static var _skin: Texture2D
 
 
@@ -68,6 +69,9 @@ func _cricket() -> void:
 		rope.beam(Vector3(cos(a), 0, sin(a)) * 28.0 + Vector3(0, 0.08, 0), Vector3(cos(b), 0, sin(b)) * 28.0 + Vector3(0, 0.08, 0), 0.13,
 			Color(0.95, 0.50, 0.16) if i % 2 == 0 else CHALK)
 	_put(rope)
+	stands = StadiumStand.new()
+	stands.rotation.y = PI              # the match looks the other way down the pitch
+	add_child(stands)
 	_near = _stumps(8.0)
 	_far = _stumps(-8.0)
 

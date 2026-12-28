@@ -13,6 +13,8 @@ const NEAR := {CRICKET: 40.0, FOOTBALL: 27.0}      ## m from the middle where E 
 const AWAY := 95.0                 ## m: further off than this somebody has left
 const PIN := Color(0.55, 0.85, 0.35)
 const INVITE_FOR := 25.0
+const ARRIVE_LEAST := 0.5          ## s
+const ARRIVE_MOST := 12.0
 
 var online: Online
 var world: Node
@@ -24,6 +26,8 @@ var _invite := 0                   ## the kind of game I was last asked to
 var _invite_t := 0.0
 var _j_was := false
 var _away_t := 0.0
+var arriving := 0.0                ## s since I was sent to a ground that is still being built, 0 = there
+var _calm := 0                     ## frames in a row with nothing left to build
 
 
 func setup(o: Online) -> void:
@@ -99,6 +103,7 @@ func _physics_process(delta: float) -> void:
 
 
 func _process(delta: float) -> void:
+	_arrive(delta)
 	_invite_t -= delta
 	for k: int in matches:
 		_sets[k].visible = world._focus().distance_to(AT[k][0]) < 260.0
@@ -107,6 +112,19 @@ func _process(delta: float) -> void:
 	if j and not _j_was and _invite_t > 0.0 and mine() == null:
 		join(_invite)
 	_j_was = j
+
+
+## The street at the ground is built a little every frame behind a card, not all
+## at once: in a browser that was a second of frozen picture.
+func _arrive(delta: float) -> void:
+	if arriving <= 0.0:
+		return
+	var m := mine()
+	arriving += delta
+	var ready := m != null and BlockStreamer.has_ground(m.global_position) and m.dressed()
+	_calm = _calm + 1 if ready else 0
+	if m == null or arriving > ARRIVE_MOST or arriving > ARRIVE_LEAST and _calm > 5:
+		arriving = 0.0
 
 
 func join(kind: int) -> void:
@@ -139,7 +157,7 @@ func take_input(delta: float, inp: PlayerInput, busy: bool) -> bool:
 	if m.phase == GroundMatch.GATHER:
 		if inp.interact and not busy and m.age() - m.phase_t > 0.5:
 			m.start_or_join()
-	elif not busy:
+	elif not busy and arriving <= 0.0:
 		m._play(delta, inp)
 	inp.interact = false
 	inp.talk = false

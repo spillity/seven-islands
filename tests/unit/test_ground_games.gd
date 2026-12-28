@@ -19,7 +19,7 @@ class World:
 	var hud := GameHud.new()
 	var input := PlayerInput.new()
 	func _focus() -> Vector3: return player.global_position + Vector3(0, 0, 5000)   # nobody to draw
-	func _teleport(p: Vector3) -> void: player.global_position = p
+	func _teleport(p: Vector3, _wait := true) -> void: player.global_position = p
 
 
 ## One computer in a room of its own, with the clock in my hand.
@@ -224,3 +224,25 @@ func test_the_room_clock_does_not_fall_behind_a_frozen_copy() -> void:
 	OS.delay_msec(300)                 # no frames at all
 	assert_almost_eq(l.room_age, 50.3, 0.1)
 	l.free()
+
+
+func test_the_crowd_sits_on_the_stands_and_not_in_the_gates() -> void:
+	var s := StadiumStand.new()
+	add_child_autofree(s)
+	assert_eq(s.feet.size(), StadiumStand.PEOPLE)
+	for i in range(0, s.feet.size(), 20):
+		var p := s.feet[i]
+		var out := Vector2(p.x / StadiumStand.A, p.z / StadiumStand.B).length()
+		assert_between(out, 0.76, 1.0, "between the field and the wall")
+		assert_between(p.y, StadiumStand.LOW, StadiumStand.HIGH + 0.1, "on a step")
+
+
+func test_the_card_goes_even_if_the_ground_never_comes() -> void:
+	var d := Desk.new(1)
+	add_child_autofree(d)
+	d.games.arriving = 0.001
+	d.start(GroundGames.CRICKET)
+	for i in 400:
+		d.games._arrive(1.0 / 30.0)
+	assert_eq(d.games.arriving, 0.0)
+	d.done()

@@ -1472,7 +1472,8 @@ func _recover_vehicles() -> void:
 		v.angular_velocity = Vector3.ZERO
 
 
-func _teleport(p: Vector3) -> void:
+## `wait` false: whoever asks hides the view and holds him until the street is there.
+func _teleport(p: Vector3, wait := true) -> void:
 	getting_in.cancel()
 	var far := _focus().distance_to(p) > 50.0
 	if player.in_vehicle:
@@ -1483,7 +1484,7 @@ func _teleport(p: Vector3) -> void:
 		player.velocity = Vector3.ZERO
 		player.reset_physics_interpolation()
 	BlockStreamer.update_focus(p)
-	if far:
+	if far and wait:
 		BlockStreamer.settle()       # or he falls through a street that is still loading
 
 

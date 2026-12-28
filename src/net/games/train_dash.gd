@@ -927,8 +927,8 @@ func _carry(b: Humanoid, q: int, lean: float, dip: float) -> void:
 	var car: Node3D = tr.cars[dr[0]]
 	var roll := 0.16 + 0.40 * maxf(lean, 0.0) + 0.22 * minf(lean, 0.0)
 	var turn := Basis(Vector3.UP, 0.0 if dir > 0 else PI) * Basis(Vector3.BACK, roll)
-	# at the front post of the doorway: the regulars have the rest of it
-	var at := Vector3(-dir * (TransitMeshes.CAR_W * 0.5 + 0.14 - 0.25 * maxf(-lean, 0.0)), TransitMeshes.FLOOR - 0.08 * dip, dr[1] - dir * 0.62)
+	# at the back post of the doorway: the regulars have the rest of it
+	var at := Vector3(-dir * (TransitMeshes.CAR_W * 0.5 + 0.14 - 0.25 * maxf(-lean, 0.0)), TransitMeshes.FLOOR - 0.08 * dip, dr[1] + dir * 0.62)
 	b.global_transform = car.get_global_transform_interpolated() * Transform3D(turn, at)
 	SportPose.on(b).show_act(SportPose.HANG_OUT if lean > 0.35 else SportPose.HANG_IN if lean < -0.35 or dip > 0.4 else SportPose.HANG, 0.0)
 

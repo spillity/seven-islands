@@ -401,7 +401,9 @@ func _put_me(me: int, delta: float) -> void:
 			back_on_the_road()
 		return
 	_off_t = 0.0
-	_lost_t = _lost_t + delta if away else 0.0
+	# up against something with the gas down counts as lost too
+	var wedged := v.input.throttle > 0.4 and v.linear_velocity.length() < 0.8 and age() > go_t + 3.0
+	_lost_t = _lost_t + delta if away or wedged else 0.0
 	if _lost_t > 3.0:
 		back_on_the_road()
 	_gates(me)

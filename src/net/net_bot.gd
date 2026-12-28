@@ -10,7 +10,8 @@ extends DriveBot
 ## biker gets on the scooter they began with and rides about, now and then in
 ## another vehicle, while the gunner stands by the road and shoots at them as
 ## they pass. "cricketer" and "footballer" play one whole match and note the
-## score they see (try_online.py --match). `--net-stall=EVERY,SECONDS` freezes that copy again and again, as
+## score they see (try_online.py --match), and so do "kiter", "caromer" and
+## "angler". `--net-stall=EVERY,SECONDS` freezes that copy again and again, as
 ## a browser does while it loads a street.
 ## "caster" and "mark" (try_online.py --players caster,mark) try the cheat
 ## codes: the caster uses each one, the mark stands there and takes it, and at
@@ -108,7 +109,7 @@ func _physics_process(delta: float) -> void:
 					note("picture %d: giant %.1f %s dance %.1f" % [at, game.player.body.skeleton.scale.x, str(online.friends.values().map(func(f: NetPlayer) -> float: return f.big)), online.cheats.dance_t])
 	if OS.has_feature("web") and _tick % 150 == 0:
 		note("hp %d fell %d, vehicle unseen %.1f s, fps %d" % [int(game.combat.hp), online.downs, _unseen, Engine.get_frames_per_second()])
-	if role.begins_with("cricketer") or role.begins_with("footballer"):
+	if role.rstrip("0123456789") in ["cricketer", "footballer", "kiter", "caromer", "angler"]:
 		return                      # done when the match is
 	if t > (97.0 if role == "gunner" else 85.0):     # the room is on the gunner's computer
 		note("done")
@@ -416,6 +417,7 @@ func _be_shooter(t: float, delta: float) -> void:
 var _score := ""
 var _over_t := 0.0
 var _pressed := false
+var _shot_plan := {}
 
 
 ## Gets a match up or joins it, and plays to the end.
@@ -425,6 +427,18 @@ func _be_cricketer(t: float, delta: float) -> void:
 
 func _be_footballer(t: float, delta: float) -> void:
 	_play_match(GroundGames.FOOTBALL, t, delta)
+
+
+func _be_kiter(t: float, delta: float) -> void:
+	_play_match(GroundGames.KITES, t, delta)
+
+
+func _be_caromer(t: float, delta: float) -> void:
+	_play_match(GroundGames.CARROM, t, delta)
+
+
+func _be_angler(t: float, delta: float) -> void:
+	_play_match(GroundGames.FISHING, t, delta)
 
 
 func _play_match(kind: int, t: float, delta: float) -> void:
@@ -443,7 +457,7 @@ func _play_match(kind: int, t: float, delta: float) -> void:
 			note("never got in")
 			game.quit_game(5)
 		return
-	var now := str([m.score, m.wkts, m.balls, m.innings] if m is CricketMatch else m.goals)
+	var now := _score_of(m)
 	if m.phase != GroundMatch.OVER and now != _score:
 		_score = now
 		note("score %s umpire %d seq place %d" % [now, m.umpire, m.my_place()])
@@ -452,8 +466,74 @@ func _play_match(kind: int, t: float, delta: float) -> void:
 		game.get_viewport().get_texture().get_image().save_jpg("%s/%s_%04d.jpg" % [out_dir, role, _tick / 30], 0.85)
 	if m is CricketMatch:
 		_bat_and_bowl(m)
-	else:
+	elif m is FootballMatch:
 		_kick_about(m)
+	elif m is KiteMatch:
+		_fly_about(m)
+	elif m is CarromMatch:
+		_strike_coins(m)
+	elif m is FishingMatch:
+		_fish(m)
+
+
+func _score_of(m: GroundMatch) -> String:
+	if m is CricketMatch:
+		return str([m.score, m.wkts, m.balls, m.innings])
+	if m is KiteMatch:
+		return str(m.kites.map(func(k: KiteMatch.Kite) -> int: return k.points()))
+	if m is CarromMatch:
+		return str(m.points)
+	if m is FishingMatch:
+		return str(m.rods.map(func(r: FishingMatch.Rod) -> String: return "%.1f" % r.total))
+	return str(m.goals)
+
+
+## After the kite nearest to mine, over its string and back.
+func _fly_about(m: KiteMatch) -> void:
+	var me := m.my_place()
+	var inp: PlayerInput = game.input
+	var k := m.kites[me]
+	var t := m.age()
+	var j := (me + 1 + int(t / 12.0) % 7) % 8
+	var side := KiteMatch.hand_x(me) - KiteMatch.hand_x(j)
+	var to := m.kites[j].p - Vector2(side, 0).limit_length(6.0) * (0.8 + 0.8 * sin(t * 3.0)) - k.p
+	inp.move = (to * 0.4).limit_length(1.0)
+	inp.fire = m._contact(me) >= 0 and k.wear < 0.7
+	inp.aim = k.wear >= 0.7
+
+
+func _strike_coins(m: CarromMatch) -> void:
+	var inp: PlayerInput = game.input
+	if not m.my_turn():
+		_shot_plan = {}
+		return
+	if _shot_plan.is_empty():
+		_shot_plan = CarromMatch.plan(m.coins, m.turn, _rng)
+	var v: Vector2 = _shot_plan.v
+	var off: float = _shot_plan.x - m._my_x
+	inp.move.x = clampf(off * 20.0, -1.0, 1.0) if m._pull < 0.0 else 0.0
+	inp.look.x = (Vector2.UP.angle_to(v) - m._my_way) / 0.45
+	if absf(off) < 0.01 and m.age() - m.phase_t > 1.5:
+		inp.fire = m._pull < 0.0 or CarromMatch.speed_of(m.charge()) < v.length()
+		inp.fire_pressed = m._pull < 0.0        # until a frame has seen it: they can be slow
+
+
+func _fish(m: FishingMatch) -> void:
+	var inp: PlayerInput = game.input
+	var r := m.rods[m.my_place()]
+	match r.does:
+		FishingMatch.READY:
+			var to := m.shoal(0, m.age()) - m.spot(m.my_place())
+			inp.move.x = clampf((atan2(to.x, -to.z) - m._aim) * 5.0, -1.0, 1.0)
+			var want := clampf((Vector2(to.x, to.z).length() - FishingMatch.NEAREST) / (FishingMatch.FARTHEST - FishingMatch.NEAREST), 0.05, 0.95)
+			inp.fire = m.age() - r.since > 1.0 and m.power() < want
+			inp.fire_pressed = inp.fire and m._power < 0.0
+		FishingMatch.BITE:
+			inp.fire = m.age() - r.since > 0.25
+			inp.fire_pressed = inp.fire
+		FishingMatch.FIGHT:
+			inp.fire = r.pull < 0.75
+			inp.move.x = -m._side
 
 
 func _bat_and_bowl(m: CricketMatch) -> void:
@@ -488,3 +568,4 @@ func _kick_about(m: FootballMatch) -> void:
 		_pressed = inp.fire
 	else:
 		_walk_to(m.global_transform * m.ball_at(m.age() + 0.3), true)
+

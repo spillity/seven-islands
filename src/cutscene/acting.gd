@@ -32,6 +32,8 @@ const POSES := {
 	"pocket": {"l": [Vector3(-0.02, -0.86, 0.10), Vector3(0.7, 0.0, -1.0)]},
 	"hold": {"r": [Vector3(0.10, -0.42, 0.44), Vector3(0.5, -1.0, -0.2)]},              # a cup, a corn cob
 	"carry": {"r": [Vector3(0.10, -0.42, 0.56), Vector3(0.5, -1.0, -0.2)], "l": [Vector3(0.10, -0.42, 0.56), Vector3(0.5, -1.0, -0.2)], "s": Vector3(3, 0, 0)},
+	"dance_a": {"r": [Vector3(-0.35, 0.75, 0.15), Vector3(1.0, -0.2, 0.0)], "l": [Vector3(-0.30, -0.10, 0.55), LOWP], "h": Vector3(2, 0, 10), "s": Vector3(0, 0, 8)},
+	"dance_b": {"l": [Vector3(-0.35, 0.75, 0.15), Vector3(1.0, -0.2, 0.0)], "r": [Vector3(-0.30, -0.10, 0.55), LOWP], "h": Vector3(2, 0, -10), "s": Vector3(0, 0, -8)},
 	"drum_a": {"r": [Vector3(-0.04, -0.34, 0.42), Vector3(0.9, -0.5, -0.4)], "l": [Vector3(-0.10, -0.52, 0.40), Vector3(0.9, -0.5, -0.4)], "s": Vector3(4, 0, 0)},
 	"drum_b": {"r": [Vector3(-0.10, -0.52, 0.40), Vector3(0.9, -0.5, -0.4)], "l": [Vector3(-0.04, -0.34, 0.42), Vector3(0.9, -0.5, -0.4)], "s": Vector3(-2, 0, 0)},
 	"sad": {"h": Vector3(-20, 0, 4), "s": Vector3(-7, 0, 0), "r": [Vector3(0.36, -0.62, 0.30), LOWP], "l": [Vector3(0.36, -0.66, 0.28), LOWP]},

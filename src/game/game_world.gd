@@ -1513,6 +1513,13 @@ func _process(delta: float) -> void:
 	if OS.has_feature("web"):
 		_web_tick(delta)
 	_gather_input(delta)
+	var typing := online != null and online.cheats.typing()
+	var no_hands := typing or online != null and online.cheats.dancing()
+	if typing:
+		input.clear()           # the keys are spelling a cheat code
+	elif no_hands:
+		input.move = Vector2.ZERO
+		input.jump = false
 	_update_navigation(delta)
 	_update_map_screen(delta)
 	var busy: bool = getting_in.active() or dialogue.is_open() or rhythm.visible or reel.active or map_screen.visible or cutscene.active or extras.busy() \
@@ -1584,7 +1591,7 @@ func _process(delta: float) -> void:
 	if not reel.active and not extras.busy() and not (sport and online.games.camera(delta)):
 		cam.update_camera(delta, input.look)
 	player.camera_yaw = cam.yaw
-	combat.update(delta, input, busy or sport or online != null and crashes.is_adi_down())
+	combat.update(delta, input, busy or sport or no_hands or online != null and crashes.is_adi_down())
 	var focus := _focus()
 	_rescue_t -= delta
 	if focus.y < -2.0:
@@ -1753,7 +1760,7 @@ func _update_map_screen(delta: float) -> void:
 	_touch_map = false
 	if map_screen.visible and Input.is_physical_key_pressed(KEY_ESCAPE):
 		toggle = true
-	if toggle and not dialogue.is_open() and not rhythm.visible and not reel.active and not extras.busy():
+	if toggle and not (online != null and online.cheats.typing()) and not dialogue.is_open() and not rhythm.visible and not reel.active and not extras.busy():
 		if map_screen.visible:
 			map_screen.close()
 			_map_closed_f = Engine.get_process_frames()

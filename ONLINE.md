@@ -40,6 +40,27 @@ guns and vehicles, no police, no missions, no money and few people about.
 About 2 KB/s goes out from each player. 24 people and 22 cars in all are shared
 out between the games (`Online.PEOPLE`, `Online.CARS`).
 
+## Cheat codes
+
+Enter (or /) opens a box; type the word, Enter. With more than one friend a
+number picks who gets it. `src/net/cheats.gd` does them, `cheat_box.gd` is the
+box. Their packets are 60 to 62. PROTO did not change: an older copy just
+ignores them.
+
+| Word | What it does | Again after |
+|---|---|---|
+| UPARSE | orbital strike on a friend: 3 s of siren, then a red ring goes off | 60 s |
+| CHAPPAL | a flying chappal hunts a friend until it hits | 30 s |
+| KAUWA | crows follow a friend and mess up their screen for 15 s | 40 s |
+| VADAPAV | you are a giant for 20 s | 45 s |
+| NAACHO | everybody drops their guns and dances for 5 s | 60 s |
+
+Whoever was just picked cannot be picked again for 30 s, unless somebody else
+is picked first. The codes leave
+matches alone: no box while you play, nobody in a match can be picked, and
+NAACHO passes them by. A race can switch them off altogether:
+`online.cheats.off = "Not during a race."`, and "" to switch them on again.
+
 ## Cricket and football
 
 Gully cricket in Sagar Stadium and four-a-side football on the ground behind it
@@ -89,6 +110,7 @@ decide what happened to that player.
 * A browser that loads says nothing for seconds. A friend's vehicle therefore
   stays until its owner, talking, leaves it out (`Online._follow`), and their
   name says "(loading)". Hits wait on the line until their game goes on.
+* `tools/net/try_online.py --players caster,mark` uses every cheat code.
 * `tools/net/try_menu.gd`: opens and joins a room by the buttons of the first screen,
   on the live server.
 * By hand: `godot --path . -- --online-host --name=A` and

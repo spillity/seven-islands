@@ -188,6 +188,26 @@ if "rider" in roles and killed != "rider":
         bad.append("the rider never got in")
     if not killed and min((x["hp"] for x in data["rider"] if "hp" in x), default=100) > 95:
         bad.append("the rider was never run over")
+if "caster" in roles and "mark" in roles:
+    mine, theirs = [x for x in data["mark"] if "pos" in x], [x for x in data["caster"] if "pos" in x]
+    said = {x["note"] for x in data["caster"] if "note" in x}
+    for w in ("UPARSE", "CHAPPAL", "KAUWA", "VADAPAV"):
+        if w + " true" not in said:
+            bad.append(w + " was refused")
+    if not any(x["down"] for x in mine):
+        bad.append("the strike did not bring the mark down")
+    low = [x["hp"] for x in mine if not x["down"] and x["hp"] < 100]
+    if not low:
+        bad.append("the chappal never landed")
+    if not any(x["splats"] >= 5 for x in mine):
+        bad.append("no crows on the mark")
+    if not any(x["giant"] > 2.9 for x in theirs) or not any(2.9 in [round(b, 1) for b in x["big"]] or 3.0 in x["big"] for x in mine):
+        bad.append("no giant")
+    if theirs and theirs[-1]["giant"] != 1.0:
+        bad.append("the giant never shrank")
+    for r, st in (("caster", theirs), ("mark", mine)):
+        if not any(x["dance"] > 0 for x in st):
+            bad.append(r + " did not dance")
 if killed:
     for r in roles:
         if r != killed and killed in fin[r].get("friends", {}):

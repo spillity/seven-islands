@@ -180,6 +180,8 @@ func pace(s: float, grip: float, brakes: float) -> float:
 	return most
 
 
-## The next `m` metres, for the mini map.
+## The next `m` metres, for the mini map. Nothing past the finish.
 func ahead(s: float, m: float) -> PackedVector2Array:
+	if s >= finish:
+		return PackedVector2Array()
 	return pts.slice(_i(s), _i(minf(s + m, finish)) + 1)

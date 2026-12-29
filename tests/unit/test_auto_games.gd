@@ -123,6 +123,8 @@ func test_auto_football_goes_on_when_the_umpire_leaves() -> void:
 func test_the_way_to_the_wedding() -> void:
 	for k in RaceCourse.BARAAT.size():
 		var c := RaceCourse.get_course(k, RaceCourse.BARAAT)
+		assert_gt(c.ahead(c.finish - 50.0, 420.0).size(), 1, "the mini map shows the last stretch")
+		assert_eq(c.ahead(c.finish + 5.0, 420.0).size(), 0, "and nothing for an escort past the door")
 		gut.p("%s %.0f m" % [c.title, c.length])
 		assert_between(c.length, 900.0, 2600.0, c.title)
 		assert_eq(c.gates, [c.finish] as Array[float])

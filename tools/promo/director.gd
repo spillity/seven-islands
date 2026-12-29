@@ -9,7 +9,8 @@ var game: Node
 var shot := "drone_marine"
 var secs := 5.0
 var pre := 4.0             ## seconds played unfilmed first
-var stills := false        ## draw only one frame a second, to check framing
+var stills := false        ## draw only one frame in `every`, to check framing
+var every := 30
 var _t := 0.0
 var _f := 0
 var _started := false
@@ -26,6 +27,7 @@ func _ready() -> void:
 		if a.begins_with("--secs="): secs = float(a.substr(7))
 		if a.begins_with("--pre="): pre = float(a.substr(6))
 		if a == "--stills": stills = true
+		if a.begins_with("--every="): every = int(a.substr(8))
 	_cam.fov = 75
 	_cam.far = 700
 	add_child(_cam)
@@ -52,6 +54,7 @@ func _set_up() -> void:
 			_go("taxi", "chowpatty")
 			pre = 9.0
 		"crash": _crash()
+		"train": pass
 		"guns":
 			var gb := GunBot.new(game, "")
 			gb.guns = ["dhamaka", "rocket"]
@@ -109,6 +112,37 @@ func _launch() -> void:
 	game.cam.snap()
 
 
+## A local pulling into the first open mid-line station, seen from its platform.
+var _plat := {}
+
+func _train() -> void:
+	var tr: Transit = game.transit
+	var map := MapData.get_map()
+	if _plat.is_empty():
+		for li in tr.net.lines.size():
+			var l: TransitNet.Line = tr.net.lines[li]
+			for st: Dictionary in l.stations:
+				var i := l.station_index(st.id)
+				if _plat.is_empty() and i > 0 and i < l.stations.size() - 1 and map.district_open(l.point(float(st.s)), tr.month):
+					_plat = {"li": li, "line": l, "st": st}
+		var l0: TransitNet.Line = _plat.line
+		var fr := TransitWorld.line_frame(l0, float(_plat.st.s) + 45.0)
+		game.player.visible = false
+		game._teleport(fr[0] + fr[2] * (TransitNet.PLATFORM_EDGE + 3.0) + Vector3(0, TransitWorld.PLAT_Y + 0.3, 0))
+		var w: float = tr.trains.next_call(_plat.li, _plat.st.id, 1)[0]
+		tr.trains.clock += w - (pre + 4.5) if w > pre + 4.5 else w + TrainService.HEADWAY - (pre + 4.5)
+		return
+	var l: TransitNet.Line = _plat.line
+	var s0 := float(_plat.st.s)
+	var k := clampf((_t - pre) / secs, 0.0, 1.0)
+	var near := TransitWorld.line_frame(l, s0 + lerpf(42.0, 36.0, k))
+	var far := TransitWorld.line_frame(l, s0 - 30.0)
+	_cam.global_position = near[0] + near[2] * (TransitNet.PLATFORM_EDGE + 1.3) + Vector3(0, TransitWorld.PLAT_Y + 1.9, 0)
+	_cam.fov = 70
+	_cam.look_at(far[0] + far[2] * 1.5 + Vector3(0, TransitWorld.PLAT_Y + 1.2, 0))
+	_cam.current = true
+
+
 func _go(kind: String, place: String) -> void:
 	_drive = Drive.new(game, "")
 	_drive.kinds = [kind]
@@ -133,14 +167,16 @@ func _process(delta: float) -> void:
 	if k >= 0.0 and not _started:
 		_started = true
 		print("PROMO START ", Engine.get_process_frames())
-	RenderingServer.render_loop_enabled = _started and (not stills or _f % 30 == 0) or _t > pre - 0.2
+	RenderingServer.render_loop_enabled = (_started and (not stills or _f % every == 0)) or (not stills and _t > pre - 0.2)
 	if shot == "crash" and _started and game.player.in_vehicle == null and k < 0.1:
 		_launch()
 	if shot == "cops" and _t > 2.0:
 		if game.heat.level < 3:
 			game.heat.crime(3, 3)
 		game.combat.hp = 100.0
-	if shot.begins_with("drone"):
+	if shot == "train":
+		_train()
+	elif shot.begins_with("drone"):
 		var u := clampf(k / secs, 0.0, 1.0)
 		var high := lerpf(30.0, 14.0, u)
 		_cam.current = true
@@ -165,8 +201,8 @@ func _process(delta: float) -> void:
 		game.cam.camera.fov = 70
 	else:
 		game.cam.camera.fov = 78
-	if _started and stills and _f % 30 == 0:
-		RenderingServer.frame_post_draw.connect(_save.bind(int(k)), CONNECT_ONE_SHOT)
+	if _started and stills and _f % every == 0:
+		RenderingServer.frame_post_draw.connect(_save.bind(int(k * 30.0)), CONNECT_ONE_SHOT)
 	if k >= secs and shot != "guns":
 		game.quit_game(0)
 
@@ -182,13 +218,17 @@ func _online() -> void:
 	if k >= 0.0 and not _started:
 		_started = true
 		print("PROMO START ", Engine.get_process_frames())
-	RenderingServer.render_loop_enabled = _started and (not stills or _f % 30 == 0) or _t > pre - 0.2
+	RenderingServer.render_loop_enabled = (_started and (not stills or _f % every == 0)) or (not stills and _t > pre - 0.2)
 	if game.online.hud != null:
 		game.online.hud.visible = false       # the room code and score list
+	if shot == "on_kite":
+		_kite()
 	if shot == "on_giant":
 		_giant()
-	if _started and stills and _f % 30 == 0:
-		RenderingServer.frame_post_draw.connect(_save.bind(int(k)), CONNECT_ONE_SHOT)
+	if shot == "on_chappal" or shot == "on_uparse":
+		_code()
+	if _started and stills and _f % every == 0:
+		RenderingServer.frame_post_draw.connect(_save.bind(int(k * 30.0)), CONNECT_ONE_SHOT)
 	if k >= secs:
 		game.quit_game(0)
 
@@ -210,11 +250,11 @@ func _giant() -> void:
 			game._add_borrowed(row[0], 1, Transform3D(Basis.looking_at(_dir, Vector3.UP), _a + _dir * float(row[1]) + right * float(row[2]) + Vector3(0, 0.4, 0)))
 	if _a == Vector3.ZERO:
 		return
-	if _t > 2.6 and not _cast:
+	if _t > pre + 0.6 and not _cast:
 		_cast = true
 		game.online.cheats.cast(3)
 	game.cam.yaw = atan2(-_dir.x, -_dir.z)
-	game.input.move = Vector2(0, 0.6) if _t > 4.0 else Vector2.ZERO
+	game.input.move = Vector2(0, 0.6) if _t > pre + 1.4 else Vector2.ZERO
 	# low among the passers-by, so the street gives the size away
 	_cam.global_position = _a + _dir * 14.0 + _dir.cross(Vector3.UP) * 0.8 + Vector3(0, 1.1, 0)
 	_cam.fov = 70
@@ -222,5 +262,88 @@ func _giant() -> void:
 	_cam.current = true
 
 
+## Kite fighting: no score list or key help, and a note of when my kite cuts one.
+var _cuts := 0
+var _sky_layer: CanvasLayer
+
+func _kite() -> void:
+	for n in game.get_tree().root.find_children("*", "CanvasLayer", true, false):
+		(n as CanvasLayer).visible = n == _sky_layer
+	if game.online.games == null:
+		return
+	if _sky_layer == null:
+		_sky_layer = CanvasLayer.new()
+		var h: Control = load("res://tools/promo/kite_hud.gd").new()
+		h.games = game.online.games
+		h.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_sky_layer.add_child(h)
+		game.add_child(_sky_layer)
+	var m: KiteMatch = game.online.games.matches[GroundGames.KITES]
+	if m.my_place() >= 0 and m.kites.size() > m.my_place():
+		var c: int = m.kites[m.my_place()].cuts
+		if c != _cuts and _started:
+			print("PROMO CUT ", snappedf(_t - pre, 0.01))
+		_cuts = c
+
+
+## A friend's cheat code, seen by the one it was typed on: Adi runs at the
+## camera while it comes for him.
+var place := "fort_fountain"
+var _eye := Vector3.ZERO
+
+func _code() -> void:
+	for n in game.get_tree().root.find_children("*", "CanvasLayer", true, false):
+		(n as CanvasLayer).visible = false
+	if _t > 0.5 and _a == Vector3.ZERO:
+		for a in OS.get_cmdline_user_args():
+			if a.begins_with("--place="): place = a.substr(8)
+		_road(place)
+		if OS.get_cmdline_user_args().has("--flip"):
+			_dir = -_dir
+		var right := _dir.cross(Vector3.UP)
+		_a += right * _side()
+		game._teleport(_a + Vector3(0, 0.3, 0))
+		for v: Vehicle in game.vehicles.duplicate():
+			game._drop_vehicle(v)
+	if _a == Vector3.ZERO:
+		return
+	game.traffic.clear_around(_a, 70.0)
+	game.online.safe = 0.0
+	game.combat.hp = 100.0
+	var go := _t - pre          # the chase starts with the filming
+	game.cam.yaw = atan2(-_dir.x, -_dir.z)
+	var down: bool = game.crashes.is_adi_down()
+	game.input.move = Vector2(0, 1) if go > -0.5 and not down and not _hit else Vector2.ZERO
+	game.input.sprint = true
+	if go >= 0.0 and not _cast:
+		_cast = true
+		var me: int = game.online.link.id
+		game.online.cheats._start(1 if shot == "on_chappal" else 0, me, me, game._focus())
+		if shot == "on_chappal":
+			game.online.cheats._slippers[-1].node.global_position = game.player.global_position - _dir * 34.0 + _dir.cross(Vector3.UP) * -1.0 + Vector3(0, 6.0, 0)
+	_hit = _hit or down
+	var who: Vector3 = game.crashes.eye().global_position if down else game.player.global_position
+	if not _hit:
+		# backing away in front of him
+		_eye = who + _dir * (3.8 if shot == "on_chappal" else 5.2) + _dir.cross(Vector3.UP) * 1.3 + Vector3(0, 1.5 if shot == "on_chappal" else 1.1, 0)
+		_look = who + Vector3(0, 1.6 if shot == "on_chappal" else 2.6, 0)
+	else:
+		_eye = _eye.lerp(who + _dir * 3.6 + _dir.cross(Vector3.UP) * 1.3 + Vector3(0, 1.8, 0), 0.18)
+		_look = _look.lerp(who + Vector3(0, 0.3, 0), 0.25)
+	_cam.global_position = _eye
+	_cam.fov = 72
+	_cam.look_at(_look)
+	_cam.current = true
+
+
+var _hit := false
+var _look := Vector3.ZERO
+
+func _side() -> float:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--side="): return float(a.substr(7))
+	return 0.0
+
+
 func _save(i: int) -> void:
-	get_viewport().get_texture().get_image().save_jpg("/tmp/promo/stills/%s_%02d.jpg" % [shot, i], 0.85)
+	get_viewport().get_texture().get_image().save_jpg("/tmp/promo/stills/%s_%04d.jpg" % [shot, i], 0.85)

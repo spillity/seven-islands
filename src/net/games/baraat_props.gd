@@ -32,15 +32,13 @@ static func cow(k: int) -> MeshInstance3D:
 	var dark := hide.darkened(0.25)
 	var m := MeshBuilder.new()
 	var tip := func(x: float) -> Basis: return Basis(Vector3.RIGHT, x)
-	m.box(Vector3(0, 0.98, 0.10), Vector3(0.56, 0.60, 1.16), hide, Basis.IDENTITY, false, false)
-	m.box(Vector3(0, 0.94, 0.10), Vector3(0.66, 0.42, 0.98), hide, Basis.IDENTITY, false, false)
-	m.box(Vector3(0, 1.02, 0.66), Vector3(0.50, 0.50, 0.30), hide, tip.call(-0.15), false, false)
-	m.box(Vector3(0, 1.36, -0.30), Vector3(0.26, 0.26, 0.34), hide.lightened(0.05), tip.call(0.5), false, false)   # the hump
-	m.box(Vector3(0, 1.20, -0.66), Vector3(0.28, 0.42, 0.56), hide, tip.call(0.55), false, false)
-	m.box(Vector3(0, 0.92, -0.62), Vector3(0.07, 0.42, 0.44), dark, tip.call(0.5), false, false)                   # the dewlap
-	m.box(Vector3(0, 1.38, -1.00), Vector3(0.26, 0.28, 0.32), hide, tip.call(-0.35), false, false)
-	m.box(Vector3(0, 1.25, -1.20), Vector3(0.18, 0.19, 0.28), hide.lightened(0.08), tip.call(-0.45), false, false)
-	m.box(Vector3(0, 1.19, -1.33), Vector3(0.17, 0.13, 0.06), Color(0.24, 0.18, 0.17), tip.call(-0.45), false, false)
+	# [middle, half width, half height] from the tail to the neck, then the head
+	_loft(m, [[Vector3(0, 1.10, 0.86), 0.10, 0.12], [Vector3(0, 1.04, 0.78), 0.24, 0.26], [Vector3(0, 0.99, 0.52), 0.32, 0.34], [Vector3(0, 0.93, 0.10), 0.36, 0.37],
+		[Vector3(0, 0.98, -0.32), 0.31, 0.36], [Vector3(0, 1.10, -0.58), 0.22, 0.30], [Vector3(0, 1.24, -0.80), 0.15, 0.21], [Vector3(0, 1.36, -0.92), 0.11, 0.14]], hide)
+	_loft(m, [[Vector3(0, 1.28, 0.02), 0.05, 0.05], [Vector3(0, 1.36, -0.18), 0.13, 0.13], [Vector3(0, 1.38, -0.32), 0.13, 0.14], [Vector3(0, 1.28, -0.52), 0.07, 0.08]], hide.lightened(0.05))   # the hump
+	_loft(m, [[Vector3(0, 1.45, -0.86), 0.09, 0.09], [Vector3(0, 1.43, -0.96), 0.15, 0.15], [Vector3(0, 1.34, -1.12), 0.125, 0.125], [Vector3(0, 1.23, -1.28), 0.09, 0.09], [Vector3(0, 1.20, -1.33), 0.095, 0.085]], hide.lightened(0.04))
+	_loft(m, [[Vector3(0, 1.215, -1.31), 0.10, 0.085], [Vector3(0, 1.18, -1.39), 0.075, 0.06]], Color(0.24, 0.18, 0.17))
+	m.box(Vector3(0, 0.86, -0.62), Vector3(0.05, 0.36, 0.36), dark, tip.call(0.5), false, false)                   # the dewlap
 	for s: float in [-1.0, 1.0]:
 		m.box(Vector3(s * 0.135, 1.42, -1.06), Vector3(0.03, 0.06, 0.06), Color(0.07, 0.05, 0.05), Basis.IDENTITY, false, false)
 		m.box(Vector3(s * 0.25, 1.40, -0.90), Vector3(0.24, 0.05, 0.13), dark, Basis(Vector3.BACK, s * -0.5), false, false)
@@ -70,6 +68,27 @@ static func barrier() -> MeshInstance3D:
 		for i in 6:
 			m.box(Vector3(-0.71 + i * 0.284, y, 0), Vector3(0.284, 0.22, 0.07), Color(0.96, 0.78, 0.12) if i % 2 == 0 else Color(0.13, 0.12, 0.12), Basis.IDENTITY, false, false)
 	return _node(_mesh("barrier", m))
+
+
+## A smooth body through rings along z, each [middle, half width, half height].
+static func _loft(m: MeshBuilder, rings: Array, col: Color) -> void:
+	const N := 9
+	var at := func(r: Array, i: int) -> Vector3:
+		var a := i * TAU / N
+		return (r[0] as Vector3) + Vector3(sin(a) * r[1], cos(a) * r[2], 0)
+	for k in rings.size() - 1:
+		for i in N:
+			var shade := 1.0 - 0.14 * (1.0 - cos((i + 0.5) * TAU / N)) * 0.5
+			m.face(at.call(rings[k], i), at.call(rings[k], i + 1), at.call(rings[k + 1], i + 1), at.call(rings[k + 1], i), Color(col.r * shade, col.g * shade, col.b * shade))
+	for e: Array in [[rings[0], false], [rings[-1], true]]:
+		for i in range(1, N - 1):
+			var p: Vector3 = at.call(e[0], 0)
+			var q: Vector3 = at.call(e[0], i)
+			var r: Vector3 = at.call(e[0], i + 1)
+			if e[1]:
+				m.face(p, q, r, p, col)
+			else:
+				m.face(p, r, q, p, col)
 
 
 ## Something round and ruffled from two boxes.

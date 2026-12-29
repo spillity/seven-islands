@@ -540,6 +540,9 @@ func _my_block(me: int) -> int:
 
 func _play(_delta: float, inp: PlayerInput) -> void:
 	var me := my_place()
+	if driver >= 0 and runs[driver].fin > 0.0 and phase >= RACE:      # everybody stops at the wedding
+		inp.throttle = 0.0
+		inp.brake = 0.7 if world.player.in_vehicle != null and world.player.in_vehicle.speed() > 0.5 else 0.0
 	if phase == result_phase():
 		if inp.interact:
 			ask(START)
@@ -925,7 +928,7 @@ func paint(h: Control, u: float) -> void:
 	if phase == result_phase():
 		_paint_end(hud, u)
 		return
-	if course == null or not in_it(me) or driver < 0:
+	if course == null or not in_it(me) or driver < 0 or phase == OVER:
 		return
 	var middle := Vector2(vs.x * 0.5, vs.y * 0.44)
 	var gold := Color(0.98, 0.85, 0.45)

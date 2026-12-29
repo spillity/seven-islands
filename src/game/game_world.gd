@@ -1470,6 +1470,23 @@ func _recover_vehicles() -> void:
 		v.angular_velocity = Vector3.ZERO
 
 
+## A browser can be outdriven: slow the vehicle short of a street that is not
+## built yet, or it drops through the world.
+func _wait_for_street() -> void:
+	var v := player.in_vehicle
+	if v == null:
+		return
+	v.ground_cap = INF
+	var go := Vector3(v.linear_velocity.x, 0, v.linear_velocity.z)
+	if go.length() < 0.5:
+		# standing at the edge: look where the gas would take it
+		go = -v.global_basis.z * (-1.0 if input.brake > 0.0 else 1.0)
+		go.y = 0.0
+	var d := BlockStreamer.clear_ahead(v.global_position, go.normalized(), 60.0)
+	if d < INF:
+		v.ground_cap = sqrt(2.0 * 8.0 * maxf(0.0, d - 6.0))
+
+
 ## `wait` false: whoever asks hides the view and holds him until the street is there.
 func _teleport(p: Vector3, wait := true) -> void:
 	getting_in.cancel()
@@ -1609,6 +1626,7 @@ func _process(delta: float) -> void:
 	if Engine.get_process_frames() % 30 == 0:
 		_tidy_borrowed(focus)
 	BlockStreamer.update_focus(focus)
+	_wait_for_street()
 	_crowd_threats(focus)
 	if cutscene.active:
 		_keep_set_clear()

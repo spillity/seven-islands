@@ -59,6 +59,7 @@ var _done_was := 0
 var _cake: Node3D
 var _cake_on: Vehicle
 var _groom: Humanoid
+var _through := {}                 ## ids of the bikes my pickup does not bump into
 var _wall: StaticBody3D            ## only in front of the pickup
 var _wall_no := -1
 var _nodes := {}                   ## block -> Node3D
@@ -352,6 +353,7 @@ func _line_me_up(me: int) -> void:
 
 func _give_vehicle(at: Vector3, fwd: Vector3) -> void:
 	super(at, fwd)
+	_through = {}
 	_v_was = Vector3.INF
 	_sway = Vector2.ZERO
 	if my_place() == driver:
@@ -412,6 +414,17 @@ func _on_course(me: int, v: Vehicle, delta: float) -> void:
 		ui("sting_mission_pass")
 
 
+## Forgotten again when the bike goes: the engine complains about a freed one at every look.
+func _let_through(v: Vehicle, bike: Vehicle) -> void:
+	var id := bike.get_instance_id()
+	_through[id] = true
+	v.add_collision_exception_with(bike)
+	bike.tree_exiting.connect(func() -> void:
+		_through.erase(id)
+		if is_instance_valid(_mine):
+			_mine.remove_collision_exception_with(bike), CONNECT_ONE_SHOT)
+
+
 ## The cake on the back of my pickup. The escort never knocks it down.
 func _carry(v: Vehicle, delta: float) -> void:
 	for i: int in players():
@@ -419,8 +432,8 @@ func _carry(v: Vehicle, delta: float) -> void:
 		if places[i].who > 0 and i != driver:
 			var f: NetPlayer = online.friends.get(places[i].who)
 			bike = f.ride if f != null else null
-		if is_instance_valid(bike) and not v.get_collision_exceptions().has(bike):
-			v.add_collision_exception_with(bike)
+		if is_instance_valid(bike) and not _through.has(bike.get_instance_id()):
+			_let_through(v, bike)
 	var now := v.linear_velocity
 	if _v_was == Vector3.INF or delta <= 0.0:
 		_v_was = now

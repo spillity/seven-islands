@@ -35,6 +35,12 @@ void fragment() {
 	METALLIC = 0.0;
 	SPECULAR = 0.8;
 	EMISSION = refl * mix(0.25, 1.0, f) * (1.0 - dust);
+	// painted glints: two slanting strokes of sky that stay with the pane
+	float run = fract((v_obj.z + v_obj.x) * 0.62 - v_obj.y * 0.75);
+	float glint = smoothstep(0.02, 0.06, run) * smoothstep(0.20, 0.14, run)
+			+ 0.6 * smoothstep(0.26, 0.28, run) * smoothstep(0.33, 0.31, run);
+	vec3 glint_col = mix(vec3(1.0, 0.66, 0.50), vec3(0.80, 0.88, 1.0), sky_day);
+	EMISSION += glint_col * glint * 0.2 * (1.0 - dust);
 	// a bus's long windows would show the whole street through it: darker glass
 	float base = COLOR.a < 0.99 ? COLOR.a : 0.38;
 	ALBEDO = mix(ALBEDO, ALBEDO * 0.4, step(0.5, base));

@@ -62,7 +62,11 @@ static func make(b: BlockGenerator.Building, area: Dictionary, r: RandomNumberGe
 	f.boards = bo
 	f.fronts = fr
 	f.spots = sp
+	# limewash pulls pale paint to ochre; two in five houses were repainted
+	# since and still show the area's own greens, blues and pinks
 	f.wall = Areas.wall(area, b.seed_v)
+	if hash(b.seed_v + 61) % 5 < 2:
+		f.wall = f.wall.lerp(Areas._wall(area, b.seed_v), 0.85)
 	var hs := hash(b.seed_v + 17)
 	f.trim = Areas.sooty(area.trim[hs % area.trim.size()])
 	f.wood = Areas.sooty(area.wood[(hs >> 6) % area.wood.size()])
@@ -168,6 +172,26 @@ func ledge(x: float, y: float, width: float, height: float, out: float, col: Col
 	b.tile()
 
 
+## Painted shade on the front wall under a slab whose underside is at `y`:
+## darkest against the slab, gone `drop` metres down. Two triangles.
+func shade_under(x: float, y: float, width: float, drop := 0.55) -> void:
+	# match the darkening `body` paints towards the ground
+	var foot := func(at: float) -> Color:
+		return Areas.shade(wall, lerpf(0.72, lerpf(0.72, 1.0, minf(h / 5.0, 1.0)), clampf(at / h, 0.0, 1.0)))
+	var x0 := x - width * 0.5
+	var x1 := x + width * 0.5
+	detail.tile("plaster", Vector2(2, 2))
+	detail.face(Vector3(x0, y - drop, 0.012), Vector3(x1, y - drop, 0.012), Vector3(x1, y, 0.012), Vector3(x0, y, 0.012), wall)
+	var n := detail.colors.size()
+	var low: Color = foot.call(y - drop)
+	var high := Areas.shade(foot.call(y), 0.55)
+	detail.colors[n - 4] = low
+	detail.colors[n - 3] = low
+	detail.colors[n - 2] = high
+	detail.colors[n - 1] = high
+	detail.tile()
+
+
 ## Dark monsoon streaks down the wall under the roof line.
 func stains() -> void:
 	if not chance("stain"):
@@ -229,6 +253,7 @@ func gallery(y: float, out: float, col: Color, floor_i: int, x := 0.0, width := 
 	detail.tile("plaster", Vector2(2, 2))
 	detail.box(Vector3(x, y + 0.08, out * 0.5), Vector3(gw, 0.16, out), Areas.shade(wall, 0.84))
 	detail.tile()
+	shade_under(x, y, gw, 0.6)
 	cut.tile("railing", Vector2(0.8, 0.95), Vector2(0, -0.14))
 	cut.box(Vector3(x, y + 0.62, out - 0.05), Vector3(gw, 0.95, 0.03), Areas.shade(col, 2.4) if timber else WHITE, Basis.IDENTITY, false, false)
 	cut.tile()
@@ -329,28 +354,59 @@ func sign_board(trade: String, x: float, y: float, width: float, z := 0.12) -> i
 	return idx
 
 
-## Cloth or tarp awning sloping out over the footpath.
+## Cloth or tarp awning sloping out over the footpath. It goes into `cut`
+## (two-sided, so one face each), where the shader bellies the cloth, cuts the
+## scallops and rolls the thing back to the wall as the camera comes under it:
+## the vertex alpha says which part is which and the UVs say where on the
+## awning (city_cutout.gdshader).
 func awning(x: float, y: float, width: float, out: float, z := 0.0, col := Color(0, 0, 0, 0)) -> void:
 	var c := col
 	if c.a == 0.0:
 		c = Palette.TARP if rng.randf() < 0.5 else Areas.shade(Palette.SIGNS[rng.randi() % Palette.SIGNS.size()], 0.9)
 	var slope := Vector3(0, -0.6, out)
 	bd.shades.append([Transform3D(Basis(Vector3.RIGHT, atan2(0.6, out)), Vector3(x, y - 0.2, z + out * 0.5)), Vector3(width, 0.12, slope.length())])
-	detail.tile("tarp", Vector2(1.2, 1.2))
 	# the cloth sags between its ribs and the hem hangs uneven
 	var n := 3
 	var lo := z + out
+	var wall_a := 0.1 + minf(out - 0.05, 1.9) * 0.25    # metres in from the hem
 	for k in n:
 		var a := x + width * (float(k) / n - 0.5)
 		var b := a + width / n
 		var da := 0.0 if k == 0 else 0.13
 		var db := 0.0 if k == n - 1 else 0.13
-		detail.face(Vector3(a, y - 0.42 - da, lo), Vector3(b, y - 0.42 - db, lo), Vector3(b, y + 0.1, z + 0.05), Vector3(a, y + 0.1, z + 0.05), c, true)
-		detail.face(Vector3(a, y - 0.62 - da * 1.5, lo + 0.02), Vector3(b, y - 0.62 - db * 1.5, lo + 0.02),
-			Vector3(b, y - 0.42 - db, lo), Vector3(a, y - 0.42 - da, lo), Areas.shade(c, 0.8), true)
-	detail.tile()
+		var code := _awning_code(width / n, out)
+		cut.tile("tarp", Vector2(1.0, 1.2), Vector2(0, code * 4.0 * 1.2))
+		cut.face(Vector3(a, y - 0.42 - da, lo), Vector3(b, y - 0.42 - db, lo), Vector3(b, y + 0.1, z + 0.05), Vector3(a, y + 0.1, z + 0.05), c)
+		_mark(x, [0.1, 0.1, wall_a, wall_a])
+		cut.face(Vector3(a, y - 0.66 - da * 1.5, lo + 0.02), Vector3(b, y - 0.66 - db * 1.5, lo + 0.02),
+			Vector3(b, y - 0.42 - db, lo), Vector3(a, y - 0.42 - da, lo), Areas.shade(c, 0.8))
+		_mark(x, [0.65, 0.65, 0.65, 0.65])
+	cut.tile()
 	for s: float in [-0.48, 0.48]:
-		detail.beam(Vector3(x + width * s, y - 0.44, lo), Vector3(x + width * s, y - 0.95, z + 0.1), 0.05, wood)
+		var from := cut.verts.size()
+		cut.beam(Vector3(x + width * s, y - 0.44, lo), Vector3(x + width * s, y - 0.95, z + 0.1), 0.05, wood)
+		# a strut goes with its cloth, so it is marked as cloth is
+		for i in range(from, cut.verts.size()):
+			cut.normals[i] = Vector3.BACK
+			cut.colors[i].a = 0.1 + clampf(lo - cut.verts[i].z, 0.0, 1.9) * 0.25
+			cut.uvs[i] = Vector2(cut.verts[i].x - x, _awning_code(width / n, out) * 4.0)
+
+
+## Rib spacing (cm) and reach (dm over 1 m) in one number, for the shader.
+func _awning_code(seg: float, out: float) -> float:
+	return roundf(seg * 100.0) + 200.0 * clampf(roundf(out * 10.0) - 10.0, 0.0, 30.0)
+
+
+## Marks the four corners of the face just added to `cut`: `alpha` on each, and
+## u as metres from the awning's middle at x (exact, however the edge tilts).
+## The normal loses the lean the sag gives it: the shader reads which way the
+## awning faces from it.
+func _mark(x: float, alpha: Array) -> void:
+	var from := cut.verts.size() - 4
+	for i in 4:
+		cut.colors[from + i].a = alpha[i]
+		cut.uvs[from + i].x = cut.verts[from + i].x - x
+		cut.normals[from + i] = Vector3(0.0, cut.normals[from + i].y, cut.normals[from + i].z).normalized()
 
 
 ## Building entrance: dark passage, frame and a small name board.

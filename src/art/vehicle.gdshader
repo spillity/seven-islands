@@ -146,7 +146,16 @@ void fragment() {
 	if (paint) {
 		float fr = max(env_fresnel(ndv, 0.08), 0.16);
 		refl = env_sample(r) * fr * coat_amt * ao * 1.6;
-		ALBEDO = alb * (1.0 - fr * coat_amt * 0.6);
+		// the bright line a painter draws along the flanks and wings, where
+		// the coat mirrors the glow just over the rooftops
+		float line = smoothstep(0.02, 0.17, r.y) * smoothstep(0.42, 0.19, r.y);
+		vec3 glow_sky = mix(vec3(1.0, 0.62, 0.42), vec3(0.85, 0.90, 1.0), sky_day);
+		refl += glow_sky * (alb * 0.55 + 0.17) * line * coat_amt;
+		// a thin rim of sky round the body lifts it off the street
+		float edge = 1.0 - clamp(ndv, 0.0, 1.0);
+		refl += glow_sky * edge * edge * smoothstep(-0.3, 0.6, wn.y) * coat_amt * 0.5;
+		// the sills sit in the car's own shade
+		ALBEDO = alb * (1.0 - fr * coat_amt * 0.6) * (0.55 + 0.45 * smoothstep(0.25, 0.95, v_obj.y));
 	} else if (chrome) {
 		refl = env_sample(r) * mix(vec3(0.75), alb, 0.3) * (1.0 - grime * 0.6) * ao * 0.8 * shine;
 	} else if (rough < 0.5 && UV2.x < 0.01) {

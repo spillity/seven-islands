@@ -33,6 +33,7 @@ void vertex() {
 	v_kind = floor(CUSTOM0.g * 16.0 + 0.5);
 	float carried = floor((1.0 - COLOR.a) * 16.0 + 0.5);
 	int code = int(INSTANCE_CUSTOM.b + 0.5);
+	v_up = VERTEX.y;            // the rest pose's height, before the skinning
 	if (UV2.x > 0.5 && abs(UV2.x - carried) > 0.5) {
 		VERTEX = vec3(0.0);     // somebody else's bag: collapse it
 	} else {
@@ -79,9 +80,17 @@ void vertex() {
 	else if (slot == 4) v_dye = hair_dyes[code % 8];
 	else if (slot == 5) v_dye = shoes_dyes[(code >> 6) % 8];
 	else if (slot == 6) v_dye = accent_dyes[(code >> 3) % 8];
+	// Somebody right by the lens (within a metre over the ground) would fill
+	// the frame: not drawn at all.
+	vec3 from_them = CAMERA_POSITION_WORLD - MODEL_MATRIX[3].xyz;
+	if (dot(from_them.xz, from_them.xz) < 1.0 && from_them.y > -0.5 && from_them.y < 2.6) {
+		VERTEX = vec3(0.0);
+	}
 }
 
 void fragment() {
-	ALBEDO = paint_person(COLOR.rgb, UV);
+	vec3 alb = paint_person(COLOR.rgb, UV);
+	v_rim = finish_person(alb, NORMAL, VIEW, VIEW_MATRIX[1].xyz);
+	ALBEDO = alb;
 	ROUGHNESS = 1.0;
 }

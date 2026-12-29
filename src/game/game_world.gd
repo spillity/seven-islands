@@ -434,6 +434,10 @@ func _ready() -> void:
 		add_child(TransitBot.new(self, shots_out))
 	elif OS.get_cmdline_user_args().has("--perf-bot") or OS.get_cmdline_user_args().has("--perf-bot=stop") or OS.get_cmdline_user_args().has("--perf-bot=light"):   # what a frame costs here
 		add_child(PerfBot.new(self))
+	elif Array(OS.get_cmdline_user_args()).any(func(a: String) -> bool: return a.begins_with("--gfx-bot=")):   # pictures and costs
+		for a: String in OS.get_cmdline_user_args():
+			if a.begins_with("--gfx-bot="):
+				add_child(GfxBot.new(self, a.substr(10)))
 	elif OS.get_cmdline_user_args().has("--crash-bot"):   # collision soak
 		add_child(CrashBot.new(self))
 	elif OS.get_cmdline_user_args().has("--hit-bot"):   # does everyone react when hit?
@@ -486,14 +490,7 @@ func _skip_to(id: String) -> void:
 ## inland edges where the street data stops.
 func _build_sea_and_edges() -> void:
 	var map := MapData.get_map()
-	var sea := MeshBuilder.new()
-	sea.tile("water", Vector2(6, 6))
-	sea.quad(-3000, -3000, map.size.x + 3000, map.size.y + 3000, BlockGenerator.WATER_Y, Color.WHITE)
-	var water := MeshInstance3D.new()
-	water.name = "Sea"
-	water.mesh = sea.build(WorldMaterials.world())
-	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(water)
+	add_child(SeaFront.ocean(map.size))
 	var z0 := INF
 	var z1 := -INF
 	for d in map.districts:
@@ -599,6 +596,7 @@ func _place_givers() -> void:
 			var outfit = Humanoid.giver_outfit(g)
 			h = Humanoid.create(0, outfit)
 			h.name = "Giver_" + g
+			h.add_to_group(ShoulderCamera.BYSTANDERS)
 			add_child(h)
 			giver_npcs[g] = h
 		var pos: Vector3 = m.start

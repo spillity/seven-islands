@@ -209,6 +209,37 @@ their pin.
 `tests/unit/test_roam_games.gd` plays both in seconds, and `tools/net/try_online.py
 --match race --course 0..4` or `--match dash` with `--players a,b` for real.
 
+## Auto football and the Baraat Express
+
+Aarsh picked these two out of ten ideas on Dec 29 2026.
+
+* **Auto football** (`auto_football.gd`, kind 11, a `GroundMatch`). On Anda
+  Maidan, two sides of autos and a ball as tall as they are, 3 minutes and then
+  up to a minute until somebody scores. Everybody drives a real auto. Whoever's
+  auto meets the ball works out where it goes (`strike`, on the driver's own
+  computer, so it answers at once) and tells the umpire, as with a boot in
+  football; the ball is a `BallFlight`. Shift is chai (five cups on the pitch
+  fill it), E hops, T turns the camera that keeps the ball in view on and off.
+  Computer players make three a side; places 6 and 7 are only there for friends.
+  The boards are solid only on the computer of somebody who plays.
+  `areas.json`, "auto_ground", keeps the trees off the pitch.
+* **Baraat Express** (`baraat.gd`, `baraat_props.gd`, kind 12, a `CityRace`
+  without gates, dabbas and peels). Everybody on one side: one friend drives the
+  pickup with the groom and the cake, the others ride ahead on motorbikes.
+  Cows go when somebody holds the horn, barricades when a bike goes through
+  them (the pickup can too, but the cake feels it), relatives for sweets (E).
+  Crows come for the cake until an escort honks beside it. Three stars: there,
+  in time, four tiers left. The next round somebody else drives; if the driver
+  leaves, the next friend climbs in where the pickup stood. Computer escorts
+  fill up to four, and are slower to clear a block a friend is close to.
+  `RaceCourse.BARAAT` has the three ways to go, `Baraat.blocks_of` puts the
+  blocks in the same places on every computer, so only who cleared which is
+  sent. The cake is a spring (`Baraat.swing`) on the driver's computer.
+
+`tests/unit/test_auto_games.gd` plays both with the umpire alone;
+`try_online.py --match autofootball` or `--match baraat --course 0..2`, with
+`--players a,b`, for real.
+
 ## Adding an activity
 
 Races, train dash, Holi, kites, football, cricket, boats and fishing, dahi handi

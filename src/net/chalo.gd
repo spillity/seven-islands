@@ -16,7 +16,8 @@ const INVITE_FOR := 60.0
 const THERE := 20.0                ## m from the end of the route
 const POINTS := [3, 2, 1]          ## the rest get 1 too
 const CARD_FOR := 9.0
-const NAMES_9 := 9
+const KEYS := [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9, KEY_MINUS, KEY_EQUAL]
+const KEY_NAMES := "123456789-="
 const GOLD := Color(0.98, 0.85, 0.45)
 
 class Rider:                       ## how somebody on the trip is getting on
@@ -77,7 +78,7 @@ func choices() -> Array:
 	var out: Array = online.games.matches.keys().filter(func(k: int) -> bool: return online.games.at(k).is_finite())
 	var me: Vector3 = online.world._focus()
 	out.sort_custom(func(a: int, b: int) -> bool: return online.games.at(a).distance_to(me) < online.games.at(b).distance_to(me))
-	return out.slice(0, NAMES_9)
+	return out.slice(0, KEYS.size())
 
 
 func title_of(what: int) -> String:
@@ -374,8 +375,8 @@ func _input(event: InputEvent) -> void:
 		elif code == KEY_0 and going():
 			open = false
 			turn_back()
-		elif code >= KEY_1 and code <= KEY_9 and code - KEY_1 < choices().size():
-			call_all(choices()[code - KEY_1])
+		elif KEYS.has(code) and KEYS.find(code) < choices().size():
+			call_all(choices()[KEYS.find(code)])
 		else:
 			return
 		get_viewport().set_input_as_handled()
@@ -438,7 +439,7 @@ func _draw_list(vs: Vector2, u: float) -> void:
 	for i in all.size():
 		var y := r.position.y + (74 + i * 32) * u
 		var k: int = all[i]
-		_text(Vector2(r.position.x + 22 * u, y), "%d" % (i + 1), int(20 * u), GameHud.TEAL.lightened(0.35))
+		_text(Vector2(r.position.x + 22 * u, y), KEY_NAMES[i], int(20 * u), GameHud.TEAL.lightened(0.35))
 		_text(Vector2(r.position.x + 56 * u, y), title_of(k) + ("  ·  on now" if online.games.matches[k].on() else ""), int(20 * u), GameHud.CREAM)
 		_text(Vector2(r.end.x - 84 * u, y), "%.1f km" % (online.world._focus().distance_to(online.games.at(k)) * 1.25 / 1000.0), int(17 * u), Color(GameHud.CREAM, 0.7))
 	if going():

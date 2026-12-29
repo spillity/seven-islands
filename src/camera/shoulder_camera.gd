@@ -14,6 +14,7 @@ const BIKE := {"length": 3.9, "height": 1.45, "side": 0.0, "pitch": -0.1}
 ## tempo high and far back so you can see over it.
 const AUTO := {"length": 4.7, "height": 1.75, "side": 0.0, "pitch": -0.13}
 const TALL := {"length": 7.2, "height": 2.7, "side": 0.0, "pitch": -0.2}
+const CAKE := {"length": 8.2, "height": 3.6, "side": 0.0, "pitch": -0.30}     ## over what stands on the back of a pickup
 const BUS := {"length": 9.5, "height": 4.0, "side": 0.0, "pitch": -0.17}
 const SPORT := {"length": 5.4, "height": 2.2, "side": 0.0, "pitch": -0.17}
 const ARMED := {"length": 2.0, "height": 1.62, "side": 0.68, "pitch": -0.05}   ## a gun out: he stays clear of the crosshair
@@ -207,6 +208,7 @@ func _profile() -> Dictionary:
 			"auto": return AUTO
 			"tall": return TALL
 			"bus": return BUS
+			"cake": return CAKE
 		return CAR
 	if sport:
 		return SPORT

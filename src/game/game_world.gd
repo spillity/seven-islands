@@ -1602,7 +1602,7 @@ func _process(delta: float) -> void:
 	cam.on_bike = driving and player.in_vehicle.is_two_wheeler()
 	if driving:
 		cam.lean = player.in_vehicle.lean
-		cam.vehicle_cam = player.in_vehicle.profile.camera
+		cam.vehicle_cam = player.in_vehicle.get_meta("cam", player.in_vehicle.profile.camera)
 		cam.speed_t = absf(player.in_vehicle.speed()) / player.in_vehicle.profile.top_speed
 	cam.target = player.in_vehicle if driving else player
 	if crashes.is_adi_down():

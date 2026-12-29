@@ -13,14 +13,17 @@ const CARROM := 6
 const FISHING := 7
 const RACE := 9                    ## through the city, so not in AT
 const DASH := 10
+const AUTO_FOOTBALL := 11
+const BARAAT := 12                 ## a wedding procession: through the city too
 ## Where each is played. Cricket bowls along the stadium's long strip with the
 ## sun behind the batter's camera.
 const AT := {CRICKET: [Vector3(1495.54, 0.09, 5043.6), -1.5416 + PI], FOOTBALL: [Vector3(1489.0, 0.09, 4922.0), 0.217],
 	HOLI: [Vector3(867.8, 0.09, 4163.9), -0.75], HANDI: [Vector3(913.0, 0.09, 3643.1), 0.0],
 	KITES: [Vector3(852.0, 0.1, 4192.0), 2.705],              # Chowpatty, facing the sea
 	CARROM: [Vector3(1178.4, 0.0, 4155.2), 0.0],              # the yard beside Adi's building
+	AUTO_FOOTBALL: [Vector3(1678.0, 0.09, 5610.1), 0.0],      # Anda Maidan, between its pavilion and its railing
 	FISHING: [Vector3(1975.0, 0.0, 5938.0), -PI / 2.0]}       # the quay at Darya Darwaza; FishingMatch.SPOTS has the others
-const NEAR := {CRICKET: 40.0, FOOTBALL: 27.0, HOLI: 22.0, HANDI: 14.0, KITES: 16.0, CARROM: 3.6, FISHING: 9.0}      ## m from the middle where E begins a game
+const NEAR := {CRICKET: 40.0, FOOTBALL: 27.0, HOLI: 22.0, HANDI: 14.0, KITES: 16.0, CARROM: 3.6, FISHING: 9.0, AUTO_FOOTBALL: 32.0}      ## m from the middle where E begins a game
 const AWAY := 95.0                 ## m: further off than this somebody has left
 const PIN := Color(0.55, 0.85, 0.35)
 const INVITE_FOR := 25.0
@@ -58,9 +61,12 @@ func setup(o: Online) -> void:
 		elif kind == FOOTBALL:
 			ball_r = 0.13
 			mat.albedo_texture = GroundSet.football_skin()
+		elif kind == AUTO_FOOTBALL:
+			ball_r = AutoFootball.BALL_R
+			mat.albedo_texture = GroundSet.football_skin()
 		mat.roughness = 0.8
 		matches[kind] = m
-		m.name = {CRICKET: "Cricket", FOOTBALL: "Football", HOLI: "Holi", HANDI: "DahiHandi", KITES: "Kites", CARROM: "Carrom", FISHING: "Fishing"}[kind]
+		m.name = {CRICKET: "Cricket", FOOTBALL: "Football", HOLI: "Holi", HANDI: "DahiHandi", KITES: "Kites", CARROM: "Carrom", FISHING: "Fishing", AUTO_FOOTBALL: "AutoFootball"}[kind]
 		world.add_child(m)
 		m.set_up(self, kind, Transform3D(Basis(Vector3.UP, AT[kind][1]), AT[kind][0]), ball_r, mat)
 		m._begin()
@@ -69,8 +75,8 @@ func setup(o: Online) -> void:
 			s.setup("cricket" if kind == CRICKET else "football")
 			m.add_child(s)
 			_sets[kind] = s
-	for m: RoamMatch in [CityRace.new(), TrainDash.new()]:
-		var kind := RACE if m is CityRace else DASH
+	for kind: int in [RACE, DASH, BARAAT]:
+		var m: RoamMatch = {RACE: CityRace, DASH: TrainDash, BARAAT: Baraat}[kind].new()
 		matches[kind] = m
 		world.add_child(m)
 		m.set_up(self, kind, Transform3D.IDENTITY, 0.1, null)
@@ -93,6 +99,7 @@ static func _new(kind: int) -> GroundMatch:
 		FOOTBALL: return FootballMatch.new()
 		KITES: return KiteMatch.new()
 		CARROM: return CarromMatch.new()
+		AUTO_FOOTBALL: return AutoFootball.new()
 	return FishingMatch.new()
 
 

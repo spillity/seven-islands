@@ -24,6 +24,7 @@ const ARMED_FOV := 60.0
 const FOV := 56.0
 const LEAVES_CLEAR := 9.0        ## metres of leaves that thin out round the crosshair
 const FOV_FAST := 75.0           ## widens with speed so it feels fast
+const FOV_RUSH := 9.0
 const FAST := 24.0               ## m/s at which it is widest
 
 ## People who are only passing by (and those waiting to give a job): one of
@@ -38,6 +39,7 @@ var on_bike := false
 var vehicle_cam := "car"         ## profile camera of the vehicle being driven
 var lean := 0.0                  ## of the bike being ridden: the view tips a little with it
 var speed_t := 0.0               ## 0..1 of the vehicle's top speed
+var rush := 0.0                  ## 0..1, on chai: the view opens up further
 var shake := 0.0                ## 0..1, decays; set by crashes
 var mode := "shoulder"
 var sport := false               ## in a match: further back, to see the ground
@@ -109,8 +111,8 @@ func update_camera(delta: float, look: Vector2) -> void:
 		return
 	var p := _profile()
 	var going := clampf(absf((target as Vehicle).speed()) / FAST, 0.0, 1.0) if in_car and target is Vehicle else 0.0
-	var want_fov := lerpf(FOV, FOV_FAST, going * going * (3.0 - 2.0 * going)) if in_car else (zoom if zooming() else (ARMED_FOV if aiming else FOV))
-	camera.fov = lerpf(camera.fov, want_fov, 1.0 - exp(-(18.0 if aiming else 3.0) * delta))
+	var want_fov := lerpf(FOV, FOV_FAST, going * going * (3.0 - 2.0 * going)) + rush * FOV_RUSH if in_car else (zoom if zooming() else (ARMED_FOV if aiming else FOV))
+	camera.fov = lerpf(camera.fov, want_fov, 1.0 - exp(-(18.0 if aiming and not in_car else 3.0 + rush * 4.0) * delta))
 	var clear := move_toward(_clear, LEAVES_CLEAR if aiming and not in_car else 0.0, delta * 40.0)
 	if clear != _clear:
 		_clear = clear
@@ -135,7 +137,7 @@ func update_camera(delta: float, look: Vector2) -> void:
 	_throw -= now
 	_recoil = (_recoil + now) * exp(-9.0 * delta)
 	_manual_t -= delta
-	if in_car and _manual_t <= 0.0:
+	if in_car and _manual_t <= 0.0 and not aiming:
 		# swing behind the car when the player is not steering the camera
 		var f := -target.get_global_transform_interpolated().basis.z
 		var behind := atan2(-f.x, -f.z)
@@ -155,7 +157,7 @@ func update_camera(delta: float, look: Vector2) -> void:
 	var k := shake * shake * 0.35
 	# flat out the picture trembles a little, like the road through the seat
 	_buzz += delta * 31.0
-	var hum := maxf(0.0, going - 0.55) * 0.02
+	var hum := maxf(0.0, going - 0.55) * 0.02 + rush * 0.008
 	camera.h_offset = randf_range(-k, k) + sin(_buzz) * hum * 0.6
 	camera.v_offset = randf_range(-k, k) + sin(_buzz * 1.37) * hum
 	camera.rotation.z = lerpf(camera.rotation.z, -lean * 0.18 if in_car else 0.0, 1.0 - exp(-6.0 * delta))

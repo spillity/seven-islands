@@ -26,6 +26,8 @@ var mult := 0
 var left := 0.0
 var last := ""                     ## what was just done, for the HUD
 var tasks := SmallTasks.new()
+var closes := 0                    ## all close passes and knocks so far (RoadChai, Chalo)
+var knocks := 0
 var _close := {}                   ## Car -> seconds until it counts again
 var _due: Array = []               ## [seconds, words]: close passes that must stay clean
 var _air := 0.0
@@ -67,6 +69,7 @@ func bank() -> int:
 func crashed(strength: float) -> void:
 	if strength < CRASH:
 		return
+	knocks += 1
 	drift.lose()
 	_due.clear()
 	tasks.reset("clean")
@@ -125,6 +128,7 @@ func _close_passes(v: Vehicle, delta: float) -> void:
 		if d[0] <= 0.0:
 			_due.erase(d)
 			add("Close one", 50)
+			closes += 1
 			tasks.count("close")
 	for c in _close.keys():
 		_close[c] -= delta

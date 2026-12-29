@@ -249,3 +249,8 @@ func test_crows_cost_a_tier_unless_they_are_shooed() -> void:
 	m._told(other, Baraat.SHOO, Vector3.ZERO, Vector3.ZERO, 0.0, 0)
 	assert_eq(m.crow_t, 0.0)
 	assert_eq(m.tiers, 4)
+
+
+func test_every_game_has_a_key_to_drive_to_it() -> void:
+	assert_eq(Chalo.KEYS.size(), Chalo.KEY_NAMES.length())
+	assert_gte(Chalo.KEYS.size(), GroundGames.AT.size() + 3, "the grounds, and the three that go through the city")

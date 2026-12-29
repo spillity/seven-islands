@@ -11,7 +11,7 @@ const KEYS := [
 	["E, T", "Get in or take it, talk to a driver"], ["Space", "Jump. Driving: turn and hold to drift"], ["H", "Horn"],
 	["M", "Map"], ["C", "Take a photo"], ["R", "Radio (driving), reload (on foot)"],
 	["1 to 6, wheel", "Pick a gun"], ["Q", "Gun away or out. Hold: all guns"], ["Mouse buttons", "Left fires or punches, right zooms"],
-	["J K, arrows", "Drum beats"], ["J", "Online: join a friend's game"], ["F7", "Street language"], ["F8", "Blood on or off"],
+	["J K, arrows", "Drum beats"], ["J", "Online: join a friend's game"], ["G", "Online: chalo, drive to a game together"], ["T, Shift", "Online, driving: back on the road, chai"], ["F7", "Street language"], ["F8", "Blood on or off"],
 ]
 ## The real recordings (art/audio/real/CREDITS.md has titles and links).
 const CREDITS := [
@@ -89,7 +89,7 @@ func ids() -> Array[String]:
 		if online.games.mine() != null:
 			out.append("stop_match")
 		else:
-			out.append("games")
+			out.append_array(["chalo", "games"])
 		out.append_array(["graphics", "steering", "screen", "room", "credits"])
 		return out
 	if mission != "":
@@ -103,7 +103,7 @@ func ids() -> Array[String]:
 
 
 func items() -> Array[String]:
-	var labels := {"friend": "Go to " + _friend_name(), "room": "Leave the room", "games": "Play a game", "back": "Back", "stop_match": "Leave the game", "resume": "Resume", "restart": "Restart mission", "missions": "Missions  ·  %d of %d stars" % [stars(), missions.size() * 3], "leave": "Quit mission",
+	var labels := {"friend": "Go to " + _friend_name(), "room": "Leave the room", "games": "Play a game now", "chalo": "Chalo: drive to a game together", "back": "Back", "stop_match": "Leave the game", "resume": "Resume", "restart": "Restart mission", "missions": "Missions  ·  %d of %d stars" % [stars(), missions.size() * 3], "leave": "Quit mission",
 		"graphics": "Graphics: " + cfg.graphics_label(), "steering": "Steering: " + str(cfg.steering).capitalize(),
 		"screen": "Full screen: " + ("On" if cfg.fullscreen else "Off"),
 		"quit": "Save" if OS.has_feature("web") else "Save and quit", "credits": "Controls" if _credits else "Credits"}
@@ -127,6 +127,9 @@ func choose(i: int) -> void:
 			close()
 			online.go_to(ids_now[_friend % ids_now.size()])
 			_friend += 1
+		"chalo":
+			close()
+			online.chalo.press()
 		"games", "back":
 			_games = id == "games"
 			_sel = 0

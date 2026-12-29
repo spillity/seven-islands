@@ -82,12 +82,22 @@ func gather_secs() -> float:
 	return 14.0 if not online.friends.is_empty() else 9.0
 
 
+# ------------------------------------------------------------------ what another game on the road may change
+
+func course_of(no: int) -> RaceCourse: return RaceCourse.get_course(no)
+func course_list() -> Array: return RaceCourse.ALL                    ## to vote for
+func how_many() -> int: return course_list().size()
+func ride_of(_i: int) -> String: return course.ride
+func finish_text() -> String: return "FINISH"
+func grid_no(i: int) -> int: return players().find(i)                ## 0 stands in front
+
+
 # ------------------------------------------------------------------ the umpire
 
 func _told(i: int, op: int, a: Vector3, _b: Vector3, t: float, n: int) -> void:
 	match op:
 		VOTE:
-			if phase == GATHER and n <= RaceCourse.ALL.size():
+			if phase == GATHER and n <= how_many():
 				votes[i] = n
 		READY:
 			_ready_in[i] = true
@@ -128,7 +138,7 @@ func _blow(i: int) -> void:
 
 func _chosen() -> int:
 	var n := []
-	n.resize(RaceCourse.ALL.size())
+	n.resize(how_many())
 	n.fill(0)
 	for i in PLACES:
 		if places[i].who > 0 and votes[i] > 0:
@@ -180,7 +190,7 @@ func _drive(i: int, delta: float) -> void:
 	if age() < go_t + 0.15 + 0.1 * (i % 4):
 		return
 	var m := r.mind
-	var p := VehicleProfile.for_kind(course.ride)
+	var p := VehicleProfile.for_kind(ride_of(i))
 	var top := p.top_speed * float(m.skill)
 	m.chai -= delta
 	if m.chai < 0.0:
@@ -293,13 +303,13 @@ func _new_phase(was: int) -> void:
 		return
 	if phase == GRID or course == null:
 		_put_away()
-		course = RaceCourse.get_course(course_no)
+		course = course_of(course_no)
 		for k in players().size():
 			var i: int = players()[k]
-			var g := course.grid(k)
+			var g := course.grid(grid_no(i))
 			var on := course.along(g[0], RaceCourse.START)
 			runs[i].s = on.x
-			runs[i].lat = 1.5 if k % 2 == 0 else -1.5
+			runs[i].lat = 1.5 if grid_no(i) % 2 == 0 else -1.5
 			runs[i].v = 0.0
 			runs[i].mind = {}
 			runs[i].track = NetTrack.new()
@@ -327,7 +337,7 @@ func _line_me_up(me: int) -> void:
 	_said_ready = false
 	_beep = -1
 	_rank = 0
-	var g := course.grid(players().find(me))
+	var g := course.grid(grid_no(me))
 	if world.player.in_vehicle:
 		world.player.exit_vehicle()
 	games.arriving = 0.001 if world._focus().distance_to(g[0]) > 50.0 else 0.0
@@ -343,7 +353,7 @@ func _line_me_up(me: int) -> void:
 func _give_vehicle(at: Vector3, fwd: Vector3) -> void:
 	if is_instance_valid(_mine) and world.vehicles.has(_mine):
 		world._drop_vehicle(_mine)
-	_mine = world._add_borrowed(course.ride, maxi(my_place(), 0) % 4, Transform3D(Basis.looking_at(fwd, Vector3.UP), at + Vector3(0, 0.3, 0)))
+	_mine = world._add_borrowed(ride_of(my_place()), maxi(my_place(), 0) % 4, Transform3D(Basis.looking_at(fwd, Vector3.UP), at + Vector3(0, 0.3, 0)))
 	_was_top = _mine.spec.top_speed
 	_was_accel = _mine.spec.accel
 	world.player.enter(_mine)
@@ -369,7 +379,7 @@ func _left() -> void:
 
 
 func _gather(inp: PlayerInput) -> void:
-	if inp.gun_slot > 0 and inp.gun_slot <= RaceCourse.ALL.size():
+	if inp.gun_slot > 0 and inp.gun_slot <= how_many():
 		votes[my_place()] = inp.gun_slot
 		ask(VOTE, Vector3.ZERO, Vector3.ZERO, 0.0, inp.gun_slot)
 		ui("ui_tap")
@@ -406,6 +416,11 @@ func _put_me(me: int, delta: float) -> void:
 	_lost_t = _lost_t + delta if away or wedged else 0.0
 	if _lost_t > 3.0:
 		back_on_the_road()
+	_on_course(me, v, delta)
+
+
+## Every tick that I am driving it.
+func _on_course(me: int, v: Vehicle, delta: float) -> void:
 	_gates(me)
 	_crate(v)
 	_peel(v)
@@ -572,18 +587,7 @@ func _play(_delta: float, inp: PlayerInput) -> void:
 		if inp.interact:
 			ask(START)
 		return
-	if not in_it(me):
-		return
-	if phase == GRID or phase == RACE and age() < go_t:
-		if inp.throttle > 0.3:
-			_pressed = age() if _pressed == 0.0 else _pressed
-		else:
-			_pressed = 0.0
-		inp.throttle = 0.0
-		inp.brake = 0.0
-		inp.steer = 0.0
-		inp.handbrake = true
-		burning = false
+	if not in_it(me) or _held_at_the_line(inp):
 		return
 	if phase != RACE or not now_playing(me):
 		return
@@ -595,6 +599,22 @@ func _play(_delta: float, inp: PlayerInput) -> void:
 		back_on_the_road()
 	if (inp.interact or inp.fire_pressed) and item != NOTHING:
 		use_item()
+
+
+## Before the off nothing moves, but the gas is noted.
+func _held_at_the_line(inp: PlayerInput) -> bool:
+	if phase == GRID or phase == RACE and age() < go_t:
+		if inp.throttle > 0.3:
+			_pressed = age() if _pressed == 0.0 else _pressed
+		else:
+			_pressed = 0.0
+		inp.throttle = 0.0
+		inp.brake = 0.0
+		inp.steer = 0.0
+		inp.handbrake = true
+		burning = false
+		return true
+	return false
 
 
 ## The gas pressed `early` seconds before the off.
@@ -663,14 +683,14 @@ func _show_car(i: int, r: Run, delta: float) -> void:
 		if _dressed_f == Engine.get_physics_frames() or not near:
 			return
 		_dressed_f = Engine.get_physics_frames()
-		var v := Vehicle.create(course.ride, i % 4)
+		var v := Vehicle.create(ride_of(i), i % 4)
 		v.puppet = true
 		v.transform = Transform3D(Basis.looking_at(fr[1], Vector3.UP), at + Vector3(0, 0.25, 0))
 		world.add_child(v)
 		v.name = "Racer_%d" % i
 		v.occupied = true
 		var h := Humanoid.create(0, outfit(i))
-		h.set_state(RoadTraffic.driver_pose(course.ride))
+		h.set_state(RoadTraffic.driver_pose(ride_of(i)))
 		v._shell.add_child(h)
 		h.position = (v.spec.seat as Vector3) - Vector3(0, h.seat_height(), 0)
 		v.set_meta("y", 0.0)
@@ -764,7 +784,7 @@ func _show(_delta: float) -> void:
 			var fr := course.at(g)
 			n.global_transform = Transform3D(Basis.looking_at(fr[1], Vector3.UP), fr[0])
 			var last := next + k == course.gates.size() - 1
-			RaceProps.dress_gate(n, course.half_at(g) + 0.6, "FINISH" if last else "%d" % (next + k + 1), k == 0)
+			RaceProps.dress_gate(n, course.half_at(g) + 0.6, finish_text() if last else "%d" % (next + k + 1), k == 0)
 	# the way, painted on the road ahead
 	for k in 9:
 		var at := (floorf(s / 12.0) + 1.0 + k) * 12.0
@@ -831,14 +851,14 @@ func _hear_more(r: NetPack.Reader) -> void:
 	var no := r.u8()
 	var vs := PackedByteArray()
 	for i in PLACES:
-		vs.append(mini(r.u8(), RaceCourse.ALL.size()))
+		vs.append(mini(r.u8(), how_many()))
 	var list: Array = []
 	for k in mini(r.u8(), PEELS):
 		var n := r.u8()
 		list.append([n, r.pos()])
 	if r.bad:
 		return
-	course_no = no % RaceCourse.ALL.size()
+	course_no = no % how_many()
 	votes = vs
 	peels = list
 	for p: Array in peels:                 # whoever takes over goes on counting from there
@@ -892,6 +912,8 @@ func _paint_chai(h: MatchHud, u: float) -> void:
 	elif world.chaos.drift.sliding:
 		tell = "Sliding"
 	h.centred(Vector2(vs.x * 0.5, r.position.y - 9 * u), tell, int(16 * u), GameHud.CREAM)
+	if course.crates.is_empty():
+		return
 	# what I hold
 	var c := Vector2(vs.x * 0.5 + 214 * u, vs.y - 84 * u)
 	h.draw_circle(c, 30 * u, GameHud.INK)
@@ -908,12 +930,12 @@ func _paint_chai(h: MatchHud, u: float) -> void:
 
 func _paint_vote(h: MatchHud, u: float) -> void:
 	var vs := h.get_viewport_rect().size
-	h.big("CITY RACE", u, Color(0.98, 0.85, 0.45))
+	h.big(title.to_upper(), u, Color(0.98, 0.85, 0.45))
 	var w := 620 * u
 	var x := vs.x * 0.5 - w * 0.5
 	var y := vs.y * 0.41
-	for k in RaceCourse.ALL.size():
-		var c: Dictionary = RaceCourse.ALL[k]
+	for k in how_many():
+		var c: Dictionary = course_list()[k]
 		var r := Rect2(x, y + k * 44 * u, w, 40 * u)
 		var on := votes[my_place()] == k + 1
 		h.draw_rect(r, Color(GameHud.INK, 0.92 if on else 0.7))
@@ -926,5 +948,5 @@ func _paint_vote(h: MatchHud, u: float) -> void:
 			if places[i].who > 0 and votes[i] == k + 1:
 				h.draw_circle(r.position + Vector2(604 - n * 17, 20) * u, 6 * u, colour(i))
 				n += 1
-	h.small(Vector2(vs.x * 0.5, y + (RaceCourse.ALL.size() * 44 + 26) * u), "%d of 8 here. Starting in %d" % [humans().size(), ceili(games.until_start(self))], u)
-	h.keys([["1 to 5", "Vote for a course"], ["E", "Start now"]], u)
+	h.small(Vector2(vs.x * 0.5, y + (how_many() * 44 + 26) * u), "%d of 8 here. Starting in %d" % [humans().size(), ceili(games.until_start(self))], u)
+	h.keys([["1 to %d" % how_many(), "Vote for a course"], ["E", "Start now"]], u)

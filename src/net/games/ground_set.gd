@@ -134,7 +134,7 @@ func _football() -> void:
 	_put(m, false)
 	var g := MeshBuilder.new()
 	for s: float in [-1.0, 1.0]:
-		_goal(g, s)
+		goal(g, s, FootballMatch.MOUTH, h.y)
 	var body := StaticBody3D.new()
 	body.collision_layer = 1
 	# boards all round, a gap in each corner to walk in by
@@ -157,7 +157,7 @@ func _football() -> void:
 	add_child(body)
 	_put(g)
 	for s: float in [-1.0, 1.0]:
-		_net(s)
+		net(self, s, FootballMatch.MOUTH, h.y)
 	_neighbours()
 
 
@@ -203,28 +203,28 @@ func _board(m: MeshBuilder, body: StaticBody3D, c: Vector3, size: Vector3, col: 
 	body.add_child(cs)
 
 
-func _goal(m: MeshBuilder, s: float) -> void:
-	var w := FootballMatch.MOUTH.x + 0.05
-	var top := FootballMatch.MOUTH.y + 0.05
-	var z := s * FootballMatch.HALF.y
+static func goal(m: MeshBuilder, s: float, mouth: Vector2, line_z: float, deep := 1.5) -> void:
+	var w := mouth.x + 0.05
+	var top := mouth.y + 0.05
+	var z := s * line_z
 	for x: float in [-w, w]:
 		m.box(Vector3(x, top * 0.5, z), Vector3(0.1, top, 0.1), CHALK)
-		m.beam(Vector3(x, top, z), Vector3(x, 0.05, z + s * 1.5), 0.05, CHALK.darkened(0.15))
-		m.beam(Vector3(x, 0.05, z), Vector3(x, 0.05, z + s * 1.5), 0.05, CHALK.darkened(0.15))
+		m.beam(Vector3(x, top, z), Vector3(x, 0.05, z + s * deep), 0.05, CHALK.darkened(0.15))
+		m.beam(Vector3(x, 0.05, z), Vector3(x, 0.05, z + s * deep), 0.05, CHALK.darkened(0.15))
 	m.box(Vector3(0, top, z), Vector3(w * 2.0 + 0.1, 0.1, 0.1), CHALK)
-	m.beam(Vector3(-w, 0.05, z + s * 1.5), Vector3(w, 0.05, z + s * 1.5), 0.05, CHALK.darkened(0.15))
+	m.beam(Vector3(-w, 0.05, z + s * deep), Vector3(w, 0.05, z + s * deep), 0.05, CHALK.darkened(0.15))
 
 
-func _net(s: float) -> void:
-	var w := FootballMatch.MOUTH.x
-	var top := FootballMatch.MOUTH.y
-	var z := s * FootballMatch.HALF.y
+static func net(under: Node3D, s: float, mouth: Vector2, line_z: float, deep := 1.5) -> void:
+	var w := mouth.x
+	var top := mouth.y
+	var z := s * line_z
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var quads := [
-		[Vector3(-w, top, z), Vector3(w, top, z), Vector3(w, 0, z + s * 1.5), Vector3(-w, 0, z + s * 1.5), w * 2.0, 2.6],
-		[Vector3(-w, top, z), Vector3(-w, top, z), Vector3(-w, 0, z + s * 1.5), Vector3(-w, 0, z), 1.5, 2.2],
-		[Vector3(w, top, z), Vector3(w, top, z), Vector3(w, 0, z + s * 1.5), Vector3(w, 0, z), 1.5, 2.2]]
+		[Vector3(-w, top, z), Vector3(w, top, z), Vector3(w, 0, z + s * deep), Vector3(-w, 0, z + s * deep), w * 2.0, top + 0.4],
+		[Vector3(-w, top, z), Vector3(-w, top, z), Vector3(-w, 0, z + s * deep), Vector3(-w, 0, z), deep, top],
+		[Vector3(w, top, z), Vector3(w, top, z), Vector3(w, 0, z + s * deep), Vector3(w, 0, z), deep, top]]
 	for q: Array in quads:
 		var uv := [Vector2(0, 0), Vector2(q[4], 0), Vector2(q[4], q[5]), Vector2(0, q[5])]
 		for i: int in [0, 1, 2, 0, 2, 3]:
@@ -248,7 +248,7 @@ func _net(s: float) -> void:
 	mi.mesh = st.commit()
 	mi.material_override = mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(mi)
+	under.add_child(mi)
 
 
 ## White with black patches, drawn once.

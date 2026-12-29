@@ -11,7 +11,7 @@ extends DriveBot
 ## another vehicle, while the gunner stands by the road and shoots at them as
 ## they pass. "cricketer" and "footballer" play one whole match and note the
 ## score they see (try_online.py --match), and so do "kiter", "caromer",
-## "angler", "racer" and "dasher". `--net-stall=EVERY,SECONDS` freezes that copy again and again, as
+## "angler", "racer", "dasher", "autoballer" and "baraati". `--net-stall=EVERY,SECONDS` freezes that copy again and again, as
 ## a browser does while it loads a street.
 ## "caster" and "mark" (try_online.py --players caster,mark) try the cheat
 ## codes: the caster uses each one, the mark stands there and takes it, and at
@@ -111,7 +111,7 @@ func _physics_process(delta: float) -> void:
 					note("picture %d: giant %.1f %s dance %.1f" % [at, game.player.body.skeleton.scale.x, str(online.friends.values().map(func(f: NetPlayer) -> float: return f.big)), online.cheats.dance_t])
 	if OS.has_feature("web") and _tick % 150 == 0:
 		note("hp %d fell %d, vehicle unseen %.1f s, fps %d" % [int(game.combat.hp), online.downs, _unseen, Engine.get_frames_per_second()])
-	if role.rstrip("0123456789") in ["cricketer", "footballer", "reveller", "govinda", "kiter", "caromer", "angler", "racer", "dasher"]:
+	if role.rstrip("0123456789") in ["cricketer", "footballer", "reveller", "govinda", "kiter", "caromer", "angler", "racer", "dasher", "autoballer", "baraati"]:
 		return                      # done when the match is
 	if t > (97.0 if role == "gunner" else 85.0):     # the room is on the gunner's computer
 		note("done")
@@ -442,6 +442,14 @@ func _be_dasher(t: float, delta: float) -> void:
 	_play_match(GroundGames.DASH, t, delta)
 
 
+func _be_autoballer(t: float, delta: float) -> void:
+	_play_match(GroundGames.AUTO_FOOTBALL, t, delta)
+
+
+func _be_baraati(t: float, delta: float) -> void:
+	_play_match(GroundGames.BARAAT, t, delta)
+
+
 func _be_kiter(t: float, delta: float) -> void:
 	_play_match(GroundGames.KITES, t, delta)
 
@@ -457,7 +465,7 @@ func _be_angler(t: float, delta: float) -> void:
 func _play_match(kind: int, t: float, delta: float) -> void:
 	var m: GroundMatch = online.games.matches[kind]
 	_holds = false
-	var first := online.link.id == 1 and t < 20.0
+	var first := online.link.id == 1 and t < 50.0
 	if m.my_place() < 0 and _score == "" and t > 1.0 and (first and not m.on() or m.on()) and _tick % 30 == 0:
 		note("asks to play")
 		online.games.join(kind)
@@ -480,8 +488,12 @@ func _play_match(kind: int, t: float, delta: float) -> void:
 		game.get_viewport().get_texture().get_image().save_jpg("%s/%s_%04d.jpg" % [out_dir, role, _tick / 30], 0.85)
 	if m is CricketMatch:
 		_bat_and_bowl(m)
+	elif m is Baraat:
+		_wedding(m, delta)
 	elif m is CityRace:
 		_race(m, delta)
+	elif m is AutoFootball:
+		_bump_about(m, delta)
 	elif m is TrainDash:
 		_dash(m)
 	elif m is FootballMatch:
@@ -629,6 +641,9 @@ func _keep_time(m: HandiMatch) -> void:
 func _so_far(m: RoamMatch) -> String:
 	if m.phase != m.result_phase():
 		return _score
+	if m is Baraat:
+		var b := m as Baraat
+		return str([b.called(b.driver) if b.driver == b.my_place() else "@", snappedf(b.runs[b.driver].fin - b.go_t, 0.1), b.tiers, b.cleared]).replace("@", b.called(b.driver))
 	return str(m.order().map(func(i: int) -> Array: return [m.called(i), "out" if m.runs[i].out else snappedf(m.runs[i].fin - m.go_t, 0.1)]))
 
 
@@ -676,6 +691,87 @@ func _race(m: CityRace, delta: float) -> void:
 		note("stuck at %d m, %.1f off the line, wants %.1f, heading off %.1f, stop %s, %s, against %s" % [s, m.course.along(v.global_position, s).y, want, err, m.runs[me].mind.get("stop", false), str(v.global_position.round()), str(game.get_world_3d().direct_space_state.intersect_shape(q).map(func(h: Dictionary) -> String: return str(h.collider.name)))])
 	if _tick % 150 == 0:
 		note("racing %d m, %.0f m/s, chai %.2f, place %d, others %s" % [s, sp, m.chai, m.rank(me), str(m.players().map(func(i: int) -> int: return int(m.runs[i].s)))])
+
+
+## An auto as the computer players drive theirs, but with keys and real physics.
+func _bump_about(m: AutoFootball, delta: float) -> void:
+	var inp: PlayerInput = game.input
+	var v: Vehicle = game.player.in_vehicle
+	if m.phase != AutoFootball.PLAY or v == null:
+		_stuck = 0.0
+		return
+	var go := m._plan(m.my_place(), m.age())
+	var to := m.global_transform * (go[0] as Vector3) - v.global_position
+	to.y = 0.0
+	var err := (-v.global_basis.z).signed_angle_to(to.normalized(), Vector3.UP)
+	var sp := v.speed()
+	_stuck = _stuck + delta if absf(sp) < 0.7 or _stuck > 1.2 else 0.0
+	if _stuck > 1.2:                    # nose to the boards
+		inp.brake = 1.0
+		inp.steer = clampf(err * 2.0, -1.0, 1.0)
+		if _stuck > 2.6:
+			_stuck = 0.0
+	else:
+		inp.steer = clampf(-err * 2.4, -1.0, 1.0)
+		inp.throttle = 1.0 if to.length() > 2.0 else 0.0
+		inp.brake = 1.0 if absf(err) > 1.3 and sp > 6.0 else 0.0
+		inp.sprint = absf(err) < 0.3 and m.chai > 0.3 or m.burning
+		inp.interact = _tick % 200 == 0
+	if _tick % 300 == 0:
+		note("auto at %s, %.0f m/s, ball %s, chai %.2f, last %d" % [str(m.where(m.my_place()).round()), sp, str(m.ball_at(m.age()).round()), m.chai, m._last])
+
+
+## Drives the cake gently, or rides ahead and clears the road.
+func _wedding(m: Baraat, delta: float) -> void:
+	var inp: PlayerInput = game.input
+	var me := m.my_place()
+	if m.phase == RoamMatch.GATHER:
+		inp.gun_slot = course + 1 if m.votes[me] == 0 else 0
+		return
+	var v: Vehicle = game.player.in_vehicle
+	if m.course == null or m.phase != CityRace.RACE or not m.in_it(me) or not m.started() or v == null or not m.now_playing(me):
+		return
+	var s := m.runs[me].s
+	var sp := v.speed()
+	var half := maxf(m.course.half_at(s) - 1.2, 0.8)
+	var driving := me == m.driver
+	if _tick % 5 == 0:
+		m.runs[me].v = sp
+		m.runs[me].lat = _lat
+		_lat = m._way_round(me, clampf(_lat * 0.9, -half, half), half)
+	var to: Vector3 = (m.course.at(s + 5.0 + sp * 0.5, _lat)[0] as Vector3) - v.global_position
+	to.y = 0.0
+	var err := (-v.global_basis.z).signed_angle_to(to.normalized(), Vector3.UP)
+	inp.steer = clampf(-err * (1.5 if driving else 2.4), -1.0, 1.0)
+	var want := minf(m.course.pace(s, 3.0 if driving else v.profile.grip_cap * 0.5, 2.5), 11.0 if driving else 20.0)
+	var k := m.next_block(s - 1.0)
+	var gap: float = m.blocks()[k][0] - s if k >= 0 else INF
+	var what: int = m.blocks()[k][1] if k >= 0 else -1
+	if k >= 0:
+		if what != Baraat.BARRIER:
+			want = minf(want, sqrt(2.0 * 2.0 * maxf(gap - (6.0 if driving else 4.5), 0.0)))
+		elif driving:
+			want = minf(want, 3.5 + sqrt(2.0 * 2.0 * maxf(gap - 6.0, 0.0)))
+		inp.horn = what == Baraat.COWS and gap < 10.0
+		inp.interact = what == Baraat.DANCERS and gap < 10.0 and _tick % 12 == 0
+	if not driving:
+		var ahead := s - m.runs[m.driver].s
+		if ahead > 170.0 or k < 0 and ahead > 14.0:
+			want = 0.0
+		if m.crow_t > 0.0:
+			inp.horn = absf(ahead) < Baraat.SHOO_R + 6.0
+			inp.talk = absf(ahead) > 45.0 and _tick % 30 == 0
+	elif m.runs[me].mind.get("stop", false):
+		want = minf(want, 3.0)
+	inp.throttle = clampf((want - sp) * (0.4 if driving else 1.0), 0.0, 1.0)
+	inp.brake = clampf((sp - want - 0.5) * (0.25 if driving else 1.0), 0.0, 1.0)
+	_stuck = _stuck + delta if absf(sp) < 0.6 and want > 2.0 else 0.0
+	if _stuck > 3.0:
+		_stuck = 0.0
+		inp.talk = true
+		note("stuck at %d m, wants %.1f, stop %s" % [s, want, m.runs[me].mind.get("stop", false)])
+	if _tick % 150 == 0:
+		note("%s %d m, %.0f m/s, block %s in %.0f, %d tiers, lean %.2f, last fall %s, crows %s, others %s, fps %d" % ["driving" if driving else "riding", s, sp, str(what), gap, m.tiers, m.tilt.length(), str(m.fell_by.round()), m.crow_t > 0.0, str(m.players().map(func(i: int) -> int: return int(m.runs[i].s))), Engine.get_frames_per_second()])
 
 
 ## Runs up the platforms, rides on the beat, jumps off as it slows down.

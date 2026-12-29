@@ -397,6 +397,13 @@ func _start_crows(on: int) -> void:
 	if _flocks.has(on):
 		_flocks[on].t = CROWS_FOR
 		return
+	var node := flock()
+	world.add_child(node)
+	_flocks[on] = {"node": node, "t": CROWS_FOR}
+
+
+## Nine crows, for `flap` to fly round whatever they are after.
+static func flock() -> Node3D:
 	var node := Node3D.new()
 	for i in 9:
 		var bird := Node3D.new()
@@ -417,8 +424,18 @@ func _start_crows(on: int) -> void:
 			w.position.x = side * 0.3
 			bird.add_child(hinge)
 		node.add_child(bird)
-	world.add_child(node)
-	_flocks[on] = {"node": node, "t": CROWS_FOR}
+	return node
+
+
+static func flap(node: Node3D, t: float) -> void:
+	for i in node.get_child_count():
+		var bird: Node3D = node.get_child(i)
+		var a := t * (2.6 + (i % 3) * 0.5) + i * TAU / 9.0
+		var r := 0.7 + (i % 4) * 0.3
+		bird.position = Vector3(cos(a) * r, 2.3 + (i % 3) * 0.3 + sin(t * 3.0 + i) * 0.3, sin(a) * r)
+		bird.rotation.y = -a + PI
+		for k in 2:
+			(bird.get_child(2 + k) as Node3D).rotation.z = sin(t * 17.0 + i) * (0.8 if k == 0 else -0.8)
 
 
 func _tick_crows(delta: float) -> void:
@@ -439,14 +456,7 @@ func _tick_crows(delta: float) -> void:
 			continue
 		node.global_position = at
 		var t: float = CROWS_FOR - f.t
-		for i in node.get_child_count():
-			var bird: Node3D = node.get_child(i)
-			var a := t * (2.6 + (i % 3) * 0.5) + i * TAU / 9.0
-			var r := 0.7 + (i % 4) * 0.3
-			bird.position = Vector3(cos(a) * r, 2.3 + (i % 3) * 0.3 + sin(t * 3.0 + i) * 0.3, sin(a) * r)
-			bird.rotation.y = -a + PI
-			for k in 2:
-				(bird.get_child(2 + k) as Node3D).rotation.z = sin(t * 17.0 + i) * (0.8 if k == 0 else -0.8)
+		flap(node, t)
 		if _caw_t <= 0.0:
 			_sound("crow_%d" % (1 + randi() % 4), at + Vector3(0, 2.5, 0), 4.0)
 			_caw_t = 0.55

@@ -20,6 +20,8 @@ var flags := 0
 var hp := 100
 var kills := 0
 var downs := 0
+var seat := 0                      ## as a passenger: which one
+var trips := 0                     ## points for being first there (Chalo)
 var ride: Vehicle                  ## what they sit in, as it stands here
 var heard_t := 0.0                 ## before the street takes fright at their gun again
 var quiet := 0.0                   ## seconds since the last word
@@ -102,10 +104,13 @@ func _physics_process(delta: float) -> void:
 		return
 	if _doll != null and _doll.mode != Ragdoll.Mode.OFF:
 		_get_up(a.pos)
-	_hold(s.gun if flags & (DRIVING | PASSENGER) == 0 else "")
+	_hold(s.gun if flags & (DRIVING | PASSENGER) == 0 or flags & PASSENGER and flags & AIMING else "")
 	ride = online.vehicle_of(s.ride_of, s.ride) if flags & (DRIVING | PASSENGER) else null
 	if ride != null:
 		_sit(ride, flags & PASSENGER != 0)
+		if flags & PASSENGER and flags & AIMING and s.gun != "":
+			body.set_aim(GunMesh.hold(s.gun))
+			body.sit_and_aim(Basis(a.rot).get_euler().y - ride.global_basis.get_euler().y, s.pitch, true)
 		return
 	collision_layer = 4
 	if not dancing and (body.get_state() != "strike" or flags & PUNCHING == 0):
@@ -133,14 +138,15 @@ func _physics_process(delta: float) -> void:
 
 
 func _sit(v: Vehicle, beside: bool) -> void:
-	var seat := v.seat_transform()
+	var at := v.seat_transform()
 	if beside:
-		seat.origin += seat.basis * Companion.seat_offset(v)
-	global_transform = Transform3D(seat.basis.orthonormalized(), seat.origin - seat.basis.y * body.seat_height())
+		at.origin += at.basis * Companion.friend_seat(v, seat)
+	global_transform = Transform3D(at.basis.orthonormalized(), at.origin - at.basis.y * body.seat_height())
 	body.basis = Basis.IDENTITY
 	body.aim_done()
 	body.set_speed(0.0)
-	body.set_aim("")
+	if not beside or flags & AIMING == 0:
+		body.set_aim("")
 	if body.jumper().airborne:
 		body.jumper().touch_down(0.0)
 	var pose := v.profile.pose if v.profile.pose != "" else "drive"

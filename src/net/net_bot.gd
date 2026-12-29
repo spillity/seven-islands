@@ -16,6 +16,10 @@ extends DriveBot
 ## "caster" and "mark" (try_online.py --players caster,mark) try the cheat
 ## codes: the caster uses each one, the mark stands there and takes it, and at
 ## the end types NAACHO key by key.
+## "tripper", "tripper1", "tripper2"... (try_online.py --players
+## tripper,tripper1,tripper2): the second runs its car into the first one's,
+## the third gets in with the first, then the first calls "Chalo!" and all go to
+## a game together, the third shooting from the car (--net-trip=KIND).
 
 const SPOT := 6.0
 const CHEAT_SHOTS := [6.0, 8.2, 15.6, 16.3, 17.0, 27.0, 31.0, 47.0, 52.0, 68.0, 69.6]
@@ -111,7 +115,7 @@ func _physics_process(delta: float) -> void:
 					note("picture %d: giant %.1f %s dance %.1f" % [at, game.player.body.skeleton.scale.x, str(online.friends.values().map(func(f: NetPlayer) -> float: return f.big)), online.cheats.dance_t])
 	if OS.has_feature("web") and _tick % 150 == 0:
 		note("hp %d fell %d, vehicle unseen %.1f s, fps %d" % [int(game.combat.hp), online.downs, _unseen, Engine.get_frames_per_second()])
-	if role.rstrip("0123456789") in ["cricketer", "footballer", "reveller", "govinda", "kiter", "caromer", "angler", "racer", "dasher"]:
+	if role.rstrip("0123456789") in ["cricketer", "footballer", "reveller", "govinda", "kiter", "caromer", "angler", "racer", "dasher", "tripper"]:
 		return                      # done when the match is
 	if t > (97.0 if role == "gunner" else 85.0):     # the room is on the gunner's computer
 		note("done")
@@ -759,3 +763,181 @@ func _kick_about(m: FootballMatch) -> void:
 	inp.pass_ball = held == me and to.distance_to(m.where(me)) > 22.0 and _tick % 60 < 10
 	inp.jump = held != me and held != GroundMatch.NOBODY and GroundMatch.team(held) != GroundMatch.team(me) and to.distance_to(m.where(me)) < 3.0 and _tick % 15 == 0
 
+
+
+# ------------------------------------------------------------------ driving to a game together
+
+var _trip: TripBot
+var _trip_no := 0
+var _trip_kind := GroundGames.KITES
+var _car: Vehicle
+var _bumped := 0
+var _was_going := false
+var _in_t := 0.0
+var _shot_n := 0
+var _sat_as := -1
+
+
+func _be_tripper(t: float, delta: float) -> void:
+	var inp: PlayerInput = game.input
+	var me := int(role.trim_prefix("tripper")) if role != "tripper" else 0
+	if _trip == null:
+		_trip = TripBot.new(game, "")
+		_trip.keys = false
+		for a in OS.get_cmdline_user_args():
+			if a.begins_with("--net-trip="):
+				_trip_kind = int(a.get_slice("=", 1))
+		game.chaos.crashed(0.0)
+	var lead: NetPlayer = null
+	for f: NetPlayer in online.friends.values():
+		if f.who == "tripper":
+			lead = f
+	var road := Places.lane_near(Places.pos("adi_chawl"))
+	road = Places.lane_near(road[0] + road[1] * 30.0)       # clear of the row of scooters all begin with
+	var dir: Vector3 = road[1]
+	if t > 1.0 and _car == null and me != 2:
+		var at: Vector3 = road[0] - dir * (12.0 if me == 1 else (me * 9.0 + 10.0 if me > 1 else 0.0))
+		_car = game._add_borrowed("hatch" if me < 2 else "scooter", me, Transform3D(Basis.looking_at(dir, Vector3.UP), at + Vector3(0, 0.3, 0)))
+		game.player.enter(_car)
+		note("in my car")
+	if me == 2 and lead != null and t > 9.0 and game.player.in_vehicle == null and _in_t == 0.0:
+		var v := lead.ride
+		if v != null:
+			game.player.global_position = v.global_position - v.global_basis.x * 1.8 + Vector3(0, 0.3, 0)
+			if online.get_in() and game.player.passenger:
+				note("got in, seat %d" % game.player.seat_no)
+	if t < 9.0:
+		if me == 1 and t > 3.0 and _car != null and lead != null and lead.ride != null:
+			inp.throttle = 1.0 if _car.global_position.distance_to(lead.ride.global_position) > 2.5 and _bumped == 0 else 0.0
+			inp.brake = 1.0 if _bumped > 0 else 0.0
+			inp.steer = clampf(_car.global_basis.z.signed_angle_to(_car.global_position - lead.ride.global_position, Vector3.UP) * -2.0, -1.0, 1.0)
+			if game.chaos.knocks > 0 and _bumped == 0:
+				_bumped = 1
+				note("ran into tripper, my speed after %.1f" % _car.linear_velocity.length())
+		if me == 0 and _car != null and _bumped == 0 and _car.linear_velocity.length() > 1.5 and t > 3.5:
+			_bumped = 1
+			note("I was bumped, to %.1f m/s" % _car.linear_velocity.length())
+		return
+	if me == 0 and t > 14.0 and _trip_no == 0:
+		_trip_no = 1
+		online.chalo.call_all(_trip_kind)
+		note("called")
+	if me != 0 and _trip_no == 0 and online.chalo.offered != Vector2i.ZERO:
+		_trip_no = 1
+		online.chalo.press()
+		note("coming along")
+	if online.chalo.going():
+		_was_going = true
+		if game.player.in_vehicle != null and not game.player.passenger:
+			if _trip._v != game.player.in_vehicle:
+				_trip.take(game.player.in_vehicle, online.chalo.goal)
+			if online.chalo.riders[online.link.id].in_t == 0.0:
+				_trip.go(delta)
+				if online.chai.level > 0.6:
+					_sip = 1.5
+				_sip -= delta
+				inp.sprint = _sip > 0.0
+				_sipped += delta if online.chai.burning else 0.0
+			else:
+				inp.brake = 1.0
+			if _trip._stuck > 0.9 or _trip._back > 1.5:
+				online.back_on_the_road()
+		elif game.player.passenger:
+			if game.combat.arsenal.current == "" and _tick % 60 == 0:
+				game.combat.arsenal.pick_slot(1)
+			inp.fire = _tick % 40 < 6
+			inp.fire_pressed = _tick % 40 == 0
+			_shot_n = game.combat.shots
+			_sat_as = game.player.seat_no
+		if online.chalo.riders[online.link.id].in_t > 0.0 and _in_t == 0.0:
+			_in_t = online.link.room_age
+			note("there, %s, %d m to go for the others" % [RoamMatch.nth(online.chalo.place(online.link.id)), online.chalo.riders.values().reduce(func(a: float, r: Chalo.Rider) -> float: return maxf(a, r.left), 0.0)])
+	elif _was_going:
+		var m := online.games.mine()
+		if m != null and m._was_in >= 0:
+			note("playing %s with %d friends, points %d, chai %.0f s, shots %d, seat %d, order %s, notes %s" % [m.title, m.humans().size() - 1, online.chalo.points, _sipped, _shot_n, _sat_as,
+				str(online.chalo.card.get("rows", []).map(func(r: Array) -> String: return "%s %d" % [r[0], r[1]])), str(online.chalo.card.get("notes", []))])
+			_was_going = false
+			_in_t = t
+	elif _trip_no == 1 and _in_t > 0.0 and t > _in_t + 5.0:
+		KeyBot.hold_keys("", "")
+		note("done")
+		game.quit_game(0)
+	if t > 230.0:
+		note("BAD: never got there, %.0f m to go" % (online.chalo.riders[online.link.id].left if online.chalo.going() else -1.0))
+		game.quit_game(5)
+
+var _sip := 0.0
+var _sipped := 0.0
+
+
+# ------------------------------------------------------------------ pictures of friends in one vehicle
+
+const POSES := [["scooter", 0.0], ["scooter", 1.4], ["hatch", 0.5], ["hatch", -1.2], ["auto", 0.6], ["auto", 2.6], ["taxi", 2.7]]
+var _pose_i := -1
+var _pose_t := 0.0
+
+## "poser", alone with --shots-out=DIR: friends made up here sit in my vehicle
+## with guns out, one kind after the other, then the list, the call, the trip
+## and its end are drawn.
+func _be_poser(_t: float, delta: float) -> void:
+	if online.friends.is_empty():
+		for id: int in [2, 3, 4]:
+			online.link.peers[id] = {"name": ["Dana", "Rohan", "Zoya"][id - 2], "look": id}
+			online._on_joined(id)
+		game.combat.arsenal.give("pistol", 0)
+	_pose_t += delta
+	var n := POSES.size()
+	if _pose_t > 2.5:
+		_pose_t = 0.0
+		_pose_i += 1
+		if _pose_i > 0:
+			DirAccess.make_dir_recursive_absolute(out_dir)
+			game.get_viewport().get_texture().get_image().save_png("%s/pose_%02d.png" % [out_dir, _pose_i])
+		if _pose_i < n:
+			var lane := Places.lane_near(Places.pos("adi_chawl"))
+			if game.player.in_vehicle:
+				game.player.exit_vehicle()
+			for v: Vehicle in game.vehicles.duplicate():
+				game._drop_vehicle(v)
+			_car = game._add_borrowed(POSES[_pose_i][0], 1, Transform3D(Basis.looking_at(lane[1], Vector3.UP), lane[0] + Vector3(0, 0.3, 0)))
+			game.player.enter(_car)
+		elif _pose_i == n:
+			online.chalo.open = true
+		elif _pose_i == n + 1:
+			online.chalo.open = false
+			online.chalo._theirs[2] = Vector2i(5, 2)
+			online.chalo.offered = Vector2i(5, 2)
+			online.chalo.offered_kind = GroundGames.CRICKET
+			online.chalo.offered_t = 60.0
+		elif _pose_i == n + 2:
+			online.chalo.press()
+			for k in 3:
+				var r := Chalo.Rider.new()
+				r.left = 400.0 + k * 230.0
+				r.in_t = online.link.room_age if k == 1 else 0.0
+				r.drift = 200 * k
+				r.knocks = k * 2
+				online.chalo.riders[k + 2] = r
+			online.chai.level = 0.7
+		elif _pose_i == n + 3:
+			for id: int in [2, 4]:
+				online.chalo.riders[id].in_t = online.link.room_age + id
+			online.chalo.riders[1].in_t = online.link.room_age + 9.0
+			online.chalo._finish()
+			online.chalo._wait_kind = 0
+		else:
+			game.quit_game(0)
+			return
+	if _car == null or not is_instance_valid(_car):
+		return
+	game.input.look.x = 0.0
+	game.cam._manual_t = 1.0
+	game.cam.yaw = _car.global_basis.get_euler().y + (POSES[mini(_pose_i, n - 1)][1] if _pose_i < n else 0.0)
+	game.cam.pitch = -0.1
+	var now := Time.get_ticks_msec() / 1000.0
+	for id: int in [2, 3, 4]:
+		online.friends[id].seat = id - 2
+		var fits := id - 2 < Companion.seats(_car)
+		online.friends[id].heard({"t": now, "flags": (NetPlayer.PASSENGER | NetPlayer.AIMING) if fits else 0, "pos": _car.global_position + Vector3(id, 0, 3), "rot": Quaternion(Vector3.UP, _car.global_basis.get_euler().y + [0.3, 1.4, -1.5][id - 2]),
+			"pitch": 0.0, "vel": Vector3.ZERO, "gun": ["pistol", "machhar", "sarkari"][id - 2], "hp": 100, "kills": 0, "downs": 0, "ride_of": online.link.id, "ride": online.number_of(_car)}, now)

@@ -84,23 +84,25 @@ func _names(u: float) -> void:
 
 
 func _score(u: float) -> void:
-	var rows: Array = [[online.link.my_name, online.kills, online.downs, online.link.id]]
+	var rows: Array = [[online.link.my_name, online.kills, online.downs, online.link.id, online.chalo.points]]
 	for id: int in online.friends:
 		var f: NetPlayer = online.friends[id]
-		rows.append([f.who, f.kills, f.downs, id])
+		rows.append([f.who, f.kills, f.downs, id, f.trips])
 	rows.sort_custom(func(a: Array, b: Array) -> bool: return a[1] > b[1] if a[1] != b[1] else a[3] < b[3])
-	var r := Rect2(Vector2(16, 14) * u, Vector2(292, 34 + rows.size() * 25) * u)
+	var r := Rect2(Vector2(16, 14) * u, Vector2(338, 34 + rows.size() * 25) * u)
 	draw_rect(r, GameHud.INK)
 	draw_rect(Rect2(r.position, Vector2(4 * u, r.size.y)), GameHud.TEAL)
 	var head := "Room " + online.link.code if online.link.code != "" else "Online"
 	_text(r.position + Vector2(14, 22) * u, head, int(16 * u), Color(GameHud.CREAM, 0.8))
 	_text(r.position + Vector2(214, 22) * u, "Got", int(14 * u), Color(GameHud.CREAM, 0.6))
 	_text(r.position + Vector2(252, 22) * u, "Fell", int(14 * u), Color(GameHud.CREAM, 0.6))
+	_text(r.position + Vector2(292, 22) * u, "1st", int(14 * u), Color(GameHud.CREAM, 0.6))
 	for i in rows.size():
 		var y := (47 + i * 25) * u
 		_text(r.position + Vector2(14 * u, y), rows[i][0], int(18 * u), Online.colour(rows[i][3]))
 		_text(r.position + Vector2(220 * u, y), str(rows[i][1]), int(18 * u), GameHud.CREAM)
 		_text(r.position + Vector2(258 * u, y), str(rows[i][2]), int(18 * u), GameHud.CREAM)
+		_text(r.position + Vector2(296 * u, y), str(rows[i][4]), int(18 * u), Color(0.98, 0.85, 0.45))
 
 
 func _text(p: Vector2, t: String, size: int, col: Color) -> void:

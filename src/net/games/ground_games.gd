@@ -189,6 +189,8 @@ func leave() -> void:
 func invited(m: GroundMatch) -> void:
 	_invite = m.kind
 	_invite_t = INVITE_FOR
+	if online.chalo._wait_kind == m.kind:     # we have only just driven here for it
+		return
 	online.hud.say("%s is getting up a game: %s. Press J to join." % [online.link.name_of(m.opened_by), m.title.to_lower()], PIN)
 
 

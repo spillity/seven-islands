@@ -33,6 +33,8 @@ var world: Node
 var link: NetLink
 var hud: OnlineHud
 var cheats: Cheats
+var chai := RoadChai.new()         ## driving with style, and what it is good for
+var chalo: Chalo                   ## driving to a game together
 var games: GroundGames             ## cricket and football (src/net/games/)
 var friends := {}                  ## id -> NetPlayer
 var rides := {}                    ## Vector2i(owner, id) -> Ride
@@ -69,6 +71,8 @@ class Ride:
 	var track := NetTrack.new()
 	var quiet := 0.0
 	var flags := 0
+	var nudge := Vector3.ZERO           ## I ran into it: how it sets off, until its owner's word is here
+	var nudge_t := 9.0
 
 
 const R_USED := 1
@@ -109,6 +113,9 @@ func setup(w: Node, on: NetLink, ui: CanvasLayer) -> void:
 	games = GroundGames.new()
 	add_child(games)
 	games.setup(self)
+	chai.online = self
+	chalo = Chalo.new()
+	chalo.setup(self, ui)
 	for g: String in GUNS:
 		world.combat.arsenal.give(g, 0)
 	world.combat.arsenal.endless = true
@@ -150,6 +157,7 @@ func _on_left(id: int, quietly := false) -> void:
 	f.queue_free()
 	friends.erase(id)
 	games.gone(id)
+	chalo.gone(id)
 	for k: Vector2i in rides.keys():
 		if k.x == id:
 			_drop_ride(k)
@@ -244,7 +252,27 @@ func nearest_ride(p: Vector3) -> Vehicle:
 
 
 func _full(v: Vehicle) -> bool:
-	return friends.values().any(func(f: NetPlayer) -> bool: return f.ride == v and f.flags & NetPlayer.PASSENGER)
+	return riders_in(v) >= Companion.seats(v)
+
+
+## Friends riding along in `v`, besides its driver and me.
+func riders_in(v: Vehicle) -> int:
+	return friends.values().filter(func(f: NetPlayer) -> bool: return f.ride == v and f.flags & NetPlayer.PASSENGER != 0).size()
+
+
+## The first seat nobody has. Two who got in at the same moment both think it
+## is theirs: the one with the higher number moves over.
+func _find_seat(v: Vehicle) -> int:
+	var taken := {}
+	for f: NetPlayer in friends.values():
+		if f.ride == v and f.flags & NetPlayer.PASSENGER and (f.id < link.id or f.seat != world.player.seat_no or not world.player.passenger):
+			taken[f.seat] = true
+	if world.player.passenger and not taken.has(world.player.seat_no):
+		return world.player.seat_no
+	for i in Companion.seats(v):
+		if not taken.has(i):
+			return i
+	return 0
 
 
 func nearest_car(p: Vector3, r: float) -> NetCar:
@@ -265,8 +293,9 @@ func get_in() -> bool:
 	var v := nearest_ride(player.global_position)
 	if v != null:
 		if friend_in(v) != null:
+			player.seat_no = _find_seat(v)
 			player.enter(v, true)
-			hud.say("Riding with %s." % friend_in(v).who)
+			hud.say("Riding with %s. Q or a number takes your gun out." % friend_in(v).who)
 		else:
 			player.enter(_take_ride(_ride_of(v)))
 		return true
@@ -300,6 +329,8 @@ func loosen(me: Vehicle, other: Node, closing: float) -> Vehicle:
 	var r := _ride_of(other as Vehicle)
 	if r == null or friend_in(r.v, true) != null or world.player.in_vehicle == r.v:
 		world.crashes._dent(other, me, closing)
+		if r != null and me == world.player.in_vehicle and not world.player.passenger:
+			_bump(me, r)
 		return null
 	var v := _take_ride(r)
 	v.rail_speed = r.v.net_v
@@ -361,6 +392,11 @@ func _physics_process(delta: float) -> void:
 	_follow(delta)
 	_tick_dead(delta)
 	_join_friends()
+	if world.player.passenger and world.player.in_vehicle != null:
+		world.player.seat_no = _find_seat(world.player.in_vehicle)
+	chalo.tick(delta)
+	chai.tick(delta, world.input.sprint and dead <= 0.0, chalo.going() and chalo.place(link.id) > 1)
+	_mend(delta)
 	_t += delta
 	var every := 1.0 / RATE if not friends.is_empty() else 2.0
 	if _t >= every:
@@ -398,7 +434,8 @@ func _follow(delta: float) -> void:
 		var far := v.global_position.distance_to(a.pos) > NetTrack.JUMP
 		v.occupied = s.flags & R_USED != 0
 		v.fallen = s.flags & R_FALLEN != 0
-		v.follow(Transform3D(Basis(a.rot), a.pos), a.vel, s.steer, s.lean, delta)
+		r.nudge_t += delta
+		v.follow(Transform3D(Basis(a.rot), a.pos + nudged(r.nudge, r.nudge_t)), a.vel, s.steer, s.lean, delta)
 		if far:
 			v.reset_physics_interpolation()
 		v.input.throttle = clampf((a.vel as Vector3).length() / 8.0, 0.0, 0.7) if v.occupied else 0.0
@@ -581,10 +618,11 @@ func _flesh(at: Vector3, ground: float, dir: Vector3) -> void:
 ## ran into; a friend's own vehicle does not shield whoever sits in it.
 func along(from: Vector3, dir: Vector3, dist: float, stopped_by: Object) -> Dictionary:
 	var best := {}
+	var me: Player = world.get("player")
 	for id: int in friends:
 		var f: NetPlayer = friends[id]
-		if not f.visible or f.is_down():
-			continue
+		if not f.visible or f.is_down() or f.ride != null and me != null and f.ride == me.in_vehicle:
+			continue                      # nobody shoots who they ride with
 		var riding := f.ride != null and is_instance_valid(f.ride)
 		var reach := dist + (THROUGH if riding and stopped_by == f.ride else 0.0)
 		for xf: Transform3D in [f.get_global_transform_interpolated(), f.global_transform]:
@@ -753,6 +791,12 @@ func _send() -> void:
 	_out = NetPack.Writer.new()
 	var last := NetPack.Writer.new()     # last: a copy too old to know them stops reading here
 	games.say_all(last)
+	if world.player.passenger or _n % 5 == 0:
+		last.u8(NetPack.MORE)
+		var more := NetPack.Writer.new()
+		more.u8(world.player.seat_no)
+		chalo.say(more)
+		last.chunk(more.bytes())
 	data.append_array(last.bytes())
 	link.send(data)
 
@@ -771,7 +815,7 @@ func _say_player(w: NetPack.Writer) -> void:
 	w.u32(Time.get_ticks_msec())
 	w.u8(fl)
 	w.pos(v.global_position if v != null else player.global_position)
-	w.angle(player.camera_yaw if player.aiming and v == null else player.body.global_rotation.y)
+	w.angle(player.camera_yaw if player.aiming and (v == null or player.passenger) else player.body.global_rotation.y)
 	w.unit(world.cam.pitch / 1.5)
 	w.vec((v.net_v if v.puppet else v.linear_velocity) if v != null else player.velocity)
 	w.u8(maxi(NetPack.GUNS.find(world.combat.arsenal.current), 0))
@@ -882,6 +926,11 @@ func _got(from: int, data: PackedByteArray) -> void:
 			Cheats.CAST, Cheats.END, Cheats.LANDED: cheats.hear(r.last, r, f)
 			NetPack.GAME: games.hear(r, f, t)
 			NetPack.GAME_ASK: games.hear_ask(r, f)
+			NetPack.BUMP: _hear_bump(r, f)
+			NetPack.MORE:
+				var own := r.chunk()
+				f.seat = own.u8() % 4
+				chalo.hear(own, f)
 			_: return
 
 
@@ -1184,3 +1233,135 @@ func _hear_dent(r: NetPack.Reader, f: NetPlayer) -> void:
 	if speed > 5.0:
 		world.crashes._sfx("crash_heavy" if speed > 9.0 else "crash_light", where)
 		world.crashes.fx.crash(where, -dir, speed, v.global_position.y - v.ride_height(), not v.is_two_wheeler())
+
+
+# ------------------------------------------------------------------ on the road together
+
+## My car ran into a friend's. On my screen theirs is as solid as a wall, so
+## work out what two loose cars would have done: I keep my share and tell them
+## theirs.
+func _bump(me: Vehicle, r: Ride) -> void:
+	var hit := me._touch()
+	if hit.is_empty():
+		return
+	var them := r.v
+	var at: Vector3 = hit.at
+	var res := CrashMath.exchange(me.mass, CrashMath.yaw_inertia(me.mass, me.profile.box), me._hit_v, me._hit_w.y, at - me.global_position,
+		them.mass, CrashMath.yaw_inertia(them.mass, them.profile.box), them.net_v, 0.0, at - them.global_position, hit.normal)
+	me.linear_velocity = Vector3(res[0].x, me.linear_velocity.y, res[0].z)
+	me.angular_velocity.y = clampf(res[1], -4.0, 4.0)
+	# and it is no wall for the moment it takes to get out of the way
+	me.add_collision_exception_with(them)
+	get_tree().create_timer(0.35).timeout.connect(func() -> void:
+		if is_instance_valid(me) and is_instance_valid(them):
+			me.remove_collision_exception_with(them))
+	var gain: Vector3 = res[2] - them.net_v
+	gain.y = 0.0
+	if gain.length() < 1.0 or _now() - float(them.get_meta("bumped", -9.0)) < 0.5:
+		return
+	them.set_meta("bumped", _now())
+	r.nudge = gain
+	r.nudge_t = 0.0
+	_out.u8(NetPack.BUMP)
+	_out.u8(r.owner_id)
+	_out.u16(r.id)
+	_out.vec(gain)
+	_out.small(res[3])
+	_out.vec(them.global_transform.affine_inverse() * at)
+
+
+## The line takes a quarter of a second or so there and back: till then the car
+## I hit gives way here by itself, then this fades into where it really went.
+static func nudged(gain: Vector3, t: float) -> Vector3:
+	return gain * minf(t, 0.25) * clampf((0.7 - t) / 0.35, 0.0, 1.0)
+
+
+## A friend's car ran into mine on their screen.
+func _hear_bump(r: NetPack.Reader, f: NetPlayer) -> void:
+	var to := r.u8()
+	var id := r.u16()
+	var gain := (r.vec() * Vector3(1, 0, 1)).limit_length(14.0)
+	var spin := clampf(r.small(), -4.0, 4.0)
+	var at := r.vec()
+	if r.bad or to != link.id or at.length() > 8.0 or not world.vehicles.has(vehicle_of(link.id, id)) or games.mine() != null and games.mine().phase == CityRace.GRID:
+		return
+	var v := vehicle_of(link.id, id)
+	# here their car may have run into mine too: only what that did not give me
+	if v._crash_cool > 0.0 or v.freeze and v.occupied or f.here().distance_to(v.global_position) > 25.0:
+		return
+	v.shoved(gain, spin, v.global_transform * at)
+	if v == world.player.in_vehicle:
+		world.cam.bump(gain.length())
+		hud.say("%s bumped you." % f.who, colour(f.id))
+
+
+## Dents stay, but an engine gets its breath back: nobody limps to a game.
+func _mend(delta: float) -> void:
+	var v: Vehicle = world.player.in_vehicle
+	if v == null or world.player.passenger:
+		return
+	var pushing: bool = maxf(world.input.throttle, world.input.brake) > 0.4 and dead <= 0.0 and games.mine() == null
+	_jam_t = _jam_t + delta if pushing and v.linear_velocity.length() < 0.8 else 0.0
+	var d := VehicleDamage.existing(v.body_mesh)
+	if d != null and d.health < 60.0:
+		d.health = minf(d.health + 6.0 * delta, 60.0)
+
+
+var _road_t := -9.0
+var _jam_t := 0.0                  ## s with the gas down and nothing happening
+
+func jammed() -> bool:
+	return _jam_t > 1.0
+
+
+## T: back onto the road, pointing the way I am going.
+func back_on_the_road() -> void:
+	var v: Vehicle = world.player.in_vehicle
+	if v == null or world.player.passenger or _now() - _road_t < 4.0 or dead > 0.0:
+		return
+	var p := v.global_position
+	var way: Vector3 = world.waypoint_nav.ahead(12.0) if world.hud.has_waypoint else Vector3.ZERO
+	var fwd := -v.global_basis.z
+	if way != Vector3.ZERO and Vector2(way.x - p.x, way.z - p.z).length() > 2.0:
+		fwd = way - p
+	var spot := _free_road(p, fwd, v)
+	if spot.is_empty():
+		return
+	_road_t = _now()
+	v.place(spot[0] + Vector3(0, 0.3, 0), spot[1])
+	world.cam.yaw = atan2(-(spot[1] as Vector3).x, -(spot[1] as Vector3).z)
+	world.cam.snap()
+
+
+## [place, direction] of the nearest bit of lane with room for a car, going
+## as nearly as it can the way `fwd` points.
+func _free_road(p: Vector3, fwd: Vector3, v: Vehicle) -> Array:
+	var map := MapData.get_map()
+	var road := map.nearest_road(p, 150.0)
+	if road.is_empty():
+		return []
+	var way := 1 if fwd.dot(road.dir) >= 0.0 else -1
+	var L := map.edge_length(road.e)
+	var q := PhysicsShapeQueryParameters3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(v.profile.box.x + 0.5, 1.0, v.profile.box.z + 1.0)
+	q.shape = box
+	q.collision_mask = v.collision_mask
+	q.exclude = [v.get_rid()]
+	for k in 9:
+		var s := clampf(road.s + way * k * 4.0, 0.0, L)
+		var at := map.lane_point(road.e, way, 0, s)
+		var dir: Vector3 = map.lane_point(road.e, way, 0, clampf(s + way * 1.5, 0.0, L)) - map.lane_point(road.e, way, 0, clampf(s - way * 1.5, 0.0, L))
+		dir.y = 0.0
+		if dir.length() < 0.2:
+			continue
+		dir = dir.normalized()
+		q.transform = Transform3D(Basis.looking_at(dir, Vector3.UP), at + Vector3(0, 1.1, 0))
+		if get_viewport().get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty():
+			return [at, dir]
+	return []
+
+
+func ui(id: String) -> void:
+	if has_node("/root/Audio"):
+		get_node("/root/Audio").ui(id)

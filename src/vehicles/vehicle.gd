@@ -826,6 +826,21 @@ func _exchange(o: Vehicle, v: Vector3, w: float, hit: Dictionary) -> void:
 	o.struck.emit(at, -hit.normal, speed, self)
 
 
+## Online: a friend ran into this one, on their computer.
+func shoved(gain: Vector3, spin: float, at: Vector3) -> void:
+	freeze = false
+	_still_t = 0.0
+	linear_velocity += gain
+	angular_velocity.y = clampf(angular_velocity.y + spin, -4.0, 4.0)
+	_prev_v = linear_velocity
+	_prev_w = angular_velocity
+	_crash_cool = 0.35
+	_shaken(gain)
+	var dir := gain.normalized()
+	mark(at, dir, gain.length(), Vector3.ZERO)
+	struck.emit(at, dir, gain.length(), null)
+
+
 ## The tyres let go for a moment and light things go over.
 func _shaken(change: Vector3) -> void:
 	var hard := change.length()

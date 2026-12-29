@@ -131,6 +131,8 @@ static func build(h: Humanoid) -> Ragdoll:
 				pb.set("joint_constraints/angular_limit_lower", -140.0)
 				pb.set("joint_constraints/angular_limit_upper", 3.0)
 		r.add_child(pb)
+		# a fast limb went half through the road and stayed there
+		PhysicsServer3D.body_set_enable_continuous_collision_detection(pb.get_rid(), true)
 		r.bones.append(pb)
 		r._by_name[p[0]] = pb
 	# parts of one body never collide with each other

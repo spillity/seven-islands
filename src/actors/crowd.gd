@@ -1390,6 +1390,17 @@ func _run_from(i: int, rel: Vector3, secs: float) -> void:
 		_speed[i] = -_speed[i]
 
 
+## Sends part of the crowd home for good (a slow computer). Those past the new
+## count are no longer walked, drawn or shot at.
+func thin(share: float) -> void:
+	var keep := int(count * share)
+	for i in range(keep, count):
+		_part(i)
+		_xfs[i].origin.y = -50.0
+	count = keep
+	_repack = true
+
+
 func update_crowd(delta: float, new_focus: Vector3) -> void:
 	var moved := new_focus - focus
 	_jumped = moved.length_squared() > 1600.0

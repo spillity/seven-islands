@@ -1470,6 +1470,12 @@ func _recover_vehicles() -> void:
 		v.angular_velocity = Vector3.ZERO
 
 
+## Auto graphics on a slow processor, see AutoPicture.
+func _quieten_street() -> void:
+	crowd.thin(0.5)
+	traffic.share = 0.5
+
+
 ## A browser can be outdriven: slow the vehicle short of a street that is not
 ## built yet, or it drops through the world.
 func _wait_for_street() -> void:

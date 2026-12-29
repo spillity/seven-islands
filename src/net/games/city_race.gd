@@ -350,6 +350,7 @@ func _give_vehicle(at: Vector3, fwd: Vector3) -> void:
 
 
 func _unboost() -> void:
+	world.cam.rush = 0.0
 	if burning:
 		burning = false
 	if is_instance_valid(_mine) and _was_top > 0.0:
@@ -522,6 +523,7 @@ func _meter(me: int, v: Vehicle, delta: float) -> void:
 	var on: bool = _burst > 0.0 or burning and chai > 0.0
 	if burning and _burst <= 0.0:
 		chai = maxf(chai - BURN * delta, 0.0)
+	world.cam.rush = move_toward(world.cam.rush, 1.0 if on else 0.0, delta * 2.5)
 	var k := 1.0 if age() > runs[me].hit + HIT else 0.3
 	v.spec.top_speed = _was_top * (FASTER if on else 1.0 + 0.06 * _tow)
 	v.spec.accel = (_was_accel + (3.4 if on else 0.6 * _tow)) * (0.35 if _choked > 0.0 else 1.0) * k

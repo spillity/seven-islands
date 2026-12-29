@@ -169,7 +169,12 @@ func pre_look(input: PlayerInput, busy: bool) -> void:
 
 
 func _on_foot() -> bool:
-	return world.player.in_vehicle == null and not world.transit.riding() and world.ride == null
+	return (world.player.in_vehicle == null or riding_along()) and not world.transit.riding() and world.ride == null
+
+
+## Online: in a friend's vehicle, hands free for a gun.
+func riding_along() -> bool:
+	return world.online != null and world.player.in_vehicle != null and world.player.passenger
 
 
 ## Called by the world every frame after the camera moved.
@@ -206,7 +211,7 @@ func update(delta: float, input: PlayerInput, busy: bool) -> void:
 			world.cam.shoulder = -world.cam.shoulder
 		if armed:
 			_work_trigger(delta, input)
-		elif input.fire_pressed and _punch_cool <= 0.0:
+		elif input.fire_pressed and _punch_cool <= 0.0 and not riding_along():
 			punch()
 	if not armed:
 		_burst = 0
@@ -266,6 +271,8 @@ func spread_now() -> float:
 	var out := float(g.spread)
 	if zoomed:
 		out *= 0.0 if world.cam.scoped() else (0.75 if int(g.pellets) > 1 else 0.35)
+	elif riding_along():
+		out += 0.35
 	elif not player.on_ground():
 		out += 0.5
 	elif player.velocity.length() > 2.0:
@@ -468,7 +475,10 @@ func _pellet(from: Vector3, dir: Vector3, muzzle: Vector3, gun: String) -> Vecto
 ## The first thing a shot from `start` meets within `reach` metres: {pos} and
 ## one of target, friend, crowd, folk or collider. {} if it meets nothing.
 func _trace(start: Vector3, dir: Vector3, reach: float) -> Dictionary:
-	var q := PhysicsRayQueryParameters3D.create(start, start + dir * reach, SHOT_MASK, [world.player.get_rid()])
+	var not_these: Array[RID] = [world.player.get_rid()]
+	if riding_along():
+		not_these.append(world.player.in_vehicle.get_rid())
+	var q := PhysicsRayQueryParameters3D.create(start, start + dir * reach, SHOT_MASK, not_these)
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)
 	var dist := reach if hit.is_empty() else start.distance_to(hit.position)
 	var info := {}

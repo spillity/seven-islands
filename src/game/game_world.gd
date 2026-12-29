@@ -454,6 +454,8 @@ func _ready() -> void:
 		add_child(KeyBot.new(self, shots_out))
 	elif OS.get_cmdline_user_args().has("--gun-bot"):   # every gun, on three goons
 		add_child(GunBot.new(self, shots_out))
+	elif OS.get_cmdline_user_args().has("--trip-bot"):    # from one Online game to the next
+		add_child(TripBot.new(self, shots_out))
 	elif OS.get_cmdline_user_args().has("--drive-bot"):   # street driving test
 		add_child(DriveBot.new(self, shots_out))
 	elif DisplayServer.get_name() != "headless" and not cfg.is_touch():
@@ -1576,6 +1578,8 @@ func _process(delta: float) -> void:
 		elif player.in_vehicle or nearest_vehicle(player.global_position) or not transit.try_interact():   # transit: stops and platforms
 			_toggle_vehicle()
 		driving = player.in_vehicle != null
+	elif input.talk and driving and online != null and not sport:
+		online.back_on_the_road()
 	elif input.talk and not driving and online == null:
 		var near := traffic.nearest_car(player.global_position, ENTER_RANGE + 0.5) if nearest_vehicle(player.global_position) == null else null
 		if near:
@@ -2552,7 +2556,10 @@ func _update_hud(driving: bool, focus: Vector3) -> void:
 			can = true
 			label = "PAY"
 		elif driving:
-			prompt = "E  ·  Get off" if absf(player.in_vehicle.speed()) < 3.0 and not (online and online.games.mine() != null) else ""
+			if online and online.jammed():
+				prompt = "T  ·  Back on the road"
+			else:
+				prompt = "E  ·  Get off" if absf(player.in_vehicle.speed()) < 3.0 and not (online and online.games.mine() != null) else ""
 		else:
 			var v := nearest_vehicle(player.global_position)
 			var c := traffic.nearest_car(player.global_position, ENTER_RANGE + 0.5) if v == null else null

@@ -640,6 +640,8 @@ func _strip() -> void:
 		_cake.queue_free()
 	if is_instance_valid(_groom):
 		_groom.queue_free()
+	if is_instance_valid(_cake_on):
+		_cake_on.remove_meta("cam")
 	_cake = null
 	_groom = null
 	_cake_on = null
@@ -698,6 +700,7 @@ func _show_cake(delta: float) -> void:
 		_cake_on = v
 		_cake = BaraatProps.cake()
 		v._shell.add_child(_cake)
+		v.set_meta("cam", "cake")        # for a friend riding along as well: over the groom, not into his legs
 		_cake.position = BaraatProps.BED
 		_groom = Humanoid.create(0, Humanoid.outfit(Color(0.62, 0.42, 0.30), Color(0.95, 0.88, 0.70), Color(0.95, 0.88, 0.70)))
 		_groom.set_state("wave")

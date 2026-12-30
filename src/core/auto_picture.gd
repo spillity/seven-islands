@@ -32,6 +32,18 @@ var _fine_t := 0.0
 var _ban := {}                  ## step -> seconds it stays off limits
 var _raised_t := INF            ## since the last step up
 
+## A slow processor gets no help from a plainer picture: under 45 frames a
+## second it gets a quieter street, half the walkers and traffic. One way only,
+## so people do not come and go.
+const CROWDED := 1.0 / 44.0     ## s a frame: slower than this is too slow
+const SETTLE := 15.0            ## s of play before judging, while streets load
+const QUIET_LOOKS := 3
+var quiet := false
+var _q_t := 0.0
+var _q_n := 0
+var _q_slow := 0
+var _played := 0.0
+
 
 func _init() -> void:
 	name = "AutoPicture"
@@ -74,11 +86,31 @@ func judge(delta: float, want: float) -> int:
 	return 0
 
 
+## One frame. True once: the street should be thinned now.
+func judge_crowd(delta: float) -> bool:
+	if quiet or delta > HITCH:
+		return false
+	_played += delta
+	if _played < SETTLE:
+		return false
+	_q_t += delta
+	_q_n += 1
+	if _q_t < LOOK:
+		return false
+	_q_slow = _q_slow + 1 if _q_t / _q_n > CROWDED else 0
+	_q_t = 0.0
+	_q_n = 0
+	quiet = _q_slow >= QUIET_LOOKS
+	return quiet
+
+
 func _process(delta: float) -> void:
 	if not cfg.auto_picture or get_tree().paused or not get_window().has_focus():
 		return
 	if judge(delta, 1.0 / maxf(30.0, float(Engine.max_fps))) != 0:
 		show_step()
+	if judge_crowd(delta):
+		(get_parent() as Node).call("_quieten_street")
 
 
 func show_step() -> void:

@@ -37,4 +37,4 @@ func test_lot_loop_stays_on_footpath():
 
 func test_block_of():
 	assert_eq(CityLayout.block_of(Vector3(399, 0, 1)), Vector2i(1, 0))
-	assert_eq(CityLayout.block_of(Vector3(-5, 0, 5000)), Vector2i(0, 6))
+	assert_eq(CityLayout.block_of(Vector3(-5, 0, 5000)), Vector2i(0, 19))

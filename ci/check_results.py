@@ -16,7 +16,10 @@ import sys
 BUDGET = [
     # key, op, limit, label, device_only, routes (None = all)
     ("max_draw_calls", "<=", 250, "Draw calls per frame", False, None),
-    ("max_triangles", "<=", 200_000, "Triangles per frame", False, None),
+    # PC first (Aarsh, Dec 19 2026): the gate is the PC budget; the phone tier's
+    # 200k is reported for the later scaled-down mobile build
+    ("max_triangles", "<=", 1_000_000, "Triangles per frame (PC)", False, None),
+    ("max_triangles", "<=", 200_000, "Triangles per frame (phone tier)", True, None),
     ("double_loads", "==", 0, "Blocks loaded twice", False, None),
     ("max_resident_blocks", "<=", 12, "Blocks in memory", False, None),
     ("median_fps", ">=", 29.5, "Median fps (30 cap)", True, ("walk", "drive")),

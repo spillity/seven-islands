@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bombay Tera Adda recording booth</title>
+<style>
+body{font:17px/1.5 system-ui,"Noto Sans Devanagari",sans-serif;margin:0;background:#f7f3ea;color:#22201c}
+main{max-width:640px;margin:auto;padding:20px 16px 60px}
+h1{font-size:22px;margin:0 0 4px}p{margin:6px 0 14px}
+label{display:block;margin:12px 0}select,input[type=text]{font:inherit;width:100%;box-sizing:border-box;padding:9px;border:1px solid #a89f8d;border-radius:6px;background:#fff}
+#card{background:#fff;border:1px solid #d8d0bf;border-radius:10px;padding:20px;margin:18px 0}
+#hi{font-size:27px;line-height:1.45;min-height:80px}#en{color:#5d574c;margin-top:8px}#n{color:#5d574c;font-size:14px}
+button{font:inherit;padding:11px 16px;border-radius:8px;border:1px solid #7b7364;background:#fff;color:inherit;cursor:pointer}
+#rec{background:#a3281f;border-color:#a3281f;color:#fff;font-weight:600}#rec.on{background:#22201c}
+button:disabled{opacity:.45;cursor:default}.row{display:flex;gap:8px;flex-wrap:wrap}
+#msg{min-height:26px;color:#8a1f17}
+</style>
+<main>
+<h1>Recording booth</h1>
+<p>Pick a character and say each line your own way. Changing a word is fine if it sounds more like you. A quiet room and a phone's distance from your mouth is enough.</p>
+<label>Your name for the credits<input type="text" id="who" autocomplete="off"></label>
+<label>Character<select id="cast"></select></label>
+<label><input type="checkbox" id="ok"> I am 18 or older, this is my own voice, and I agree that my recordings can be shared in the game and its public files under CC BY-SA 4.0.</label>
+<div id="card"><div id="n"></div><div id="hi"></div><div id="en"></div></div>
+<div class="row"><button id="rec">Record</button><button id="play">Play</button><button id="prev">Back</button><button id="next">Next</button></div>
+<p id="msg" role="status"></p>
+<button id="save">Save my recordings</button>
+</main>
+<script>
+const LINES=/*LINES*/;
+const $=i=>document.getElementById(i);let at=0,list=[],mr=null,db=null;const au=new Audio();
+const say=t=>$('msg').textContent=t;
+const open_=()=>new Promise((y,n)=>{const r=indexedDB.open('booth',1);r.onupgradeneeded=()=>r.result.createObjectStore('t');r.onsuccess=()=>y(r.result);r.onerror=()=>n(r.error)});
+const tx=(m,f)=>new Promise((y,n)=>{const r=f(db.transaction('t',m).objectStore('t'));r.onsuccess=()=>y(r.result);r.onerror=()=>n(r.error)});
+let have=new Set();
+function show(){const l=list[at],done=list.filter(x=>have.has(x.k)).length;
+ $('n').textContent=`Line ${at+1} of ${list.length}. ${done} recorded.`+(l.lv==2?' Strong language.':'');
+ $('hi').textContent=l.hi;$('en').textContent=l.en;$('play').disabled=!have.has(l.k);$('prev').disabled=at==0;$('next').disabled=at>=list.length-1;$('save').disabled=!have.size}
+function pick(){list=LINES[$('cast').value];at=Math.max(0,list.findIndex(x=>!have.has(x.k)));show()}
+async function rec(){
+ if(mr){mr.stop();return}
+ if(!$('ok').checked||!$('who').value.trim()){say('Add your name and tick the box first.');return}
+ let s;try{s=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}})}
+ catch(e){say('The browser would not open the microphone. Allow it for this page and try again.');return}
+ au.pause();const parts=[],l=list[at];mr=new MediaRecorder(s);mr.ondataavailable=e=>parts.push(e.data);
+ mr.onstop=async()=>{s.getTracks().forEach(t=>t.stop());const b=new Blob(parts,{type:mr.mimeType});mr=null;$('rec').textContent='Record';$('rec').classList.remove('on');
+  for(const i of['cast','prev','next'])$(i).disabled=false;
+  try{await tx('readwrite',o=>o.put(b,l.k));have.add(l.k);say('Saved in this browser.')}catch(e){say('Could not keep that take: '+e)}show()};
+ mr.start();say('');$('rec').textContent='Stop';$('rec').classList.add('on');for(const i of['cast','prev','next','play'])$(i).disabled=true}
+$('rec').onclick=rec;$('play').onclick=async()=>{au.src=URL.createObjectURL(await tx('readonly',o=>o.get(list[at].k)));au.play()};
+$('prev').onclick=()=>{at--;show()};$('next').onclick=()=>{at++;show()};$('cast').onchange=pick;
+const T=(()=>{const t=[];for(let i=0;i<256;i++){let c=i;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[i]=c>>>0}return t})();
+const crc=u=>{let c=~0;for(const b of u)c=T[(c^b)&255]^(c>>>8);return~c>>>0};
+function zip(files){const out=[],dir=[];let off=0;for(const[name,u]of files){const nm=new TextEncoder().encode(name),c=crc(u);
+ const h=(sig,ex)=>{const d=new DataView(new ArrayBuffer(ex?46:30));let p=0;const w=v=>{d.setUint16(p,v,true);p+=2},l=v=>{d.setUint32(p,v,true);p+=4};
+ l(sig);if(ex)w(20);w(20);w(0);w(0);w(0);w(33);l(c);l(u.length);l(u.length);w(nm.length);w(0);if(ex){w(0);w(0);w(0);l(0);l(off)}return new Uint8Array(d.buffer)};
+ const a=h(0x04034b50,0);dir.push(h(0x02014b50,1),nm);out.push(a,nm,u);off+=a.length+nm.length+u.length}
+ const n=dir.reduce((s,x)=>s+x.length,0),e=new DataView(new ArrayBuffer(22));e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,n,true);e.setUint32(16,off,true);
+ return new Blob([...out,...dir,new Uint8Array(e.buffer)],{type:'application/zip'})}
+$('save').onclick=async()=>{if(!$('ok').checked||!$('who').value.trim()){say('Add your name and tick the box first.');return}
+ const f=[['who.json',new TextEncoder().encode(JSON.stringify({name:$('who').value.trim(),licence:'CC BY-SA 4.0',agreed:true,date:new Date().toISOString().slice(0,10)}))]];
+ for(const k of have){const b=await tx('readonly',o=>o.get(k));f.push([k+(b.type.includes('mp4')?'.m4a':'.webm'),new Uint8Array(await b.arrayBuffer())])}
+ const a=document.createElement('a');a.href=URL.createObjectURL(zip(f));a.download='bta-voices.zip';a.click();say('Saved bta-voices.zip with '+have.size+' lines.')};
+open_().then(async d=>{db=d;have=new Set(await tx('readonly',o=>o.getAllKeys()));for(const c in LINES)$('cast').add(new Option(`${c} (${LINES[c].length} lines)`,c));pick()}).catch(e=>say('This browser cannot store recordings: '+e));
+</script></html>

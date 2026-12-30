@@ -1,0 +1,1356 @@
+{
+ "note": "Built by tools/landmarks/place_landmarks.py. Names are invented (rename list).",
+ "sites": [
+  {
+   "id": "baan_talao",
+   "name": "Baan Talao",
+   "tier": "B",
+   "placement": "map",
+   "district": "girgaon",
+   "month": 6,
+   "x": 223.31,
+   "y": 0.0,
+   "z": 4445.84,
+   "yaw": -2.6493,
+   "zone": "sacred",
+   "zone_r": 36,
+   "moved": 52.0,
+   "clear": [
+    [
+     223.31,
+     4445.84,
+     30.0,
+     22.0,
+     -2.6493
+    ]
+   ],
+   "zones": [
+    [
+     223.31,
+     4445.84,
+     36
+    ]
+   ],
+   "note": "moved east on to the map (the real tank is past the western crop)"
+  },
+  {
+   "id": "chor_gully",
+   "name": "Chor Gully",
+   "tier": "C",
+   "placement": "map",
+   "district": "girgaon",
+   "month": 6,
+   "x": 1708.18,
+   "y": 0.0,
+   "z": 3822.74,
+   "yaw": 1.5974,
+   "zone": "",
+   "zone_r": 0,
+   "moved": 32.0,
+   "clear": [
+    [
+     1706.82,
+     3822.78,
+     17.06,
+     8.64,
+     1.5974
+    ]
+   ],
+   "zones": []
+  },
+  {
+   "id": "joota_bagh",
+   "name": "Joota Bagh",
+   "tier": "B",
+   "placement": "map",
+   "district": "girgaon",
+   "month": 6,
+   "x": 421.24,
+   "y": 0.0,
+   "z": 4138.4,
+   "yaw": -2.4116,
+   "zone": "",
+   "zone_r": 0,
+   "moved": 8.0,
+   "clear": [
+    [
+     421.56,
+     4138.63,
+     38.69,
+     28.42,
+     -2.4116
+    ]
+   ],
+   "zones": []
+  },
+  {
+   "id": "khau_galli",
+   "name": "Khau Galli",
+   "tier": "B",
+   "placement": "map",
+   "district": "girgaon",
+   "month": 6,
+   "x": 1908.8,
+   "y": 0.0,
+   "z": 4070.57,
+   "yaw": -1.4424,
+   "zone": "sacred",
+   "zone_r": 30,
+   "moved": 88.0,
+   "clear": [
+    [
+     1913.1,
+     4070.02,
+     32.0,
+     14.84,
+     -1.4424
+    ]
+   ],
+   "zones": [
+    [
+     1908.8,
+     4070.57,
+     30
+    ]
+   ],
+   "note": "1% of the footprint still on street or rail"
+  },
+  {
+   "id": "lohar_mandai",
+   "name": "Lohar Mandai",
+   "tier": "B",
+   "placement": "map",
+   "district": "girgaon",
+   "month": 6,
+   "x": 1984.42,
+   "y": 0.0,
+   "z": 4542.99,
+   "yaw": 1.4158,
+   "zone": "",
+   "zone_r": 0,
+   "moved": 12.0,
+   "clear": [
+    [
+     1980.76,
+     4542.42,
+     32.16,
+     16.45,
+     1.4158
+    ]
+   ],
+   "zones": []
+  },
+  {
+   "id": "neon_talkies",
+   "name": "Neon Talkies",
+   "tier": "C",
+   "placement": "map",
+   "district": "girgaon",
+   "month": 6,
+   "x": 1666.71,
+   "y": 0.0,
+   "z": 4792.41,
+   "yaw": -2.7568,
+   "zone": "",
+   "zone_r": 0,
+   "moved": 16.0,
+   "clear": [
+    [
+     1667.84,
+     4796.02,
+     15.39,
+     12.3,
+     -2.7568
+    ]
+   ],
+   "zones": []
+  },
+  {
+   "id": "pahadi_mandir",
+   "name": "Pahadi Mandir",
+   "tier": "C",
+   "placement": "map",
+   "district": "girgaon",
+   "month": 6,
+   "x": 598.55,
+   "y": 0.0,
+   "z": 3922.23,
+   "yaw": 1.0107,
+   "zone": "sacred",
+   "zone_r": 28,
+   "moved": 0.0,
+   "clear": [
+    [
+     598.55,
+     3922.23,
+     13.0,
+     16.0,
+     1.0107
+    ]
+   ],
+   "zones": [
+    [
+     598.55,
+     3922.23,
+     28
+    ]
+   ]
+  },
+  {
+   "id": "sea_curve",
+   "name": "Sea Curve",
+   "tier": "A",
+   "placement": "linear",
+   "district": "girgaon",
+   "month": 6,
+   "x": 1194.9,
+   "y": 0.0,
+   "z": 4516.0,
+   "yaw": -0.9425,
+   "zone": "",
+   "zone_r": 0,
+   "moved": 0.0,
+   "clear": [],
+   "zones": [],
+   "path": [
+    [
+     911.66,
+     4237.01,
+     -0.4266
+    ],
+    [
+     934.02,
+     4247.19,
+     -0.5517
+    ],
+    [
+     950.6,
+     4265.66,
+     -0.7854
+    ],
+    [
+     966.75,
+     4283.81,
+     -0.852
+    ],
+    [
+     984.47,
+     4299.53,
+     -0.7266
+    ],
+    [
+     1002.34,
+     4315.42,
+     -0.6747
+    ],
+    [
+     1022.34,
+     4331.42,
+     -0.6747
+    ],
+    [
+     1044.22,
+     4347.33,
+     -0.6288
+    ],
+    [
+     1064.34,
+     4363.42,
+     -0.6747
+    ],
+    [
+     1084.47,
+     4379.53,
+     -0.7266
+    ],
+    [
+     1100.75,
+     4397.81,
+     -0.852
+    ],
+    [
+     1116.9,
+     4416.0,
+     -0.9273
+    ],
+    [
+     1132.9,
+     4436.0,
+     -0.9273
+    ],
+    [
+     1148.75,
+     4455.81,
+     -0.852
+    ],
+    [
+     1164.9,
+     4476.0,
+     -0.9273
+    ],
+    [
+     1178.9,
+     4496.0,
+     -0.9273
+    ],
+    [
+     1194.9,
+     4516.0,
+     -0.9273
+    ],
+    [
+     1208.9,
+     4536.0,
+     -0.9273
+    ],
+    [
+     1222.9,
+     4556.0,
+     -0.9273
+    ],
+    [
+     1236.9,
+     4576.0,
+     -0.9273
+    ],
+    [
+     1250.9,
+     4596.0,
+     -0.9273
+    ],
+    [
+     1263.05,
+     4616.22,
+     -1.0122
+    ],
+    [
+     1277.05,
+     4636.22,
+     -1.0122
+    ],
+    [
+     1289.2,
+     4656.49,
+     -1.1071
+    ],
+    [
+     1301.05,
+     4676.22,
+     -1.0122
+    ],
+    [
+     1311.2,
+     4696.49,
+     -1.1071
+    ],
+    [
+     1321.2,
+     4716.49,
+     -1.1071
+    ],
+    [
+     1331.2,
+     4738.49,
+     -1.1071
+    ],
+    [
+     1341.2,
+     4760.49,
+     -1.1071
+    ],
+    [
+     1351.34,
+     4782.8,
+     -1.212
+    ],
+    [
+     1359.34,
+     4804.8,
+     -1.212
+    ],
+    [
+     1369.34,
+     4826.8,
+     -1.212
+    ],
+    [
+     1377.34,
+     4848.8,
+     -1.212
+    ],
+    [
+     1383.34,
+     4870.8,
+     -1.212
+    ],
+    [
+     1391.52,
+     4893.52,
+     -1.4464
+    ],
+    [
+     1395.44,
+     4917.14,
+     -1.3258
+    ],
+    [
+     1399.52,
+     4941.52,
+     -1.4464
+    ],
+    [
+     1403.52,
+     4965.52,
+     -1.4464
+    ],
+    [
+     1405.52,
+     4989.52,
+     -1.4464
+    ],
+    [
+     1407.52,
+     5013.52,
+     -1.4464
+    ],
+    [
+     1409.54,
+     5037.92,
+     -1.5708
+    ],
+    [
+     1409.54,
+     5061.92,
+     -1.5708
+    ],
+    [
+     1409.54,
+     5085.92,
+     -1.5708
+    ],
+    [
+     1409.54,
+     5109.92,
+     -1.5708
+    ],
+    [
+     1407.54,
+     5133.92,
+     -1.5708
+    ],
+    [
+     1407.52,
+     5158.32,
+     -1.6952
+    ],
+    [
+     1405.52,
+     5182.32,
+     -1.6952
+    ],
+    [
+     1401.52,
+     5206.32,
+     -1.6952
+    ],
+    [
+     1397.52,
+     5230.32,
+     -1.6952
+    ],
+    [
+     1393.44,
+     5254.7,
+     -1.8158
+    ],
+    [
+     1389.44,
+     5278.7,
+     -1.8158
+    ],
+    [
+     1383.44,
+     5300.7,
+     -1.8158
+    ],
+    [
+     1377.34,
+     5323.04,
+     -1.9296
+    ],
+    [
+     1369.34,
+     5345.04,
+     -1.9296
+    ],
+    [
+     1361.34,
+     5367.04,
+     -1.9296
+    ],
+    [
+     1353.34,
+     5389.04,
+     -1.9296
+    ],
+    [
+     1345.34,
+     5411.04,
+     -1.9296
+    ],
+    [
+     1337.2,
+     5433.35,
+     -2.0344
+    ],
+    [
+     1327.2,
+     5453.35,
+     -2.0344
+    ],
+    [
+     1317.2,
+     5473.35,
+     -2.0344
+    ],
+    [
+     1305.2,
+     5493.35,
+     -2.0344
+    ],
+    [
+     1293.2,
+     5513.35,
+     -2.0344
+    ],
+    [
+     1281.05,
+     5533.61,
+     -2.1294
+    ],
+    [
+     1269.05,
+     5553.61,
+     -2.1294
+    ],
+    [
+     1257.05,
+     5573.61,
+     -2.1294
+    ],
+    [
+     1242.9,
+     5593.84,
+     -2.2143
+    ],
+    [
+     1226.75,
+     5614.03,
+     -2.2896
+    ]
+   ]
+  },
+  {
+   "id": "sea_curve_beach",
+   "name": "Sea Curve Beach",
+   "tier": "A",
+   "placement": "map",
+   "district": "girgaon",
+   "month": 6,
+   "x": 832.41,
+   "y": 0.0,
+   "z": 4139.66,
+   "yaw": 2.7077,
+   "zone": "",
+   "zone_r": 0,
+   "moved": 4.0,
+   "clear": [
+    [
+     835.62,
+     4132.66,
+     36.02,
+     19.73,
+     2.7077
+    ]
+   ],
+   "zones": []
+  },
+  {
+   "id": "shanti_ghar",
+   "name": "Shanti Ghar",
+   "tier": "C",
+   "placement": "map",
+   "district": "girgaon",
+   "month": 6,
+   "x": 745.22,
+   "y": 0.0,
+   "z": 3877.6,
+   "yaw": 2.5605,
+   "zone": "",
+   "zone_r": 0,
+   "moved": 24.0,
+   "clear": [
+    [
+     745.26,
+     3877.42,
+     11.23,
+     10.17,
+     2.5605
+    ]
+   ],
+   "zones": []
+  },
+  {
+   "id": "anda_maidan",
+   "name": "Anda Maidan",
+   "tier": "B",
+   "placement": "map",
+   "district": "fort",
+   "month": 7,
+   "x": 1674.01,
+   "y": 0.0,
+   "z": 5610.12,
+   "yaw": 1.5708,
+   "zone": "",
+   "zone_r": 0,
+   "moved": 64.0,
+   "clear": [
+    [
+     1673.99,
+     5609.98,
+     81.23,
+     37.03,
+     1.5708
+    ]
+   ],
+   "zones": [],
+   "note": "3% of the footprint still on street or rail"
+  },
+  {
+   "id": "bada_maidan",
+   "name": "Bada Maidan",
+   "tier": "C",
+   "placement": "map",
+   "district": "fort",
+   "month": 7,
+   "x": 1696.29,
+   "y": 0.0,
+   "z": 5081.82,
+   "yaw": 1.5708,
+   "zone": "",
+   "zone_r": 0,
+   "moved": 28.0,
+   "clear": [
+    [
+     1697.14,
+     5081.82,
+     62.0,
+     32.85,
+     1.5708
+    ]
+   ],
+   "zones": []
+  },
+  {
+   "id": "bazaar_exchange_tower",
+   "name": "Bazaar Exchange Tower",
+   "tier": "C",
+   "placement": "map",
+   "district": "fort",
+   "month": 7,
+   "x": 1895.76,
+   "y": 0.0,
+   "z": 5521.68,
+   "yaw": 0.3406,
+   "zone": "",
+   "zone_r": 0,
+   "moved": 0.0,
+   "clear": [
+    [
+     1895.17,
+     5520.01,
+     19.0,
+     14.22,
+     0.3406
+    ]
+   ],
+   "zones": []
+  },
+  {
+   "id": "chandni_clock_tower",
+   "name": "Chandni Clock Tower",
+   "tier": "A",
+   "placement": "map",
+   "district": "fort",
+   "month": 7,
+   "x": 1736.64,
+   "y": 0.0,
+   "z": 5534.53,
+   "yaw": -1.5719,
+   "zone": "",
+   "zone_r": 0,
+   "moved": 8.0,
+   "clear": [
+    [
+     1733.4,
+     5529.43,
+     24.95,
+     12.41,
+     -1.5719
+    ]
+   ],
+   "zones": []
+  },
+  {
+   "id": "hawai_tower",
+   "name": "Hawai Tower and Kala Kendra",
+   "tier": "B",
+   "placement": "map",
+   "district": "fort",
+   "month": 7,
+   "x": 1311.52,
+   "y": 0.0,
+   "z": 5579.86,
+   "yaw": -1.6272,
+   "zone": "",
+   "zone_r": 0,
+   "moved": 8.0,
+   "clear": [
+    [
+     1308.55,
+     5594.64,
+     34.92,
+     15.93,
+     -1.6272
+    ]
+   ],
+   "zones": []
+  },
+  {
+   "id": "kaala_ashwa_chowk",
+   "name": "Kaala Ashwa Chowk",
+   "tier": "C",
+   "placement": "map",
+   "district": "fort",
+   "month": 7,
+   "x": 1781.83,
+   "y": 0.0,
+   "z": 5676.13,
+   "yaw": 1.5192,
+   "zone": "",
+   "zone_r": 0,
+   "moved": 44.0,
+   "clear": [
+    [
+     1781.46,
+     5676.11,
+     26.2,
+     12.82,
+     1.5192
+    ]
+   ],
+   "zones": []
+  },
+  {
+   "id": "nagar_mahal",
+   "name": "Nagar Mahal",
+   "tier": "B",
+   "placement": "map",
+   "district": "fort",
+   "month": 7,
+   "x": 1872.58,
+   "y": 0.0,
+   "z": 5004.35,
+   "yaw": 0.5633,
+   "zone": "",
+   "zone_r": 0,
+   "moved": 68.0,
+   "clear": [
+    [
+     1872.47,
+     5004.16,
+     22.16,
+     16.94,
+     0.5633
+    ]
+   ],
+   "zones": []
+  },
+  {
+   "id": "nyay_bhavan",
+   "name": "Nyay Bhavan",
+   "tier": "B",
+   "placement": "map",
+   "district": "fort",
+   "month": 7,
+   "x": 1745.4,
+   "y": 0.0,
+   "z": 5454.23,
+   "yaw": -1.6976,
+   "zone": "",
+   "zone_r": 0,
+   "moved": 16.0,
+   "clear": [
+    [
+     1740.19,
+     5453.57,
+     37.16,
+     15.42,
+     -1.6976
+    ]
+   ],
+   "zones": []
+  },
+  {
+   "id": "pari_fountain",
+   "name": "Pari Fountain",
+   "tier": "C",
+   "placement": "map",
+   "district": "fort",
+   "month": 7,
+   "x": 1812.37,
+   "y": 0.0,
+   "z": 5371.86,
+   "yaw": -2.028,
+   "zone": "",
+   "zone_r": 0,
+   "moved": 4.0,
+   "clear": [
+    [
+     1812.37,
+     5371.86,
+     10.32,
+     8.78,
+     -2.028
+    ]
+   ],
+   "zones": []
+  },
+  {
+   "id": "rajgad_museum",
+   "name": "Rajgad Museum",
+   "tier": "B",
+   "placement": "map",
+   "district": "fort",
+   "month": 7,
+   "x": 1861.86,
+   "y": 0.0,
+   "z": 5694.07,
+   "yaw": 2.4951,
+   "zone": "",
+   "zone_r": 0,
+   "moved": 12.0,
+   "clear": [
+    [
+     1861.86,
+     5694.07,
+     37.0,
+     29.0,
+     2.4951
+    ]
+   ],
+   "zones": []
+  },
+  {
+   "id": "royal_talkies",
+   "name": "Royal Talkies",
+   "tier": "B",
+   "placement": "map",
+   "district": "fort",
+   "month": 7,
+   "x": 1895.15,
+   "y": 0.0,
+   "z": 5776.98,
+   "yaw": -1.1061,
+   "zone": "",
+   "zone_r": 0,
+   "moved": 44.0,
+   "clear": [
+    [
+     1895.63,
+     5776.74,
+     16.7,
+     17.54,
+     -1.1061
+    ]
+   ],
+   "zones": []
+  },
+  {
+   "id": "sagar_stadium",
+   "name": "Sagar Stadium",
+   "tier": "B",
+   "placement": "map",
+   "district": "fort",
+   "month": 7,
+   "x": 1495.54,
+   "y": 0.0,
+   "z": 5043.6,
+   "yaw": -1.5416,
+   "zone": "",
+   "zone_r": 0,
+   "moved": 4.0,
+   "clear": [
+    [
+     1495.54,
+     5043.6,
+     70.0,
+     61.67,
+     -1.5416
+    ]
+   ],
+   "zones": [],
+   "note": "2% of the footprint still on street or rail"
+  },
+  {
+   "id": "the_terminus",
+   "name": "The Terminus",
+   "tier": "A",
+   "placement": "map",
+   "district": "fort",
+   "month": 7,
+   "x": 1921.68,
+   "y": 0.0,
+   "z": 4968.18,
+   "yaw": 0.5633,
+   "zone": "memorial",
+   "zone_r": 58,
+   "moved": 88.0,
+   "clear": [
+    [
+     1921.68,
+     4968.18,
+     38.16,
+     25.0,
+     0.5633
+    ]
+   ],
+   "zones": [
+    [
+     1921.68,
+     4968.18,
+     58
+    ]
+   ],
+   "note": "10% of the footprint still on street or rail"
+  },
+  {
+   "id": "town_hall_library",
+   "name": "Town Hall Library",
+   "tier": "B",
+   "placement": "map",
+   "district": "fort",
+   "month": 7,
+   "x": 2058.97,
+   "y": 0.0,
+   "z": 5410.0,
+   "yaw": -1.5708,
+   "zone": "",
+   "zone_r": 0,
+   "moved": 0.0,
+   "clear": [
+    [
+     2058.24,
+     5410.11,
+     32.05,
+     17.73,
+     -1.5708
+    ]
+   ],
+   "zones": []
+  },
+  {
+   "id": "darya_darwaza",
+   "name": "Darya Darwaza",
+   "tier": "A",
+   "placement": "map",
+   "district": "colaba",
+   "month": 8,
+   "x": 1954.17,
+   "y": 0.0,
+   "z": 5935.54,
+   "yaw": 1.2786,
+   "zone": "",
+   "zone_r": 0,
+   "moved": 24.0,
+   "clear": [
+    [
+     1956.18,
+     5936.14,
+     24.0,
+     21.1,
+     1.2786
+    ]
+   ],
+   "zones": []
+  },
+  {
+   "id": "kulaba_bazaar_road",
+   "name": "Kulaba Bazaar Road",
+   "tier": "C",
+   "placement": "map",
+   "district": "colaba",
+   "month": 8,
+   "x": 1773.55,
+   "y": 0.0,
+   "z": 6179.14,
+   "yaw": 2.9069,
+   "zone": "",
+   "zone_r": 0,
+   "moved": 20.0,
+   "clear": [
+    [
+     1773.65,
+     6178.76,
+     28.15,
+     7.55,
+     2.9069
+    ]
+   ],
+   "zones": []
+  },
+  {
+   "id": "machhi_bandar",
+   "name": "Machhi Bandar",
+   "tier": "C",
+   "placement": "map",
+   "district": "colaba",
+   "month": 8,
+   "x": 1528.29,
+   "y": 0.0,
+   "z": 6511.32,
+   "yaw": 0.869,
+   "zone": "",
+   "zone_r": 0,
+   "moved": 0.0,
+   "clear": [
+    [
+     1534.22,
+     6516.33,
+     32.0,
+     24.76,
+     0.869
+    ]
+   ],
+   "zones": []
+  },
+  {
+   "id": "panther_cafe",
+   "name": "Panther Cafe",
+   "tier": "C",
+   "placement": "map",
+   "district": "colaba",
+   "month": 8,
+   "x": 1826.66,
+   "y": 0.0,
+   "z": 5916.56,
+   "yaw": 2.7575,
+   "zone": "memorial",
+   "zone_r": 20,
+   "moved": 8.0,
+   "clear": [
+    [
+     1826.68,
+     5916.52,
+     9.3,
+     7.34,
+     2.7575
+    ]
+   ],
+   "zones": [
+    [
+     1826.66,
+     5916.56,
+     20
+    ]
+   ]
+  },
+  {
+   "id": "sagar_mahal_hotel",
+   "name": "Sagar Mahal Hotel",
+   "tier": "A",
+   "placement": "map",
+   "district": "colaba",
+   "month": 8,
+   "x": 1965.55,
+   "y": 0.0,
+   "z": 5873.4,
+   "yaw": 0.9692,
+   "zone": "memorial",
+   "zone_r": 48,
+   "moved": 104.0,
+   "clear": [
+    [
+     1963.7,
+     5872.13,
+     36.0,
+     24.25,
+     0.9692
+    ]
+   ],
+   "zones": [
+    [
+     1965.55,
+     5873.4,
+     48
+    ]
+   ],
+   "note": "0% of the footprint still on street or rail"
+  },
+  {
+   "id": "st_judes_by_the_sea",
+   "name": "St Jude's by the Sea",
+   "tier": "B",
+   "placement": "map",
+   "district": "colaba",
+   "month": 8,
+   "x": 993.54,
+   "y": 0.0,
+   "z": 6804.42,
+   "yaw": 1.3953,
+   "zone": "sacred",
+   "zone_r": 32,
+   "moved": 12.0,
+   "clear": [
+    [
+     993.77,
+     6804.36,
+     19.66,
+     25.82,
+     1.3953
+    ]
+   ],
+   "zones": [
+    [
+     993.54,
+     6804.42,
+     32
+    ]
+   ]
+  },
+  {
+   "id": "dariya_peer_dargah",
+   "name": "Dariya Peer Dargah",
+   "tier": "A",
+   "placement": "map",
+   "district": "mill",
+   "month": 9,
+   "x": 622.24,
+   "y": 0.0,
+   "z": 2589.26,
+   "yaw": 0.1363,
+   "zone": "sacred",
+   "zone_r": 44,
+   "moved": 0.0,
+   "clear": [
+    [
+     637.73,
+     2702.2,
+     27.35,
+     142.0,
+     0.1363
+    ]
+   ],
+   "zones": [
+    [
+     622.24,
+     2589.26,
+     44
+    ],
+    [
+     630.67,
+     2650.69,
+     14
+    ],
+    [
+     635.83,
+     2688.33,
+     14
+    ],
+    [
+     640.99,
+     2725.98,
+     14
+    ],
+    [
+     646.15,
+     2763.63,
+     14
+    ],
+    [
+     651.32,
+     2801.28,
+     14
+    ],
+    [
+     656.48,
+     2838.92,
+     14
+    ]
+   ]
+  },
+  {
+   "id": "kapda_ghat",
+   "name": "Kapda Ghat",
+   "tier": "B",
+   "placement": "map",
+   "district": "mill",
+   "month": 9,
+   "x": 1378.65,
+   "y": 0.0,
+   "z": 2555.56,
+   "yaw": 0.9989,
+   "zone": "",
+   "zone_r": 0,
+   "moved": 104.0,
+   "clear": [
+    [
+     1381.04,
+     2554.64,
+     44.38,
+     33.51,
+     0.9989
+    ]
+   ],
+   "zones": []
+  },
+  {
+   "id": "sky_mansion",
+   "name": "",
+   "tier": "C",
+   "placement": "map",
+   "district": "mill",
+   "month": 9,
+   "x": 650.15,
+   "y": 0.0,
+   "z": 3405.3,
+   "yaw": 1.0478,
+   "zone": "private",
+   "zone_r": 26,
+   "moved": 0.0,
+   "clear": [
+    [
+     650.47,
+     3404.9,
+     17.05,
+     14.73,
+     1.0478
+    ]
+   ],
+   "zones": [
+    [
+     650.15,
+     3405.3,
+     26
+    ]
+   ]
+  },
+  {
+   "id": "tara_ghar",
+   "name": "Tara Ghar",
+   "tier": "C",
+   "placement": "map",
+   "district": "mill",
+   "month": 9,
+   "x": 926.54,
+   "y": 0.0,
+   "z": 2185.67,
+   "yaw": -0.1206,
+   "zone": "",
+   "zone_r": 0,
+   "moved": 0.0,
+   "clear": [
+    [
+     926.55,
+     2185.57,
+     17.72,
+     18.3,
+     -0.1206
+    ]
+   ],
+   "zones": []
+  },
+  {
+   "id": "turf_ground",
+   "name": "Turf Ground",
+   "tier": "B",
+   "placement": "map",
+   "district": "mill",
+   "month": 9,
+   "x": 1178.19,
+   "y": 0.0,
+   "z": 2521.26,
+   "yaw": -2.1721,
+   "zone": "",
+   "zone_r": 0,
+   "moved": 0.0,
+   "clear": [
+    [
+     1172.83,
+     2517.58,
+     48.0,
+     25.5,
+     -2.1721
+    ]
+   ],
+   "zones": []
+  },
+  {
+   "id": "sagar_setu",
+   "name": "Sagar Setu",
+   "tier": "A",
+   "placement": "skyline",
+   "district": "bandra",
+   "month": 0,
+   "x": 620.0,
+   "y": 0.0,
+   "z": 60.0,
+   "yaw": 2.4435,
+   "zone": "",
+   "zone_r": 0,
+   "moved": 0.0,
+   "clear": [],
+   "zones": []
+  },
+  {
+   "id": "pathar_dweep",
+   "name": "Pathar Dweep",
+   "tier": "B",
+   "placement": "skyline",
+   "district": "harbour",
+   "month": 0,
+   "x": 3600.0,
+   "y": 0.0,
+   "z": 6900.0,
+   "yaw": -1.5708,
+   "zone": "",
+   "zone_r": 0,
+   "moved": 0.0,
+   "clear": [],
+   "zones": []
+  },
+  {
+   "id": "vighnaharta_mandir",
+   "name": "Vighnaharta Mandir",
+   "tier": "C",
+   "placement": "later",
+   "district": "dadar",
+   "month": 99,
+   "x": 1739.93,
+   "y": 0.0,
+   "z": 705.08,
+   "yaw": -2.2577,
+   "zone": "sacred",
+   "zone_r": 30,
+   "moved": 0.0,
+   "clear": [],
+   "zones": [
+    [
+     1739.93,
+     705.08,
+     30
+    ]
+   ]
+  }
+ ]
+}

@@ -221,6 +221,10 @@ func _online() -> void:
 	RenderingServer.render_loop_enabled = (_started and (not stills or _f % every == 0)) or (not stills and _t > pre - 0.2)
 	if game.online.hud != null:
 		game.online.hud.visible = false       # the room code and score list
+	if shot == "on_autofb" or shot == "on_baraat":
+		_match_cam()
+	if shot == "on_trip":
+		_trip()
 	if shot == "on_kite":
 		_kite()
 	if shot == "on_giant":
@@ -231,6 +235,104 @@ func _online() -> void:
 		RenderingServer.frame_post_draw.connect(_save.bind(int(k * 30.0)), CONNECT_ONE_SHOT)
 	if k >= secs:
 		game.quit_game(0)
+
+
+func _view() -> String:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--view="): return a.substr(7)
+	return "game"
+
+
+## Auto football or the Baraat Express, played by the net bot, without the
+## panels. "game" is the player's own camera; the others stand outside.
+func _match_cam() -> void:
+	for n in game.get_tree().root.find_children("*", "CanvasLayer", true, false):
+		(n as CanvasLayer).visible = false
+	game.combat.hp = 100.0
+	var view := _view()
+	if view == "game" or game.online.games == null:
+		return
+	var from: Vector3
+	var at: Vector3
+	if shot == "on_autofb":
+		var m: AutoFootball = game.online.games.matches[GroundGames.AUTO_FOOTBALL]
+		if m.my_place() < 0:
+			return
+		var ball: Vector3 = m.global_transform * m.ball_at(m.age())
+		var side := m.global_basis.x
+		if view == "side":                 # low from the boards, following the ball
+			from = m.global_position + side * 15.0 + m.global_basis.z * ((ball - m.global_position).dot(m.global_basis.z) * 0.85) + Vector3(0, 3.0, 0)
+			at = ball + Vector3(0, 1.4, 0)
+		else:                              # behind the ball, low
+			from = ball + side * 8.0 + Vector3(0, 2.2, 0)
+			at = ball + Vector3(0, 0.4, 0)
+	else:
+		var m: Baraat = game.online.games.matches[GroundGames.BARAAT]
+		if m.my_place() < 0 or m.driver < 0 or m._cake_on == null or not is_instance_valid(m._cake_on):
+			return
+		var xf := m._cake_on.get_global_transform_interpolated()
+		var fwd := -xf.basis.z
+		var right := xf.basis.x
+		match view:
+			"front": from = xf.origin + fwd * 7.5 + right * 2.2 + Vector3(0, 2.4, 0)
+			"side": from = xf.origin + right * 6.0 + fwd * 1.0 + Vector3(0, 2.2, 0)
+			_: from = xf.origin - fwd * 8.0 + right * 1.0 + Vector3(0, 4.2, 0)
+		at = xf.origin + Vector3(0, 1.7, 0) + (fwd * 5.0 if view == "back" else Vector3.ZERO)
+	_eye = from if _eye == Vector3.ZERO else _eye.lerp(from, 0.25)
+	_look = at if _look == Vector3.ZERO else _look.lerp(at, 0.35)
+	_cam.global_position = _eye
+	_cam.fov = 70
+	_cam.look_at(_look)
+	_cam.current = true
+
+
+## Driving to a game with a full auto (or scooter, or hatchback): the friends are
+## made up here, as the net bot's "poser" does, and Adi drives for real.
+var ride := "auto"
+
+func _trip() -> void:
+	for n in game.get_tree().root.find_children("*", "CanvasLayer", true, false):
+		(n as CanvasLayer).visible = false
+	var online: Online = game.online
+	if _t > 0.3 and online.friends.is_empty():
+		for id: int in [2, 3, 4]:
+			online.link.peers[id] = {"name": ["Rohan", "Zoya", "Kabir"][id - 2], "look": id}
+			online._on_joined(id)
+		game.combat.arsenal.give("pistol", 0)
+		for a in OS.get_cmdline_user_args():
+			if a.begins_with("--ride="): ride = a.substr(7)
+		_go(ride, "fort_fountain")
+		for a in OS.get_cmdline_user_args():
+			if a.begins_with("--place="): _drive.place = a.substr(8)
+	var v: Vehicle = game.player.in_vehicle
+	if v == null or online.friends.is_empty():
+		return
+	game.combat.hp = 100.0
+	var now := Time.get_ticks_msec() / 1000.0
+	var yaw := v.global_basis.get_euler().y
+	var aim := [0.35, 1.4, -1.5]
+	for id: int in [2, 3, 4]:
+		var i := id - 2
+		online.friends[id].seat = i
+		var fits := i < Companion.seats(v)
+		online.friends[id].heard({"t": now, "flags": (NetPlayer.PASSENGER | NetPlayer.AIMING) if fits else 0, "pos": v.global_position + Vector3(0, -40, 0),
+			"rot": Quaternion(Vector3.UP, yaw + aim[i] + 0.25 * sin(_t * 2.3 + i * 2.0)), "pitch": 0.0, "vel": Vector3.ZERO,
+			"gun": ["pistol", "machhar", "sarkari"][i], "hp": 100, "kills": 0, "downs": 0, "ride_of": online.link.id, "ride": online.number_of(v)}, now)
+	var view := _view()
+	if view == "game":
+		game.cam.camera.fov = 78
+		return
+	var xf := v.get_global_transform_interpolated()
+	var fwd := -xf.basis.z
+	var right := xf.basis.x
+	var from := xf.origin + fwd * 4.6 + right * 2.6 + Vector3(0, 1.7, 0)
+	if view == "side": from = xf.origin + right * 4.2 + fwd * 0.8 + Vector3(0, 1.5, 0)
+	elif view == "low": from = xf.origin + fwd * 3.8 - right * 2.4 + Vector3(0, 0.8, 0)
+	_eye = from if _eye == Vector3.ZERO else _eye.lerp(from, 0.5)
+	_cam.global_position = _eye
+	_cam.fov = 68
+	_cam.look_at(xf.origin + Vector3(0, 1.1, 0))
+	_cam.current = true
 
 
 ## Adi types VADAPAV on Marine Drive and walks at the camera.

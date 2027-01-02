@@ -1,28 +1,325 @@
 {
-  "reel1_chappal": [
-    {"shot": "on_chappal", "at": 0.5, "secs": 2.4, "text": ["Your friend typed", "CHAPPAL"]},
-    {"shot": "on_chappal", "at": 2.9, "secs": 1.4, "freeze": true, "fx": 0.4, "fy": 0.45, "shout": true, "text": ["PHATAAK!"]},
-    {"shot": "on_chappal", "at": 2.15, "secs": 1.5, "speed": 0.5, "text": ["Slow-motion replay"]},
-    {"shot": "on_chappal", "at": 2.9, "secs": 2.6, "freeze": true, "fx": 0.4, "fy": 0.45, "end": true, "text": ["SEND THIS TO THE FRIEND", "WHO DESERVES IT", "FREE IN YOUR COMPUTER'S BROWSER"]}
-  ],
-  "reel2_cheatcodes": [
-    {"shot": "on_uparse", "at": 1.0, "secs": 1.3, "text": ["Your friend called", "an ORBITAL STRIKE"]},
-    {"shot": "on_uparse", "at": 2.3, "secs": 0.7, "text": ["RUN."]},
-    {"shot": "on_uparse", "at": 3.0, "secs": 1.3, "text": ["That was close"]},
-    {"shot": "on_giant", "at": 0.25, "secs": 3.6, "text": ["Your turn. Type", "VADAPAV"]},
-    {"shot": "on_uparse", "at": 0.6, "secs": 3.0, "end": true, "text": ["WHICH CHEAT CODE NEXT?", "ONLINE, UP TO 8 PLAYERS", "FREE IN YOUR COMPUTER'S BROWSER"]}
-  ],
-  "reel3_mumbai": [
-    {"shot": "taxi", "at": 0.0, "secs": 2.0, "text": ["POV: Mumbai is", "a video game"]},
-    {"shot": "scooter", "at": 0.0, "secs": 2.0, "text": ["Scooter through the gullies"]},
-    {"shot": "drone_marine", "at": 0.25, "secs": 2.5, "sound": "taxi", "text": ["Sunset on the sea road"]},
-    {"shot": "taxi", "at": 3.5, "secs": 3.0, "end": true, "text": ["WHICH AREA SHOULD I ADD?", "FREE. NO INSTALL.", "PLAY ON A COMPUTER"]}
-  ],
-  "reel4_patang": [
-    {"shot": "on_kite", "at": 10.3, "secs": 1.2, "text": ["Patang season,", "but it's a video game"]},
-    {"shot": "on_kite", "at": 11.5, "secs": 1.7, "text": ["Cut their string"]},
-    {"shot": "on_kite", "at": 13.2, "secs": 2.75, "text": ["Don't lose yours"]},
-    {"shot": "on_kite", "at": 11.0, "secs": 2.0, "speed": 0.5, "text": ["Watch that cut again"]},
-    {"shot": "on_kite", "at": 10.5, "secs": 2.6, "freeze": true, "end": true, "text": ["TAG THE FRIEND WHOSE", "KITE YOU'D CUT FIRST", "FREE IN YOUR COMPUTER'S BROWSER"]}
-  ]
+ "reel1_chappal": [
+  {
+   "shot": "on_chappal",
+   "at": 0.5,
+   "secs": 2.4,
+   "text": [
+    "Your friend typed",
+    "CHAPPAL"
+   ]
+  },
+  {
+   "shot": "on_chappal",
+   "at": 2.9,
+   "secs": 1.4,
+   "freeze": true,
+   "fx": 0.4,
+   "fy": 0.45,
+   "shout": true,
+   "text": [
+    "PHATAAK!"
+   ]
+  },
+  {
+   "shot": "on_chappal",
+   "at": 2.15,
+   "secs": 1.5,
+   "speed": 0.5,
+   "text": [
+    "Slow-motion replay"
+   ]
+  },
+  {
+   "shot": "on_chappal",
+   "at": 2.9,
+   "secs": 2.6,
+   "freeze": true,
+   "fx": 0.4,
+   "fy": 0.45,
+   "end": true,
+   "text": [
+    "SEND THIS TO THE FRIEND",
+    "WHO DESERVES IT",
+    "FREE IN YOUR COMPUTER'S BROWSER"
+   ]
+  }
+ ],
+ "reel2_cheatcodes": [
+  {
+   "shot": "on_uparse",
+   "at": 1.0,
+   "secs": 1.3,
+   "text": [
+    "Your friend called",
+    "an ORBITAL STRIKE"
+   ]
+  },
+  {
+   "shot": "on_uparse",
+   "at": 2.3,
+   "secs": 0.7,
+   "text": [
+    "RUN."
+   ]
+  },
+  {
+   "shot": "on_uparse",
+   "at": 3.0,
+   "secs": 1.3,
+   "text": [
+    "That was close"
+   ]
+  },
+  {
+   "shot": "on_giant",
+   "at": 0.25,
+   "secs": 3.6,
+   "text": [
+    "Your turn. Type",
+    "VADAPAV"
+   ]
+  },
+  {
+   "shot": "on_uparse",
+   "at": 0.6,
+   "secs": 3.0,
+   "end": true,
+   "text": [
+    "WHICH CHEAT CODE NEXT?",
+    "ONLINE, UP TO 8 PLAYERS",
+    "FREE IN YOUR COMPUTER'S BROWSER"
+   ]
+  }
+ ],
+ "reel3_mumbai": [
+  {
+   "shot": "taxi",
+   "at": 0.0,
+   "secs": 2.0,
+   "text": [
+    "POV: Mumbai is",
+    "a video game"
+   ]
+  },
+  {
+   "shot": "scooter",
+   "at": 0.0,
+   "secs": 2.0,
+   "text": [
+    "Scooter through the gullies"
+   ]
+  },
+  {
+   "shot": "drone_marine",
+   "at": 0.25,
+   "secs": 2.5,
+   "sound": "taxi",
+   "text": [
+    "Sunset on the sea road"
+   ]
+  },
+  {
+   "shot": "taxi",
+   "at": 3.5,
+   "secs": 3.0,
+   "end": true,
+   "text": [
+    "WHICH AREA SHOULD I ADD?",
+    "FREE. NO INSTALL.",
+    "PLAY ON A COMPUTER"
+   ]
+  }
+ ],
+ "reel4_patang": [
+  {
+   "shot": "on_kite",
+   "at": 10.3,
+   "secs": 1.2,
+   "text": [
+    "Patang season,",
+    "but it's a video game"
+   ]
+  },
+  {
+   "shot": "on_kite",
+   "at": 11.5,
+   "secs": 1.7,
+   "text": [
+    "Cut their string"
+   ]
+  },
+  {
+   "shot": "on_kite",
+   "at": 13.2,
+   "secs": 2.75,
+   "text": [
+    "Don't lose yours"
+   ]
+  },
+  {
+   "shot": "on_kite",
+   "at": 11.0,
+   "secs": 2.0,
+   "speed": 0.5,
+   "text": [
+    "Watch that cut again"
+   ]
+  },
+  {
+   "shot": "on_kite",
+   "at": 10.5,
+   "secs": 2.6,
+   "freeze": true,
+   "end": true,
+   "text": [
+    "TAG THE FRIEND WHOSE",
+    "KITE YOU'D CUT FIRST",
+    "FREE IN YOUR COMPUTER'S BROWSER"
+   ]
+  }
+ ],
+ "reel5_baraat": [
+  {
+   "shot": "br_front1",
+   "at": 0.3,
+   "secs": 2.0,
+   "text": [
+    "Your friend is",
+    "getting MARRIED"
+   ]
+  },
+  {
+   "shot": "br_back",
+   "at": 0.0,
+   "secs": 2.2,
+   "text": [
+    "Cows on the road.",
+    "HONK."
+   ]
+  },
+  {
+   "shot": "br_back",
+   "at": 3.2,
+   "secs": 2.4,
+   "text": [
+    "The crows want",
+    "the CAKE"
+   ]
+  },
+  {
+   "shot": "br_front2",
+   "at": 0.5,
+   "secs": 2.0,
+   "text": [
+    "Groom is not worried"
+   ]
+  },
+  {
+   "shot": "br_front1",
+   "at": 2.6,
+   "secs": 3.0,
+   "end": true,
+   "text": [
+    "WHO'S DRIVING YOUR",
+    "FRIEND'S BARAAT?",
+    "ONLINE WITH FRIENDS",
+    "FREE IN YOUR COMPUTER'S BROWSER"
+   ]
+  }
+ ],
+ "reel6_drive": [
+  {
+   "shot": "tr_scoot",
+   "at": 0.2,
+   "secs": 1.8,
+   "text": [
+    "Triple seat.",
+    "Obviously."
+   ]
+  },
+  {
+   "shot": "tr_side",
+   "at": 0.3,
+   "secs": 2.0,
+   "text": [
+    "Pick up the whole gang"
+   ]
+  },
+  {
+   "shot": "tr_front",
+   "at": 1.6,
+   "secs": 1.8,
+   "text": [
+    "Everyone gets a gun"
+   ]
+  },
+  {
+   "shot": "tr_game",
+   "at": 0.5,
+   "secs": 2.0,
+   "text": [
+    "Drive to the next game",
+    "TOGETHER"
+   ]
+  },
+  {
+   "shot": "tr_scoot",
+   "at": 2.0,
+   "secs": 3.0,
+   "end": true,
+   "text": [
+    "TAG YOUR PILLION",
+    "UP TO 8 FRIENDS ONLINE",
+    "FREE IN YOUR COMPUTER'S BROWSER"
+   ]
+  }
+ ],
+ "reel7_autofootball": [
+  {
+   "shot": "af_game",
+   "at": 1.0,
+   "secs": 2.0,
+   "text": [
+    "Football.",
+    "But you're an AUTO."
+   ]
+  },
+  {
+   "shot": "af_game",
+   "at": 6.2,
+   "secs": 2.4,
+   "text": [
+    "Ram the giant ball"
+   ]
+  },
+  {
+   "shot": "af_side1",
+   "at": 2.3,
+   "secs": 1.7,
+   "text": [
+    "Shoot!"
+   ]
+  },
+  {
+   "shot": "af_side1",
+   "at": 4.0,
+   "secs": 2.0,
+   "shout": true,
+   "text": [
+    "GOAL!"
+   ]
+  },
+  {
+   "shot": "af_game",
+   "at": 7.0,
+   "secs": 2.8,
+   "end": true,
+   "text": [
+    "TAG YOUR STRIKER",
+    "3 v 3 AUTOS, ONLINE",
+    "FREE IN YOUR COMPUTER'S BROWSER"
+   ]
+  }
+ ]
 }

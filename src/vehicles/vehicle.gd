@@ -21,6 +21,7 @@ const TAIL_OUT := 0.42         ## how far a skidding back wheel steps out, tan o
 const REAR_DRUM := 3.6        ## m/s² from a two-wheeler's rear brake alone
 
 const CRASH_MIN := 3.0        ## m/s of sudden change that counts as a crash
+const GROUND_BRAKE := 14.0       ## m/s², gentle enough not to read as a crash
 const TOPPLE := 6.0           ## m/s of sideways knock that puts a three-wheeler over
 
 signal crashed(strength: float, other: Node)
@@ -51,6 +52,7 @@ var audio: VehicleAudio
 var siren := false               ## siren and lights on (siren vehicles)
 var input := PlayerInput.new()
 var occupied := false
+var ground_cap := INF
 var steer_angle := 0.0
 var lean := 0.0
 var body_node: Node3D
@@ -354,6 +356,7 @@ func _physics_process(delta: float) -> void:
 	if freeze:
 		return
 	_keep_sane()
+	_hold_for_ground(delta)
 	_crash_check(delta)
 	if occupied and _pull > 0.3:
 		for b in get_colliding_bodies():
@@ -774,6 +777,18 @@ func _crash_check(delta: float) -> void:
 	crashed.emit(speed, other)
 
 
+## The street ahead is still being built: ease off so as not to drive onto
+## nothing. `ground_cap` is set by the game, m/s.
+func _hold_for_ground(delta: float) -> void:
+	var v := linear_velocity
+	var flat := Vector2(v.x, v.z)
+	var s := flat.length()
+	if not occupied or s <= ground_cap:
+		return
+	flat *= maxf(ground_cap, s - GROUND_BRAKE * delta) / s
+	linear_velocity = Vector3(flat.x, v.y, flat.y)
+
+
 ## Squeezed between a wall and something on rails, the engine can spit a car
 ## out like a pip. Nothing on these streets is thrown higher than a hop.
 func _keep_sane() -> void:
@@ -809,6 +824,21 @@ func _exchange(o: Vehicle, v: Vector3, w: float, hit: Dictionary) -> void:
 	o._shaken(gain)
 	o.mark(at, -hit.normal, speed, hit.spread)
 	o.struck.emit(at, -hit.normal, speed, self)
+
+
+## Online: a friend ran into this one, on their computer.
+func shoved(gain: Vector3, spin: float, at: Vector3) -> void:
+	freeze = false
+	_still_t = 0.0
+	linear_velocity += gain
+	angular_velocity.y = clampf(angular_velocity.y + spin, -4.0, 4.0)
+	_prev_v = linear_velocity
+	_prev_w = angular_velocity
+	_crash_cool = 0.35
+	_shaken(gain)
+	var dir := gain.normalized()
+	mark(at, dir, gain.length(), Vector3.ZERO)
+	struck.emit(at, dir, gain.length(), null)
 
 
 ## The tyres let go for a moment and light things go over.

@@ -385,6 +385,17 @@ func aim_along(yaw: float, pitch: float, vel: Vector3, delta: float) -> void:
 	aimer().pitch = pitch
 
 
+## Sitting in something with a gun out of the window: only the upper half
+## turns to where it points. `yaw` counts from straight ahead.
+func sit_and_aim(yaw: float, pitch: float, on: bool) -> void:
+	if not on:
+		if _aimer != null and _aimer.twist != 0.0:
+			aim_done()
+		return
+	aimer().twist = clampf(wrapf(yaw, -PI, PI), -2.4, 2.4)
+	aimer().pitch = pitch
+
+
 ## The gun is down again.
 func aim_done() -> void:
 	_leg_yaw = 0.0

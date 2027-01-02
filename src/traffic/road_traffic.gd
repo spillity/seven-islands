@@ -123,6 +123,7 @@ var focus := Vector3.ZERO
 var view_dir := Vector3.ZERO      ## camera forward (flat); spawns avoid what's in front
 var obstacles: Array = []         ## [{pos, vel, radius}] the player and parked vehicles
 var limit := 9999                 ## Online shares the traffic between friends: only this many are mine
+var share := 1.0                  ## part of the mix a slow computer keeps on the road
 var month := 12
 var allow_autos := true           ## old fixed mix only: the roster mix has its own rule
 var hour := 18.5                  ## time of day for the roster mix (golden hour by default)
@@ -355,7 +356,7 @@ func _spawn(c: Car, min_r: float, hide := true) -> void:
 	c.gen += 1
 	c.think = 0
 	VehicleDamage.clean(c.mesh)
-	if cars.size() == _made and cars.find(c) >= limit:
+	if cars.size() == _made and cars.find(c) >= _most():
 		_park(c, true)
 		return
 	var edges := _map.edges_in_rect(Rect2(focus.x - RADIUS, focus.z - RADIUS, RADIUS * 2.0, RADIUS * 2.0))
@@ -655,7 +656,7 @@ func _physics_process(delta: float) -> void:
 			continue
 		if c.at.distance_to(focus) <= RADIUS + 30.0:
 			_drive(c, delta)
-			if limit < _made and cars.find(c) >= limit and _unseen(c, 45.0):
+			if _most() < _made and cars.find(c) >= _most() and _unseen(c, 45.0):
 				_spawn(c, SPAWN_MIN)       # somebody joined: fewer are mine now
 		elif not recycled:
 			recycled = true
@@ -668,6 +669,10 @@ func _physics_process(delta: float) -> void:
 				_spawn(cars[_next_parked], SPAWN_MIN)
 				break
 		_retry = 0.1
+
+
+func _most() -> int:
+	return limit if share >= 1.0 else mini(limit, ceili(_made * share))
 
 
 ## The player hit this traffic body: it stops for a few seconds, is shoved

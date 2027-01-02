@@ -110,3 +110,23 @@ func test_driving_asks_for_the_streets_ahead_early() -> void:
 	s.update_focus(at + Vector3(600, 0, 0))
 	assert_eq(s._lead, Vector3.ZERO, "a teleport is not driving")
 	s.reset()
+
+
+func test_an_unbuilt_street_ahead_is_seen_and_built_first() -> void:
+	var s := BlockStreamerScript.new()
+	add_child_autofree(s)
+	var root := Node3D.new()
+	add_child_autofree(root)
+	s.attach(root)
+	s.use_real_map()
+	s.source = "generate"
+	s.sliced = true
+	var at := Vector3(7.5 * MapData.CELL, 0, 21.0 * MapData.CELL + 90.0)
+	s.update_focus(at)
+	s.flush()
+	var south := Vector3(0, 0, 1)
+	assert_eq(s.clear_ahead(at, south, 60.0), INF, "built all the way")
+	s.loaded.erase(Vector2i(7, 22))
+	var edge := Vector3(at.x, 0, 22.0 * MapData.CELL - 20.0)
+	assert_between(s.clear_ahead(edge, south, 60.0), 19.0, 23.0)
+	s.reset()

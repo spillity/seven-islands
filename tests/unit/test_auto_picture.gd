@@ -37,3 +37,26 @@ func test_it_wins_the_picture_back_and_leaves_a_failed_step_alone():
 	assert_eq(a.step, 1, "still too much")
 	_run(a, WANT, 120.0)
 	assert_eq(a.step, 1, "so it stays down")
+
+
+func test_a_slow_computer_gets_a_quieter_street_once():
+	var a: AutoPicture = autofree(AutoPicture.new())
+	var said := 0
+	for i in 2000:
+		if a.judge_crowd(1.0 / 33.0):
+			said += 1
+	assert_eq(said, 1)
+	var b: AutoPicture = autofree(AutoPicture.new())
+	for i in 4000:
+		assert_false(b.judge_crowd(1.0 / 50.0))
+
+
+func test_thinning_the_crowd_halves_it():
+	var c := Crowd.new()
+	add_child_autofree(c)
+	c.setup(60, 1, Vector3.ZERO)
+	c.update_crowd(0.02, Vector3.ZERO)
+	c.thin(0.5)
+	c.update_crowd(0.02, Vector3.ZERO)
+	assert_eq(c.count, 30)
+	assert_eq(c.near(Vector3.ZERO, 5000.0).size(), 30)

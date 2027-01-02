@@ -45,6 +45,7 @@ var aim_pitch := 0.0
 var gun_pace := 1.0            ## how the gun in hand changes his speed
 var _thrown := 0.0             ## s left of flying off a blast, without brakes
 var outfit := {}               ## who to look like, before he enters the tree; {} = Adi
+var seat_no := 0               ## and in which seat (Companion.friend_seat)
 var passenger := false         ## Online: riding along in a friend's vehicle
 var foot_pace := 0.0           ## m/s a game has him run at, 0 = as he likes (TrainDash)
 var held := false              ## a match says where he stands (GroundMatch)
@@ -81,8 +82,10 @@ func _physics_process(delta: float) -> void:
 		# seat or behind the wheel (right-hand drive)
 		var seat := in_vehicle.seat_transform()
 		if passenger:
-			seat.origin += seat.basis * Companion.seat_offset(in_vehicle)
+			seat.origin += seat.basis * Companion.friend_seat(in_vehicle, seat_no)
 		global_transform = Transform3D(seat.basis, seat.origin - seat.basis.y * body.seat_height())
+		if passenger:
+			body.sit_and_aim(camera_yaw - seat.basis.get_euler().y, aim_pitch, aiming)
 		return
 	if held:
 		return

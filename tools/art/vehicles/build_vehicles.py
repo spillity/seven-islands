@@ -760,7 +760,7 @@ def auto(body_only):
     # yellow upper rim of the tub with the slogan strip
     profile("stripe", [(-0.3, 0.62), (1.27, 0.62), (1.27, 0.72), (-0.3, 0.72)], 1.35, "paint2", bev=0.02, segs=1)
     for s in (-1, 1):
-        text("slogan%d" % s, side_plane(s * 0.679, 0.67), "RIKKU * SEVEN ISLANDS", 0.05, "decal_red",
+        text("slogan%d" % s, side_plane(s * 0.679, 0.67), "RIKKU * BOMBAY TERA ADDA", 0.05, "decal_red",
              side_u(s, 0.52), 0.0, off=0.002)
     text("slogan_r", rear_plane(1.29, 0.67), "HORN PLEASE", 0.055, "decal_dark", off=0.003)
     text("slogan_r2", rear_plane(1.272, 0.42), "DRIVE SLOW * SMILE MORE", 0.032, "decal_yellow", off=0.004)

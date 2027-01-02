@@ -61,6 +61,41 @@ matches alone: no box while you play, nobody in a match can be picked, and
 NAACHO passes them by. A race can switch them off altogether:
 `online.cheats.off = "Not during a race."`, and "" to switch them on again.
 
+## On the road together
+
+Getting to a game is meant to be as good as the game (Aarsh, Dec 29 2026: "the
+main fun part is driving to diff games in online with ur friends").
+
+* **Chalo** (`src/net/chalo.gd`). G lists the games by distance; picking one
+  calls everybody, and G again comes along. All get the same route and a list of
+  who is how far. The first car there wins 3 points, the next 2, the rest 1
+  (friends in one car share its place; the "1st" column of the score). The game
+  begins when all are in, or 45 s after the first, also for whoever is still on
+  the road. A card at the end says who slid most, hit most or came without a
+  scratch. Nobody runs a trip: everyone says which one they are on, how far
+  they have to go and when they got there, and all computers come to the same
+  end. A new game with a place in `GroundGames` is in the list by itself.
+  "Play a game now" in the pause menu still puts you there at once.
+* **Full cars** (`Companion.seats`, `friend_seat`). Three ride along in a car or
+  an auto, two behind the rider of a scooter. Whoever rides along can take a gun
+  out (1 to 6 or Q) and shoot, never at the friends they sit with.
+* **Chai** (`road_chai.gd`). Sliding, a friend's wind, close passes and staying
+  within 28 m of a friend fill the cup, a crash spills some, Shift drinks it.
+  Whoever is behind on a trip gets half as much again.
+* **Bumps** (`Online._bump`, `_hear_bump`). My screen works out what two loose
+  cars would do, I keep my share and the friend is sent theirs. Till their word
+  is back their car gives way here by itself (`nudged`).
+* **T** puts a stuck vehicle back on the road, pointing along the route. An
+  engine recovers by itself, dents stay.
+
+The packets are BUMP (70) and MORE (71: my seat, my trip points, my trip), last
+in a packet; `PROTO` unchanged. Tests: `tests/unit/test_chalo.gd`;
+`try_online.py --players tripper,tripper1,tripper2` rams a friend, fills a car
+and drives everybody to the kites (about 100 s). `-- --online-host --trip-bot
+[--trip-kinds=hatch,auto] [--trip-legs=FIRST,HOW_MANY]` drives from game to game
+with real keys and says where time was lost, and `--net-bot=poser,1
+--shots-out=DIR` takes pictures of full cars and of every list.
+
 ## Cricket and football
 
 Gully cricket in Sagar Stadium and four-a-side football on the ground behind it
@@ -173,6 +208,37 @@ their pin.
 
 `tests/unit/test_roam_games.gd` plays both in seconds, and `tools/net/try_online.py
 --match race --course 0..4` or `--match dash` with `--players a,b` for real.
+
+## Auto football and the Baraat Express
+
+Aarsh picked these two out of ten ideas on Dec 29 2026.
+
+* **Auto football** (`auto_football.gd`, kind 11, a `GroundMatch`). On Anda
+  Maidan, two sides of autos and a ball as tall as they are, 3 minutes and then
+  up to a minute until somebody scores. Everybody drives a real auto. Whoever's
+  auto meets the ball works out where it goes (`strike`, on the driver's own
+  computer, so it answers at once) and tells the umpire, as with a boot in
+  football; the ball is a `BallFlight`. Shift is chai (five cups on the pitch
+  fill it), E hops, T turns the camera that keeps the ball in view on and off.
+  Computer players make three a side; places 6 and 7 are only there for friends.
+  The boards are solid only on the computer of somebody who plays.
+  `areas.json`, "auto_ground", keeps the trees off the pitch.
+* **Baraat Express** (`baraat.gd`, `baraat_props.gd`, kind 12, a `CityRace`
+  without gates, dabbas and peels). Everybody on one side: one friend drives the
+  pickup with the groom and the cake, the others ride ahead on motorbikes.
+  Cows go when somebody holds the horn, barricades when a bike goes through
+  them (the pickup can too, but the cake feels it), relatives for sweets (E).
+  Crows come for the cake until an escort honks beside it. Three stars: there,
+  in time, four tiers left. The next round somebody else drives; if the driver
+  leaves, the next friend climbs in where the pickup stood. Computer escorts
+  fill up to four, and are slower to clear a block a friend is close to.
+  `RaceCourse.BARAAT` has the three ways to go, `Baraat.blocks_of` puts the
+  blocks in the same places on every computer, so only who cleared which is
+  sent. The cake is a spring (`Baraat.swing`) on the driver's computer.
+
+`tests/unit/test_auto_games.gd` plays both with the umpire alone;
+`try_online.py --match autofootball` or `--match baraat --course 0..2`, with
+`--players a,b`, for real.
 
 ## Adding an activity
 

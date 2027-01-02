@@ -27,6 +27,21 @@ static func seat_offset(v: Vehicle) -> Vector3:
 	return Vector3(-2.0 * absf(v.profile.seat.x), 0, 0.0)
 
 
+## Friends riding along, Online: how many fit besides the driver, and where
+## number `i` sits. Three on a scooter, as it should be.
+static func seats(v: Vehicle) -> int:
+	return 2 if v.is_two_wheeler() else maxi(v.profile.passengers, 1)
+
+
+static func friend_seat(v: Vehicle, i: int) -> Vector3:
+	if v.is_two_wheeler():
+		return Vector3(0, 0.06, [0.40, 0.72][mini(i, 1)])
+	if v.is_three_wheeler():
+		return Vector3([-0.33, 0.33, 0.0][mini(i, 2)], 0.02, 0.85)
+	var over := -2.0 * absf(v.profile.seat.x)
+	return [Vector3(over, 0, 0), Vector3(over, 0, 0.82), Vector3(0, 0, 0.82)][mini(i, 2)]
+
+
 func _physics_process(delta: float) -> void:
 	if busy or player == null:
 		return

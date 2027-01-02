@@ -13,7 +13,7 @@ extends Node3D
 ## Everything is in the ground's own metres: x across, z along, this node in
 ## the middle. Even places are team 0, odd ones team 1.
 
-enum Kind { NONE, CRICKET, FOOTBALL, HOLI, HANDI, KITES, CARROM, FISHING }
+enum Kind { NONE, CRICKET, FOOTBALL, HOLI, HANDI, KITES, CARROM, FISHING, AUTO_FOOTBALL = 11, BARAAT = 12 }
 enum { JOIN = 1, LEAVE, START }    ## ops; each game has its own from 10
 
 const PLACES := 8
@@ -62,6 +62,7 @@ var held_t := 0.0
 var flight: BallFlight
 var before: BallFlight             ## what it was doing until `flight` sets off
 var ball: MeshInstance3D
+var _ball_r := 0.12                  ## m from its middle to its skin, for how fast it rolls
 var _shadow: MeshInstance3D
 var _seen_at := Vector3.ZERO
 var _ease := Vector3.ZERO
@@ -88,11 +89,12 @@ func set_up(g: Node, what: int, at: Transform3D, ball_r: float, ball_mat: Materi
 	for i in PLACES:
 		places.append(Place.new())
 	ball = MeshInstance3D.new()
+	_ball_r = maxf(ball_r, 0.12)
 	var m := SphereMesh.new()
 	m.radius = ball_r
 	m.height = ball_r * 2.0
-	m.radial_segments = 14
-	m.rings = 8
+	m.radial_segments = 14 if ball_r < 0.5 else 28
+	m.rings = 8 if ball_r < 0.5 else 16
 	m.material = ball_mat
 	ball.mesh = m
 	ball.visible = false
@@ -694,7 +696,7 @@ func frame(delta: float) -> void:
 	ball.position = now
 	var v := ball_vel(age())
 	if Vector2(v.x, v.z).length() > 0.3:
-		ball.rotate(Vector3(v.z, 0, -v.x).normalized(), minf(v.length() * delta / 0.12, 1.2))
+		ball.rotate(Vector3(v.z, 0, -v.x).normalized(), minf(v.length() * delta / _ball_r, 1.2))
 	_shadow.position = Vector3(now.x, paint_y - 0.005, now.z)
 	var s := 1.0 + clampf(now.y * 0.12, 0.0, 1.6)
 	_shadow.scale = Vector3(s, 1, s)

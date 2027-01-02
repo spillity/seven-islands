@@ -454,6 +454,8 @@ func _ready() -> void:
 		add_child(KeyBot.new(self, shots_out))
 	elif OS.get_cmdline_user_args().has("--gun-bot"):   # every gun, on three goons
 		add_child(GunBot.new(self, shots_out))
+	elif OS.get_cmdline_user_args().has("--trip-bot"):    # from one Online game to the next
+		add_child(TripBot.new(self, shots_out))
 	elif OS.get_cmdline_user_args().has("--drive-bot"):   # street driving test
 		add_child(DriveBot.new(self, shots_out))
 	elif DisplayServer.get_name() != "headless" and not cfg.is_touch():
@@ -1470,6 +1472,29 @@ func _recover_vehicles() -> void:
 		v.angular_velocity = Vector3.ZERO
 
 
+## Auto graphics on a slow processor, see AutoPicture.
+func _quieten_street() -> void:
+	crowd.thin(0.5)
+	traffic.share = 0.5
+
+
+## A browser can be outdriven: slow the vehicle short of a street that is not
+## built yet, or it drops through the world.
+func _wait_for_street() -> void:
+	var v := player.in_vehicle
+	if v == null:
+		return
+	v.ground_cap = INF
+	var go := Vector3(v.linear_velocity.x, 0, v.linear_velocity.z)
+	if go.length() < 0.5:
+		# standing at the edge: look where the gas would take it
+		go = -v.global_basis.z * (-1.0 if input.brake > 0.0 else 1.0)
+		go.y = 0.0
+	var d := BlockStreamer.clear_ahead(v.global_position, go.normalized(), 60.0)
+	if d < INF:
+		v.ground_cap = sqrt(2.0 * 8.0 * maxf(0.0, d - 6.0))
+
+
 ## `wait` false: whoever asks hides the view and holds him until the street is there.
 func _teleport(p: Vector3, wait := true) -> void:
 	getting_in.cancel()
@@ -1559,6 +1584,8 @@ func _process(delta: float) -> void:
 		elif player.in_vehicle or nearest_vehicle(player.global_position) or not transit.try_interact():   # transit: stops and platforms
 			_toggle_vehicle()
 		driving = player.in_vehicle != null
+	elif input.talk and driving and online != null and not sport:
+		online.back_on_the_road()
 	elif input.talk and not driving and online == null:
 		var near := traffic.nearest_car(player.global_position, ENTER_RANGE + 0.5) if nearest_vehicle(player.global_position) == null else null
 		if near:
@@ -1581,7 +1608,7 @@ func _process(delta: float) -> void:
 	cam.on_bike = driving and player.in_vehicle.is_two_wheeler()
 	if driving:
 		cam.lean = player.in_vehicle.lean
-		cam.vehicle_cam = player.in_vehicle.profile.camera
+		cam.vehicle_cam = player.in_vehicle.get_meta("cam", player.in_vehicle.profile.camera)
 		cam.speed_t = absf(player.in_vehicle.speed()) / player.in_vehicle.profile.top_speed
 	cam.target = player.in_vehicle if driving else player
 	if crashes.is_adi_down():
@@ -1609,6 +1636,7 @@ func _process(delta: float) -> void:
 	if Engine.get_process_frames() % 30 == 0:
 		_tidy_borrowed(focus)
 	BlockStreamer.update_focus(focus)
+	_wait_for_street()
 	_crowd_threats(focus)
 	if cutscene.active:
 		_keep_set_clear()
@@ -2534,7 +2562,10 @@ func _update_hud(driving: bool, focus: Vector3) -> void:
 			can = true
 			label = "PAY"
 		elif driving:
-			prompt = "E  ·  Get off" if absf(player.in_vehicle.speed()) < 3.0 and not (online and online.games.mine() != null) else ""
+			if online and online.jammed():
+				prompt = "T  ·  Back on the road"
+			else:
+				prompt = "E  ·  Get off" if absf(player.in_vehicle.speed()) < 3.0 and not (online and online.games.mine() != null) else ""
 		else:
 			var v := nearest_vehicle(player.global_position)
 			var c := traffic.nearest_car(player.global_position, ENTER_RANGE + 0.5) if v == null else null

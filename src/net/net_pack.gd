@@ -10,7 +10,8 @@ extends RefCounted
 const PROTO := 1                   ## change it with any change of the format
 
 enum { PLAYER = 1, VEHICLES, CARS, PEOPLE, SHOT = 10, HIT, RUN_OVER, DOWN, PERSON_HIT, PERSON_FELL, CLAIM, DENY, DENT, CAR_SHOT,
-	GAME = 40, GAME_ASK }              ## src/net/games/
+	GAME = 40, GAME_ASK,               ## src/net/games/
+	BUMP = 70, MORE }                  ## friends' cars meeting; where I sit and the trip I am on (Chalo)
 
 ## Every vehicle that can be drawn or driven, by number. Add at the end only.
 const EXTRA_KINDS := ["scooter", "motorbike", "taxi", "hatch", "tempo", "auto", "police_jeep", "team_bus", "car", "bike", "bus"]

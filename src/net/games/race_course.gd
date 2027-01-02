@@ -17,6 +17,15 @@ const ALL := [
 	{"title": "Worli Bike Run", "ride": "motorbike", "what": "Motorbikes, up the sea face to the village",
 		"via": [[745, 2840], "worli_seaface", "worli_village"], "cut": 2372.0},
 ]
+## For the baraat (baraat.gd): no gates and no dabbas on these.
+const BARAAT := [
+	{"title": "Girgaon to Fort", "ride": "bail_pickup", "what": "Out of the lanes and past the great station", "plain": true,
+		"via": [[1240, 4196], "the_terminus", "fort_fountain"]},
+	{"title": "Grant Road to the Sea", "ride": "bail_pickup", "what": "Along the tracks and down to Marine Drive", "plain": true,
+		"via": ["grant_road", "marine_drive_mid"]},
+	{"title": "Fort to Colaba", "ride": "bail_pickup", "what": "From the fountain down the causeway", "plain": true,
+		"via": [[1796, 5370], [1740, 6000], [1030, 6780]]},
+]
 const STEP := 3.0                  ## m between the points of the line
 const GATE_EVERY := 150.0
 const START := 24.0                ## m along the line: room behind it for the grid
@@ -37,13 +46,13 @@ var crates: Array[float] = []      ## s of each row of dabbas
 static var _made := {}
 
 
-static func get_course(i: int) -> RaceCourse:
-	i = posmod(i, ALL.size())
-	if not _made.has(i):
+static func get_course(i: int, list: Array = ALL) -> RaceCourse:
+	var d: Dictionary = list[posmod(i, list.size())]
+	if not _made.has(d.title):
 		var c := RaceCourse.new()
-		c._make(ALL[i])
-		_made[i] = c
-	return _made[i]
+		c._make(d)
+		_made[d.title] = c
+	return _made[d.title]
 
 
 func _make(d: Dictionary) -> void:
@@ -82,6 +91,9 @@ func _make(d: Dictionary) -> void:
 	length = cum[-1]
 	finish = length - SPILL
 	_measure()
+	if d.get("plain", false):
+		gates.append(finish)
+		return
 	var n := maxi(3, roundi((finish - START) / GATE_EVERY))
 	for k in n:
 		gates.append(START + (finish - START) * (k + 1) / n)
@@ -168,6 +180,8 @@ func pace(s: float, grip: float, brakes: float) -> float:
 	return most
 
 
-## The next `m` metres, for the mini map.
+## The next `m` metres, for the mini map. Nothing past the finish.
 func ahead(s: float, m: float) -> PackedVector2Array:
+	if s >= finish:
+		return PackedVector2Array()
 	return pts.slice(_i(s), _i(minf(s + m, finish)) + 1)

@@ -44,6 +44,8 @@ var _filling: Array = []           ## [{b, node, parts: Array[Node], t0}]
 var sliced := OS.has_feature("web")
 const SLICE_USEC := 5000           ## a frame also has the game to run
 const SLICE_URGENT_USEC := 14000   ## while a street this close is still missing
+const SLICE_FAST_USEC := 9000     ## while driving fast and a street ahead is missing
+const FAST_LEAD_M := 60.0
 const URGENT_M := 50.0             ## less than REACH_M, or every build is urgent
 const SOLID_M := 45.0              ## settle() waits for the ground this far round
 ## A browser builds only the streets whose square comes this close (four blocks,
@@ -54,8 +56,8 @@ const KEEP_M := 140.0
 const FAR_M := 260.0               ## plain shapes past this are behind the fog
 ## A street takes a few seconds to build, so the ones ahead are asked for as
 ## if Adi were already this much farther on.
-const LEAD_FRAMES := 240.0         ## about 4 s of travel
-const LEAD_M := 90.0
+const LEAD_FRAMES := 360.0         ## about 6 s of travel
+const LEAD_M := 150.0
 const JUMP_M := 20.0               ## a move this long in one frame is a teleport
 var _lead := Vector3.ZERO
 var _wanted: Array[Vector2i] = []  ## _near() as last asked for
@@ -64,6 +66,7 @@ var _far_job_cell := Vector2i.ZERO
 var _focus := Vector3.ZERO
 var _job: CityCell.Job             ## the one cell being built
 var _job_cell := Vector2i.ZERO
+var _parked := {}                  ## Vector2i -> Job put by for a street in the way
 var _far_wait: Array[Vector2i] = []  ## far meshes to make, one per frame
 
 ## Counters for tests and the bench summary.
@@ -277,9 +280,11 @@ func settle() -> void:
 
 func _finish_build(b: Vector2i) -> void:
 	if _job == null or _job_cell != b:
-		_drop_job()
+		if _job:
+			_parked[_job_cell] = _job
 		_job_cell = b
-		_job = CityCell.start(b, world_seed, SLICE_USEC)
+		_job = _parked[b] if _parked.has(b) else CityCell.start(b, world_seed, SLICE_USEC)
+		_parked.erase(b)
 	_job.finish()
 	_take_job()
 
@@ -383,15 +388,25 @@ func _drop_far_job() -> void:
 
 ## Moves the one cell under construction on by one slice.
 func _build_step() -> void:
+	# a half-built street off to the side waits while one in the way is built
+	if _job != null and _job.result == null and _street_due() and _urgency(_job_cell) >= 10.0:
+		_parked[_job_cell] = _job      # finishing it now would freeze the game
+		_job = null
 	if _job == null:
 		var best := Vector2i(-1, -1)
 		for b: Vector2i in pending:
-			if pending[b].has("build") and (best.x < 0 or _away(b) < _away(best)):
+			if pending[b].has("build") and (best.x < 0 or _urgency(b) < _urgency(best)):
 				best = b
 		if best.x < 0:
-			return
+			if _parked.is_empty():
+				return
+			best = _parked.keys()[0]   # nothing wanted: run a put-by one to its end
 		_job_cell = best
-		_job = CityCell.start(best, world_seed, _slice_for(best))
+		if _parked.has(best):
+			_job = _parked[best]
+			_parked.erase(best)
+		else:
+			_job = CityCell.start(best, world_seed, _slice_for(best))
 	elif _job.result == null:
 		_job.budget_usec = _slice_for(_job_cell)
 		_job.step()
@@ -400,7 +415,39 @@ func _build_step() -> void:
 
 
 func _slice_for(b: Vector2i) -> int:
-	return SLICE_URGENT_USEC if _away(b) < URGENT_M else SLICE_USEC
+	if _away(b) < URGENT_M:
+		return SLICE_URGENT_USEC
+	return SLICE_FAST_USEC if _lead.length() > FAST_LEAD_M else SLICE_USEC
+
+
+## Lower is built sooner: streets in the way by how soon they are reached,
+## then the rest by distance.
+func _urgency(b: Vector2i) -> float:
+	for k in 9:
+		if cell_for(_focus + _lead * (k / 8.0)) == b:
+			return float(k)
+	return 10.0 + _away(b)
+
+
+## Is a street in the way, and close, still not built?
+func _street_due() -> bool:
+	for b: Vector2i in pending:
+		if pending[b].has("build") and _urgency(b) < 10.0 and _away(b) < URGENT_M:
+			return true
+	return false
+
+
+## Metres along dir to the first place with no street to drive on, INF if none
+## within reach.
+func clear_ahead(pos: Vector3, dir: Vector3, reach: float) -> float:
+	if not (sliced and real_map and source == "generate"):
+		return INF
+	var d := 0.0
+	while d <= reach:
+		if not has_ground(pos + dir * d):
+			return d
+		d += 3.0
+	return INF
 
 
 func _take_job() -> void:
@@ -416,6 +463,9 @@ func _take_job() -> void:
 
 ## A paused build must be run to its end, or its pieces are never freed.
 func _drop_job() -> void:
+	for job: CityCell.Job in _parked.values():
+		job.finish().free()
+	_parked.clear()
 	if _job:
 		_job.finish().free()
 		_job = null
@@ -424,7 +474,10 @@ func _drop_job() -> void:
 func _poll() -> void:
 	# one slice of one thing a frame: plain shapes come first, so something
 	# shows at once
-	if not _far_step():
+	# but not before the street about to be driven on
+	if _street_due():
+		_build_step()
+	elif not _far_step():
 		_build_step()
 	for b in pending.keys():
 		var info: Dictionary = pending[b]
